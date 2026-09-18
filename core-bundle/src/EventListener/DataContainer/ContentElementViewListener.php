@@ -167,17 +167,18 @@ class ContentElementViewListener
 
     private function updateElement(array $row, string &$label, string|null &$title): void
     {
-        $href = $this->dcaUrlAnalyzer->getEditUrl('tl_content', $row['cteAlias']);
+        $id = (int) ($row['cteAlias'] ?? 0);
+        $href = $this->dcaUrlAnalyzer->getEditUrl('tl_content', $id);
 
-        $label .= \sprintf(
+        $label .= null === $href ? ' ID '.$id : \sprintf(
             ' <a href="%s" onclick="Backend.openModalIframe({ title: \'%s ID %s\', url:this.href + \'&amp;popup=1&amp;nb=1\' });return false">ID %s</a>',
             $href,
             StringUtil::specialchars($label),
-            $row['cteAlias'],
-            $row['cteAlias'],
+            $id,
+            $id,
         );
 
-        [$type, $title] = ($this->connection->fetchNumeric('SELECT type, title FROM tl_content WHERE id=?', [$row['cteAlias']]) ?: []) + ['', null];
+        [$type, $title] = ($this->connection->fetchNumeric('SELECT type, title FROM tl_content WHERE id=?', [$id]) ?: []) + ['', null];
 
         if ($type) {
             $label .= ' ('.StringUtil::specialchars($this->trans('CTE.'.$type.'.0', $type)).')';
@@ -217,7 +218,7 @@ class ContentElementViewListener
         ]);
 
         $label .= \sprintf(
-            ' <a href="%s"  onclick="Backend.openModalIframe({ title: \'%s ID %s\', url:this.href + \'&amp;popup=1&amp;nb=1\' });return false">ID %s</a>',
+            ' <a href="%s" onclick="Backend.openModalIframe({ title: \'%s ID %s\', url:this.href + \'&amp;popup=1&amp;nb=1\' });return false">ID %s</a>',
             $href,
             StringUtil::specialchars($label),
             $row['articleAlias'],
