@@ -26,6 +26,13 @@ use Symfony\Component\Security\Core\User\UserInterface;
 
 class BackendUserFactoryTest extends TestCase
 {
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['TL_MIME']);
+
+        parent::tearDown();
+    }
+
     public function testSupportsBackendUser(): void
     {
         $factory = new BackendUserFactory(
