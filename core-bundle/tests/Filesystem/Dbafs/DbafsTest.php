@@ -335,6 +335,61 @@ class DbafsTest extends TestCase
         $this->assertSame('complex c', $item->getExtraMetadata()['baz']);
     }
 
+    public function testMapsMetadataChangesForACustomTableWithoutWriting(): void
+    {
+        $uuid = $this->generateUuid(1)->toBinary();
+
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->method('fetchAssociative')
+            ->willReturn(['id' => 1, 'uuid' => $uuid, 'path' => 'image.jpg', 'type' => 'file', 'credit' => '01', 'width' => '1'])
+        ;
+
+        $schema = $this->createStub(AbstractSchemaManager::class);
+        $schema
+            ->method('introspectTableColumnsByUnquotedName')
+            ->willReturn([new Column('credit', Type::getType(Types::STRING)), new Column('width', Type::getType(Types::FLOAT))])
+        ;
+
+        $connection
+            ->method('createSchemaManager')
+            ->willReturn($schema)
+        ;
+
+        $writes = new \ArrayObject(['count' => 0]);
+
+        $connection
+            ->expects($this->once())
+            ->method('update')
+            ->with('tl_assets', ['credit' => '1', 'width' => 1.0], ['uuid' => $uuid])
+            ->willReturnCallback(
+                static fn (): int => ++$writes['count'],
+            )
+        ;
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(
+            StoreDbafsMetadataEvent::class,
+            static function (StoreDbafsMetadataEvent $event): void {
+                $event->set('credit', $event->getExtraMetadata()->get('author'));
+                $event->set('width', 1.0);
+                $event->set('ignored', 'Not a stored column');
+            },
+        );
+
+        $dbafs = new Dbafs($this->createStub(HashGeneratorInterface::class), $connection, $dispatcher, $this->createStub(VirtualFilesystemInterface::class), 'tl_assets');
+        $dbafs->useLastModified(false);
+
+        $metadata = new ExtraMetadata(['author' => '1']);
+        $this->assertSame(['credit'], $dbafs->getChangedMetadataFields('image.jpg', $metadata));
+        $this->assertSame(0, $writes['count']);
+
+        $dbafs->setExtraMetadata('image.jpg', $metadata);
+
+        $this->assertSame(1, $writes['count']);
+        $this->assertSame([], $dbafs->getChangedMetadataFields('image.jpg', $metadata));
+    }
+
     public function testSetExtraMetadataThrowsOnInvalidPath(): void
     {
         $connection = $this->createMock(Connection::class);
@@ -345,6 +400,8 @@ class DbafsTest extends TestCase
         ;
 
         $dbafs = $this->getDbafs($connection);
+
+        $this->assertNull($dbafs->getChangedMetadataFields('some/invalid/path', new ExtraMetadata()));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Record for path "some/invalid/path" does not exist.');
