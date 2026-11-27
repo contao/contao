@@ -107,6 +107,9 @@ class BackendTest extends AbstractContaoMonorepoE2ETestCase
         $backend->submitNew();
         $backend->submitAction('Paste at the top');
 
+        // The fallback checkbox auto-submits the form, so wait before filling it in
+        $backend->waitForNavigation(static fn () => $backend->check('fallback'));
+
         $layout = self::managedEdition()
             ->database()
             ->connection()
@@ -117,7 +120,6 @@ class BackendTest extends AbstractContaoMonorepoE2ETestCase
         $backend->waitFor('select[name="layout"]');
         $backend->select('layout', (string) $layout);
         $backend->check('published');
-        $backend->check('fallback');
 
         $backend->submitForm('Save', [
             'title' => 'Root Page',
