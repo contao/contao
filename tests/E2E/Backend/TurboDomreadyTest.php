@@ -20,8 +20,7 @@ class TurboDomreadyTest extends AbstractContaoMonorepoE2ETestCase
 
     public function testDoesNotFireTheDomreadyEventAgainIfAFrameIsRendered(): void
     {
-        $backend = $this->login();
-        $backend->visit('/contao?do=user');
+        $backend = $this->login(path: '/contao?do=user');
 
         $page = $backend->page();
 
@@ -44,8 +43,7 @@ class TurboDomreadyTest extends AbstractContaoMonorepoE2ETestCase
 
     public function testFiresTheDomreadyEventIfAPageIsRendered(): void
     {
-        $backend = $this->login();
-        $backend->visit('/contao?do=user');
+        $backend = $this->login(path: '/contao?do=user');
 
         $page = $backend->page();
 

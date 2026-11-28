@@ -578,14 +578,13 @@ class TableWizardTest extends AbstractContaoMonorepoE2ETestCase
 
     public function testEditMultipleTogglesTheAppearanceCheckboxes(): void
     {
-        $backend = $this->login();
-
         $fixtures = self::managedEdition()->database()->fixtures();
         $id = (string) $fixtures->value('content_table');
 
         $field = self::RTE.'_'.$id;
+        $path = $fixtures->interpolate('/contao?do=article&table=tl_content&id={article_microsite_home}&act=select');
 
-        $backend->visit($fixtures->interpolate('/contao?do=article&table=tl_content&id={article_microsite_home}&act=select'));
+        $backend = $this->login(path: $path);
         $backend->page()->locator(\sprintf('input[name="IDS[]"][value="%s"]', $id))->check();
         $backend->submitAction('Edit');
         $backend->page()->locator('input[name="all_fields[]"][value="tableitems"]')->check();
@@ -610,8 +609,8 @@ class TableWizardTest extends AbstractContaoMonorepoE2ETestCase
 
     private function openTableElement(): BackendBrowser
     {
-        $backend = $this->login();
-        $backend->visit(self::managedEdition()->database()->fixtures()->interpolate('/contao?do=article&table=tl_content&id={content_table}&act=edit'));
+        $path = self::managedEdition()->database()->fixtures()->interpolate('/contao?do=article&table=tl_content&id={content_table}&act=edit');
+        $backend = $this->login(path: $path);
         $backend->waitFor('.table-wizard:has(#ctrl_'.self::RTE.')');
 
         // Show the table wizards when watching the tests
