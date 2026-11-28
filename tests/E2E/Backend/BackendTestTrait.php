@@ -98,7 +98,7 @@ trait BackendTestTrait
         return Uuid::fromBinary($uuid);
     }
 
-    private function login(string $userFixture = 'kevin_jones', BrowserOptions|null $options = null): BackendBrowser
+    private function login(string $userFixture = 'kevin_jones', BrowserOptions|null $options = null, string $path = '/contao'): BackendBrowser
     {
         $username = self::managedEdition()->database()->fixtures()->value($userFixture, 'username');
 
@@ -107,6 +107,7 @@ trait BackendTestTrait
             $username,
             self::backendPassword($userFixture),
             fn (BackendBrowser $browser) => $this->assertBackendLogin($browser, $username),
+            path: $path,
         );
 
         return $backend;
@@ -140,10 +141,8 @@ trait BackendTestTrait
      */
     private function openArticle(FixtureResult $fixtures, string $articleFixture): array
     {
-        $backend = $this->login();
-
         $articleUrl = $fixtures->interpolate('/contao?do=article&table=tl_content&id={'.$articleFixture.'}');
-        $backend->visit($articleUrl);
+        $backend = $this->login(path: $articleUrl);
 
         return [$backend, $articleUrl];
     }

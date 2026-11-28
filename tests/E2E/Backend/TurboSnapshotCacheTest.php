@@ -21,9 +21,7 @@ class TurboSnapshotCacheTest extends AbstractContaoMonorepoE2ETestCase
 
     public function testDoesNotShowAConfirmationAgainAfterGoingBack(): void
     {
-        $backend = $this->login();
-        $backend->visit('/contao?do=login');
-
+        $backend = $this->login(path: '/contao?do=login');
         $backend->page()->locator('input[name="purge[]"][value="purge_session"]')->check();
         $backend->submitForm('Save');
 
@@ -36,8 +34,7 @@ class TurboSnapshotCacheTest extends AbstractContaoMonorepoE2ETestCase
 
     public function testDoesNotAddASecondFileTreeDropZoneAfterGoingBack(): void
     {
-        $backend = $this->login();
-        $backend->visit('/contao?do=files');
+        $backend = $this->login(path: '/contao?do=files');
         $backend->waitFor('#tl_listing .dropzone-filetree');
 
         $this->leaveAndGoBack($backend);
