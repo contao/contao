@@ -26,7 +26,6 @@ class TurboPrefetchTest extends AbstractContaoMonorepoE2ETestCase
     public function testKeepsTheAdoptedPrefetchRequestWhenTheLinkIsHoveredAgain(): void
     {
         $backend = $this->login();
-
         $page = $backend->page();
         $link = $page->locator('a.navigation:text-is("Articles")');
 
@@ -56,7 +55,6 @@ class TurboPrefetchTest extends AbstractContaoMonorepoE2ETestCase
     public function testCancelsTheAdoptedPrefetchRequestWhenAnotherLinkIsClicked(): void
     {
         $backend = $this->login();
-
         $page = $backend->page();
         $link = $page->locator('a.navigation:text-is("Articles")');
 

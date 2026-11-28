@@ -25,7 +25,6 @@ class TurboFormSubmissionTest extends AbstractContaoMonorepoE2ETestCase
     public function testShowsAnErrorIfTheTwoFactorCodeIsInvalid(): void
     {
         $backend = $this->login(path: '/contao?do=security&act=enable');
-
         $backend->page()->locator('#verify')->fill('000000');
         $backend->clickButton('.tl_two_factor_form button[type="submit"]');
 

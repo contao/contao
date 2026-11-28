@@ -381,6 +381,7 @@ class ListWizardTest extends AbstractContaoMonorepoE2ETestCase
     private function openListElement(): BackendBrowser
     {
         $path = self::managedEdition()->database()->fixtures()->interpolate('/contao?do=article&table=tl_content&id={content_list}&act=edit');
+
         $backend = $this->login(path: $path);
         $backend->waitFor('#ctrl_'.self::NESTED);
 

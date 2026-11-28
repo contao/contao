@@ -59,7 +59,7 @@ class PageMountTest extends AbstractContaoMonorepoE2ETestCase
     public function testDeniesDirectPageAccessOutsideMount(): void
     {
         $path = self::managedEdition()->database()->fixtures()->interpolate('/contao?do=page&act=edit&id={page_microsite_home}');
-        $backend = $this->login('user_page_mount_manager', path: $path);
+        $this->login('user_page_mount_manager', path: $path);
 
         $this->assertSelectorTextContains('h1', 'Forbidden');
         $this->assertSelectorTextContains('body', 'Not enough permissions');
@@ -68,7 +68,7 @@ class PageMountTest extends AbstractContaoMonorepoE2ETestCase
     public function testDeniesDirectArticleAccessOutsideMount(): void
     {
         $path = self::managedEdition()->database()->fixtures()->interpolate('/contao?do=article&act=edit&id={article_main_home}');
-        $backend = $this->login('user_page_mount_manager', path: $path);
+        $this->login('user_page_mount_manager', path: $path);
 
         $this->assertSelectorTextContains('h1', 'Forbidden');
         $this->assertSelectorTextContains('body', 'Not enough permissions');

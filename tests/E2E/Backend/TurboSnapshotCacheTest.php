@@ -22,7 +22,6 @@ class TurboSnapshotCacheTest extends AbstractContaoMonorepoE2ETestCase
     public function testDoesNotShowAConfirmationAgainAfterGoingBack(): void
     {
         $backend = $this->login(path: '/contao?do=login');
-
         $backend->page()->locator('input[name="purge[]"][value="purge_session"]')->check();
         $backend->submitForm('Save');
 

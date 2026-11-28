@@ -21,7 +21,6 @@ class TurboDomreadyTest extends AbstractContaoMonorepoE2ETestCase
     public function testDoesNotFireTheDomreadyEventAgainIfAFrameIsRendered(): void
     {
         $backend = $this->login(path: '/contao?do=user');
-
         $page = $backend->page();
 
         // MooTools calls the listener right away, because the DOM is ready

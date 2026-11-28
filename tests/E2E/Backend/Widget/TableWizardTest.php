@@ -610,6 +610,7 @@ class TableWizardTest extends AbstractContaoMonorepoE2ETestCase
     private function openTableElement(): BackendBrowser
     {
         $path = self::managedEdition()->database()->fixtures()->interpolate('/contao?do=article&table=tl_content&id={content_table}&act=edit');
+
         $backend = $this->login(path: $path);
         $backend->waitFor('.table-wizard:has(#ctrl_'.self::RTE.')');
 
