@@ -109,7 +109,7 @@ class BackendCacheResponseListenerTest extends TestCase
             $response,
         );
 
-        new BackendCacheResponseListener($this->createScopeMatcher(true))($event);
+        (new BackendCacheResponseListener($this->createScopeMatcher(true)))($event);
 
         $this->assertTrue($response->headers->hasCacheControlDirective('no-store'));
     }
