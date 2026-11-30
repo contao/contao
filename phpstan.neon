@@ -60,14 +60,6 @@ parameters:
         - identifier: argument.named
           path: %currentWorkingDirectory%/*-bundle/tests/*
 
-        # Backwards compatibility with symfony/framework-bundle <8.2
-        - message: '#^Call to an undefined method Symfony\\Bundle\\FrameworkBundle\\Controller\\RedirectController::urlRedirectAction\(\)\.$#'
-          path: %currentWorkingDirectory%/core-bundle/src/Controller/RedirectController.php
-          reportUnmatched: false
-        - message: '#^Trying to mock an undefined method urlRedirectAction\(\) on class Symfony\\Bundle\\FrameworkBundle\\Controller\\RedirectController\.$#'
-          path: %currentWorkingDirectory%/core-bundle/tests/Controller/RedirectControllerTest.php
-          reportUnmatched: false
-
     treatPhpDocTypesAsCertain: false
     rememberPossiblyImpureFunctionValues: false
 

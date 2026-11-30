@@ -11,6 +11,6 @@ contao_backend_redirect:
     path: '%contao.backend.route_prefix%/'
     defaults:
         _scope: backend
-        _controller: Symfony\Bundle\FrameworkBundle\Controller\RedirectController::redirectAction
-        route: contao_backend
+        _controller: Contao\CoreBundle\Controller\RedirectController::urlRedirectAction
+        path: '%contao.backend.route_prefix%'
         permanent: true
