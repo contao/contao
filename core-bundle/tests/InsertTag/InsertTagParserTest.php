@@ -15,6 +15,7 @@ namespace Contao\CoreBundle\Tests\InsertTag;
 use Contao\Config;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\InsertTag\ChunkedText;
+use Contao\CoreBundle\InsertTag\Exception\RecursionException;
 use Contao\CoreBundle\InsertTag\Flag\StringUtilFlag;
 use Contao\CoreBundle\InsertTag\InsertTagParser;
 use Contao\CoreBundle\InsertTag\InsertTagResult;
@@ -543,6 +544,7 @@ class InsertTagParserTest extends TestCase
             ),
         );
 
+        $this->expectException(RecursionException::class);
         $this->expectExceptionMessage('Maximum insert tag nesting level of 64 reached. Trace: {{recursion}} -> {{recursion}} -> ... (repeats)');
         $parser->replaceInline('{{recursion}}');
     }
@@ -570,6 +572,7 @@ class InsertTagParserTest extends TestCase
             ),
         );
 
+        $this->expectException(RecursionException::class);
         $this->expectExceptionMessage('Maximum insert tag nesting level of 64 reached. Trace: {{recursion}} -> {{recursion}} -> ... (repeats)');
         $parser->replaceInline('{{recursion::{{recursion}}}}');
     }
@@ -622,6 +625,7 @@ class InsertTagParserTest extends TestCase
             ),
         );
 
+        $this->expectException(RecursionException::class);
         $this->expectExceptionMessage('Maximum insert tag nesting level of 64 reached. Trace: {{foo}} -> {{bar}} -> {{foo}} -> ... (repeats)');
 
         $parser->replaceInline('{{foo}}');

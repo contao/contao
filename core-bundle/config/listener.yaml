@@ -172,6 +172,11 @@ services:
             - '@contao.framework'
             - '@translator'
 
+    contao.listener.data_container.disable_search_index:
+        class: Contao\CoreBundle\EventListener\DataContainer\DisableSearchIndexListener
+        arguments:
+            - '@contao.routing.scope_matcher'
+
     contao.listener.data_container.dynamic_ptable:
         class: Contao\CoreBundle\EventListener\DataContainer\DynamicPtableListener
         arguments:
