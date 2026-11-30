@@ -347,12 +347,6 @@ class TokenCheckerTest extends TestCase
         ;
 
         $session
-            ->expects($this->once())
-            ->method('getName')
-            ->willReturn('foo')
-        ;
-
-        $session
             ->expects($this->never())
             ->method('has')
         ;

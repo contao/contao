@@ -58,8 +58,8 @@ class ContaoCoreExtensionTest extends TestCase
 
         $events = BaseLocaleListener::getSubscribedEvents();
 
-        $this->assertSame('onKernelRequest', $events['kernel.request'][1][0]);
-        $this->assertSame(16, $events['kernel.request'][1][1]);
+        $this->assertSame('onKernelRequest', $events['kernel.request'][1]['method'] ?? $events['kernel.request'][1][0]);
+        $this->assertSame(16, $events['kernel.request'][1]['priority'] ?? $events['kernel.request'][1][1]);
 
         $events = ErrorListener::getSubscribedEvents();
 

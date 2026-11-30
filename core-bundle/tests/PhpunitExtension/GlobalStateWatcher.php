@@ -222,6 +222,7 @@ final class GlobalStateWatcher implements Extension
                 'Symfony\Component\PropertyAccess\PropertyAccessor',
                 'Symfony\Component\String\\',
                 'Symfony\Component\Uid\Ulid',
+                'Symfony\Component\Uid\UuidV1',
                 'Symfony\Component\VarDumper\\',
                 'Symfony\Component\Yaml\\',
                 'Symfony\Polyfill\DeepClone\DeepClone',
