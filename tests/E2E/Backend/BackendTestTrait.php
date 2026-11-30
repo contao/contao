@@ -14,6 +14,7 @@ namespace Contao\E2eTests\Backend;
 
 use Contao\E2eTesting\Browser\BackendBrowser;
 use Contao\E2eTesting\Browser\BrowserOptions;
+use Contao\E2eTesting\Browser\BrowserType;
 use Contao\E2eTesting\ManagedEdition\ManagedEditionConfig;
 use Contao\InstallationRecipe\File\FileMapping;
 use Contao\InstallationRecipe\Fixture\FixtureResult;
@@ -93,7 +94,7 @@ trait BackendTestTrait
     {
         $username = self::managedEdition()->database()->fixtures()->value($userFixture, 'username');
 
-        $backend = self::managedEdition()->createBackendBrowser(options: $options);
+        $backend = self::managedEdition()->createBackendBrowser(BrowserType::Chromium, options: $options);
         $backend->loginOrReuseSessionAs(
             $username,
             self::backendPassword($userFixture),
