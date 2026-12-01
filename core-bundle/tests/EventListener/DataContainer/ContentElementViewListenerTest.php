@@ -230,8 +230,8 @@ class ContentElementViewListenerTest extends TestCase
         yield 'only a large comment' => [$largeComment, ''];
         yield 'text and a large comment' => ['<p>foo</p>'.$largeComment, '<p>foo</p>'.$largeComment];
         yield 'text after a large comment' => [$largeComment.'<p>foo</p>', $largeComment.'<p>foo</p>'];
-        // Too large for PCRE to strip, so the preview is kept
-        yield 'only a huge comment' => ['<!--'.str_repeat("a\n", 2000000).'-->', '<!--'.str_repeat("a\n", 2000000).'-->'];
+        yield 'only a huge comment' => ['<!--'.str_repeat("a\n", 2000000).'-->', ''];
+        yield 'comment with dashes' => ['<!-- a - b -- c --->', ''];
         yield 'text and a comment' => ['<p>foo</p><!-- bar -->', '<p>foo</p><!-- bar -->'];
     }
 

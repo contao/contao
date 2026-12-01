@@ -91,8 +91,8 @@ class ContentElementViewListener
         }
 
         // Strip HTML comments to check if the preview is empty (preg_replace() returns
-        // null if it fails, e.g. for very large comments, so keep the preview then)
-        if ('' === trim(preg_replace('/<!--.*?-->/s', '', $preview) ?? $preview)) {
+        // null if it fails, so keep the preview then)
+        if ('' === trim(preg_replace('/<!--(?:[^-]++|-(?!->))*+-->/', '', $preview) ?? $preview)) {
             $preview = '';
         }
 
