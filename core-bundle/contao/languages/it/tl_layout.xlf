@@ -437,10 +437,6 @@
         <source>Default layout</source>
         <target>Layout predefinito</target>
       </trans-unit>
-      <trans-unit id="tl_layout.html5">
-        <source>HTML</source>
-        <target>HTML5</target>
-      </trans-unit>
       <trans-unit id="tl_layout.edit_module">
         <source>Edit the module</source>
         <target>Modifica il modulo</target>

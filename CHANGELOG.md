@@ -2,6 +2,18 @@
 
 This project adheres to [Semantic Versioning].
 
+## [6.0.7] (2026-12-01)
+
+**Fixed issues:**
+
+- [#10646] Make the manager bundle compatible with Symfony 8.2 ([leofeyer])
+- [#10591] Fix the default file uploader not being used ([zoglo])
+- [#10596] Fix the double encoded `email_url` insert tag ([ausi])
+- [#10595] Adjust the Turbo E2E tests for Contao `6.0` ([zoglo])
+- [#10571] Remove leftover `.html5` template handling ([leofeyer])
+- [#10573] Remove table locking from cron ([ausi])
+- [#10568] Fix the comment of the `allowedAttributes` configuration ([ausi])
+
 ## [6.0.6] (2026-11-11)
 
 **Security fixes:**
@@ -195,6 +207,7 @@ This project adheres to [Semantic Versioning].
 - [#9497] Increase the minimum Doctrine ORM version ([fritzmg])
 
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
+[6.0.7]: https://github.com/contao/contao/releases/tag/6.0.7
 [6.0.6]: https://github.com/contao/contao/releases/tag/6.0.6
 [6.0.5]: https://github.com/contao/contao/releases/tag/6.0.5
 [6.0.4]: https://github.com/contao/contao/releases/tag/6.0.4
@@ -365,3 +378,10 @@ This project adheres to [Semantic Versioning].
 [#10455]: https://github.com/contao/contao/pull/10455
 [#10489]: https://github.com/contao/contao/pull/10489
 [#10547]: https://github.com/contao/contao/pull/10547
+[#10568]: https://github.com/contao/contao/pull/10568
+[#10571]: https://github.com/contao/contao/pull/10571
+[#10573]: https://github.com/contao/contao/pull/10573
+[#10591]: https://github.com/contao/contao/pull/10591
+[#10595]: https://github.com/contao/contao/pull/10595
+[#10596]: https://github.com/contao/contao/pull/10596
+[#10646]: https://github.com/contao/contao/pull/10646

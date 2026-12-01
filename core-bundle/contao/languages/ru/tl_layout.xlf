@@ -437,10 +437,6 @@
         <source>Default layout</source>
         <target>Макет по умолчанию</target>
       </trans-unit>
-      <trans-unit id="tl_layout.html5">
-        <source>HTML</source>
-        <target>HTML</target>
-      </trans-unit>
       <trans-unit id="tl_layout.edit_module">
         <source>Edit the module</source>
         <target>Редактировать модуль</target>
