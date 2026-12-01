@@ -193,6 +193,8 @@ final class GlobalStateWatcher implements Extension
             /** @noinspection ClassnameLiteralInspection */
             foreach ([
                 'Composer\InstalledVersions',
+                'Contao\CoreBundle\Tests\DependencyInjection\ContaoCoreExtensionTest',
+                'Contao\CoreBundle\Tests\Twig\Studio\TemplateSnapshotsTest',
                 'Contao\CoreBundle\Util\LocaleUtil',
                 'Contao\TestCase\\',
                 'DASPRiD\Enum\AbstractEnum',
@@ -216,11 +218,13 @@ final class GlobalStateWatcher implements Extension
                 'Symfony\Component\ErrorHandler\\',
                 'Symfony\Component\Filesystem\\',
                 'Symfony\Component\HttpClient\Response\MockResponse',
+                'Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadataFactory',
                 'Symfony\Component\Mime\Address',
                 'Symfony\Component\Mime\MimeTypes\\',
                 'Symfony\Component\Mime\Part\File',
                 'Symfony\Component\Process\Process',
                 'Symfony\Component\PropertyAccess\PropertyAccessor',
+                'Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor',
                 'Symfony\Component\String\\',
                 'Symfony\Component\Uid\\',
                 'Symfony\Component\VarDumper\\',

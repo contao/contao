@@ -1379,10 +1379,11 @@ window.Backend =
 	 * Set the width of the table wizard
 	 */
 	tableWizardSetWidth: function() {
-		console.warn('Backend.tableWizardSetWidth() is deprecated. Please use the Stimulus controller instead.');
-
 		var wrap = $('tl_tablewizard');
 		if (!wrap) return;
+
+		console.warn('Backend.tableWizardSetWidth() is deprecated. Please use the Stimulus controller instead.');
+
 		wrap.setStyle('width', Math.round(wrap.getParent('.tl_formbody_edit').getComputedSize().width * 0.96));
 	},
 
@@ -1646,6 +1647,10 @@ window.Backend =
 	 * @param {object} el The DOM element
 	 */
 	editPreviewWizard: function(el) {
+		if (window.console) {
+			console.warn('Backend.editPreviewWizard() is deprecated. Please use the Stimulus controller instead.');
+		}
+
 		el = $(el);
 		var imageElement = el.getElement('img'),
 			inputElements = {},
@@ -1790,6 +1795,7 @@ window.Backend =
 		var fallbackUrl = options.url,
 			dzElement = new Element('div', {
 				'class': 'dropzone dropzone-filetree',
+				'data-turbo-temporary': '',
 				html: '<span class="dropzone-previews"></span>'
 			}).inject(wrap, 'top'),
 			currentHover, currentHoverTime, expandLink;
@@ -1878,15 +1884,11 @@ window.Backend =
 	}
 };
 
+// Set the classes on the root element, which Turbo does not replace
+document.documentElement.classList.add('js');
+
 // Initialize the back end script
 window.addEvent('domready', function() {
-	$(document.body).addClass('js');
-
-	// Mark touch devices (see #5563)
-	if (Browser.Features.Touch) {
-		$(document.body).addClass('touch');
-	}
-
 	Backend.tableWizardSetWidth();
 });
 

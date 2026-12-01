@@ -338,7 +338,7 @@ class ListWizardTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertSame([...self::FIXTURE, ''], $this->tree($backend));
 
         $crawler = $this->requestPage();
-        $this->assertSame(['Foo', 'Qux', 'Quux', ''], $crawler->filter('.content-list > ul > li')->each(static fn ($li) => trim($li->getNode(0)->firstChild?->textContent ?? '')));
+        $this->assertSame(['Foo', 'Qux', 'Quux', ''], $crawler->filter('.content-list > ul > li')->each(static fn ($li) => trim($li->getNode(0)->firstChild->textContent ?? '')));
     }
 
     public function testBasicListWizardDoesNotNest(): void
@@ -380,8 +380,9 @@ class ListWizardTest extends AbstractContaoMonorepoE2ETestCase
 
     private function openListElement(): BackendBrowser
     {
-        $backend = $this->login();
-        $backend->visit(self::managedEdition()->database()->fixtures()->interpolate('/contao?do=article&table=tl_content&id={content_list}&act=edit'));
+        $path = self::managedEdition()->database()->fixtures()->interpolate('/contao?do=article&table=tl_content&id={content_list}&act=edit');
+
+        $backend = $this->login(path: $path);
         $backend->waitFor('#ctrl_'.self::NESTED);
 
         // Show the list wizards when watching the tests
