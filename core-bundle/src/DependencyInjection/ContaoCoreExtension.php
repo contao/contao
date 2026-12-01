@@ -54,6 +54,7 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\RateLimiter\Storage\CacheStorage;
+use Symfony\Component\Routing\Controller\RedirectController;
 use Toflar\CronjobSupervisor\Supervisor;
 
 class ContaoCoreExtension extends Extension implements PrependExtensionInterface, ConfigureFilesystemInterface
@@ -157,6 +158,7 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
         $container->setParameter('contao.sanitizer.allowed_url_protocols', $config['sanitizer']['allowed_url_protocols']);
         $container->setParameter('contao.registration.expiration', $config['registration']['expiration']);
 
+        $this->handleRedirectController($container);
         $this->handleMessengerConfig($config, $container);
         $this->handleSearchConfig($config, $container);
         $this->handleBackendSearchConfig($config, $container, $loader);
@@ -274,6 +276,23 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
         $config
             ->mountLocalAdapter('templates', 'user_templates', 'user_templates')
             ->addVirtualFilesystem('user_templates', 'user_templates')
+        ;
+    }
+
+    /**
+     * Backwards compatibility with symfony/routing <8.2: remove this method and
+     * configure the argument in the controller.yaml file once Symfony 8.2 is the
+     * minimum version.
+     */
+    private function handleRedirectController(ContainerBuilder $container): void
+    {
+        $controller = class_exists(RedirectController::class)
+            ? RedirectController::class
+            : \Symfony\Bundle\FrameworkBundle\Controller\RedirectController::class;
+
+        $container
+            ->getDefinition(\Contao\CoreBundle\Controller\RedirectController::class)
+            ->setArgument(0, new Reference($controller))
         ;
     }
 

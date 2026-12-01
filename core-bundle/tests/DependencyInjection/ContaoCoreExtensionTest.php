@@ -15,6 +15,7 @@ namespace Contao\CoreBundle\Tests\DependencyInjection;
 use Contao\CoreBundle\Api\Widget\CoreWidgetConverter;
 use Contao\CoreBundle\Controller\Backend\SearchController;
 use Contao\CoreBundle\Controller\Backend\TemplateStudioController;
+use Contao\CoreBundle\Controller\RedirectController as ContaoRedirectController;
 use Contao\CoreBundle\Cron\CronJob;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsCallback;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsContentElement;
@@ -46,6 +47,7 @@ use Symfony\Component\HttpKernel\EventListener\AbstractSessionListener;
 use Symfony\Component\HttpKernel\EventListener\ErrorListener;
 use Symfony\Component\HttpKernel\EventListener\LocaleListener as BaseLocaleListener;
 use Symfony\Component\HttpKernel\EventListener\RouterListener;
+use Symfony\Component\Routing\Controller\RedirectController;
 use Symfony\Component\Security\Http\Firewall;
 
 class ContaoCoreExtensionTest extends TestCase
@@ -82,6 +84,21 @@ class ContaoCoreExtensionTest extends TestCase
     public function testDoesNotRegisterApiWidgetsWithoutTheApiBundle(): void
     {
         $this->assertFalse($this->getDefaultContainerBuilder()->hasDefinition('contao.api.widget_converter'));
+    }
+
+    public function testSetsSymfonyRedirectControllerServiceBasedOnVersion(): void
+    {
+        $container = $this->getContainerBuilder();
+        $argument = $container->getDefinition(ContaoRedirectController::class)->getArgument(0);
+
+        // Backwards compatibility with symfony/routing <8.2 (remove once Symfony 8.2 is
+        // the minimum version)
+        $expectedService = class_exists(RedirectController::class)
+            ? RedirectController::class
+            : \Symfony\Bundle\FrameworkBundle\Controller\RedirectController::class;
+
+        $this->assertInstanceOf(Reference::class, $argument);
+        $this->assertSame($expectedService, (string) $argument);
     }
 
     public function testValidatesTheSymfonyListenerPriorities(): void

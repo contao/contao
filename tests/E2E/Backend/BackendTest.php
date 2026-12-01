@@ -14,6 +14,7 @@ namespace Contao\E2eTests\Backend;
 
 use Contao\E2eTesting\Browser\BackendBrowser;
 use Contao\E2eTesting\Browser\BrowserOptions;
+use Contao\E2eTesting\Browser\BrowserType;
 use Contao\E2eTests\AbstractContaoMonorepoE2ETestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Uid\Uuid;
@@ -24,7 +25,7 @@ class BackendTest extends AbstractContaoMonorepoE2ETestCase
 
     public function testBackendLoginRedirect(): void
     {
-        $backend = self::managedEdition()->createBackendBrowser();
+        $backend = self::managedEdition()->createBackendBrowser(BrowserType::Chromium);
         $backend->visit('/contao');
 
         $this->assertMatchesRegularExpression('#/contao/login(?:$|\?)#', $backend->page()->url());
@@ -35,7 +36,7 @@ class BackendTest extends AbstractContaoMonorepoE2ETestCase
     {
         $options = BrowserOptions::create()->withAcceptLanguage($acceptLanguage);
 
-        $backend = self::managedEdition()->createBackendBrowser(options: $options);
+        $backend = self::managedEdition()->createBackendBrowser(BrowserType::Chromium, options: $options);
         $backend->visit('/contao/login');
         $backend->submitLogin('k.jones', 'wrong');
 
