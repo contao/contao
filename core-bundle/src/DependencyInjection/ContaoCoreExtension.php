@@ -54,6 +54,7 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\RateLimiter\Storage\CacheStorage;
+use Symfony\Component\Routing\Controller\RedirectController;
 use Toflar\CronjobSupervisor\Supervisor;
 
 class ContaoCoreExtension extends Extension implements PrependExtensionInterface, ConfigureFilesystemInterface
@@ -115,6 +116,8 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
         $loader->load('listener.yaml');
         $loader->load('migrations.yaml');
         $loader->load('services.yaml');
+
+        $this->handleRedirectController($container);
 
         $container->setParameter('contao.web_dir', $this->getComposerPublicDir($projectDir) ?? Path::join($projectDir, 'public'));
         $container->setParameter('contao.console_path', $config['console_path']);
@@ -734,6 +737,23 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
         $container
             ->getDefinition('contao.pagination.factory')
             ->setArgument('$defaultRange', $config['pagination']['default_range'])
+        ;
+    }
+
+    /**
+     * Backwards compatibility with symfony/routing <8.2: remove this method and
+     * configure the argument in the controller.yaml file once Symfony 8.2 is the
+     * minimum version.
+     */
+    private function handleRedirectController(ContainerBuilder $container): void
+    {
+        $controller = class_exists(RedirectController::class)
+            ? RedirectController::class
+            : \Symfony\Bundle\FrameworkBundle\Controller\RedirectController::class;
+
+        $container
+            ->getDefinition(\Contao\CoreBundle\Controller\RedirectController::class)
+            ->setArgument(0, new Reference($controller))
         ;
     }
 

@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Routing;
 
+use Contao\CoreBundle\Controller\RedirectController;
 use Contao\CoreBundle\Exception\NoRootPageFoundException;
 use Contao\CoreBundle\Routing\Page\PageRoute;
 use Contao\Model\Collection;
@@ -196,7 +197,7 @@ class RouteProvider extends AbstractPageRouteProvider
             '/',
             [
                 ...$route->getDefaults(),
-                '_controller' => 'Symfony\Bundle\FrameworkBundle\Controller\RedirectController::urlRedirectAction',
+                '_controller' => RedirectController::class.'::urlRedirectAction',
                 'path' => '/'.$urlPrefix.'/',
                 'permanent' => false,
             ],
