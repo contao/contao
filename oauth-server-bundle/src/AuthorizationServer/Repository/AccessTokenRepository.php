@@ -55,6 +55,7 @@ class AccessTokenRepository implements AccessTokenRepositoryInterface
             $accessTokenEntity->getExpiryDateTime(),
             $accessTokenEntity->getClient()->getIdentifier(),
             $accessTokenEntity->getUserIdentifier(),
+            $accessTokenEntity->getClient()->getName(),
         ));
     }
 
