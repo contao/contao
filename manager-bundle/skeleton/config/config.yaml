@@ -64,7 +64,7 @@ services:
         parent: cache.adapter.filesystem
         abstract: true
         arguments:
-            $directory: '%kernel.project_dir%/var/cache/contao'
+            $directory: '%kernel.project_dir%/var/cache'
         tags:
             - { name: cache.pool, namespace: cross_env }
 
