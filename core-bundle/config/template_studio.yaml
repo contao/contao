@@ -95,3 +95,4 @@ services:
 
     # Autowiring aliases
     Contao\CoreBundle\Twig\Studio\TemplateSkeletonFactory: '@contao.twig.studio.template_skeleton_factory'
+    Contao\CoreBundle\Twig\Studio\CacheInvalidator: '@contao.twig.studio.cache_invalidator'
