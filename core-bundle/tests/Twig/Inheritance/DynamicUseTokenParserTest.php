@@ -114,7 +114,7 @@ class DynamicUseTokenParserTest extends TestCase
 
     private function getDemoEnvironment(PageFinder|null $pageFinder = null): Environment
     {
-        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/use');
+        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/use');
 
         $resourceFinder = $this->createStub(ResourceFinder::class);
         $resourceFinder
