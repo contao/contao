@@ -46,13 +46,23 @@ class BackendUserFactoryTest extends TestCase
         $this->assertFalse($factory->supportsClass(\Contao\BackendUser::class));
     }
 
-    public function testRegistersPermissionFields(): void
+    public function testMergesDefaultConfiguredAndLegacyPermissionFields(): void
     {
-        $this->assertNotContains('foobar', BackendUserFactory::getPermissionFields());
+        $factory = new BackendUserFactory(
+            $this->createStub(ContaoFramework::class),
+            $this->createStub(Connection::class),
+            permissionFields: ['news', 'modules'],
+        );
 
-        BackendUserFactory::registerPermissionField('foobar');
+        $this->expectUserDeprecationMessageMatches('/TL_PERMISSIONS.*is deprecated/');
 
-        $this->assertContains('foobar', BackendUserFactory::getPermissionFields());
+        $GLOBALS['TL_PERMISSIONS'] = ['news', 'custom'];
+
+        try {
+            $this->assertSame([...BackendUserFactory::DEFAULT_PERMISSION_FIELDS, 'news', 'custom'], $factory->getPermissionFields());
+        } finally {
+            unset($GLOBALS['TL_PERMISSIONS']);
+        }
     }
 
     public function testOverridesUserFieldsIfOnlyGroupsAreInherited(): void

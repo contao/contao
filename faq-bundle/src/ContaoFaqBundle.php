@@ -12,10 +12,19 @@ declare(strict_types=1);
 
 namespace Contao\FaqBundle;
 
+use Contao\CoreBundle\Security\User\BackendUserFactory;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\Bundle\Bundle;
 
 class ContaoFaqBundle extends Bundle
 {
+    public function build(ContainerBuilder $container): void
+    {
+        parent::build($container);
+
+        BackendUserFactory::registerPermissionFields($container, 'faqs');
+    }
+
     public function getPath(): string
     {
         return \dirname(__DIR__);

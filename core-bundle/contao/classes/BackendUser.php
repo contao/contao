@@ -149,7 +149,7 @@ class BackendUser extends ContaoUser
 		trigger_deprecation('contao/core-bundle', '6.1', 'Saving the BackendUser object is deprecated in Contao 6.1 and will be removed in Contao 7. Update the database directly instead.');
 
 		$arrData = $this->arrData;
-		$permissionFields = BackendUserFactory::getPermissionFields();
+		$permissionFields = System::getContainer()->get('contao.security.backend_user_factory')->getPermissionFields();
 
 		$this->arrData = array_diff_key($this->arrData, array_flip($permissionFields));
 

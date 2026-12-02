@@ -140,6 +140,7 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
         $container->setParameter('contao.image.preview.target_dir', $config['image']['preview']['target_dir']);
         $container->setParameter('contao.image.preview.default_size', $config['image']['preview']['default_size']);
         $container->setParameter('contao.image.preview.max_size', $config['image']['preview']['max_size']);
+        $container->setParameter('contao.security.permission_fields', array_values(array_unique($config['security']['permission_fields'])));
         $container->setParameter('contao.security.two_factor.enforce_backend', $config['security']['two_factor']['enforce_backend']);
         $container->setParameter('contao.localconfig', $config['localconfig'] ?? []);
         $container->setParameter('contao.backend.attributes', $config['backend']['attributes']);

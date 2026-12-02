@@ -12,10 +12,19 @@ declare(strict_types=1);
 
 namespace Contao\NewsBundle;
 
+use Contao\CoreBundle\Security\User\BackendUserFactory;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpKernel\Bundle\Bundle;
 
 class ContaoNewsBundle extends Bundle
 {
+    public function build(ContainerBuilder $container): void
+    {
+        parent::build($container);
+
+        BackendUserFactory::registerPermissionFields($container, 'news');
+    }
+
     public function getPath(): string
     {
         return \dirname(__DIR__);

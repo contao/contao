@@ -29,6 +29,7 @@
     "require": {
         "php": "^8.4",
         "contao/core-bundle": "self.version",
+        "symfony/dependency-injection": "^7.4 || ^8.0",
         "symfony/deprecation-contracts": "^3.0",
         "symfony/http-kernel": "^7.4 || ^8.0",
         "tijsverkoyen/css-to-inline-styles": "^2.0"

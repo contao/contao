@@ -18,6 +18,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\Clock\NativeClock;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 /**
  * @extends AbstractUserFactory<BackendUser>
@@ -30,12 +31,19 @@ class BackendUserFactory extends AbstractUserFactory
 
     public const string INHERIT_CUSTOM = 'custom';
 
-    private static array $permissionFields = ['modules', 'themes', 'elements', 'fields', 'frontendModules', 'pagemounts', 'alpty', 'filemounts', 'fop', 'forms', 'formp', 'imageSizes', 'amg', 'cud', 'alexf'];
+    /**
+     * @internal
+     */
+    public const array DEFAULT_PERMISSION_FIELDS = ['modules', 'themes', 'elements', 'fields', 'frontendModules', 'pagemounts', 'alpty', 'filemounts', 'fop', 'forms', 'formp', 'imageSizes', 'amg', 'cud', 'alexf'];
 
+    /**
+     * @param list<string> $permissionFields Additional backend permission fields
+     */
     public function __construct(
         ContaoFramework $framework,
         private readonly Connection $connection,
         private readonly ClockInterface $clock = new NativeClock(),
+        private readonly array $permissionFields = [],
     ) {
         parent::__construct($framework);
     }
@@ -45,7 +53,7 @@ class BackendUserFactory extends AbstractUserFactory
         $data = array_map(static fn ($v) => is_numeric($v) ? $v : StringUtil::deserialize($v), $data);
 
         // Inherit permissions
-        $permissions = self::getPermissionFields();
+        $permissions = $this->getPermissionFields();
 
         // Overwrite user permissions if only group permissions shall be inherited
         if (($data['admin'] ?? null) || self::INHERIT_GROUP === ($data['inherit'] ?? null)) {
@@ -122,27 +130,29 @@ class BackendUserFactory extends AbstractUserFactory
         return 'tl_user';
     }
 
-    public static function registerPermissionField(string $field): void
+    public static function registerPermissionFields(ContainerBuilder $container, string ...$fields): void
     {
-        self::$permissionFields[] = $field;
+        $container->prependExtensionConfig('contao', [
+            'security' => ['permission_fields' => $fields],
+        ]);
     }
 
     /**
      * @internal
      *
-     * @return array<string>
+     * @return list<string>
      */
-    public static function getPermissionFields(): array
+    public function getPermissionFields(): array
     {
-        $fields = self::$permissionFields;
+        $fields = array_merge(self::DEFAULT_PERMISSION_FIELDS, $this->permissionFields);
 
         // HOOK: Take custom permissions
         if (!empty($GLOBALS['TL_PERMISSIONS'] ?? null) && \is_array($GLOBALS['TL_PERMISSIONS'])) {
-            trigger_deprecation('contao/core-bundle', '6.1', 'Using $GLOBALS[\'TL_PERMISSIONS\'] is deprecated, register fields using %s::addPermissionField', self::class);
+            trigger_deprecation('contao/core-bundle', '6.1', 'Using $GLOBALS[\'TL_PERMISSIONS\'] is deprecated, register fields using %s::registerPermissionFields() when building the container.', self::class);
 
             $fields = array_merge($fields, $GLOBALS['TL_PERMISSIONS']);
         }
 
-        return array_unique($fields);
+        return array_values(array_unique($fields));
     }
 }

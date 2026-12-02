@@ -9,7 +9,6 @@
  */
 
 use Contao\CoreBundle\Controller\Backend\CsvImportController;
-use Contao\CoreBundle\Security\User\BackendUserFactory;
 use Contao\ModuleNewsArchive;
 use Contao\ModuleNewsList;
 use Contao\ModuleNewsMenu;
@@ -41,9 +40,6 @@ if (System::getContainer()->get('contao.routing.scope_matcher')->isBackendReques
 {
 	$GLOBALS['TL_CSS'][] = 'bundles/contaonews/news.min.css|static';
 }
-
-// Add permissions
-BackendUserFactory::registerPermissionField('news');
 
 // Models
 $GLOBALS['TL_MODELS']['tl_news_archive'] = NewsArchiveModel::class;
