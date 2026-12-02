@@ -70,7 +70,7 @@ class ApplicationTest extends ContaoTestCase
 
     public function testReturnsNewInstanceOfManagerConfigWithProjectDir(): void
     {
-        $application = $this->getApplication(__DIR__.'/../Fixtures/Api');
+        $application = $this->getApplication(__DIR__.'/../Fixtures/src/Api');
         $managerConfig = $application->getManagerConfig();
 
         $this->assertSame(['foo' => 'bar'], $managerConfig->all());

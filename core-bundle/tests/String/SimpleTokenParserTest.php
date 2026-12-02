@@ -12,9 +12,9 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\String;
 
+use Contao\CoreBundle\Fixtures\IteratorAggregateStub;
 use Contao\CoreBundle\String\SimpleTokenExpressionLanguage;
 use Contao\CoreBundle\String\SimpleTokenParser;
-use Contao\CoreBundle\Tests\Fixtures\IteratorAggregateStub;
 use Contao\CoreBundle\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
