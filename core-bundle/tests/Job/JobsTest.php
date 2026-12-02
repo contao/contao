@@ -12,13 +12,22 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Job;
 
+use Contao\CoreBundle\Filesystem\FileDownloadHelper;
+use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\PublicUri\TemporaryAccessOption;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Job\Job;
+use Contao\CoreBundle\Job\Jobs;
 use Contao\CoreBundle\Job\Owner;
 use Contao\CoreBundle\Job\Status;
 use Contao\CoreBundle\Messenger\Message\JobIdAwareMessageInterface;
 use Contao\CoreBundle\Messenger\Message\JobIdAwareMessageTrait;
+use Contao\FrontendUser;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -265,12 +274,12 @@ class JobsTest extends AbstractJobsTestCase
         $this->assertSame(Status::completed, $jobs->getByUuid($childJob2->getUuid())->getStatus());
     }
 
-    public function testHasAccessWithNoLoggedInUser(): void
+    public function testDeniesAccessToUserJobWithoutLoggedInUser(): void
     {
         $jobs = $this->getJobs($this->mockSecurity());
         $job = Job::new('type', new Owner(42));
 
-        $this->assertTrue($jobs->hasAccess($job));
+        $this->assertFalse($jobs->hasAccess($job));
     }
 
     public function testHasAccessForSystemOwnerIsAlwaysTrue(): void
@@ -299,7 +308,7 @@ class JobsTest extends AbstractJobsTestCase
 
     public function testAttachments(): void
     {
-        $jobs = $this->getJobs();
+        $jobs = $this->getJobs($this->mockSecurity(42));
         $this->assertCount(0, $jobs->getAttachments('i-do-not-exist'));
 
         $job = $jobs->createUserJob('type', 42);
@@ -311,12 +320,78 @@ class JobsTest extends AbstractJobsTestCase
 
         $attachment = $jobs->getAttachment($job, 'my-attachment-key');
         $this->assertSame('my-attachment-key', $attachment->getFilesystemItem()->getName());
+        $this->assertSame('/permanent-url', $attachment->getDownloadUrl());
         $this->assertCount(2, iterator_to_array($this->vfs->listContents($job->getUuid())));
         $this->assertCount(2, $jobs->getAttachments($job->getUuid()));
 
         $jobs->removeAttachments($job->getUuid());
         $this->assertCount(0, iterator_to_array($this->vfs->listContents($job->getUuid())));
         $this->assertCount(0, $jobs->getAttachments($job->getUuid()));
+    }
+
+    public function testAttachmentLinksAreIssuedOnlyForAccessibleJobs(): void
+    {
+        $helper = $this->createMock(FileDownloadHelper::class);
+
+        $this->vfs = $this->createAttachmentStorage($helper);
+
+        $jobs = $this->getJobs($this->mockSecurity(42));
+        $mine = $jobs->createUserJob('type', 42);
+        $other = $jobs->createUserJob('type', 1);
+
+        $jobs->addAttachment($mine, 'manual.txt', 'content');
+        $jobs->addAttachment($other, 'manual.txt', 'content');
+
+        $helper
+            ->expects($this->once())
+            ->method('generateUrl')
+            ->with(
+                'test',
+                $mine->getUuid().'/manual.txt',
+                $this->callback(static fn (TemporaryAccessOption $option): bool => Jobs::ATTACHMENT_URL_TTL === $option->getTtl()),
+                null,
+                HeaderUtils::DISPOSITION_ATTACHMENT,
+            )
+            ->willReturn('/signed-download')
+        ;
+
+        $this->assertSame([], $jobs->getAttachments($other));
+        $this->assertNull($jobs->getAttachment($other, 'manual.txt'));
+        $this->assertSame('/signed-download', $jobs->getAttachments($mine)[0]->getDownloadUrl());
+    }
+
+    #[TestWith([false], 'anonymous')]
+    #[TestWith([true], 'frontend member')]
+    public function testUserJobAttachmentsRequireABackendUser(bool $member): void
+    {
+        $security = $this->createConfiguredStub(Security::class, ['getUser' => $member ? $this->createStub(FrontendUser::class) : null]);
+
+        $jobs = $this->getJobs($security);
+        $job = $jobs->createUserJob('type', 42);
+
+        $jobs->addAttachment($job, 'manual.txt', 'content');
+
+        $this->assertSame([], $jobs->getAttachments($job));
+        $this->assertNull($jobs->getAttachment($job, 'manual.txt'));
+    }
+
+    public function testAttachmentMustBelongToTheRequestedJob(): void
+    {
+        $this->vfs = $this->createMock(VirtualFilesystemInterface::class);
+
+        $jobs = $this->getJobs($this->mockSecurity(42));
+        $job = $jobs->createUserJob('type', 42);
+
+        $this->vfs
+            ->method('get')
+            ->willReturn(new FilesystemItem(true, 'another-job/manual.txt'))
+        ;
+        $this->vfs
+            ->expects($this->never())
+            ->method('generatePublicUri')
+        ;
+
+        $this->assertNull($jobs->getAttachment($job, 'manual.txt'));
     }
 
     public function testPrune(): void

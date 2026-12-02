@@ -20,6 +20,7 @@ use Contao\CoreBundle\Filesystem\PublicUri\Options;
 use Contao\CoreBundle\Filesystem\PublicUri\PublicUriProviderInterface;
 use Contao\CoreBundle\Filesystem\PublicUri\TemporaryAccessOption;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemException;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Tests\TestCase;
 use League\Flysystem\Config;
 use League\Flysystem\DirectoryAttributes;
@@ -31,6 +32,7 @@ use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use Nyholm\Psr7\Uri;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use Psr\Container\ContainerInterface;
 use Psr\Http\Message\UriInterface;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 
@@ -50,13 +52,13 @@ class MountManagerTest extends TestCase
             ->method('mimeType')
         ;
 
-        $manager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $manager = new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class));
         $manager->mount($adapter, 'foo');
 
         $this->assertNull($manager->get('foo/bar/test.zip'));
     }
 
-    public function testGetBuildsItemAndLoadsMissingMetadataLazily(): void
+    public function testGetUsesOnlyMetadataProvidedByTheAdapter(): void
     {
         $adapter = $this->createMock(FilesystemAdapter::class);
         $adapter
@@ -72,19 +74,15 @@ class MountManagerTest extends TestCase
             ->willReturn(new FileAttributes('bar/test.zip', null, null, null, 'application/zip'))
         ;
         $adapter
-            ->expects($this->once())
+            ->expects($this->never())
             ->method('lastModified')
-            ->with('bar/test.zip')
-            ->willReturn(new FileAttributes('bar/test.zip', null, null, 123450, null))
         ;
         $adapter
-            ->expects($this->once())
+            ->expects($this->never())
             ->method('fileSize')
-            ->with('bar/test.zip')
-            ->willReturn(new FileAttributes('bar/test.zip', 1024, null, null, null))
         ;
 
-        $manager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $manager = new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class));
         $manager->mount($adapter, 'foo');
 
         $item = $manager->get('foo/bar/test.zip');
@@ -93,11 +91,11 @@ class MountManagerTest extends TestCase
         $this->assertTrue($item->isFile());
 
         $this->assertSame('application/zip', $item->getMimeType());
-        $this->assertSame(1024, $item->getFileSize());
-        $this->assertSame(123450, $item->getLastModified());
+        $this->assertSame(0, $item->getFileSize());
+        $this->assertNull($item->getLastModified());
     }
 
-    public function testGetDoesNotLoadLazyMetadataIfMimeTypeAlreadyProvidedIt(): void
+    public function testGetPreservesAllMetadataProvidedByTheAdapter(): void
     {
         $adapter = $this->createMock(FilesystemAdapter::class);
         $adapter
@@ -121,7 +119,7 @@ class MountManagerTest extends TestCase
             ->method('fileSize')
         ;
 
-        $manager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $manager = new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class));
         $manager->mount($adapter, 'foo');
 
         $item = $manager->get('foo/bar/test.zip');
@@ -454,7 +452,7 @@ class MountManagerTest extends TestCase
 
     public function testFileExistsToleratesNonExistingMountPoints(): void
     {
-        $this->assertFalse(new MountManager($this->createStub(FileDownloadHelper::class))->fileExists('foo'));
+        $this->assertFalse(new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class))->fileExists('foo'));
     }
 
     #[DataProvider('provideListings')]
@@ -592,10 +590,10 @@ class MountManagerTest extends TestCase
         ];
     }
 
-    public function testSetsLazyMetadataIfAdapterDidNotProvideDetailsWhenListing(): void
+    public function testListingUsesOnlyMetadataProvidedByTheAdapter(): void
     {
-        // Mock an adapter that does not set metadata when listing
-        $adapter = $this->createStub(FilesystemAdapter::class);
+        // Mock an adapter that does not set the MIME type when listing
+        $adapter = $this->createMock(FilesystemAdapter::class);
         $adapter
             ->method('listContents')
             ->willReturnCallback(
@@ -615,17 +613,17 @@ class MountManagerTest extends TestCase
             )
         ;
         $adapter
+            ->expects($this->never())
             ->method('mimeType')
-            ->willReturnMap([['bar/test.zip', new FileAttributes('bar/test.zip', null, null, null, 'application/zip')]])
         ;
 
-        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class));
         $mountManager->mount($adapter, 'foo');
 
         $item = iterator_to_array($mountManager->listContents('foo/bar'))[0];
 
         $this->assertSame('foo/bar/test.zip', $item->getPath());
-        $this->assertSame('application/zip', $item->getMimeType());
+        $this->assertSame('application/octet-stream', $item->getMimeType('application/octet-stream'));
     }
 
     public function testCopyAndMove(): void
@@ -638,7 +636,7 @@ class MountManagerTest extends TestCase
 
         $adapter2 = new InMemoryFilesystemAdapter();
 
-        $manager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $manager = new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class));
         $manager->mount($adapter1, 'foo');
         $manager->mount($adapter2, 'bar');
 
@@ -711,17 +709,19 @@ class MountManagerTest extends TestCase
             ->willReturn(new Uri('https://some-service.org/user42/other.jpg'))
         ;
 
-        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class), [$publicUriProvider1, $publicUriProvider2]);
+        $registry = new VirtualFilesystemRegistry($this->createStub(ContainerInterface::class), ['documents' => ['prefix' => 'foo']]);
+
+        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class), $registry, [$publicUriProvider1, $publicUriProvider2]);
         $mountManager->mount($fooAdapter, 'foo');
 
         $this->assertSame(
             'https://example.com/files/bar/baz.jpg',
-            (string) $mountManager->generatePublicUri('foo/bar/baz.jpg'),
+            (string) $mountManager->generatePublicUri('documents', 'bar/baz.jpg'),
         );
 
         $this->assertSame(
             'https://some-service.org/user42/other.jpg',
-            (string) $mountManager->generatePublicUri('foo/other.jpg', $options),
+            (string) $mountManager->generatePublicUri('documents', 'other.jpg', $options),
         );
     }
 
@@ -743,10 +743,12 @@ class MountManagerTest extends TestCase
             ->willReturn(null)
         ;
 
-        $mountManager = new MountManager($fileDownloadHelper, [$publicUriProvider]);
+        $registry = new VirtualFilesystemRegistry($this->createStub(ContainerInterface::class), ['documents' => ['prefix' => 'foo']]);
+
+        $mountManager = new MountManager($fileDownloadHelper, $registry, [$publicUriProvider]);
         $mountManager->mount($fooAdapter, 'foo');
 
-        $this->assertNull($mountManager->generatePublicUri('foo/bar/baz.jpg'));
+        $this->assertNull($mountManager->generatePublicUri('documents', 'bar/baz.jpg'));
     }
 
     #[DataProvider('provideTemporaryPublicUriDispositions')]
@@ -766,7 +768,7 @@ class MountManagerTest extends TestCase
         $fileDownloadHelper
             ->expects($this->once())
             ->method('generateUrl')
-            ->with('foo/bar/baz.jpg', $temporaryAccessOption, null, $expectedDisposition)
+            ->with('documents', 'bar/baz.jpg', $temporaryAccessOption, null, $expectedDisposition)
             ->willReturn('https://example.com/not-relevant-for-this-test')
         ;
 
@@ -778,10 +780,12 @@ class MountManagerTest extends TestCase
             ->willReturn(null)
         ;
 
-        $mountManager = new MountManager($fileDownloadHelper, [$publicUriProvider]);
+        $registry = new VirtualFilesystemRegistry($this->createStub(ContainerInterface::class), ['documents' => ['prefix' => 'foo']]);
+
+        $mountManager = new MountManager($fileDownloadHelper, $registry, [$publicUriProvider]);
         $mountManager->mount($fooAdapter, 'foo');
 
-        $this->assertSame('https://example.com/not-relevant-for-this-test', (string) $mountManager->generatePublicUri('foo/bar/baz.jpg', $options));
+        $this->assertSame('https://example.com/not-relevant-for-this-test', (string) $mountManager->generatePublicUri('documents', 'bar/baz.jpg', $options));
     }
 
     public static function provideTemporaryPublicUriDispositions(): iterable
@@ -803,7 +807,7 @@ class MountManagerTest extends TestCase
 
     private function getMountManagerWithRootAdapter(FilesystemAdapter $adapter): MountManager
     {
-        return new MountManager($this->createStub(FileDownloadHelper::class))->mount($adapter);
+        return new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class))->mount($adapter);
     }
 
     private function mockFilesystemAdapterThatDoesNotReceiveACall(string $method): FilesystemAdapter&MockObject

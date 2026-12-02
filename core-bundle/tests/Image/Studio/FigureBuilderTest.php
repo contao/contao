@@ -16,11 +16,14 @@ use Contao\Config;
 use Contao\CoreBundle\Event\FileMetadataEvent;
 use Contao\CoreBundle\Exception\InvalidResourceException;
 use Contao\CoreBundle\File\Metadata;
+use Contao\CoreBundle\Filesystem\AbstractVirtualFilesystemDecorator;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Framework\Adapter;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Image\Studio\Figure;
@@ -49,6 +52,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -405,10 +409,10 @@ class FigureBuilderTest extends TestCase
         $framework = $this->createContaoFrameworkStub([FilesModel::class => $filesModelAdapter]);
         $studio = $this->mockStudioForImage($absoluteFilePath);
 
-        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class));
         $mountManager->mount(new LocalFilesystemAdapter($basePath), 'files');
 
-        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'files');
+        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'test', 'files');
         $item = new FilesystemItem(true, 'public/foo.jpg', storage: $storage);
 
         $this->getFigureBuilder($studio, $framework)->fromFilesystemItem($item)->build();
@@ -506,12 +510,82 @@ class FigureBuilderTest extends TestCase
         $framework = $this->createContaoFrameworkStub([FilesModel::class => $filesModelAdapter]);
         $studio = $this->mockStudioForImage($absoluteFilePath);
 
-        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class));
         $mountManager->mount(new LocalFilesystemAdapter($basePath), 'files');
 
-        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'files');
+        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'test', 'files');
 
         $this->getFigureBuilder($studio, $framework)->fromStorage($storage, 'public/foo.jpg')->build();
+    }
+
+    #[DataProvider('provideFilesStorageSources')]
+    public function testFromStorageUsesThePublicPathOnlyForTheSameFile(bool $useItem, bool $sameFile): void
+    {
+        if ('Windows' === PHP_OS_FAMILY && $sameFile) {
+            $this->markTestSkipped('This test requires a directory symlink.');
+        }
+
+        [$fixturePath] = self::getTestFilePaths();
+        $projectDir = Path::join(self::getTempDir(), $sameFile ? 'symlink' : 'copy');
+        $webDir = Path::join($projectDir, 'public');
+        $publicPath = Path::join($webDir, 'uploads/linked/foo.jpg');
+
+        $filesystem = new Filesystem();
+
+        if ($sameFile) {
+            $filesystem->symlink(\dirname($fixturePath), \dirname($publicPath));
+        } else {
+            $filesystem->copy($fixturePath, $publicPath);
+        }
+
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
+        $storage
+            ->expects($this->once())
+            ->method('readStream')
+            ->with('linked/foo.jpg')
+            ->willReturn(fopen($fixturePath, 'r'))
+        ;
+
+        $filesModel = $this->createClassWithPropertiesStub(FilesModel::class, ['type' => 'file', 'path' => 'uploads/linked/foo.jpg']);
+        $filesModel
+            ->method('getMetadata')
+            ->willReturn(new Metadata(['alt' => 'Linked image']))
+        ;
+
+        $adapter = $this->createAdapterStub(['findByPath']);
+        $adapter
+            ->method('findByPath')
+            ->willReturnMap([['uploads/linked/foo.jpg', $filesModel]])
+        ;
+
+        $locator = $this->createStub(ContainerInterface::class);
+        $locator
+            ->method('get')
+            ->willReturnMap([
+                ['contao.framework', $this->createContaoFrameworkStub([FilesModel::class => $adapter])],
+                ['event_dispatcher', new EventDispatcher()],
+                ['contao.image.studio', $this->mockStudioForImage($sameFile ? $publicPath : $fixturePath)],
+            ])
+        ;
+
+        $builder = new FigureBuilder($locator, $projectDir, 'uploads', $webDir, self::getTestFileExtensions());
+
+        if ($useItem) {
+            $builder->fromFilesystemItem(new FilesystemItem(true, 'linked/foo.jpg', storage: $storage));
+        } else {
+            $builder->fromStorage(new class($storage) extends AbstractVirtualFilesystemDecorator {}, 'linked/foo.jpg');
+        }
+
+        $figure = $builder->setLocale('en')->build();
+
+        $this->assertSame($sameFile ? 'Linked image' : null, $figure->getMetadata()?->get('alt'));
+    }
+
+    public static function provideFilesStorageSources(): iterable
+    {
+        yield 'decorated storage' => [false, true];
+        yield 'item from inner storage' => [true, true];
+        yield 'different file at the public path' => [false, false];
     }
 
     public function testFromStorageFailsWithUnsupportedStreamType(): void
@@ -519,10 +593,10 @@ class FigureBuilderTest extends TestCase
         $inMemoryAdapter = new InMemoryFilesystemAdapter();
         $inMemoryAdapter->write('foo.jpg', 'image-data', new FlysystemConfig());
 
-        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class));
         $mountManager->mount($inMemoryAdapter);
 
-        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class));
+        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'test');
 
         $figureBuilder = $this->getFigureBuilder()->fromStorage($storage, 'foo.jpg');
         $exception = $figureBuilder->getLastException();
@@ -537,10 +611,10 @@ class FigureBuilderTest extends TestCase
 
     public function testFromStorageFailsWithUnreadableResource(): void
     {
-        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class));
         $mountManager->mount(new InMemoryFilesystemAdapter());
 
-        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class));
+        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'test');
 
         $figureBuilder = $this->getFigureBuilder()->fromStorage($storage, 'invalid/resource.jpg');
         $exception = $figureBuilder->getLastException();

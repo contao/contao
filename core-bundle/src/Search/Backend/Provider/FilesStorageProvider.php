@@ -13,13 +13,13 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Search\Backend\Provider;
 
 use Contao\CoreBundle\Filesystem\FilesystemItem;
-use Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystem;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystemFactory;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Image\Studio\Studio;
 use Contao\CoreBundle\Search\Backend\Document;
 use Contao\CoreBundle\Search\Backend\Hit;
 use Contao\CoreBundle\Search\Backend\ReindexConfig;
-use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -32,12 +32,12 @@ class FilesStorageProvider implements ProviderInterface, TagProvidingProviderInt
     public const TYPE = 'contao.vfs.files';
 
     public function __construct(
-        private readonly VirtualFilesystem $filesStorage,
-        private readonly Security $security,
+        private readonly VirtualFilesystemRegistry $filesystems,
+        private readonly PermissionCheckingVirtualFilesystemFactory $permissionCheckingFilesystemFactory,
         private readonly Studio $studio,
         private readonly RouterInterface $router,
         private readonly TranslatorInterface $translator,
-        private readonly string $uploadPath,
+        private readonly string $filesystemName,
     ) {
     }
 
@@ -56,7 +56,7 @@ class FilesStorageProvider implements ProviderInterface, TagProvidingProviderInt
             return [];
         }
 
-        $items = $this->filesStorage
+        $items = $this->filesystems->get($this->filesystemName)
             ->listContents('', true)
             ->files()
         ;
@@ -89,21 +89,23 @@ class FilesStorageProvider implements ProviderInterface, TagProvidingProviderInt
     public function convertDocumentToHit(Document $document): Hit|null
     {
         $metadata = $document->getMetadata();
+        $storage = $this->filesystems->get($this->filesystemName);
 
-        if (!($item = $this->filesStorage->get($metadata['path']))) {
+        if (!($item = $storage->get($metadata['path']))) {
             return null;
         }
 
+        $filesPrefix = $this->filesystems->getPrefix($this->filesystemName);
         $parentFolder = \dirname($document->getId()) ?: '.';
 
         $viewUrl = $this->router->generate('contao_backend', [
             'do' => 'files',
-            'fn' => '.' === $parentFolder ? '' : "$this->uploadPath/$parentFolder",
+            'fn' => '.' === $parentFolder ? '' : Path::join($filesPrefix, $parentFolder),
         ]);
 
         $editUrl = $this->router->generate('contao_backend', [
             'do' => 'files',
-            'id' => $this->uploadPath.'/'.$document->getId(),
+            'id' => Path::join($filesPrefix, $document->getId()),
             'act' => 'edit',
         ]);
 
@@ -118,7 +120,7 @@ class FilesStorageProvider implements ProviderInterface, TagProvidingProviderInt
         if ($item->isImage()) {
             $figureBuilder = $this->studio
                 ->createFigureBuilder()
-                ->fromStorage($this->filesStorage, $item->getPath())
+                ->fromStorage($storage, $item->getPath())
                 ->disableMetadata()
             ;
 
@@ -130,13 +132,9 @@ class FilesStorageProvider implements ProviderInterface, TagProvidingProviderInt
 
     public function isDocumentGranted(UserInterface $user, Document $document): bool
     {
-        $permissionCheckingFilesStorage = new PermissionCheckingVirtualFilesystem(
-            $this->filesStorage,
-            $this->security,
-            $user,
-        );
-
-        return $permissionCheckingFilesStorage->canAccessLocation($document->getMetadata()['path'] ?? '');
+        return $this->permissionCheckingFilesystemFactory->create($this->filesystemName, $user)
+            ->canAccessLocation($document->getMetadata()['path'] ?? '')
+        ;
     }
 
     public function convertTypeToVisibleType(string $type): string

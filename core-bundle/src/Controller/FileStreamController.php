@@ -23,6 +23,12 @@ use Symfony\Component\Routing\Attribute\Route;
     defaults: ['_scope' => 'frontend'],
     methods: ['GET'],
 )]
+#[Route('%contao.backend.route_prefix%/_file_stream/{path}',
+    name: 'contao_backend_file_stream',
+    requirements: ['path' => '.+'],
+    defaults: ['_scope' => 'backend'],
+    methods: ['GET'],
+)]
 class FileStreamController
 {
     public function __construct(private readonly FileDownloadHelper $fileDownloadHelper)

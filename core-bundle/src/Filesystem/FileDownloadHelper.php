@@ -12,11 +12,11 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Filesystem;
 
+use Contao\BackendUser;
 use Contao\CoreBundle\Filesystem\PublicUri\TemporaryAccessOption;
 use Contao\StringUtil;
 use Nyholm\Psr7\Uri;
 use Symfony\Bundle\SecurityBundle\Security;
-use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Request;
@@ -62,6 +62,7 @@ class FileDownloadHelper
         private readonly RouterInterface $router,
         private readonly Security $security,
         private readonly MountManager $mountManager,
+        private readonly VirtualFilesystemRegistry $filesystems,
     ) {
     }
 
@@ -87,7 +88,7 @@ class FileDownloadHelper
     /**
      * Generate a signed file URL that a browser will download.
      */
-    public function generateUrl(string $path, TemporaryAccessOption $temporaryAccessOption, string|null $fileName = null, string $disposition = HeaderUtils::DISPOSITION_INLINE): string
+    public function generateUrl(string $filesystemName, string $path, TemporaryAccessOption $temporaryAccessOption, string|null $fileName = null, string $disposition = HeaderUtils::DISPOSITION_INLINE): string
     {
         if (!\in_array($disposition, [HeaderUtils::DISPOSITION_ATTACHMENT, HeaderUtils::DISPOSITION_INLINE], true)) {
             throw new \InvalidArgumentException(\sprintf('The disposition must be either "%s" or "%s".', HeaderUtils::DISPOSITION_ATTACHMENT, HeaderUtils::DISPOSITION_INLINE));
@@ -95,6 +96,7 @@ class FileDownloadHelper
 
         $parameters = [
             'path' => $path,
+            'vfs' => $filesystemName,
             self::PARAM_DISPOSITION => $disposition,
             self::PARAM_CONTEXT => $temporaryAccessOption->getContentHash(), // Invalidates the URLs when the content changes
         ];
@@ -103,7 +105,7 @@ class FileDownloadHelper
             // Call makeDisposition() here to check if the file name is valid
             HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $fileName);
 
-            $parameters[self::TOKEN_PARAM] = $fileName;
+            $parameters[self::PARAM_FILE_NAME] = $fileName;
         }
 
         // When user is logged in, ensure the URL is private
@@ -113,7 +115,8 @@ class FileDownloadHelper
             $parameters[self::TOKEN_PARAM] = $tokenHash;
         }
 
-        $url = $this->router->generate('contao_file_stream', $parameters, UrlGeneratorInterface::ABSOLUTE_URL);
+        $route = $this->security->getUser() instanceof BackendUser ? 'contao_backend_file_stream' : 'contao_file_stream';
+        $url = $this->router->generate($route, $parameters, UrlGeneratorInterface::ABSOLUTE_URL);
 
         return $this->signer->sign($url, new \DateInterval('PT'.$temporaryAccessOption->getTtl().'S'));
     }
@@ -155,13 +158,22 @@ class FileDownloadHelper
             return new Response('The provided token is not valid.', Response::HTTP_FORBIDDEN);
         }
 
-        $file = $this->mountManager->get($path);
+        if (null !== ($name = $request->query->get('vfs'))) {
+            if (!$this->filesystems->has($name)) {
+                return new Response('The requested resource does not exist.', Response::HTTP_NOT_FOUND);
+            }
 
-        if (!$file) {
-            return new Response('The requested resource does not exist.', Response::HTTP_NOT_FOUND);
+            $storage = $this->filesystems->get($name);
+            $file = $storage->get($path, VirtualFilesystemInterface::BYPASS_DBAFS);
+
+            if ($file?->isFile()) {
+                return $this->generateResponse($storage->readStream($path), $request, $file);
+            }
+        } elseif ($file = $this->mountManager->get($path)) {
+            return $this->generateResponse($this->mountManager->readStream($path), $request, $file);
         }
 
-        return $this->generateResponse($this->mountManager->readStream($path), $request, $file);
+        return new Response('The requested resource does not exist.', Response::HTTP_NOT_FOUND);
     }
 
     /**
@@ -223,10 +235,8 @@ class FileDownloadHelper
      */
     private function generateResponse($stream, Request $request, FilesystemItem $file): Response
     {
-        $metadata = stream_get_meta_data($stream);
-
         // Prefer sendfile for local resources
-        if ('STDIO' === $metadata['stream_type'] && 'plainfile' === $metadata['wrapper_type'] && Path::isAbsolute($localPath = $metadata['uri'])) {
+        if (null !== ($localPath = FilesystemUtil::getLocalPathFromStream($stream))) {
             $response = new BinaryFileResponse($localPath);
         } else {
             $response = new StreamedResponse(
