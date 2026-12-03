@@ -221,6 +221,7 @@ final class GlobalStateWatcher implements Extension
                 'Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadataFactory',
                 'Symfony\Component\Mime\Address',
                 'Symfony\Component\Mime\MimeTypes\\',
+                'Symfony\Component\Mime\Part\File',
                 'Symfony\Component\Process\Process',
                 'Symfony\Component\PropertyAccess\PropertyAccessor',
                 'Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor',
