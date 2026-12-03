@@ -3961,23 +3961,33 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 
 		if (!empty($this->procedure))
 		{
+			$arrProcedure = $this->procedure;
+			$arrValues = $this->values;
+
+			// Only consider child records of the current parent table
+			if ($blnModeTreeExtended && ($GLOBALS['TL_DCA'][$this->strTable]['config']['dynamicPtable'] ?? null))
+			{
+				$arrProcedure[] = 'ptable=?';
+				$arrValues[] = $table;
+			}
+
 			if (!$blnModeTreeExtended)
 			{
 				$objFound = $db
-					->prepare("SELECT id FROM " . $this->strTable . " WHERE " . implode(' AND ', $this->procedure) . " ORDER BY sorting, id")
-					->execute(...$this->values);
+					->prepare("SELECT id FROM " . $this->strTable . " WHERE " . implode(' AND ', $arrProcedure) . " ORDER BY sorting, id")
+					->execute(...$arrValues);
 			}
 			elseif ($blnHasSorting)
 			{
 				$objFound = $db
-					->prepare("SELECT pid AS id, (SELECT sorting FROM " . $table . " WHERE " . $this->strTable . ".pid=" . $table . ".id) AS psort FROM " . $this->strTable . " WHERE " . implode(' AND ', $this->procedure) . " GROUP BY pid ORDER BY psort, pid")
-					->execute(...$this->values);
+					->prepare("SELECT pid AS id, (SELECT sorting FROM " . $table . " WHERE " . $this->strTable . ".pid=" . $table . ".id) AS psort FROM " . $this->strTable . " WHERE " . implode(' AND ', $arrProcedure) . " GROUP BY pid ORDER BY psort, pid")
+					->execute(...$arrValues);
 			}
 			else
 			{
 				$objFound = $db
-					->prepare("SELECT pid AS id FROM " . $this->strTable . " WHERE " . implode(' AND ', $this->procedure) . " GROUP BY pid")
-					->execute(...$this->values);
+					->prepare("SELECT pid AS id FROM " . $this->strTable . " WHERE " . implode(' AND ', $arrProcedure) . " GROUP BY pid")
+					->execute(...$arrValues);
 			}
 
 			if ($objFound->numRows < 1)
@@ -4555,22 +4565,25 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 		// Add the records of the table itself
 		if ($table != $this->strTable)
 		{
+			$arrProcedure = array('pid=?');
+			$arrValues = array($id);
+
+			if ($GLOBALS['TL_DCA'][$this->strTable]['config']['dynamicPtable'] ?? null)
+			{
+				$arrProcedure[] = 'ptable=?';
+				$arrValues[] = $table;
+			}
+
 			// Also apply the filter settings to the child table (see #716)
 			if (!empty($this->procedure) && ($GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['mode'] ?? null) == self::MODE_TREE_EXTENDED)
 			{
-				$arrValues = $this->values;
-				array_unshift($arrValues, $id);
+				$arrProcedure = array_merge($arrProcedure, $this->procedure);
+				$arrValues = array_merge($arrValues, $this->values);
+			}
 
-				$objChildren = $db
-					->prepare("SELECT id FROM " . $this->strTable . " WHERE pid=? AND " . implode(' AND ', $this->procedure) . ($blnHasSorting ? " ORDER BY sorting, id" : ''))
-					->execute(...$arrValues);
-			}
-			else
-			{
-				$objChildren = $db
-					->prepare("SELECT id FROM " . $this->strTable . " WHERE pid=?" . ($blnHasSorting ? " ORDER BY sorting, id" : ''))
-					->execute($id);
-			}
+			$objChildren = $db
+				->prepare("SELECT id FROM " . $this->strTable . " WHERE " . implode(' AND ', $arrProcedure) . ($blnHasSorting ? " ORDER BY sorting, id" : ''))
+				->execute(...$arrValues);
 
 			if ($objChildren->numRows)
 			{

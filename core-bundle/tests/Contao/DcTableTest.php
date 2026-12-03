@@ -15,6 +15,7 @@ namespace Contao\CoreBundle\Tests\Contao;
 use Contao\CoreBundle\Exception\ResponseException;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\Database;
+use Contao\Database\Result as DatabaseResult;
 use Contao\Database\Statement;
 use Contao\DataContainer;
 use Contao\DC_Table;
@@ -27,6 +28,7 @@ use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\Session\Attribute\AttributeBag;
 use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
 
 class DcTableTest extends TestCase
@@ -91,6 +93,41 @@ class DcTableTest extends TestCase
         $GLOBALS['TL_DCA']['tl_test'] = $dca;
 
         $this->assertSame($expected, $dataContainer->getPalette());
+    }
+
+    public function testTreeViewOnlyShowsChildRecordsOfTheDynamicParentTable(): void
+    {
+        $this->prepareExtendedTreeWithDynamicPtable();
+
+        $driver = $this->createExtendedTreeDriver();
+        $html = (new \ReflectionMethod(DC_Table::class, 'generateTree'))->invoke($driver, 'tl_parent', 1, [], true, 0, false);
+
+        $this->assertStringContainsString('tl_parent.1', $html);
+        $this->assertStringContainsString('tl_child.10', $html);
+        $this->assertStringNotContainsString('tl_child.11', $html);
+    }
+
+    public function testTreeViewSearchOnlyFindsChildRecordsOfTheDynamicParentTable(): void
+    {
+        $this->prepareExtendedTreeWithDynamicPtable();
+
+        // Mark the language file of the parent table as loaded
+        (new \ReflectionProperty(System::class, 'arrLanguageFiles'))->setValue(null, ['tl_parent' => ['en' => 'en']]);
+
+        $GLOBALS['TL_LANG']['MOD']['page'] = ['Pages'];
+        $GLOBALS['TL_LANG']['DCA']['new'] = ['New', 'New'];
+        $GLOBALS['TL_LANG']['MSC']['noResult'] = 'No result';
+        $GLOBALS['TL_DCA']['tl_child']['config']['closed'] = true;
+
+        $foundIds = new \ArrayObject();
+        $driver = $this->createExtendedTreeDriver($foundIds);
+        (new \ReflectionProperty(DC_Table::class, 'root'))->setValue($driver, []);
+        (new \ReflectionProperty(DC_Table::class, 'procedure'))->setValue($driver, ['published=?']);
+        (new \ReflectionProperty(DC_Table::class, 'values'))->setValue($driver, [1]);
+
+        (new \ReflectionMethod(DC_Table::class, 'treeView'))->invoke($driver);
+
+        $this->assertSame([1], $foundIds->getArrayCopy());
     }
 
     /**
@@ -290,5 +327,157 @@ class DcTableTest extends TestCase
             ],
             'paletteAC',
         ];
+    }
+
+    /**
+     * Mocks child records that share a parent ID across different parent tables.
+     */
+    private function prepareExtendedTreeWithDynamicPtable(): void
+    {
+        $children = [
+            ['id' => 10, 'pid' => 1, 'ptable' => 'tl_parent'],
+            ['id' => 11, 'pid' => 1, 'ptable' => 'tl_other'],
+            ['id' => 12, 'pid' => 2, 'ptable' => 'tl_other'],
+        ];
+
+        $database = $this->createMock(Database::class);
+        $database
+            ->method('fieldExists')
+            ->willReturn(true)
+        ;
+
+        $database
+            ->method('prepare')
+            ->willReturnCallback(
+                function (string $query) use ($children): Statement {
+                    $statement = $this->createMock(Statement::class);
+                    $statement
+                        ->method('execute')
+                        ->willReturnCallback(
+                            function (mixed ...$values) use ($query, $children): DatabaseResult {
+                                $rows = [];
+
+                                if (str_contains($query, 'FROM tl_child WHERE')) {
+                                    $rows = $children;
+
+                                    if (str_contains($query, 'WHERE pid=?')) {
+                                        $rows = array_filter($rows, static fn (array $row) => $row['pid'] === $values[0]);
+                                    }
+
+                                    if (str_contains($query, 'ptable=?')) {
+                                        $ptable = $values[array_key_last($values)];
+                                        $rows = array_filter($rows, static fn (array $row) => $row['ptable'] === $ptable);
+                                    }
+                                }
+
+                                $column = str_starts_with($query, 'SELECT pid AS id') ? 'pid' : 'id';
+                                $ids = array_values(array_unique(array_column($rows, $column)));
+
+                                $result = $this->createMock(DatabaseResult::class);
+                                $result
+                                    ->method('__get')
+                                    ->willReturn(\count($ids))
+                                ;
+
+                                $result
+                                    ->method('fetchEach')
+                                    ->willReturn($ids)
+                                ;
+
+                                return $result;
+                            },
+                        )
+                    ;
+
+                    return $statement;
+                },
+            )
+        ;
+
+        (new \ReflectionProperty(Database::class, 'objInstance'))->setValue(null, $database);
+
+        $session = $this->mockSession();
+        $session->registerBag(new AttributeBag('contao_backend'));
+
+        $request = new Request();
+        $request->attributes->set('_scope', 'backend');
+        $request->setSession($session);
+
+        $requestStack = new RequestStack();
+        $requestStack->push($request);
+
+        $container = $this->getContainerWithContaoConfiguration($this->getTempDir());
+        $container->set('request_stack', $requestStack);
+        $container->set('contao.routing.scope_matcher', $this->mockScopeMatcher());
+        $container->set('security.helper', $this->createMock(Security::class));
+        System::setContainer($container);
+
+        $GLOBALS['TL_DCA']['tl_child'] = [
+            'config' => ['dynamicPtable' => true],
+            'list' => ['sorting' => ['mode' => DataContainer::MODE_TREE_EXTENDED]],
+        ];
+    }
+
+    /**
+     * @param \ArrayObject<array-key, mixed> $foundIds
+     */
+    private function createExtendedTreeDriver(\ArrayObject $foundIds = new \ArrayObject()): DC_Table
+    {
+        return new class($foundIds) extends DC_Table {
+            /**
+             * @param \ArrayObject<array-key, mixed> $foundIds
+             */
+            public function __construct(private readonly \ArrayObject $foundIds)
+            {
+                $this->strTable = 'tl_child';
+                $this->ptable = 'tl_parent';
+                $this->root = [1];
+            }
+
+            public function __destruct()
+            {
+            }
+
+            /**
+             * @phpstan-ignore return.unusedType
+             */
+            public function getCurrentRecord(int|string|null $id = null, string|null $table = null): array|null
+            {
+                return ['id' => $id, 'table' => $table];
+            }
+
+            public function generateRecordLabel(array $row, string|null $table = null, bool $protected = false, bool $isVisibleRootTrailPage = false): string
+            {
+                return $row['table'].'.'.$row['id'];
+            }
+
+            public static function loadDataContainer($strTable): void
+            {
+            }
+
+            public static function loadLanguageFile($strName, $strLanguage = null, $blnNoCache = false): void
+            {
+            }
+
+            public static function preloadCurrentRecords(array $ids, string $table): void
+            {
+            }
+
+            protected function generateButtons($arrRow, $strTable, $arrRootIds = [], $blnCircularReference = false, $arrChildRecordIds = null, $strPrevious = null, $strNext = null)
+            {
+                return '';
+            }
+
+            protected function generateGlobalButtons()
+            {
+                return '';
+            }
+
+            protected function updateRoot(array $root, bool $isSearch = false): void
+            {
+                $this->foundIds->exchangeArray($root);
+                $this->root = [];
+            }
+        };
     }
 }
