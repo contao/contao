@@ -16,8 +16,13 @@ use Contao\ContentModel;
 use Contao\CoreBundle\Controller\ContentElement\DownloadsController;
 use Contao\CoreBundle\Exception\ResponseException;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
+use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\CoreBundle\Image\Preview\PreviewFactory;
+use Contao\CoreBundle\Image\Studio\FigureBuilder;
 use Contao\StringUtil;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -177,6 +182,45 @@ class DownloadsControllerTest extends ContentElementTestCase
             HTML;
 
         $this->assertSameHtml($expectedOutput, $response->getContent());
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testPreviewsReadFromStorage(bool $local): void
+    {
+        $stream = $local ? tmpfile() : fopen('php://memory', 'w+');
+
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
+        $storage
+            ->expects($this->once())
+            ->method('readStream')
+            ->with('image.jpg')
+            ->willReturn($stream)
+        ;
+
+        $previewFactory = $this->createMock(PreviewFactory::class);
+        $previewFactory
+            ->expects($local ? $this->once() : $this->never())
+            ->method('createPreviews')
+            ->with($this->callback(static fn (string $path) => $path === stream_get_meta_data($stream)['uri'] && is_file($path)))
+            ->willReturn([])
+        ;
+
+        $container = new ContainerBuilder();
+        $container->set('contao.image.preview_factory', $previewFactory);
+
+        $controller = new DownloadsController($this->createStub(Security::class), $storage);
+        $controller->setContainer($container);
+
+        $previews = new \ReflectionMethod($controller, 'getPreviews')->invoke(
+            $controller,
+            new FilesystemItem(true, 'image.jpg'),
+            $this->createStub(FigureBuilder::class),
+            null,
+        );
+
+        $this->assertSame([], iterator_to_array($previews));
+        $this->assertFalse(\is_resource($stream));
     }
 
     public function testDoesNotHandleNonDownloadRequests(): void

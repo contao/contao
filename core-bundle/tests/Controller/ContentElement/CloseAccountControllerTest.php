@@ -15,7 +15,7 @@ namespace Contao\CoreBundle\Tests\Controller\ContentElement;
 use Contao\ContentModel;
 use Contao\CoreBundle\Cache\CacheTagManager;
 use Contao\CoreBundle\Controller\ContentElement\CloseAccountController;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
 use Contao\CoreBundle\Twig\FragmentTemplate;
@@ -50,7 +50,7 @@ class CloseAccountControllerTest extends ContentElementTestCase
             $this->createStub(Security::class),
             $this->createStub(ContentUrlGenerator::class),
             $this->createStub(LoggerInterface::class),
-            $this->createStub(VirtualFilesystem::class),
+            $this->createStub(VirtualFilesystemInterface::class),
         );
 
         $controller->setContainer($container);
@@ -73,7 +73,7 @@ class CloseAccountControllerTest extends ContentElementTestCase
             $this->createStub(Security::class),
             $this->createStub(ContentUrlGenerator::class),
             $this->createStub(LoggerInterface::class),
-            $this->createStub(VirtualFilesystem::class),
+            $this->createStub(VirtualFilesystemInterface::class),
         );
 
         $controller->setContainer($container);
@@ -96,7 +96,7 @@ class CloseAccountControllerTest extends ContentElementTestCase
             $this->createStub(Security::class),
             $this->createStub(ContentUrlGenerator::class),
             $this->createStub(LoggerInterface::class),
-            $this->createStub(VirtualFilesystem::class),
+            $this->createStub(VirtualFilesystemInterface::class),
         );
 
         $controller->setContainer($container);
@@ -123,7 +123,7 @@ class CloseAccountControllerTest extends ContentElementTestCase
             $this->createStub(Security::class),
             $this->createStub(ContentUrlGenerator::class),
             $this->createStub(LoggerInterface::class),
-            $this->createStub(VirtualFilesystem::class),
+            $this->createStub(VirtualFilesystemInterface::class),
         );
 
         $controller->setContainer($container);
@@ -154,7 +154,7 @@ class CloseAccountControllerTest extends ContentElementTestCase
             $this->mockSecurity(),
             $this->createStub(ContentUrlGenerator::class),
             $this->mockLogger(),
-            $this->createStub(VirtualFilesystem::class),
+            $this->createStub(VirtualFilesystemInterface::class),
         );
 
         $controller->setContainer($container);
@@ -195,7 +195,7 @@ class CloseAccountControllerTest extends ContentElementTestCase
             ->willReturn('/')
         ;
 
-        $virtualFileSystem = $this->createMock(VirtualFilesystem::class);
+        $virtualFileSystem = $this->createMock(VirtualFilesystemInterface::class);
         $virtualFileSystem
             ->expects($this->once())
             ->method('deleteDirectory')

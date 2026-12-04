@@ -17,13 +17,26 @@ use Psr\Http\Message\UriInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * This trait simply delegates all methods of the VirtualFilesystemInterface to an
- * $inner implementation. With this, decoration of only a few methods is possible
- * with less boilerplate.
+ * Use this trait directly when your decorator needs a different base class.
+ * Otherwise, extend AbstractVirtualFilesystemDecorator to inherit its constructor
+ * and delegate overrides with parent::.
+ *
+ * The trait's get() and listContents() return items bound to your decorator
+ * so that $item->getStorage() uses your overrides. If you replace either
+ * method, reuse its trait implementation through an alias or return each
+ * item using $item->withStorage($this).
+ *
+ * Inject the decorated service ('@.inner' in Symfony service configuration) and
+ * initialize the trait's property in your constructor:
+ *
+ *     public function __construct(VirtualFilesystemInterface $inner)
+ *     {
+ *         $this->inner = $inner;
+ *     }
  *
  * @template T of VirtualFilesystemInterface
  *
- * @internal
+ * @experimental
  */
 trait VirtualFilesystemDecoratorTrait
 {
@@ -94,12 +107,14 @@ trait VirtualFilesystemDecoratorTrait
 
     public function get(Uuid|string $location, int $accessFlags = VirtualFilesystemInterface::NONE): FilesystemItem|null
     {
-        return $this->inner->get($location, $accessFlags);
+        return $this->inner->get($location, $accessFlags)?->withStorage($this);
     }
 
     public function listContents(Uuid|string $location, bool $deep = false, int $accessFlags = VirtualFilesystemInterface::NONE): FilesystemItemIterator
     {
-        return $this->inner->listContents($location, $deep, $accessFlags);
+        $items = $this->inner->listContents($location, $deep, $accessFlags);
+
+        return new FilesystemItemIterator($this->itemsWithStorage($items));
     }
 
     public function getLastModified(Uuid|string $location, int $accessFlags = VirtualFilesystemInterface::NONE): int
@@ -135,5 +150,15 @@ trait VirtualFilesystemDecoratorTrait
     public function generatePublicUri(Uuid|string $location, Options|null $options = null): UriInterface|null
     {
         return $this->inner->generatePublicUri($location, $options);
+    }
+
+    /**
+     * @return \Generator<FilesystemItem>
+     */
+    private function itemsWithStorage(FilesystemItemIterator $items): \Generator
+    {
+        foreach ($items as $item) {
+            yield $item->withStorage($this);
+        }
     }
 }

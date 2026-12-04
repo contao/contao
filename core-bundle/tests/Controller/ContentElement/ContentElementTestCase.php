@@ -26,7 +26,7 @@ use Contao\CoreBundle\File\TextTrack;
 use Contao\CoreBundle\File\TextTrackType;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Fragment\Reference\ContentElementReference;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\HtmlSanitizer\ContaoHtmlSanitizer;
@@ -380,13 +380,9 @@ abstract class ContentElementTestCase extends TestCase
         return $environment;
     }
 
-    protected function getDefaultStorage(): VirtualFilesystem
+    protected function getDefaultStorage(): VirtualFilesystemInterface
     {
-        $storage = $this->createStub(VirtualFilesystem::class);
-        $storage
-            ->method('getPrefix')
-            ->willReturn('files')
-        ;
+        $storage = $this->createStub(VirtualFilesystemInterface::class);
         $storage
             ->method('get')
             ->willReturnCallback(

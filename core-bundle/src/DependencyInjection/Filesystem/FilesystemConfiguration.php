@@ -59,7 +59,7 @@ class FilesystemConfiguration
             throw new InvalidConfigurationException(\sprintf('A virtual filesystem with the name "%s" is already defined.', $name));
         }
 
-        $definition = new Definition(VirtualFilesystem::class, [$prefix, $readonly]);
+        $definition = new Definition(VirtualFilesystem::class, [$name, $prefix, $readonly]);
         $definition->setFactory(new Reference('contao.filesystem.virtual_factory'));
         $definition->addTag('contao.virtual_filesystem', ['name' => $name, 'prefix' => $prefix]);
 
@@ -163,16 +163,20 @@ class FilesystemConfiguration
     }
 
     /**
-     * Registers a custom DBAFS service definition.
+     * Registers a custom DBAFS for a named virtual filesystem.
      *
      * This is advanced stuff. If you want to use the default implementation, please
      * use addDefaultDbafs() instead.
      */
-    public function registerDbafs(Definition $dbafs, string $pathPrefix): self
+    public function registerDbafs(Definition $dbafs, string $virtualFilesystemName): self
     {
+        if (null === $this->getVirtualFilesystem($virtualFilesystemName)) {
+            throw new InvalidConfigurationException(\sprintf('A virtual filesystem with the name "%s" does not exist.', $virtualFilesystemName));
+        }
+
         $this->container
             ->getDefinition('contao.filesystem.dbafs_manager')
-            ->addMethodCall('register', [$dbafs, $pathPrefix])
+            ->addMethodCall('register', [$dbafs, $virtualFilesystemName])
         ;
 
         return $this;
@@ -199,7 +203,7 @@ class FilesystemConfiguration
         );
 
         // Add the DBAFS service
-        [$virtualFilesystemId, $prefix] = $virtualFilesystem;
+        [$virtualFilesystemId] = $virtualFilesystem;
 
         $definition = new Definition(
             Dbafs::class,
@@ -214,7 +218,7 @@ class FilesystemConfiguration
 
         // Register the DBAFS in the DbafsManager using the same prefix as the associated
         // virtual filesystem
-        $this->registerDbafs($definition, $prefix);
+        $this->registerDbafs($definition, $virtualFilesystemName);
 
         return $definition;
     }

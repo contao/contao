@@ -161,9 +161,13 @@ class ContaoApiExtensionTest extends ContaoTestCase
         new RegisterVirtualFilesystemsPass()->process($container);
 
         $definition = $container->getDefinition('contao_api.filesystem.files');
+        $factory = $definition->getFactory();
+
         $this->assertSame(PermissionCheckingVirtualFilesystem::class, $definition->getClass());
-        $this->assertSame('contao.filesystem.virtual.files', (string) $definition->getArgument('$virtualFilesystem'));
-        $this->assertSame('security.helper', (string) $definition->getArgument('$security'));
+        $this->assertIsArray($factory);
+        $this->assertSame('contao.filesystem.permission_checking_virtual_factory', (string) $factory[0]);
+        $this->assertSame('create', $factory[1]);
+        $this->assertSame('files', $definition->getArgument(0));
 
         $tags = $container->getDefinition('contao.filesystem.virtual_registry')->getArgument(1);
         $this->assertTrue($tags['api_files']['api_exposure']);

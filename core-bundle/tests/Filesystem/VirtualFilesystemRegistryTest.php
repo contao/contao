@@ -41,6 +41,7 @@ class VirtualFilesystemRegistryTest extends TestCase
         $this->assertSame($filesystems, $registry->findByTags());
         $this->assertSame($filesystems, $registry->findByTags(['api_exposure' => true]));
         $this->assertSame($filesystems['files'], $registry->getTags('files'));
+        $this->assertSame('files', $registry->getPrefix('files'));
         $this->assertSame($filesystem, $registry->get('files'));
     }
 
@@ -50,6 +51,16 @@ class VirtualFilesystemRegistryTest extends TestCase
 
         $this->assertTrue($registry->has('files'));
         $this->assertSame([], $registry->getTags('files'));
+    }
+
+    public function testRejectsMissingPrefix(): void
+    {
+        $registry = new VirtualFilesystemRegistry(new ServiceLocator([]), ['files' => []]);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The virtual filesystem with the name "files" has no configured prefix.');
+
+        $registry->getPrefix('files');
     }
 
     #[DataProvider('provideCriteria')]

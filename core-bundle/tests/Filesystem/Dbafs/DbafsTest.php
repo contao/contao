@@ -27,6 +27,7 @@ use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Tests\TestCase;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
@@ -571,8 +572,10 @@ class DbafsTest extends TestCase
     {
         $getFilesystem = static function (): VirtualFilesystemInterface {
             $filesystem = new VirtualFilesystem(
-                new MountManager(self::createStub(FileDownloadHelper::class))->mount(new InMemoryFilesystemAdapter()),
-                new DbafsManager(new EventDispatcher()),
+                new MountManager(self::createStub(FileDownloadHelper::class), self::createStub(VirtualFilesystemRegistry::class))->mount(new InMemoryFilesystemAdapter()),
+                new DbafsManager(new EventDispatcher(), self::createStub(VirtualFilesystemRegistry::class)),
+                'test',
+                '',
             );
 
             $filesystem->write('file1', 'fly');
@@ -849,6 +852,8 @@ class DbafsTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->getMountManagerWithRootAdapter(),
             $this->createStub(DbafsManager::class),
+            'test',
+            '',
         );
 
         $filesystem->write('old', 'foo'); // untouched
@@ -1145,6 +1150,8 @@ class DbafsTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->getMountManagerWithRootAdapter(),
             $this->createStub(DbafsManager::class),
+            'test',
+            '',
         );
 
         $filesystem->createDirectory('foo');
@@ -1229,6 +1236,8 @@ class DbafsTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->getMountManagerWithRootAdapter(),
             $this->createStub(DbafsManager::class),
+            'test',
+            '',
         );
 
         $filesystem->createDirectory('a');
@@ -1366,7 +1375,7 @@ class DbafsTest extends TestCase
 
     private function getMountManagerWithRootAdapter(): MountManager
     {
-        return new MountManager($this->createStub(FileDownloadHelper::class))->mount(new InMemoryFilesystemAdapter());
+        return new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class))->mount(new InMemoryFilesystemAdapter());
     }
 
     private function getDbafs(Connection|null $connection = null, VirtualFilesystemInterface|null $filesystem = null, EventDispatcherInterface|null $eventDispatcher = null): Dbafs
