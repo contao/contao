@@ -24,12 +24,12 @@
       <?php elseif ($this->twoFactorEnabled): ?>
         <h3><?= $this->twoFactorAuthentication ?></h3>
         <div class="widget widget-text">
-          <label for="verify"><?= $this->authCode ?></label>
-          <input type="text" name="verify" id="verify" class="text" value="" autocapitalize="off" autocomplete="one-time-code" required>
+          <label for="verify_m<?= $this->id ?>"><?= $this->authCode ?></label>
+          <input type="text" name="verify" id="verify_m<?= $this->id ?>" class="text" value="" autocapitalize="off" autocomplete="one-time-code" required>
         </div>
         <div class="widget widget-checkbox">
           <fieldset class="checkbox_container">
-            <span><input type="checkbox" name="trusted" id="trusted" value="1" class="tl_checkbox"> <label for="trusted"><?= $this->trans('MSC.twoFactorTrustDevice') ?></label></span>
+            <span><input type="checkbox" name="trusted" id="trusted_m<?= $this->id ?>" value="1" class="tl_checkbox"> <label for="trusted_m<?= $this->id ?>"><?= $this->trans('MSC.twoFactorTrustDevice') ?></label></span>
           </fieldset>
         </div>
       <?php else: ?>
@@ -37,18 +37,18 @@
           <p class="login_info"><?= $this->loggedInAs ?><br><?= $this->reauthenticate ?></p>
         <?php else: ?>
           <div class="widget widget-text">
-            <label for="username"><?= $this->username ?></label>
-            <input type="text" name="username" id="username" class="text" value="<?= $this->value ?>" autocapitalize="off" autocomplete="username" required>
+            <label for="username_m<?= $this->id ?>"><?= $this->username ?></label>
+            <input type="text" name="username" id="username_m<?= $this->id ?>" class="text" value="<?= $this->value ?>" autocapitalize="off" autocomplete="username" required>
           </div>
         <?php endif; ?>
         <div class="widget widget-password">
-          <label for="password"><?= $this->password ?></label>
-          <input type="password" name="password" id="password" class="text password" value="" autocomplete="current-password" required>
+          <label for="password_m<?= $this->id ?>"><?= $this->password ?></label>
+          <input type="password" name="password" id="password_m<?= $this->id ?>" class="text password" value="" autocomplete="current-password" required>
         </div>
         <?php if ($this->autologin && !$this->remembered): ?>
           <div class="widget widget-checkbox">
             <fieldset class="checkbox_container">
-              <span><input type="checkbox" name="autologin" id="autologin" value="1" class="checkbox"> <label for="autologin"><?= $this->autoLabel ?></label></span>
+              <span><input type="checkbox" name="autologin" id="autologin_m<?= $this->id ?>" value="1" class="checkbox"> <label for="autologin_m<?= $this->id ?>"><?= $this->autoLabel ?></label></span>
             </fieldset>
           </div>
         <?php endif; ?>
