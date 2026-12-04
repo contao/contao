@@ -575,6 +575,7 @@ class DbafsTest extends TestCase
                 new MountManager(self::createStub(FileDownloadHelper::class), self::createStub(VirtualFilesystemRegistry::class))->mount(new InMemoryFilesystemAdapter()),
                 new DbafsManager(new EventDispatcher(), self::createStub(VirtualFilesystemRegistry::class)),
                 'test',
+                '',
             );
 
             $filesystem->write('file1', 'fly');
@@ -852,6 +853,7 @@ class DbafsTest extends TestCase
             $this->getMountManagerWithRootAdapter(),
             $this->createStub(DbafsManager::class),
             'test',
+            '',
         );
 
         $filesystem->write('old', 'foo'); // untouched
@@ -1149,6 +1151,7 @@ class DbafsTest extends TestCase
             $this->getMountManagerWithRootAdapter(),
             $this->createStub(DbafsManager::class),
             'test',
+            '',
         );
 
         $filesystem->createDirectory('foo');
@@ -1234,6 +1237,7 @@ class DbafsTest extends TestCase
             $this->getMountManagerWithRootAdapter(),
             $this->createStub(DbafsManager::class),
             'test',
+            '',
         );
 
         $filesystem->createDirectory('a');

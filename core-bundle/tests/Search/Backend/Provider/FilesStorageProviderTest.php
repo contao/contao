@@ -64,6 +64,7 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
             new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class))->mount($adapter),
             $this->createStub(DbafsManager::class),
             'test',
+            '',
         );
 
         $provider = new FilesStorageProvider(
@@ -115,6 +116,7 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
             $this->createStub(MountManager::class),
             $dbafsManager,
             'test',
+            '',
         );
 
         $provider = new FilesStorageProvider(
@@ -163,6 +165,7 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
             $this->createStub(MountManager::class),
             $dbafsManager,
             'test',
+            '',
         );
 
         $provider = new FilesStorageProvider(

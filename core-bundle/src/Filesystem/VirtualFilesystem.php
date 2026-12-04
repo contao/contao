@@ -43,7 +43,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
         private readonly MountManager $mountManager,
         private readonly DbafsManager $dbafsManager,
         private readonly string $name,
-        private readonly string $prefix = '',
+        private readonly string $prefix,
         private readonly bool $readonly = false,
     ) {
     }

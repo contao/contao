@@ -596,7 +596,7 @@ class FigureBuilderTest extends TestCase
         $mountManager = new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class));
         $mountManager->mount($inMemoryAdapter);
 
-        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'test');
+        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'test', '');
 
         $figureBuilder = $this->getFigureBuilder()->fromStorage($storage, 'foo.jpg');
         $exception = $figureBuilder->getLastException();
@@ -614,7 +614,7 @@ class FigureBuilderTest extends TestCase
         $mountManager = new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class));
         $mountManager->mount(new InMemoryFilesystemAdapter());
 
-        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'test');
+        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'test', '');
 
         $figureBuilder = $this->getFigureBuilder()->fromStorage($storage, 'invalid/resource.jpg');
         $exception = $figureBuilder->getLastException();

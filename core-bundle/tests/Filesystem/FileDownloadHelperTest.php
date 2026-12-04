@@ -356,7 +356,7 @@ class FileDownloadHelperTest extends TestCase
         $mountManager = new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class));
         $mountManager->mount($adapter);
 
-        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'test');
+        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'test', '');
 
         $helper = $this->getFileDownloadHelper();
         $url = $helper->generateDownloadUrl('https://example.com/', 'data.csv', 'data.csv');
@@ -482,7 +482,7 @@ class FileDownloadHelperTest extends TestCase
         $mountManager = new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class));
         $mountManager->mount($adapter);
 
-        return new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'test');
+        return new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'test', '');
     }
 
     private function getResponseContent(Response $response): string

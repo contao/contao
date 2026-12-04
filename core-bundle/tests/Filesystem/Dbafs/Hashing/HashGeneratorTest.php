@@ -125,6 +125,7 @@ class HashGeneratorTest extends TestCase
             new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class))->mount(new InMemoryFilesystemAdapter()),
             $this->createStub(DbafsManager::class),
             'test',
+            '',
         );
 
         $filesystem->write('foo.txt', "foo\0bar");

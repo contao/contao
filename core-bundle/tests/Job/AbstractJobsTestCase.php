@@ -62,6 +62,7 @@ abstract class AbstractJobsTestCase extends ContaoTestCase
             new MountManager($helper, $this->createStub(VirtualFilesystemRegistry::class), $providers)->mount(new InMemoryFilesystemAdapter()),
             $this->createStub(DbafsManager::class),
             'test',
+            '',
         );
     }
 

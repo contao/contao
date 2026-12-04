@@ -45,6 +45,7 @@ class BackupManagerTest extends ContaoTestCase
             new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class))->mount(new InMemoryFilesystemAdapter()),
             $this->createStub(DbafsManager::class),
             'test',
+            '',
         );
     }
 

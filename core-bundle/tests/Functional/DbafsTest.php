@@ -46,6 +46,7 @@ class DbafsTest extends FunctionalTestCase
                 $this->createConfiguredStub(VirtualFilesystemRegistry::class, ['getPrefix' => '']),
             ),
             'test',
+            '',
         );
 
         $container = $this->createClient()->getContainer();

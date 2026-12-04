@@ -70,6 +70,7 @@ class VirtualFilesystemTest extends TestCase
             $mountManager,
             $this->createStub(DbafsManager::class),
             'test',
+            '',
         );
 
         $this->assertSame('', $virtualFilesystem->getPrefix());
@@ -197,6 +198,7 @@ class VirtualFilesystemTest extends TestCase
             $this->createStub(MountManager::class),
             $this->createStub(DbafsManager::class),
             'test',
+            '',
         );
 
         $this->expectException(\LogicException::class);
@@ -212,6 +214,7 @@ class VirtualFilesystemTest extends TestCase
             $this->createStub(MountManager::class),
             $this->createStub(DbafsManager::class),
             'test',
+            '',
         );
 
         $this->expectException(\LogicException::class);
@@ -227,6 +230,7 @@ class VirtualFilesystemTest extends TestCase
             $this->createStub(MountManager::class),
             $this->createStub(DbafsManager::class),
             'test',
+            '',
         );
 
         $this->expectException(\LogicException::class);
@@ -967,6 +971,7 @@ class VirtualFilesystemTest extends TestCase
             new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class))->mount(new InMemoryFilesystemAdapter()),
             $this->createStub(DbafsManager::class),
             'test',
+            '',
         );
 
         $filesystem->createDirectory("b\xE4r");
