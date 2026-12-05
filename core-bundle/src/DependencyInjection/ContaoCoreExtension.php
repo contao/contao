@@ -691,9 +691,9 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
         }
 
         $altcha = $container->getDefinition('contao.altcha');
-        $altcha->setArgument(3, $config['altcha']['algorithm']);
-        $altcha->setArgument(4, $config['altcha']['range_max']);
-        $altcha->setArgument(5, $config['altcha']['challenge_expiry']);
+        $altcha->replaceArgument(2, $config['altcha']['algorithm']);
+        $altcha->replaceArgument(3, $config['altcha']['range_max']);
+        $altcha->replaceArgument(4, $config['altcha']['challenge_expiry']);
     }
 
     private function handleTemplateStudioConfig(array $config, ContainerBuilder $container, LoaderInterface $loader): void
