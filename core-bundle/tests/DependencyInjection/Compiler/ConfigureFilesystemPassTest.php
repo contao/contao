@@ -17,6 +17,7 @@ use Contao\CoreBundle\DependencyInjection\Filesystem\FilesystemConfiguration;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\PublicUri\SymlinkedLocalFilesProvider;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Fixtures\Filesystem\FilesystemConfiguringExtension;
 use Contao\CoreBundle\Tests\TestCase;
 use League\Flysystem\Local\LocalFilesystemAdapter;
@@ -123,6 +124,8 @@ class ConfigureFilesystemPassTest extends TestCase
 
         $container->registerExtension($flysystemExtension);
 
+        $registry = new Definition(VirtualFilesystemRegistry::class, [new Reference('service_container'), []]);
+
         $container->setDefinition(
             'contao.filesystem.file_download_helper',
             new Definition(FileDownloadHelper::class)
@@ -131,13 +134,14 @@ class ConfigureFilesystemPassTest extends TestCase
                     new Definition(ChainRouter::class),
                     new Definition(Security::class)->setArguments([$container]),
                     new Reference('contao.filesystem.mount_manager'),
+                    $registry,
                 ])
                 ->setLazy(true),
         );
         $container
             ->setDefinition(
                 $mountManagerId = 'contao.filesystem.mount_manager',
-                $mountManagerDefinition = new Definition(MountManager::class)->addArgument(new Reference('contao.filesystem.file_download_helper')),
+                $mountManagerDefinition = new Definition(MountManager::class, [new Reference('contao.filesystem.file_download_helper'), $registry]),
             )
             ->setPublic(true)
         ;

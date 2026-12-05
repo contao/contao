@@ -27,6 +27,7 @@ use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Tests\TestCase;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
@@ -334,6 +335,61 @@ class DbafsTest extends TestCase
         $this->assertSame('complex c', $item->getExtraMetadata()['baz']);
     }
 
+    public function testMapsMetadataChangesForACustomTableWithoutWriting(): void
+    {
+        $uuid = $this->generateUuid(1)->toBinary();
+
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->method('fetchAssociative')
+            ->willReturn(['id' => 1, 'uuid' => $uuid, 'path' => 'image.jpg', 'type' => 'file', 'credit' => '01', 'width' => '1'])
+        ;
+
+        $schema = $this->createStub(AbstractSchemaManager::class);
+        $schema
+            ->method('introspectTableColumnsByUnquotedName')
+            ->willReturn([new Column('credit', Type::getType(Types::STRING)), new Column('width', Type::getType(Types::FLOAT))])
+        ;
+
+        $connection
+            ->method('createSchemaManager')
+            ->willReturn($schema)
+        ;
+
+        $writes = new \ArrayObject(['count' => 0]);
+
+        $connection
+            ->expects($this->once())
+            ->method('update')
+            ->with('tl_assets', ['credit' => '1', 'width' => 1.0], ['uuid' => $uuid])
+            ->willReturnCallback(
+                static fn (): int => ++$writes['count'],
+            )
+        ;
+
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(
+            StoreDbafsMetadataEvent::class,
+            static function (StoreDbafsMetadataEvent $event): void {
+                $event->set('credit', $event->getExtraMetadata()->get('author'));
+                $event->set('width', 1.0);
+                $event->set('ignored', 'Not a stored column');
+            },
+        );
+
+        $dbafs = new Dbafs($this->createStub(HashGeneratorInterface::class), $connection, $dispatcher, $this->createStub(VirtualFilesystemInterface::class), 'tl_assets');
+        $dbafs->useLastModified(false);
+
+        $metadata = new ExtraMetadata(['author' => '1']);
+        $this->assertSame(['credit'], $dbafs->getChangedMetadataFields('image.jpg', $metadata));
+        $this->assertSame(0, $writes['count']);
+
+        $dbafs->setExtraMetadata('image.jpg', $metadata);
+
+        $this->assertSame(1, $writes['count']);
+        $this->assertSame([], $dbafs->getChangedMetadataFields('image.jpg', $metadata));
+    }
+
     public function testSetExtraMetadataThrowsOnInvalidPath(): void
     {
         $connection = $this->createMock(Connection::class);
@@ -344,6 +400,8 @@ class DbafsTest extends TestCase
         ;
 
         $dbafs = $this->getDbafs($connection);
+
+        $this->assertNull($dbafs->getChangedMetadataFields('some/invalid/path', new ExtraMetadata()));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Record for path "some/invalid/path" does not exist.');
@@ -571,8 +629,9 @@ class DbafsTest extends TestCase
     {
         $getFilesystem = static function (): VirtualFilesystemInterface {
             $filesystem = new VirtualFilesystem(
-                new MountManager(self::createStub(FileDownloadHelper::class))->mount(new InMemoryFilesystemAdapter()),
-                new DbafsManager(new EventDispatcher()),
+                new MountManager(self::createStub(FileDownloadHelper::class), self::createStub(VirtualFilesystemRegistry::class))->mount(new InMemoryFilesystemAdapter()),
+                new DbafsManager(new EventDispatcher(), self::createStub(VirtualFilesystemRegistry::class)),
+                'test',
             );
 
             $filesystem->write('file1', 'fly');
@@ -849,6 +908,7 @@ class DbafsTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->getMountManagerWithRootAdapter(),
             $this->createStub(DbafsManager::class),
+            'test',
         );
 
         $filesystem->write('old', 'foo'); // untouched
@@ -1145,6 +1205,7 @@ class DbafsTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->getMountManagerWithRootAdapter(),
             $this->createStub(DbafsManager::class),
+            'test',
         );
 
         $filesystem->createDirectory('foo');
@@ -1229,6 +1290,7 @@ class DbafsTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->getMountManagerWithRootAdapter(),
             $this->createStub(DbafsManager::class),
+            'test',
         );
 
         $filesystem->createDirectory('a');
@@ -1366,7 +1428,7 @@ class DbafsTest extends TestCase
 
     private function getMountManagerWithRootAdapter(): MountManager
     {
-        return new MountManager($this->createStub(FileDownloadHelper::class))->mount(new InMemoryFilesystemAdapter());
+        return new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class))->mount(new InMemoryFilesystemAdapter());
     }
 
     private function getDbafs(Connection|null $connection = null, VirtualFilesystemInterface|null $filesystem = null, EventDispatcherInterface|null $eventDispatcher = null): Dbafs

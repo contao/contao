@@ -19,10 +19,12 @@ use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -39,7 +41,7 @@ class DbafsManagerTest extends TestCase
 
         $manager->register(
             $this->getDbafsWithProperties(DbafsInterface::FEATURE_LAST_MODIFIED | DbafsInterface::FEATURE_FILE_SIZE),
-            'foo/bar',
+            'foo-bar',
         );
 
         $manager->register(
@@ -67,7 +69,7 @@ class DbafsManagerTest extends TestCase
 
         foreach ($paths as $path => $featureFlags) {
             $dbafsItem = $this->getDbafsWithProperties($featureFlags);
-            $manager->register($dbafsItem, $path);
+            $manager->register($dbafsItem, '' === $path ? 'root' : str_replace('/', '-', $path));
         }
     }
 
@@ -204,7 +206,7 @@ class DbafsManagerTest extends TestCase
 
         $manager = $this->getDbafsManager();
         $manager->register($dbafs1, 'foo');
-        $manager->register($dbafs2, '');
+        $manager->register($dbafs2, 'root');
 
         $this->assertSame(123450, $manager->getLastModified('foo/bar'));
         $this->assertNull($manager->getLastModified('other'));
@@ -226,7 +228,7 @@ class DbafsManagerTest extends TestCase
 
         $manager = $this->getDbafsManager();
         $manager->register($dbafs1, 'foo');
-        $manager->register($dbafs2, '');
+        $manager->register($dbafs2, 'root');
 
         $this->assertSame(1024, $manager->getFileSize('foo/bar'));
         $this->assertNull($manager->getFileSize('other'));
@@ -248,7 +250,7 @@ class DbafsManagerTest extends TestCase
 
         $manager = $this->getDbafsManager();
         $manager->register($dbafs1, 'foo');
-        $manager->register($dbafs2, '');
+        $manager->register($dbafs2, 'root');
 
         $this->assertSame('image/png', $manager->getMimeType('foo/bar'));
         $this->assertNull($manager->getMimeType('other'));
@@ -273,7 +275,7 @@ class DbafsManagerTest extends TestCase
 
         $manager = $this->getDbafsManager();
         $manager->register($filesDbafs, 'files');
-        $manager->register($filesMediaDbafs, 'files/media');
+        $manager->register($filesMediaDbafs, 'files-media');
 
         $this->assertSame(
             [
@@ -307,7 +309,7 @@ class DbafsManagerTest extends TestCase
 
         $manager = $this->getDbafsManager();
         $manager->register($assetsDbafs, 'assets');
-        $manager->register($assetsImagesDbafs, 'assets/images');
+        $manager->register($assetsImagesDbafs, 'assets-images');
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('The metadata key(s) "quality", "compressed" appeared in more than one matching DBAFS for path "assets/images/a.jpg".');
@@ -346,10 +348,12 @@ class DbafsManagerTest extends TestCase
             ->method('dispatch')
             ->with($this->callback(
                 function (DbafsChangeEvent $event) {
+                    $this->assertSame('foo-files', $event->getFilesystemName());
+
                     $itemsToUpdate = $event->getChangeSet()->getItemsToUpdate();
 
                     $this->assertCount(1, $itemsToUpdate);
-                    $this->assertSame('foo/bar/baz', $itemsToUpdate[0]->getExistingPath());
+                    $this->assertSame('bar/baz', $itemsToUpdate[0]->getExistingPath());
                     $this->assertFalse($itemsToUpdate[0]->updatesHash());
                     $this->assertFalse($itemsToUpdate[0]->updatesPath());
 
@@ -360,8 +364,8 @@ class DbafsManagerTest extends TestCase
         ;
 
         $manager = $this->getDbafsManager($eventDispatcher);
-        $manager->register($dbafs1, 'foo');
-        $manager->register($dbafs2, 'foo/bar');
+        $manager->register($dbafs1, 'foo-files');
+        $manager->register($dbafs2, 'bar-files');
         $manager->register($dbafs3, 'other');
 
         $manager->setExtraMetadata('foo/bar/baz', $extraMetadata);
@@ -389,7 +393,7 @@ class DbafsManagerTest extends TestCase
 
         $manager = $this->getDbafsManager();
         $manager->register($dbafs1, 'foo');
-        $manager->register($dbafs2, 'foo/bar');
+        $manager->register($dbafs2, 'foo-bar');
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('No resource exists for the given path "foo/bar/baz".');
@@ -405,7 +409,7 @@ class DbafsManagerTest extends TestCase
 
         $manager = $this->getDbafsManager();
         $manager->register($dbafs1, 'foo');
-        $manager->register($dbafs2, 'foo/bar');
+        $manager->register($dbafs2, 'foo-bar');
 
         $listing = $manager->listContents('foo/bar', $deep);
 
@@ -452,7 +456,7 @@ class DbafsManagerTest extends TestCase
 
         $manager = $this->getDbafsManager();
         $manager->register($filesDbafs, 'files');
-        $manager->register($filesFooBarDbafs, 'files/foo/bar');
+        $manager->register($filesFooBarDbafs, 'files-foo-bar');
         $manager->register($assetsDbafs, 'assets');
 
         $changeSet = $manager->sync('files/foo/*', 'files/foo/bar/**', 'baz');
@@ -495,7 +499,7 @@ class DbafsManagerTest extends TestCase
 
         $manager = $this->getDbafsManager();
         $manager->register($filesDbafs, 'files');
-        $manager->register($filesFooBarDbafs, 'files/foo/bar');
+        $manager->register($filesFooBarDbafs, 'files-foo-bar');
         $manager->register($assetsDbafs, 'assets');
 
         $changeSet = $manager->sync();
@@ -510,35 +514,37 @@ class DbafsManagerTest extends TestCase
         $this->assertTrue($itemsToDelete[1]->isFile());
     }
 
-    public function testDispatchesEventOnSync(): void
+    public function testDispatchesSeparateFilesystemEventsOnSync(): void
     {
-        $filesDbafs = $this->createMock(DbafsInterface::class);
+        $filesChanges = new ChangeSet(
+            [['hash' => '1234', 'path' => 'foo', 'type' => ChangeSet::TYPE_FILE]],
+            ['bar' => ['path' => 'bar2']],
+            ['baz' => ChangeSet::TYPE_FILE],
+        );
+
+        $assetsChanges = new ChangeSet([], [], ['archive.zip' => ChangeSet::TYPE_FILE]);
+
+        $filesDbafs = $this->createStub(DbafsInterface::class);
         $filesDbafs
-            ->expects($this->once())
             ->method('sync')
-            ->with()
-            ->willReturn(
-                new ChangeSet(
-                    [['hash' => '1234', 'path' => 'foo', 'type' => ChangeSet::TYPE_FILE]],
-                    ['bar' => ['path' => 'bar2']],
-                    ['baz' => ChangeSet::TYPE_FILE],
-                ),
-            )
+            ->willReturn($filesChanges)
         ;
 
-        $changeSetFromEvent = null;
+        $assetsDbafs = $this->createStub(DbafsInterface::class);
+        $assetsDbafs
+            ->method('sync')
+            ->willReturn($assetsChanges)
+        ;
+
+        $events = [];
 
         $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
         $eventDispatcher
-            ->expects($this->once())
+            ->expects($this->exactly(2))
             ->method('dispatch')
             ->willReturnCallback(
-                function (DbafsChangeEvent $event) use (&$changeSetFromEvent): DbafsChangeEvent {
-                    $changeSetFromEvent = $event->getChangeSet();
-
-                    $this->assertSame('files/foo', $changeSetFromEvent->getItemsToCreate()[0]->getPath());
-                    $this->assertSame('files/bar', $changeSetFromEvent->getItemsToUpdate()[0]->getExistingPath());
-                    $this->assertSame('files/baz', $changeSetFromEvent->getItemsToDelete()[0]->getPath());
+                static function (DbafsChangeEvent $event) use (&$events): DbafsChangeEvent {
+                    $events[$event->getFilesystemName()] = $event->getChangeSet();
 
                     return $event;
                 },
@@ -546,10 +552,17 @@ class DbafsManagerTest extends TestCase
         ;
 
         $manager = $this->getDbafsManager($eventDispatcher);
-        $manager->register($filesDbafs, 'files');
+        $manager->register($filesDbafs, 'user-files');
+        $manager->register($assetsDbafs, 'assets');
 
         $changeSet = $manager->sync();
-        $this->assertSame($changeSetFromEvent, $changeSet);
+
+        $this->assertSame(['assets' => $assetsChanges, 'user-files' => $filesChanges], $events);
+        $this->assertSame('files/foo', $changeSet->getItemsToCreate()[0]->getPath());
+        $this->assertSame('files/bar', $changeSet->getItemsToUpdate()[0]->getExistingPath());
+        $this->assertSame('files/bar2', $changeSet->getItemsToUpdate()[0]->getNewPath());
+        $this->assertSame('assets/archive.zip', $changeSet->getItemsToDelete()[0]->getPath());
+        $this->assertSame('files/baz', $changeSet->getItemsToDelete()[1]->getPath());
     }
 
     /**
@@ -557,7 +570,28 @@ class DbafsManagerTest extends TestCase
      */
     private function getDbafsManager(EventDispatcherInterface|null $eventDispatcher = null): DbafsManager
     {
-        return new DbafsManager($eventDispatcher ?? $this->createStub(EventDispatcherInterface::class));
+        $prefixes = [
+            'abc' => 'abc',
+            'abc-def' => 'abc/def',
+            'assets' => 'assets',
+            'assets-images' => 'assets/images',
+            'bar-files' => 'foo/bar',
+            'baz' => 'baz',
+            'files' => 'files',
+            'files-foo-bar' => 'files/foo/bar',
+            'files-media' => 'files/media',
+            'foo' => 'foo',
+            'foo-bar' => 'foo/bar',
+            'foo-bar-baz' => 'foo/bar/baz',
+            'foo-files' => 'foo',
+            'other' => 'other',
+            'root' => '',
+            'user-files' => 'files',
+        ];
+
+        $registry = new VirtualFilesystemRegistry(new ServiceLocator([]), array_map(static fn (string $prefix): array => ['prefix' => $prefix], $prefixes));
+
+        return new DbafsManager($eventDispatcher ?? $this->createStub(EventDispatcherInterface::class), $registry);
     }
 
     private function getDbafsListingRecords(string $path, array $listing, bool $deep): DbafsInterface

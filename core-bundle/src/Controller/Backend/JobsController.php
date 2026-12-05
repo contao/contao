@@ -16,7 +16,6 @@ use Contao\CoreBundle\Job\Job;
 use Contao\CoreBundle\Job\Jobs;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Attribute\IsSignatureValid;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
@@ -62,37 +61,15 @@ class JobsController extends AbstractBackendController
         return $response;
     }
 
-    #[Route(
-        '%contao.backend.route_prefix%/jobs/download/{jobUuid}/{identifier}',
-        name: '_contao_jobs.download',
-        requirements: ['identifier' => '.+'],
-        defaults: ['_scope' => 'backend'],
-        methods: ['GET'],
-    )]
-    #[IsSignatureValid]
-    public function downloadJobAttachment(string $jobUuid, string $identifier): Response
-    {
-        $job = $this->jobs->getByUuid($jobUuid);
-
-        if (!$job || !$this->jobs->hasAccess($job)) {
-            throw $this->createNotFoundException();
-        }
-
-        $attachment = $this->jobs->getAttachment($jobUuid, $identifier);
-
-        if (!$attachment) {
-            throw $this->createNotFoundException();
-        }
-
-        return $attachment->toStreamedResponse();
-    }
-
     /**
      * @param array<Job> $jobs
      */
     private function buildEtag(array $jobs): string
     {
         $state = array_map(static fn (Job $job): string => $job->getStateFingerprint(), $jobs);
+
+        // Refresh the attachment links before their signatures expire
+        $state[] = intdiv(time(), Jobs::ATTACHMENT_URL_TTL);
 
         return hash('xxh3', json_encode($state, JSON_THROW_ON_ERROR));
     }

@@ -16,8 +16,10 @@ use Contao\BackendUser;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\MountManager;
+use Contao\CoreBundle\Filesystem\PublicUri\PublicUriProviderInterface;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Job\Jobs;
 use Contao\TestCase\ContaoTestCase;
 use Doctrine\DBAL\Configuration;
@@ -30,13 +32,12 @@ use Doctrine\DBAL\Tools\DsnParser;
 use Doctrine\DBAL\Types\Type;
 use Doctrine\DBAL\Types\Types;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
+use Nyholm\Psr7\Uri;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\Clock\NativeClock;
-use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\Messenger\MessageBusInterface;
-use Symfony\Component\Routing\RouterInterface;
 
 abstract class AbstractJobsTestCase extends ContaoTestCase
 {
@@ -46,9 +47,21 @@ abstract class AbstractJobsTestCase extends ContaoTestCase
     {
         parent::setUp();
 
-        $this->vfs = new VirtualFilesystem(
-            new MountManager($this->createStub(FileDownloadHelper::class))->mount(new InMemoryFilesystemAdapter()),
+        $provider = $this->createStub(PublicUriProviderInterface::class);
+        $provider
+            ->method('getUri')
+            ->willReturn(new Uri('/permanent-url'))
+        ;
+
+        $this->vfs = $this->createAttachmentStorage($this->createStub(FileDownloadHelper::class), $provider);
+    }
+
+    protected function createAttachmentStorage(FileDownloadHelper $helper, PublicUriProviderInterface ...$providers): VirtualFilesystemInterface
+    {
+        return new VirtualFilesystem(
+            new MountManager($helper, $this->createStub(VirtualFilesystemRegistry::class), $providers)->mount(new InMemoryFilesystemAdapter()),
             $this->createStub(DbafsManager::class),
+            'test',
         );
     }
 
@@ -66,7 +79,7 @@ abstract class AbstractJobsTestCase extends ContaoTestCase
         return $security;
     }
 
-    protected function getJobs(Security|null $security = null, ClockInterface $clock = new NativeClock(), RouterInterface|null $router = null, MessageBusInterface|null $messageBus = null): Jobs
+    protected function getJobs(Security|null $security = null, ClockInterface $clock = new NativeClock(), MessageBusInterface|null $messageBus = null): Jobs
     {
         $connection = $this->createInMemorySQLiteConnection(
             [
@@ -89,9 +102,7 @@ abstract class AbstractJobsTestCase extends ContaoTestCase
             $connection,
             $security ?? $this->createStub(Security::class),
             $this->vfs,
-            $router ?? $this->createStub(RouterInterface::class),
             $messageBus ?? $this->createStub(MessageBusInterface::class),
-            $this->createStub(UriSigner::class),
             $clock,
         );
     }
