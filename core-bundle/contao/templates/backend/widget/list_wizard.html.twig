@@ -45,7 +45,7 @@
         {% set value_attributes = attrs()
             .set('type', rte ? 'hidden' : 'text')
             .set('name', allow_nesting ? "#{prefix}[item]" : prefix)
-            .set('value', value)
+            .set('value', rte ? value|sanitize_html('contao') : value)
             .set('data-action', 'keydown->contao--list-wizard#navigate', not rte)
             .addClass('tl_text', not rte)
         %}
@@ -58,7 +58,7 @@
                 .set('data-contao--inline-rte-target', 'editor')
                 .set('data-action', 'focusin->contao--inline-rte#activate keydown->contao--inline-rte#navigate keydown->contao--list-wizard#navigate pointerdown->contao--inline-rte#click click->contao--inline-rte#click')
             %}
-            <div{{ editor_attributes }}>{{ value|raw }}</div>
+            <div{{ editor_attributes }}>{{ value|sanitize_html('contao') }}</div>
         {% endif %}
 
         {# Controls #}
