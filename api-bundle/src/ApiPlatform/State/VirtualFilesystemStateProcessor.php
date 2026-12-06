@@ -20,6 +20,7 @@ use Contao\ApiBundle\Dto\VirtualFilesystemLocation;
 use Contao\ApiBundle\Dto\VirtualFilesystemMove;
 use Contao\ApiBundle\Exception\ResourceNotFoundException;
 use Contao\ApiBundle\Serializer\SchemaAwareObjectNormalizer;
+use Contao\Config;
 use Contao\CoreBundle\File\UploadSizeProvider;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
@@ -27,6 +28,9 @@ use Contao\CoreBundle\Filesystem\MaximumStreamSizeExceededException;
 use Contao\CoreBundle\Filesystem\SizeLimitingVirtualFilesystemWriter;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
+use Contao\CoreBundle\Framework\ContaoFramework;
+use Contao\StringUtil;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -45,6 +49,7 @@ final class VirtualFilesystemStateProcessor implements ProcessorInterface
         private readonly SchemaAwareObjectNormalizer $objectNormalizer,
         private readonly VirtualFilesystemItemFactory $itemFactory,
         private readonly UploadSizeProvider $uploadSizeProvider,
+        private readonly ContaoFramework $framework,
     ) {
     }
 
@@ -138,6 +143,10 @@ final class VirtualFilesystemStateProcessor implements ProcessorInterface
         $destination = $move->destination->toLocation();
         $destination = $destination instanceof Uuid ? $filesystem->resolveUuid($destination) : $destination;
 
+        if (\is_string($destination) && $filesystem->fileExists($source)) {
+            $this->assertAllowedFileType($destination);
+        }
+
         $filesystem->move($source, $destination);
 
         return $this->getItem($destination, $filesystem);
@@ -147,6 +156,10 @@ final class VirtualFilesystemStateProcessor implements ProcessorInterface
     {
         if (!$request instanceof Request) {
             throw new BadRequestHttpException('An upload body is required.');
+        }
+
+        if (\is_string($location)) {
+            $this->assertAllowedFileType($location);
         }
 
         $maximumUploadSize = $this->uploadSizeProvider->getMaximumUploadSize();
@@ -162,6 +175,17 @@ final class VirtualFilesystemStateProcessor implements ProcessorInterface
         }
 
         return $this->getItem($location, $filesystem);
+    }
+
+    private function assertAllowedFileType(string $path): void
+    {
+        $this->framework->initialize();
+
+        $allowed = StringUtil::trimsplit(',', strtolower((string) $this->framework->getAdapter(Config::class)->get('uploadTypes')));
+
+        if (!\in_array(strtolower(Path::getExtension($path)), $allowed, true)) {
+            throw new BadRequestHttpException('The file type is not allowed.');
+        }
     }
 
     private function getItem(Uuid|string $location, VirtualFilesystemInterface $filesystem): VirtualFilesystemItem
