@@ -91,9 +91,7 @@ class Altcha
         }
 
         // The challenge may expire while the insert is waiting on the database.
-        return $this->repository->consume(
-            $json['challenge'],
-            (new \DateTimeImmutable())->setTimestamp($expiry),
-        ) && $expiry >= time();
+        return $this->repository->consume($json['challenge'], (new \DateTimeImmutable())->setTimestamp($expiry))
+            && $expiry >= time();
     }
 }
