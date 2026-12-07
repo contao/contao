@@ -288,7 +288,7 @@ class ModuleSubscribe extends Module
 
 		$this->Template->selectedChannels = $arrChannels;
 
-		// Validate the captcha
+		// Validate the captcha before checking for new subscriptions
 		if ($objWidget !== null)
 		{
 			$objWidget->validate();
