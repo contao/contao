@@ -12,7 +12,6 @@ services:
         public: true
         arguments:
             - '@contao.repository.altcha'
-            - '@doctrine.orm.entity_manager'
             - '%kernel.secret%'
             - SHA-256
             - 100000
