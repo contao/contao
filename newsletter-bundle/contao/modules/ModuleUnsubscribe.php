@@ -203,6 +203,17 @@ class ModuleUnsubscribe extends Module
 
 		$this->Template->selectedChannels = $arrChannels;
 
+		// Validate the captcha before checking for new subscriptions
+		if ($objWidget !== null)
+		{
+			$objWidget->validate();
+
+			if ($objWidget->hasErrors())
+			{
+				return false;
+			}
+		}
+
 		// Check if there are any new subscriptions
 		$arrSubscriptions = array();
 
@@ -219,17 +230,6 @@ class ModuleUnsubscribe extends Module
 			$this->Template->message = $GLOBALS['TL_LANG']['ERR']['unsubscribed'];
 
 			return false;
-		}
-
-		// Validate the captcha
-		if ($objWidget !== null)
-		{
-			$objWidget->validate();
-
-			if ($objWidget->hasErrors())
-			{
-				return false;
-			}
 		}
 
 		return array($varInput, $arrChannels);
