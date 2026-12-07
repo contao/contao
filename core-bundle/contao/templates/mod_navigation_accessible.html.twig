@@ -23,7 +23,7 @@
         {% block toggle %}
             {% set button_attributes = attrs()
                 .addClass('nav-burger')
-                .setIfExists('aria-label', ariaLabel|default|insert_tag)
+                .set('aria-label', ariaLabel|default|insert_tag ?: 'MSC.ariaMenuToggle'|trans)
                 .set('aria-haspopup', 'menu')
                 .set('aria-expanded', 'false')
                 .mergeWith(button_attributes|default)
