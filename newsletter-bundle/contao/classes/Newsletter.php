@@ -838,8 +838,14 @@ class Newsletter extends Backend
 			$blnIsFrontend = false;
 		}
 
-		// Nothing has changed or e-mail address is empty
-		if ($varValue == $objUser->newsletter || !$objUser->email)
+		// E-mail address is empty
+		if (!$objUser->email)
+		{
+			return $varValue;
+		}
+
+		// Nothing has changed (always synchronize in the back end, as the value stored in the member record might be outdated)
+		if ($blnIsFrontend && $varValue == $objUser->newsletter)
 		{
 			return $varValue;
 		}
@@ -890,6 +896,46 @@ class Newsletter extends Backend
 		}
 
 		return serialize($varValue);
+	}
+
+	/**
+	 * Load the newsletter subscriptions from the recipients table, as the value
+	 * stored in the member record might be outdated (e.g. in "edit multiple" mode)
+	 *
+	 * @param mixed $varValue
+	 * @param mixed $dc
+	 *
+	 * @return mixed
+	 */
+	public function loadSubscriptions($varValue, $dc)
+	{
+		// The front end passes the user object instead of a DataContainer
+		if (!$dc instanceof DataContainer)
+		{
+			return $varValue;
+		}
+
+		$arrUser = $dc->getCurrentRecord();
+
+		if (empty($arrUser['email']))
+		{
+			return $varValue;
+		}
+
+		$arrChannels = Database::getInstance()
+			->prepare("SELECT pid FROM tl_newsletter_recipients WHERE email=?")
+			->execute($arrUser['email'])
+			->fetchEach('pid');
+
+		$arrChannels = array_map('\strval', $arrChannels);
+
+		// The "override all" mode passes the deserialized value
+		if (\is_array($varValue))
+		{
+			return $arrChannels;
+		}
+
+		return empty($arrChannels) ? '' : serialize($arrChannels);
 	}
 
 	/**
