@@ -44,12 +44,10 @@ abstract class DoctrineTestCase extends TestCase
                 ->method('getDatabasePlatform')
                 ->willReturn(new MySQLPlatform())
             ;
-
             $connection
                 ->method('getParams')
                 ->willReturn(['defaultTableOptions' => $this->getDefaultTableOptions()])
             ;
-
             $connection
                 ->method('getConfiguration')
                 ->willReturn($this->createStub(Configuration::class))
@@ -120,12 +118,12 @@ abstract class DoctrineTestCase extends TestCase
 
         $driverChain = new MappingDriverChain();
         $driverChain->addDriver(
-            new AttributeDriver([__DIR__.'/../Fixtures/Entity']),
-            'Contao\\CoreBundle\\Tests\\Fixtures\\Entity',
+            new AttributeDriver([__DIR__.'/../Fixtures/src/Entity']),
+            'Contao\\CoreBundle\\Fixtures\\Entity',
         );
 
         $config = new Configuration();
-        $config->setEntityNamespaces(['ContaoTestsDoctrine' => 'Contao\CoreBundle\Tests\Fixtures\Entity']);
+        $config->setEntityNamespaces(['ContaoTestsDoctrine' => 'Contao\CoreBundle\Fixtures\Entity']);
         $config->setAutoGenerateProxyClasses(true);
         $config->setProxyDir(sys_get_temp_dir());
         $config->setProxyNamespace('ContaoTests\Doctrine');

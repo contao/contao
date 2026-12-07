@@ -14,7 +14,9 @@ namespace Contao\ApiBundle\Tests\Schema;
 
 use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInterface;
 use ApiPlatform\Metadata\Resource\ResourceMetadataCollection;
+use Contao\ApiBundle\DataContainer\DataContainerRelationDefinitionFactory;
 use Contao\ApiBundle\DataContainer\DataContainerRelationResolver;
+use Contao\ApiBundle\DataContainer\DataContainerWidgetFactory;
 use Contao\ApiBundle\Dto\DataContainerRecord;
 use Contao\ApiBundle\Schema\DataContainerSchemaFactory;
 use Contao\ApiBundle\Widget\WidgetConverterInterface;
@@ -22,6 +24,7 @@ use Contao\ApiBundle\Widget\WidgetConverterRegistry;
 use Contao\CheckBox;
 use Contao\Controller;
 use Contao\CoreBundle\Api\Widget\CoreWidgetConverter;
+use Contao\CoreBundle\DataContainer\DcaHierarchy;
 use Contao\CoreBundle\DataContainer\ForeignKeyParser;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Widget\DateValueFormatter;
@@ -41,6 +44,8 @@ use Symfony\Component\Translation\LocaleSwitcher;
 
 final class DataContainerSchemaFactoryTest extends ContaoTestCase
 {
+    private ResourceMetadataCollectionFactoryInterface $relationMetadataFactory;
+
     private DataContainerRelationResolver $relationResolver;
 
     protected function setUp(): void
@@ -49,6 +54,7 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
 
         $container = $this->getContainerWithContaoConfiguration();
         System::setContainer($container);
+
         $this->relationResolver = $this->createRelationResolver();
 
         $GLOBALS['BE_FFL'] = [
@@ -134,8 +140,7 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
             ],
         ];
 
-        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher());
-
+        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher(), $this->createRelationDefinitionFactory(new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))])), new DataContainerWidgetFactory());
         $schema = $factory->create('tl_content');
 
         $this->assertSame('object', $schema['type']);
@@ -146,15 +151,15 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
         $this->assertSame('iri-reference', $schema['properties']['id']['properties']['iri']['format']);
         $this->assertSame(['type' => 'string', 'maxLength' => 64], $schema['properties']['title']);
         $this->assertSame(['type' => 'boolean'], $schema['properties']['published']);
-        $this->assertSame(['type' => 'string', 'maxLength' => 1, 'enum' => ['a', 'b']], $schema['properties']['type']);
+        $this->assertSame(['type' => 'string', 'maxLength' => 1, 'enum' => ['a', 'b', '']], $schema['properties']['type']);
         $this->assertSame(['type' => 'string', 'format' => 'email'], $schema['properties']['email']);
-        $this->assertSame(['type' => 'string', 'pattern' => Validator::REGEXP_DIGIT], $schema['properties']['digits']);
+        $this->assertSame(['type' => 'string', 'pattern' => Validator::REGEXP_NUMERIC], $schema['properties']['digits']);
         $this->assertSame(['type' => 'string', 'contentMediaType' => 'text/html'], $schema['properties']['text']);
     }
 
     public function testRequiresExplicitWidgetSupportEvenWithSchemaOverrides(): void
     {
-        $widget = new class() extends Widget {
+        $widget = new class extends Widget {
             public function __construct()
             {
             }
@@ -170,7 +175,7 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
             'internal' => ['sql' => ['type' => 'string']],
         ];
 
-        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher());
+        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher(), $this->createRelationDefinitionFactory(new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))])), new DataContainerWidgetFactory());
 
         $this->assertSame(['id', 'title'], array_keys($factory->create('tl_content')['properties']));
         $this->assertArrayNotHasKey('required', $factory->create('tl_content'));
@@ -189,7 +194,7 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
             'passwords' => ['inputType' => 'password', 'eval' => ['multiple' => true], 'sql' => ['type' => 'string']],
         ];
 
-        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher());
+        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher(), $this->createRelationDefinitionFactory(new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))])), new DataContainerWidgetFactory());
         $properties = $factory->create('tl_content')['properties'];
 
         $this->assertTrue($properties['secret']['writeOnly']);
@@ -249,6 +254,8 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
             new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]),
             $this->relationResolver,
             $localeSwitcher,
+            $this->createRelationDefinitionFactory(new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))])),
+            new DataContainerWidgetFactory(),
         );
 
         $properties = $factory->create('tl_content')['properties'];
@@ -269,7 +276,7 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
 
     public function testInheritsWidgetSchemaForEveryFieldUsingThatWidget(): void
     {
-        $widget = new class() extends FileTree {
+        $widget = new class extends FileTree {
             public function __construct()
             {
             }
@@ -283,7 +290,7 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
             'textual' => ['inputType' => 'customFiles', 'eval' => ['binary' => false]],
         ];
 
-        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher());
+        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher(), $this->createRelationDefinitionFactory(new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))])), new DataContainerWidgetFactory());
         $properties = $factory->create('tl_content')['properties'];
 
         $this->assertSame(['type' => ['string', 'null'], 'format' => 'uuid'], $properties['single']);
@@ -293,7 +300,7 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
 
     public function testConvertersCanSupportUnmodifiedThirdPartyWidgets(): void
     {
-        $widget = new class() extends Widget {
+        $widget = new class extends Widget {
             public function __construct()
             {
             }
@@ -312,14 +319,13 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
             ->method('supports')
             ->willReturnCallback(static fn (array $config): bool => 'customText' === ($config['inputType'] ?? null))
         ;
-
         $converter
             ->expects($this->exactly(3))
             ->method('getSchema')
             ->willReturn(['type' => 'string', 'readOnly' => true])
         ;
 
-        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([$converter, new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher());
+        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([$converter, new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher(), $this->createRelationDefinitionFactory(new WidgetConverterRegistry([$converter, new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))])), new DataContainerWidgetFactory());
         $properties = $factory->create('tl_content')['properties'];
 
         $this->assertSame($properties['first'], $properties['second']);
@@ -336,7 +342,7 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
             'options' => ['inputType' => 'checkbox', 'options' => ['one', 'two'], 'eval' => ['multiple' => true]],
         ];
 
-        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher());
+        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher(), $this->createRelationDefinitionFactory(new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))])), new DataContainerWidgetFactory());
         $properties = $factory->create('tl_content')['properties'];
 
         $this->assertSame('integer', $properties['page']['type']);
@@ -346,6 +352,30 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
         $this->assertArrayNotHasKey('maxLength', $properties['enabled']);
         $this->assertSame('string', $properties['options']['items']['type']);
         $this->assertSame(['one', 'two'], $properties['options']['items']['enum']);
+    }
+
+    public function testListsTheChoiceValuesTheApiReturns(): void
+    {
+        $GLOBALS['TL_DCA']['tl_content']['fields'] = [
+            'format' => ['inputType' => 'select', 'options' => ['rss' => 'RSS 2.0', 'atom' => 'Atom'], 'eval' => ['mandatory' => true], 'sql' => ['type' => 'string', 'length' => 32, 'default' => 'rss']],
+            'protocol' => ['inputType' => 'select', 'options' => ['http://', 'https://'], 'eval' => ['isAssociative' => true], 'sql' => ['type' => 'boolean', 'default' => true]],
+            'robots' => ['inputType' => 'select', 'options' => ['index', 'noindex'], 'eval' => ['mandatory' => true], 'sql' => ['type' => 'string', 'length' => 32, 'default' => '']],
+            'size' => ['inputType' => 'select', 'options' => [1 => 'Small', 2 => 'Large'], 'sql' => ['type' => 'string', 'length' => 8, 'default' => '']],
+            'level' => ['inputType' => 'select', 'options' => [1 => 'One', 2 => 'Two'], 'sql' => ['type' => 'integer', 'default' => 1]],
+            'sizes' => ['inputType' => 'select', 'options' => ['s' => 'Small', 'l' => 'Large'], 'eval' => ['multiple' => true], 'sql' => ['type' => 'blob', 'notnull' => false]],
+            'grouped' => ['inputType' => 'select', 'options' => ['none' => 'None', 'Group A' => ['a' => 'A', 'b' => 'B'], 'Group B' => ['c', 'd']], 'sql' => ['type' => 'string', 'length' => 8, 'default' => '']],
+        ];
+
+        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher(), $this->createRelationDefinitionFactory(new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))])), new DataContainerWidgetFactory());
+        $properties = $factory->create('tl_content')['properties'];
+
+        $this->assertSame(['rss', 'atom'], $properties['format']['enum']);
+        $this->assertSame(['type' => 'boolean', 'default' => true], $properties['protocol']);
+        $this->assertSame(['index', 'noindex'], $properties['robots']['enum']);
+        $this->assertSame(['1', '2', ''], $properties['size']['enum']);
+        $this->assertSame([1, 2], $properties['level']['enum']);
+        $this->assertSame(['s', 'l'], $properties['sizes']['items']['enum']);
+        $this->assertSame(['none', 'a', 'b', 'c', 'd', ''], $properties['grouped']['enum']);
     }
 
     public function testDistinguishesMoveManagedFieldsFromReadOnlyFields(): void
@@ -358,7 +388,7 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
             'sorting' => ['sql' => ['type' => 'integer']],
         ];
 
-        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher());
+        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher(), $this->createRelationDefinitionFactory(new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))])), new DataContainerWidgetFactory());
         $properties = $factory->create('tl_content')['properties'];
 
         foreach (['pid', 'ptable', 'sorting'] as $field) {
@@ -397,7 +427,7 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
             'eventDateTime' => ['inputType' => 'text', 'eval' => ['rgxp' => 'datim'], 'sql' => ['type' => 'integer']],
         ];
 
-        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher());
+        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher(), $this->createRelationDefinitionFactory(new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))])), new DataContainerWidgetFactory());
         $properties = $factory->create('tl_content')['properties'];
 
         $this->assertSame(['type' => ['string', 'null'], 'format' => 'date-time', 'default' => null, 'readOnly' => true], $properties['tstamp']);
@@ -414,6 +444,60 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
         $this->assertFalse($validator->validate((object) ['eventDate' => 'not a date'], $schema)->isValid());
     }
 
+    public function testDescribesTheValuesTheWidgetsAccept(): void
+    {
+        $GLOBALS['TL_DCA']['tl_content']['fields'] = [
+            'url' => ['inputType' => 'text', 'eval' => ['rgxp' => 'url'], 'sql' => ['type' => 'text', 'notnull' => false]],
+            'step' => ['inputType' => 'text', 'eval' => ['rgxp' => 'digit'], 'sql' => ['type' => 'string', 'default' => '']],
+            'perPage' => ['inputType' => 'text', 'eval' => ['rgxp' => 'natural'], 'sql' => ['type' => 'string', 'default' => '']],
+            'quality' => ['inputType' => 'text', 'eval' => ['rgxp' => 'prcnt'], 'sql' => ['type' => 'integer', 'default' => 0]],
+        ];
+
+        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher(), $this->createRelationDefinitionFactory(new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))])), new DataContainerWidgetFactory());
+        $properties = $factory->create('tl_content')['properties'];
+
+        $this->assertSame(['type' => ['string', 'null']], $properties['url']);
+        $this->assertSame(['type' => 'string', 'pattern' => Validator::REGEXP_NUMERIC, 'default' => ''], $properties['step']);
+        $this->assertSame(['type' => 'string', 'pattern' => Validator::REGEXP_DIGIT, 'default' => ''], $properties['perPage']);
+        $this->assertSame(['type' => 'integer', 'minimum' => 0, 'maximum' => 100, 'default' => 0], $properties['quality']);
+
+        $schema = json_decode(json_encode($factory->create('tl_content'), JSON_THROW_ON_ERROR), false, 512, JSON_THROW_ON_ERROR);
+        $validator = new \Opis\JsonSchema\Validator();
+
+        foreach (['{{link_url::1}}', '/main-home', 'https://example.com'] as $url) {
+            $this->assertTrue($validator->validate((object) ['url' => $url], $schema)->isValid());
+        }
+
+        foreach (['3', '-3', '3.9'] as $step) {
+            $this->assertTrue($validator->validate((object) ['step' => $step], $schema)->isValid());
+        }
+
+        $this->assertFalse($validator->validate((object) ['step' => '3.'], $schema)->isValid());
+        $this->assertFalse($validator->validate((object) ['step' => '3,9'], $schema)->isValid());
+        $this->assertFalse($validator->validate((object) ['perPage' => '3.9'], $schema)->isValid());
+        $this->assertFalse($validator->validate((object) ['quality' => 101], $schema)->isValid());
+    }
+
+    public function testAllowsNullForNullableColumns(): void
+    {
+        $GLOBALS['TL_DCA']['tl_content']['fields'] = [
+            'height' => ['inputType' => 'text', 'eval' => ['rgxp' => 'digit'], 'sql' => ['type' => 'integer', 'notnull' => false]],
+            'price' => ['inputType' => 'text', 'sql' => ['type' => 'decimal', 'notnull' => false]],
+            'mode' => ['inputType' => 'select', 'options' => ['a', 'b'], 'sql' => ['type' => 'string', 'notnull' => false]],
+            'formats' => ['inputType' => 'select', 'options' => ['a', 'b'], 'eval' => ['multiple' => true], 'sql' => ['type' => 'blob', 'notnull' => false]],
+            'width' => ['inputType' => 'text', 'sql' => ['type' => 'integer', 'default' => 0]],
+        ];
+
+        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher(), $this->createRelationDefinitionFactory(new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))])), new DataContainerWidgetFactory());
+        $properties = $factory->create('tl_content')['properties'];
+
+        $this->assertSame(['integer', 'null'], $properties['height']['type']);
+        $this->assertSame(['number', 'null'], $properties['price']['type']);
+        $this->assertSame(['type' => ['string', 'null'], 'enum' => ['a', 'b', '', null]], $properties['mode']);
+        $this->assertSame(['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['a', 'b']]], $properties['formats']);
+        $this->assertSame('integer', $properties['width']['type']);
+    }
+
     public function testCreatesDifferentRequestAndResponseSchemas(): void
     {
         $GLOBALS['TL_DCA']['tl_content']['fields'] = [
@@ -425,11 +509,11 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
             'secret' => ['inputType' => 'password', 'sql' => ['type' => 'string'], 'eval' => ['mandatory' => true]],
         ];
 
-        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher());
+        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher(), $this->createRelationDefinitionFactory(new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))])), new DataContainerWidgetFactory());
         $schemas = $factory->createOperationSchemas('tl_content');
 
         $this->assertSame(['id', 'pid', 'ptable', 'sorting', 'title'], array_keys($schemas['read']['properties']));
-        $this->assertSame(['title', 'secret'], array_keys($schemas['create']['properties']));
+        $this->assertSame(['pid', 'title', 'secret'], array_keys($schemas['create']['properties']));
         $this->assertSame(['title', 'secret'], array_keys($schemas['update']['properties']));
         $this->assertArrayNotHasKey('required', $schemas['create']);
         $this->assertArrayNotHasKey('required', $schemas['read']);
@@ -441,7 +525,7 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
     {
         $GLOBALS['TL_DCA']['tl_content']['fields']['id'] = ['sql' => ['type' => 'integer']];
 
-        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher());
+        $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher(), $this->createRelationDefinitionFactory(new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))])), new DataContainerWidgetFactory());
         $schema = json_decode(json_encode($factory->createOperationSchemas('tl_content')['update'], JSON_THROW_ON_ERROR), false, 512, JSON_THROW_ON_ERROR);
 
         $validator = new \Opis\JsonSchema\Validator();
@@ -460,12 +544,13 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
             ->willReturn(new ResourceMetadataCollection(DataContainerRecord::class, []))
         ;
 
+        $this->relationMetadataFactory = $metadataFactory;
+
         return new DataContainerRelationResolver(
             $connection,
-            new ForeignKeyParser($connection),
-            new WidgetConverterRegistry([]),
-            $metadataFactory,
+            $this->relationMetadataFactory,
             $this->createStub(RouterInterface::class),
+            $this->createStub(DcaHierarchy::class),
         );
     }
 
@@ -480,7 +565,6 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
                 },
             )
         ;
-
         $localeSwitcher
             ->method('runWithLocale')
             ->willReturnCallback(
@@ -498,5 +582,10 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
         ;
 
         return $localeSwitcher;
+    }
+
+    private function createRelationDefinitionFactory(WidgetConverterRegistry $converters): DataContainerRelationDefinitionFactory
+    {
+        return new DataContainerRelationDefinitionFactory(new ForeignKeyParser($this->createStub(Connection::class)), $converters, $this->relationMetadataFactory);
     }
 }

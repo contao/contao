@@ -67,7 +67,7 @@ class InheritanceTest extends TestCase
 
     public function testThrowsIfTemplatesAreAmbiguous(): void
     {
-        $bundlePath = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance/vendor-bundles/InvalidBundle1/templates');
+        $bundlePath = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance/vendor-bundles/InvalidBundle1/templates');
 
         $this->expectException(\OutOfBoundsException::class);
         $this->expectExceptionMessage('There cannot be more than one "foo.html.twig" template in "'.$bundlePath.'".');
@@ -77,9 +77,9 @@ class InheritanceTest extends TestCase
 
     public function testThrowsIfTemplateTypesAreAmbiguous(): void
     {
-        $bundlePath = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance/vendor-bundles/InvalidBundle2/templates');
-        $file1 = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance/contao/templates/some/random/text.html.twig');
-        $file2 = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance/vendor-bundles/InvalidBundle2/templates/text.json.twig');
+        $bundlePath = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance/vendor-bundles/InvalidBundle2/templates');
+        $file1 = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance/contao/templates/some/random/text.html.twig');
+        $file2 = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance/vendor-bundles/InvalidBundle2/templates/text.json.twig');
 
         $this->expectException(\OutOfBoundsException::class);
         $this->expectExceptionMessage('The "text" template has incompatible types, got "html.twig" in "'.$file1.'" and "json.twig" in "'.$file2.'".');
@@ -89,7 +89,7 @@ class InheritanceTest extends TestCase
 
     private function getDemoEnvironment(array|null $paths = null, PageFinder|null $pageFinder = null): Environment
     {
-        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance');
+        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance');
 
         $paths ??= [
             'CoreBundle' => Path::join($projectDir, 'vendor-bundles/CoreBundle/Resources/contao/templates'),

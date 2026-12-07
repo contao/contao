@@ -21,7 +21,7 @@ use Symfony\Component\Process\Process;
  * Short-lived, whole-tree history for user templates. The Git directory lives in
  * the cache and is deliberately separate from the project's repository.
  */
-final class TemplateSnapshots
+class TemplateSnapshots
 {
     private readonly string $workTree;
     private readonly string $gitDir;
@@ -118,6 +118,7 @@ final class TemplateSnapshots
         return $this->locked(
             function () use ($hash): string {
                 $target = $this->resolve($hash);
+
                 $this->git(['add', '-A', '-f']);
 
                 return $this->git(['diff', '--cached', '--no-ext-diff', '--no-renames', $target, '--', '.']);
@@ -134,7 +135,9 @@ final class TemplateSnapshots
             function () use ($hash): array {
                 $target = $this->resolve($hash);
                 $this->cacheInvalidator->invalidateCache('');
+
                 $this->git(['read-tree', '--reset', '-u', $target]);
+
                 $this->loader->warmUp(true);
                 $this->cacheInvalidator->invalidateCache('');
 
@@ -204,8 +207,13 @@ final class TemplateSnapshots
     private function command(array $arguments): array
     {
         return [
-            'git', '--git-dir='.$this->gitDir, '--work-tree='.$this->workTree,
-            '-c', 'core.bare=false', '-c', 'core.hooksPath=/dev/null',
+            'git',
+            '--git-dir='.$this->gitDir,
+            '--work-tree='.$this->workTree,
+            '-c',
+            'core.bare=false',
+            '-c',
+            'core.hooksPath=/dev/null',
             ...$arguments,
         ];
     }
@@ -219,6 +227,7 @@ final class TemplateSnapshots
             'GIT_CONFIG_GLOBAL' => '/dev/null',
             'GIT_CONFIG_SYSTEM' => '/dev/null',
         ];
+
         $process = new Process($command, $this->workTree, $environment);
         $process->run();
 
