@@ -265,6 +265,7 @@ final class DataContainerOpenApiFactoryTest extends ContaoTestCase
             $this->assertTrue($parameters[$name]->getExplode());
             $this->assertSame($properties, $parameters[$name]->getSchema()['properties']);
             $this->assertFalse($parameters[$name]->getSchema()['additionalProperties']);
+            $this->assertSame(DataContainer::MODE_TREE === $mode, str_contains($parameters[$name]->getDescription(), 'without their parents'));
         }
 
         if (null !== $search) {

@@ -105,6 +105,7 @@ class QueryParameterTest extends AbstractContaoMonorepoE2ETestCase
         $collections = [
             '/contao/api/dc/user?'.http_build_query(['filter' => ['admin' => '1'], 'sort' => 'name']) => ['name', ['Administrator', 'Kevin Jones']],
             '/contao/api/dc/user?'.http_build_query(['search' => ['name' => '^admin']]) => ['name', ['Administrator']],
+            '/contao/api/dc/page?'.http_build_query(['search' => ['title' => 'home']]) => ['title', ['Main website home', 'Microsite home', 'Page mount home']],
             $fixtures->interpolate('/contao/api/dc/article/{article_microsite_home}/content?').http_build_query(['filter' => ['type' => 'table']]) => ['type', ['table']],
         ];
 
