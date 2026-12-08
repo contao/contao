@@ -12,7 +12,9 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Contao;
 
+use Contao\CoreBundle\Csrf\ContaoCsrfTokenManager;
 use Contao\CoreBundle\DataContainer\VirtualFieldsHandler;
+use Contao\CoreBundle\Doctrine\DBAL\Hierarchy;
 use Contao\CoreBundle\Exception\ResponseException;
 use Contao\CoreBundle\Routing\PageFinder;
 use Contao\CoreBundle\Session\Attribute\ArrayAttributeBag;
@@ -465,9 +467,9 @@ class DcTableTest extends TestCase
     }
 
     #[DataProvider('provideApiTreeLimits')]
-    public function testApiTreeRejectsPagesBeyondTheTreeLimit(string $panelLayout, string $message): void
+    public function testApiTreeRejectsPagesBeyondTheTreeLimit(array $fields, string $message): void
     {
-        $dc = $this->createLimitedTreeDataContainer([1, 2, 3], true, $panelLayout);
+        $dc = $this->createLimitedTreeDataContainer([1, 2, 3], true, $fields);
         $dc->setLimit(4);
 
         $this->expectException(UnprocessableEntityHttpException::class);
@@ -478,9 +480,9 @@ class DcTableTest extends TestCase
 
     public static function provideApiTreeLimits(): iterable
     {
-        yield 'search and filter panel' => ['search,filter', 'The tree listing is limited to 3 records. Use filter or search to find the other records.'];
-        yield 'search panel' => ['search', 'The tree listing is limited to 3 records. Use filter or search to find the other records.'];
-        yield 'no search or filter panel' => ['sort', 'The tree listing is limited to 3 records.'];
+        yield 'search and filter fields' => [['title' => ['search' => true], 'type' => ['filter' => true]], 'The tree listing is limited to 3 records. Use filter or search to find the other records.'];
+        yield 'search field' => [['title' => ['search' => true]], 'The tree listing is limited to 3 records. Use filter or search to find the other records.'];
+        yield 'no search or filter fields' => [[], 'The tree listing is limited to 3 records.'];
     }
 
     #[DataProvider('provideTreePagesWithinTheLimit')]
@@ -517,6 +519,7 @@ class DcTableTest extends TestCase
         yield 'invalid regular expression' => [['search' => ['tl_test' => ['field' => 'title', 'value' => 'a(b']]], [' '.$search], ['a\\(b']];
         yield 'filter' => [['filter' => ['tl_test' => ['type' => 'text']]], ['`type`=?'], ['text']];
         yield 'multiple choice filter' => [['filter' => ['tl_test' => ['groups' => '3']]], ['`groups` LIKE ?'], ['%"3"%']];
+        yield 'multiple choice filter with wildcards' => [['filter' => ['tl_test' => ['groups' => '1_%\\']]], ['`groups` LIKE ?'], ['%"1\\_\\%\\\\"%']];
         yield 'date filter' => [['filter' => ['tl_test' => ['date' => '1714521600']]], ['`date` BETWEEN ? AND ?'], [mktime(0, 0, 0, $month[0], 1, $month[1]), mktime(23, 59, 59, $month[0], (int) date('t', 1714521600), $month[1])]];
         yield 'empty date filter' => [['filter' => ['tl_test' => ['date' => '']]], ["`date`=''"], []];
 
@@ -537,25 +540,21 @@ class DcTableTest extends TestCase
     }
 
     #[DataProvider('provideTreeContexts')]
-    public function testApiTreeDropsTheContextParentsOnlyForAnApiFilterOrSearch(array $panel, array $expected): void
+    public function testApiTreeDropsTheContextParentsOnlyForAnApiFilterOrSearch(array $panel, bool $expected): void
     {
         $dc = $this->createPanelDataContainer($panel, DataContainer::MODE_TREE);
         $GLOBALS['TL_DCA']['tl_test']['list']['sorting']['filter'] = [['published=?', 1]];
 
-        new \ReflectionProperty($dc, 'current')->setValue($dc, [1, 2, 3, 4]);
-        new \ReflectionProperty($dc, 'procedure')->setValue($dc, ['published=?']);
-        new \ReflectionMethod($dc, 'removeApiTreeContext')->invoke($dc, [2, '4']);
-
-        $this->assertSame($expected, new \ReflectionProperty($dc, 'current')->getValue($dc));
+        $this->assertSame($expected, new \ReflectionMethod($dc, 'removesApiTreeContext')->invoke($dc));
     }
 
     public static function provideTreeContexts(): iterable
     {
-        yield 'DCA filter only' => [[], [1, 2, 3, 4]];
-        yield 'empty API search' => [['search' => ['tl_test' => ['field' => 'title', 'value' => '']]], [1, 2, 3, 4]];
-        yield 'filter of another table' => [['filter' => ['tl_other' => ['type' => 'text']]], [1, 2, 3, 4]];
-        yield 'API filter' => [['filter' => ['tl_test' => ['type' => 'text']]], [2, 4]];
-        yield 'API search' => [['search' => ['tl_test' => ['field' => 'title', 'value' => 'home']]], [2, 4]];
+        yield 'DCA filter only' => [[], false];
+        yield 'empty API search' => [['search' => ['tl_test' => ['field' => 'title', 'value' => '']]], false];
+        yield 'filter of another table' => [['filter' => ['tl_other' => ['type' => 'text']]], false];
+        yield 'API filter' => [['filter' => ['tl_test' => ['type' => 'text']]], true];
+        yield 'API search' => [['search' => ['tl_test' => ['field' => 'title', 'value' => 'home']]], true];
     }
 
     public function testBackendTreeKeepsTheContextParents(): void
@@ -563,16 +562,31 @@ class DcTableTest extends TestCase
         $dc = $this->createPanelDataContainer(['filter' => ['tl_test' => ['type' => 'text']]], DataContainer::MODE_TREE);
         $dc->setApiMode(false);
 
-        new \ReflectionProperty($dc, 'current')->setValue($dc, [1, 2, 3]);
-        new \ReflectionMethod($dc, 'removeApiTreeContext')->invoke($dc, [2]);
+        $this->assertFalse(new \ReflectionMethod($dc, 'removesApiTreeContext')->invoke($dc));
+    }
 
-        $this->assertSame([1, 2, 3], new \ReflectionProperty($dc, 'current')->getValue($dc));
+    #[DataProvider('provideTreeRecordCounts')]
+    public function testApiTreeCountsOnlyTheMatchesTowardsTheTreeLimit(bool $contextRemoved, array $expected, bool $limitReached): void
+    {
+        $dc = $this->createTreeDataContainer([1 => [2, 5], 2 => [3], 3 => [4]]);
+        new \ReflectionProperty(DC_Table::class, 'apiTreeContextRemoved')->setValue($dc, $contextRemoved);
+
+        new \ReflectionMethod($dc, 'generateTree')->invoke($dc, 'tl_test', 1, [], false, -16, false, false, false, false, [4, 5]);
+
+        $this->assertSame($expected, new \ReflectionProperty($dc, 'current')->getValue($dc));
+        $this->assertSame($limitReached, new \ReflectionProperty($dc, 'treeRecordLimitReached')->getValue($dc));
+    }
+
+    public static function provideTreeRecordCounts(): iterable
+    {
+        yield 'API filter or search' => [true, [1, 2, 3, 4, 5], false];
+        yield 'unfiltered tree' => [false, [1, 2], true];
     }
 
     #[DataProvider('provideUnavailableFilters')]
-    public function testApiRejectsUnavailableFiltersAndSearches(array $panel, string $panelLayout, string $message): void
+    public function testApiRejectsUnavailableFiltersAndSearches(array $panel, bool $searchable, string $message): void
     {
-        $dc = $this->createPanelDataContainer($panel, panelLayout: $panelLayout);
+        $dc = $this->createPanelDataContainer($panel, searchable: $searchable);
 
         $this->expectException(UnprocessableEntityHttpException::class);
         $this->expectExceptionMessage($message);
@@ -582,17 +596,13 @@ class DcTableTest extends TestCase
 
     public static function provideUnavailableFilters(): iterable
     {
-        yield 'unknown filter' => [['filter' => ['tl_test' => ['password' => 'x']]], 'search,filter', 'The requested filter "password" is not available in this data container.'];
-        yield 'search field as filter' => [['filter' => ['tl_test' => ['title' => 'x']]], 'search,filter', 'The requested filter "title" is not available in this data container.'];
-        yield 'filter of another filter panel' => [['filter' => ['tl_test' => ['second' => 'x']]], 'search,filter,custom', 'The requested filter "second" is not available in this data container.'];
-        yield 'invalid date' => [['filter' => ['tl_test' => ['date' => 'May 2024']]], 'search,filter', 'The filter value for "date" must be a Unix timestamp or an empty string.'];
-        yield 'no filter panel' => [['filter' => ['tl_test' => ['type' => 'text']]], 'search,sort', 'Filtering is not available in this data container.'];
-        yield 'no panel' => [['filter' => ['tl_test' => ['type' => 'text']]], '', 'Filtering is not available in this data container.'];
-        yield 'unknown search field' => [['search' => ['tl_test' => ['field' => 'password', 'value' => 'x']]], 'search,filter', 'The requested search field "password" is not available in this data container.'];
-        yield 'no search panel' => [['search' => ['tl_test' => ['field' => 'title', 'value' => 'x']]], 'filter', 'Searching is not available in this data container.'];
+        yield 'unknown filter' => [['filter' => ['tl_test' => ['password' => 'x']]], true, 'The requested filter "password" is not available in this data container.'];
+        yield 'search field as filter' => [['filter' => ['tl_test' => ['title' => 'x']]], true, 'The requested filter "title" is not available in this data container.'];
+        yield 'unknown search field' => [['search' => ['tl_test' => ['field' => 'password', 'value' => 'x']]], true, 'The requested search field "password" is not available in this data container.'];
+        yield 'no search fields' => [['search' => ['tl_test' => ['field' => 'id', 'value' => '1']]], false, 'Searching is not available in this data container.'];
     }
 
-    private function createPanelDataContainer(array $panel, int $mode = DataContainer::MODE_SORTABLE, string $panelLayout = 'search,filter'): DC_Table
+    private function createPanelDataContainer(array $panel, int $mode = DataContainer::MODE_SORTABLE, bool $searchable = true): DC_Table
     {
         $bag = new ArrayAttributeBag('_contao_be_attributes');
         $bag->setName('contao_backend');
@@ -645,9 +655,9 @@ class DcTableTest extends TestCase
         new \ReflectionProperty(DcaExtractor::class, 'arrInstances')->setValue(null, ['tl_test' => $extractor]);
 
         $GLOBALS['TL_DCA']['tl_test'] = [
-            'list' => ['sorting' => ['mode' => $mode, 'panelLayout' => $panelLayout]],
+            'list' => ['sorting' => ['mode' => $mode]],
             'fields' => [
-                'title' => ['search' => true],
+                'title' => ['search' => $searchable],
                 'type' => ['filter' => true],
                 'second' => ['filter' => 2],
                 'groups' => ['filter' => true, 'eval' => ['multiple' => true]],
@@ -741,11 +751,12 @@ class DcTableTest extends TestCase
         };
     }
 
-    private function createLimitedTreeDataContainer(array $current, bool $limitReached, string $panelLayout = 'sort'): DC_Table
+    private function createLimitedTreeDataContainer(array $current, bool $limitReached, array $fields = []): DC_Table
     {
         $this->createSortingDataContainer(null);
 
-        $GLOBALS['TL_DCA']['tl_test']['list']['sorting'] = ['mode' => DataContainer::MODE_TREE, 'panelLayout' => $panelLayout, 'treeRecordLimit' => 3];
+        $GLOBALS['TL_DCA']['tl_test']['list']['sorting'] = ['mode' => DataContainer::MODE_TREE, 'panelLayout' => 'sort', 'treeRecordLimit' => 3];
+        $GLOBALS['TL_DCA']['tl_test']['fields'] = $fields;
 
         return new class($current, $limitReached) extends DC_Table {
             public function __construct(
@@ -767,12 +778,71 @@ class DcTableTest extends TestCase
                 return '';
             }
 
+            protected function searchMenu(): string
+            {
+                return '';
+            }
+
+            protected function filterMenu($intFilterPanel): string
+            {
+                return '';
+            }
+
             protected function treeView(): string
             {
                 $this->current = $this->ids;
                 $this->treeRecordLimitReached = $this->limitReached;
 
                 return '';
+            }
+        };
+    }
+
+    private function createTreeDataContainer(array $children): DC_Table
+    {
+        $this->createSortingDataContainer(null);
+
+        $hierarchy = $this->createStub(Hierarchy::class);
+        $hierarchy
+            ->method('getChildRows')
+            ->willReturnCallback(
+                static function (array $parentIds) use ($children): array {
+                    $rows = [];
+
+                    foreach ($parentIds as $pid) {
+                        foreach ($children[$pid] ?? [] as $id) {
+                            $rows[] = ['id' => $id, 'pid' => $pid];
+                        }
+                    }
+
+                    return $rows;
+                },
+            )
+        ;
+
+        System::getContainer()->set('contao.doctrine.dbal.hierarchy', $hierarchy);
+        System::getContainer()->set('contao.csrf.token_manager', $this->createStub(ContaoCsrfTokenManager::class));
+
+        new \ReflectionProperty(Database::class, 'objInstance')->setValue(null, $this->createStub(Database::class));
+
+        $GLOBALS['TL_DCA']['tl_test']['list']['sorting'] = ['mode' => DataContainer::MODE_TREE, 'treeRecordLimit' => 2];
+
+        return new class extends DC_Table {
+            public function __construct()
+            {
+                $this->strTable = 'tl_test';
+                $this->visibleRootTrails = [1, 2, 3, 4, 5];
+
+                $this->setApiMode();
+            }
+
+            public function getCurrentRecord(int|string|null $id = null, string|null $table = null): array
+            {
+                return ['id' => $id];
+            }
+
+            protected static function preloadCurrentRecords(array $ids, string $table): void
+            {
             }
         };
     }

@@ -116,16 +116,21 @@ class TableDataContainerRecords
 
                 if ($filter) {
                     $key = DataContainer::MODE_PARENT === (int) ($GLOBALS['TL_DCA'][$table]['list']['sorting']['mode'] ?? 0) ? $table.'_'.$dc->currentPid : $table;
-                    $this->setPanelValue($bag, 'filter', $key, array_map(strval(...), $filter));
+                    $this->setPanelValue($bag, 'filter', $key, $this->mapper->toFilterValues($table, array_map(strval(...), $filter)));
                 }
 
                 if ($search) {
                     $this->setPanelValue($bag, 'search', $table, ['field' => array_key_first($search), 'value' => ltrim(reset($search), '*')]);
                 }
 
-                $result = array_map(fn ($row) => $this->mapper->fromRow($table, $row), $this->getListingRecords($dc, $offset, $itemsPerPage));
+                $rows = $this->getListingRecords($dc, $offset, $itemsPerPage);
+                $records = array_map(fn ($row) => $this->mapper->fromRow($table, $row), \array_slice($rows, $offset, $itemsPerPage));
 
-                return new DataContainerPage($result, $page, $itemsPerPage);
+                if (\in_array((int) ($GLOBALS['TL_DCA'][$table]['list']['sorting']['mode'] ?? 0), [DataContainer::MODE_TREE, DataContainer::MODE_TREE_EXTENDED], true)) {
+                    return new DataContainerTreePage($records, $page, $itemsPerPage, \count($rows));
+                }
+
+                return new DataContainerPage($records, $page, $itemsPerPage);
             },
         );
     }
@@ -264,10 +269,9 @@ class TableDataContainerRecords
         // Stop after the requested page without overflowing at the largest valid offset
         $dc->setLimit($offset > PHP_INT_MAX - $itemsPerPage ? PHP_INT_MAX : $offset + $itemsPerPage);
 
-        $ids = $dc->showAll();
         $records = [];
 
-        foreach ($ids as $id) {
+        foreach ($dc->showAll() as $id) {
             try {
                 $row = $dc->getCurrentRecord($id);
             } catch (AccessDeniedException) {
@@ -275,14 +279,8 @@ class TableDataContainerRecords
                 continue;
             }
 
-            if (null === $row || $offset-- > 0) {
-                continue;
-            }
-
-            $records[] = $row;
-
-            if ($itemsPerPage === \count($records)) {
-                break;
+            if (null !== $row) {
+                $records[] = $row;
             }
         }
 

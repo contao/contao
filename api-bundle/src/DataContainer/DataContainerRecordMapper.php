@@ -17,6 +17,7 @@ use Contao\ApiBundle\Exception\InvalidInputException;
 use Contao\ApiBundle\Relation\RelationResolverInterface;
 use Contao\ApiBundle\Schema\DataContainerSchemaFactory;
 use Contao\ApiBundle\Widget\WidgetConverterRegistry;
+use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 
 /**
  * Each mapping method builds the schema first, which initializes the framework
@@ -91,6 +92,35 @@ final class DataContainerRecordMapper
         }
 
         return $form;
+    }
+
+    /**
+     * @param array<string, string> $filter
+     *
+     * @return array<string, string>
+     */
+    public function toFilterValues(string $table, array $filter): array
+    {
+        $schemas = $this->schemaFactory->createFilterSchema($table, $this->schemaFactory->create($table));
+
+        foreach ($filter as $field => $value) {
+            if ('' === $value || !isset($schemas[$field])) {
+                continue;
+            }
+
+            $filter[$field] = match ($schemas[$field]['format'] ?? $schemas[$field]['type']) {
+                'boolean' => match (filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE)) {
+                    true => '1',
+                    false => '',
+                    null => throw new InvalidInputException(\sprintf('The filter value for "%s" must be true or false.', $field)),
+                },
+                'date-time' => $this->toTimestamp($field, $value),
+                'iri-reference' => $this->toRelationIdentifier($table, $field, $value),
+                default => $value,
+            };
+        }
+
+        return $filter;
     }
 
     /**
@@ -177,5 +207,31 @@ final class DataContainerRecordMapper
         }
 
         return $form;
+    }
+
+    private function toTimestamp(string $field, string $value): string
+    {
+        $date = \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $value);
+
+        if (false === $date || false !== \DateTimeImmutable::getLastErrors()) {
+            throw new InvalidInputException(\sprintf('The filter value for "%s" must be an ISO 8601 date-time like 2024-05-01T00:00:00+00:00 or an empty string.', $field));
+        }
+
+        return (string) $date->getTimestamp();
+    }
+
+    private function toRelationIdentifier(string $table, string $field, string $value): string
+    {
+        $relation = $this->relationDefinitionFactory->create(new DataContainerFieldContext($GLOBALS['TL_DCA'][$table]['fields'][$field] ?? [], $table, $field));
+
+        if (!$relation) {
+            return $value;
+        }
+
+        try {
+            return (string) $this->relationResolver->resolveToIdentifier($value, $relation);
+        } catch (BadRequestException|InvalidInputException) {
+            throw new InvalidInputException(\sprintf('The filter value for "%s" must be the IRI of a related record or an empty string.', $field));
+        }
     }
 }

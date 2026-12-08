@@ -105,6 +105,7 @@ class QueryParameterTest extends AbstractContaoMonorepoE2ETestCase
         $collections = [
             '/contao/api/dc/user?'.http_build_query(['filter' => ['admin' => '1'], 'sort' => 'name']) => ['name', ['Administrator', 'Kevin Jones']],
             '/contao/api/dc/user?'.http_build_query(['search' => ['name' => '^admin']]) => ['name', ['Administrator']],
+            '/contao/api/dc/user?'.http_build_query(['filter' => ['groups' => '/contao/api/dc/user_group/999999']]) => ['name', []],
             '/contao/api/dc/page?'.http_build_query(['search' => ['title' => 'home']]) => ['title', ['Main website home', 'Microsite home', 'Page mount home']],
             $fixtures->interpolate('/contao/api/dc/article/{article_microsite_home}/content?').http_build_query(['filter' => ['type' => 'table']]) => ['type', ['table']],
         ];
@@ -129,7 +130,9 @@ class QueryParameterTest extends AbstractContaoMonorepoE2ETestCase
             '/contao/api/dc/user?'.http_build_query(['search' => ['name' => 'a', 'email' => 'b']]) => [400, 'Exactly one search field is supported.'],
             '/contao/api/dc/user?'.http_build_query(['filter' => ['password' => 'x']]) => [422, 'The requested filter "password" is not available in this data container.'],
             '/contao/api/dc/user?'.http_build_query(['search' => ['password' => 'x']]) => [422, 'The requested search field "password" is not available in this data container.'],
-            '/contao/api/dc/theme?'.http_build_query(['filter' => ['name' => 'Editorial']]) => [422, 'Filtering is not available in this data container.'],
+            '/contao/api/dc/theme?'.http_build_query(['filter' => ['name' => 'Editorial']]) => [422, 'The requested filter "name" is not available in this data container.'],
+            '/contao/api/dc/user?'.http_build_query(['filter' => ['groups' => '1']]) => [422, 'The filter value for "groups" must be the IRI of a related record or an empty string.'],
+            '/contao/api/dc/user?'.http_build_query(['filter' => ['groups' => '/contao/api/dc/page/1']]) => [422, 'The filter value for "groups" must be the IRI of a related record or an empty string.'],
         ];
 
         foreach ($requests as $path => [$status, $detail]) {
@@ -166,6 +169,41 @@ class QueryParameterTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertStringEndsWith(' Use filter or search to find the other records.', $data['detail'] ?? '', json_encode($data, JSON_PRETTY_PRINT));
     }
 
+    public function testReturnsAMatchBelowMoreAncestorsThanTheTreeRecordLimit(): void
+    {
+        $response = self::managedEdition()->send(HttpRequest::get('/contao/api/dc/page?'.http_build_query(['search' => ['title' => 'Deep target']]))->withHeaders([
+            'Authorization' => 'Bearer '.self::backendAccessToken('kevin_jones'),
+            'Accept' => 'application/ld+json',
+        ]));
+
+        $data = $response->toArray(false);
+
+        $this->assertSame(200, $response->getStatusCode(), json_encode($data, JSON_PRETTY_PRINT));
+        $this->assertSame(['Deep target'], array_column($data['member'], 'title'), json_encode($data, JSON_PRETTY_PRINT));
+    }
+
+    public function testCountsOnlyTheMatchingPagesTowardsTheTreeRecordLimit(): void
+    {
+        $headers = [
+            'Authorization' => 'Bearer '.self::backendAccessToken('kevin_jones'),
+            'Accept' => 'application/ld+json',
+        ];
+
+        $query = http_build_query(['search' => ['title' => 'home|destination'], 'itemsPerPage' => 3]);
+
+        $response = self::managedEdition()->send(HttpRequest::get('/contao/api/dc/page?'.$query.'&page=1')->withHeaders($headers));
+        $data = $response->toArray(false);
+
+        $this->assertSame(200, $response->getStatusCode(), json_encode($data, JSON_PRETTY_PRINT));
+        $this->assertCount(3, $data['member'], json_encode($data, JSON_PRETTY_PRINT));
+        $this->assertSame(3, $data['totalItems'] ?? null, json_encode($data, JSON_PRETTY_PRINT));
+        $this->assertArrayNotHasKey('next', $data['view'] ?? [], json_encode($data, JSON_PRETTY_PRINT));
+
+        $response = self::managedEdition()->send(HttpRequest::get('/contao/api/dc/page?'.$query.'&page=2')->withHeaders($headers));
+
+        $this->assertSame(422, $response->getStatusCode(), $response->getContent(false));
+    }
+
     protected static function createApplicationConfig(): ManagedEditionConfig
     {
         $composer = self::createMonorepoComposerConfig(
@@ -180,10 +218,12 @@ class QueryParameterTest extends AbstractContaoMonorepoE2ETestCase
         $recipe = InstallationRecipe::create($composer)
             ->withFixtureFile(self::projectDirectory().'/tests/E2E/Fixtures/Backend/users.yaml')
             ->withFixtureFile(self::projectDirectory().'/tests/E2E/Fixtures/Backend/default.yaml')
+            ->withFixtureFile(self::projectDirectory().'/tests/E2E/Fixtures/QueryParameters/pages.yaml')
         ;
 
         return ManagedEditionConfig::create($recipe, self::projectDirectory())
             ->withDcaFile(self::projectDirectory().'/tests/E2E/Fixtures/QueryParameters/tl_article.php')
+            ->withDcaFile(self::projectDirectory().'/tests/E2E/Fixtures/QueryParameters/tl_page.php')
         ;
     }
 }
