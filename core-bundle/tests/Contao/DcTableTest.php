@@ -14,15 +14,19 @@ namespace Contao\CoreBundle\Tests\Contao;
 
 use Contao\CoreBundle\DataContainer\VirtualFieldsHandler;
 use Contao\CoreBundle\Exception\ResponseException;
+use Contao\CoreBundle\Routing\PageFinder;
 use Contao\CoreBundle\Session\Attribute\ArrayAttributeBag;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\Database;
 use Contao\Database\Statement;
 use Contao\DataContainer;
 use Contao\DC_Table;
+use Contao\DcaExtractor;
 use Contao\Input;
 use Contao\System;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver\PDO\Exception as PdoException;
+use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Result;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
@@ -42,7 +46,7 @@ class DcTableTest extends TestCase
     {
         unset($GLOBALS['TL_DCA'], $GLOBALS['TL_LANG']);
 
-        $this->resetStaticProperties([System::class, DataContainer::class, Database::class, Input::class]);
+        $this->resetStaticProperties([System::class, DataContainer::class, Database::class, DcaExtractor::class, Input::class]);
 
         parent::tearDown();
     }
@@ -474,6 +478,8 @@ class DcTableTest extends TestCase
 
     public static function provideApiTreeLimits(): iterable
     {
+        yield 'search and filter panel' => ['search,filter', 'The tree listing is limited to 3 records. Use filter or search to find the other records.'];
+        yield 'search panel' => ['search', 'The tree listing is limited to 3 records. Use filter or search to find the other records.'];
         yield 'no search or filter panel' => ['sort', 'The tree listing is limited to 3 records.'];
     }
 
@@ -490,6 +496,156 @@ class DcTableTest extends TestCase
     {
         yield 'full page at the limit' => [true, 3];
         yield 'last page of a smaller tree' => [false, 30];
+    }
+
+    #[DataProvider('provideApiFilters')]
+    public function testApiFilterAndSearchUseTheBackendQuery(array $panel, array $procedure, array $values): void
+    {
+        $dc = $this->createPanelDataContainer($panel);
+
+        $this->assertSame([], $dc->showAll());
+        $this->assertSame($procedure, new \ReflectionProperty($dc, 'procedure')->getValue($dc));
+        $this->assertSame($values, new \ReflectionProperty($dc, 'values')->getValue($dc));
+    }
+
+    public static function provideApiFilters(): iterable
+    {
+        $search = 'LOWER(CAST(`title` AS CHAR))  REGEXP LOWER(?)';
+        $month = [(int) date('n', 1714521600), (int) date('Y', 1714521600)];
+
+        yield 'search' => [['search' => ['tl_test' => ['field' => 'title', 'value' => 'contao']]], [' '.$search], ['contao']];
+        yield 'invalid regular expression' => [['search' => ['tl_test' => ['field' => 'title', 'value' => 'a(b']]], [' '.$search], ['a\\(b']];
+        yield 'filter' => [['filter' => ['tl_test' => ['type' => 'text']]], ['`type`=?'], ['text']];
+        yield 'multiple choice filter' => [['filter' => ['tl_test' => ['groups' => '3']]], ['`groups` LIKE ?'], ['%"3"%']];
+        yield 'date filter' => [['filter' => ['tl_test' => ['date' => '1714521600']]], ['`date` BETWEEN ? AND ?'], [mktime(0, 0, 0, $month[0], 1, $month[1]), mktime(23, 59, 59, $month[0], (int) date('t', 1714521600), $month[1])]];
+        yield 'empty date filter' => [['filter' => ['tl_test' => ['date' => '']]], ["`date`=''"], []];
+
+        yield 'search and filters' => [
+            ['search' => ['tl_test' => ['field' => 'title', 'value' => 'contao']], 'filter' => ['tl_test' => ['type' => 'text', 'groups' => '3']]],
+            [' '.$search, '`type`=?', '`groups` LIKE ?'],
+            ['contao', 'text', '%"3"%'],
+        ];
+    }
+
+    public function testApiFilterOfTheParentViewIsStoredPerParent(): void
+    {
+        $dc = $this->createPanelDataContainer(['filter' => ['tl_test' => ['type' => 'image'], 'tl_test_5' => ['type' => 'text']]], DataContainer::MODE_PARENT);
+        $dc->showAll();
+
+        $this->assertSame(['`type`=?'], new \ReflectionProperty($dc, 'procedure')->getValue($dc));
+        $this->assertSame(['text'], new \ReflectionProperty($dc, 'values')->getValue($dc));
+    }
+
+    #[DataProvider('provideUnavailableFilters')]
+    public function testApiRejectsUnavailableFiltersAndSearches(array $panel, string $panelLayout, string $message): void
+    {
+        $dc = $this->createPanelDataContainer($panel, panelLayout: $panelLayout);
+
+        $this->expectException(UnprocessableEntityHttpException::class);
+        $this->expectExceptionMessage($message);
+
+        $dc->showAll();
+    }
+
+    public static function provideUnavailableFilters(): iterable
+    {
+        yield 'unknown filter' => [['filter' => ['tl_test' => ['password' => 'x']]], 'search,filter', 'The requested filter "password" is not available in this data container.'];
+        yield 'search field as filter' => [['filter' => ['tl_test' => ['title' => 'x']]], 'search,filter', 'The requested filter "title" is not available in this data container.'];
+        yield 'filter of another filter panel' => [['filter' => ['tl_test' => ['second' => 'x']]], 'search,filter,custom', 'The requested filter "second" is not available in this data container.'];
+        yield 'invalid date' => [['filter' => ['tl_test' => ['date' => 'May 2024']]], 'search,filter', 'The filter value for "date" must be a Unix timestamp or an empty string.'];
+        yield 'no filter panel' => [['filter' => ['tl_test' => ['type' => 'text']]], 'search,sort', 'Filtering is not available in this data container.'];
+        yield 'no panel' => [['filter' => ['tl_test' => ['type' => 'text']]], '', 'Filtering is not available in this data container.'];
+        yield 'unknown search field' => [['search' => ['tl_test' => ['field' => 'password', 'value' => 'x']]], 'search,filter', 'The requested search field "password" is not available in this data container.'];
+        yield 'no search panel' => [['search' => ['tl_test' => ['field' => 'title', 'value' => 'x']]], 'filter', 'Searching is not available in this data container.'];
+    }
+
+    private function createPanelDataContainer(array $panel, int $mode = DataContainer::MODE_SORTABLE, string $panelLayout = 'search,filter'): DC_Table
+    {
+        $bag = new ArrayAttributeBag('_contao_be_attributes');
+        $bag->setName('contao_backend');
+
+        $session = new Session(new MockArraySessionStorage());
+        $session->registerBag($bag);
+        $session->start();
+
+        $bag->replace($panel);
+
+        $request = new Request();
+        $request->setSession($session);
+
+        $connection = $this->createStub(Connection::class);
+        $connection
+            ->method('quoteSingleIdentifier')
+            ->willReturnCallback(static fn (string $identifier): string => '`'.$identifier.'`')
+        ;
+
+        $container = $this->getContainerWithContaoConfiguration();
+        $container->set('request_stack', new RequestStack([$request]));
+        $container->set('database_connection', $connection);
+        $container->set('contao.routing.page_finder', $this->createStub(PageFinder::class));
+
+        System::setContainer($container);
+
+        $statement = $this->createStub(Statement::class);
+        $statement
+            ->method('execute')
+            ->willReturnCallback(
+                static function (string $value) use ($statement): Statement {
+                    if ('a(b' === $value) {
+                        throw new DriverException(PdoException::new(new \PDOException('Invalid regular expression.')), null);
+                    }
+
+                    return $statement;
+                },
+            )
+        ;
+
+        $database = $this->createStub(Database::class);
+        $database
+            ->method('prepare')
+            ->willReturn($statement)
+        ;
+
+        new \ReflectionProperty(Database::class, 'objInstance')->setValue(null, $database);
+
+        $extractor = new \ReflectionClass(DcaExtractor::class)->newInstanceWithoutConstructor();
+        new \ReflectionProperty(DcaExtractor::class, 'arrInstances')->setValue(null, ['tl_test' => $extractor]);
+
+        $GLOBALS['TL_DCA']['tl_test'] = [
+            'list' => ['sorting' => ['mode' => $mode, 'panelLayout' => $panelLayout]],
+            'fields' => [
+                'title' => ['search' => true],
+                'type' => ['filter' => true],
+                'second' => ['filter' => 2],
+                'groups' => ['filter' => true, 'eval' => ['multiple' => true]],
+                'date' => ['filter' => true, 'flag' => DataContainer::SORT_MONTH_DESC],
+                'password' => [],
+            ],
+        ];
+
+        return new class extends DC_Table {
+            public function __construct()
+            {
+                $this->strTable = 'tl_test';
+                $this->intCurrentPid = 5;
+
+                $this->setApiMode();
+            }
+
+            protected function reviseTable(): void
+            {
+            }
+
+            protected function listView(): string
+            {
+                return '';
+            }
+
+            protected function parentView(): string
+            {
+                return '';
+            }
+        };
     }
 
     private function createSortingDataContainer(string|null $sort): DC_Table

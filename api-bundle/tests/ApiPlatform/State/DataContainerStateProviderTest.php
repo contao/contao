@@ -218,6 +218,54 @@ final class DataContainerStateProviderTest extends TestCase
         new DataContainerStateProvider($records, new Pagination())->provide($operation, context: ['filters' => ['sort' => ['title' => 'DESC']]]);
     }
 
+    public function testPassesTheFilterAndSearchToTheDataContainer(): void
+    {
+        $records = $this->createMock(TableDataContainerRecords::class);
+        $records
+            ->expects($this->once())
+            ->method('list')
+            ->with('tl_content', 1, $this->isInstanceOf(DataContainerContext::class), 30, [], ['type' => 'text', 'invisible' => ''], ['headline' => 'contao'])
+            ->willReturn(new DataContainerPage([], 1))
+        ;
+
+        $operation = new GetCollection(extraProperties: ['contao' => ['table' => 'tl_content']]);
+        $request = Request::create('/?filter[type]=text&filter[invisible]=&search[headline]=contao');
+
+        new DataContainerStateProvider($records, new Pagination())->provide($operation, context: ['request' => $request]);
+    }
+
+    #[DataProvider('provideMalformedFilterAndSearch')]
+    public function testRejectsAMalformedFilterOrSearch(array $query, string $message): void
+    {
+        $records = $this->createMock(TableDataContainerRecords::class);
+        $records
+            ->expects($this->never())
+            ->method('list')
+        ;
+
+        $operation = new GetCollection(extraProperties: ['contao' => ['table' => 'tl_content']]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        new DataContainerStateProvider($records, new Pagination())->provide($operation, context: ['request' => new Request($query)]);
+    }
+
+    public static function provideMalformedFilterAndSearch(): iterable
+    {
+        $filter = 'The filter must map each field name to a single value, e.g. filter[published]=1.';
+        $search = 'The search must map a field name to a value, e.g. search[headline]=contao.';
+
+        yield 'filter without field' => [['filter' => 'text'], $filter];
+        yield 'filter list' => [['filter' => ['text']], $filter];
+        yield 'several values of one filter' => [['filter' => ['type' => ['text', 'image']]], $filter];
+        yield 'search without field' => [['search' => 'contao'], $search];
+        yield 'search list' => [['search' => ['contao']], $search];
+        yield 'nested search value' => [['search' => ['headline' => ['contao']]], $search];
+        yield 'empty search' => [['search' => []], 'Exactly one search field is supported.'];
+        yield 'several search fields' => [['search' => ['headline' => 'contao', 'text' => 'contao']], 'Exactly one search field is supported.'];
+    }
+
     public function testReturnsNullWhenNoContaoTableIsConfigured(): void
     {
         $records = $this->createMock(TableDataContainerRecords::class);

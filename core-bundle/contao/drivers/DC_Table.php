@@ -136,6 +136,11 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 	private array $childrenPagesCache = array();
 
 	/**
+	 * @var list<string>
+	 */
+	private array $apiFilterFields = array();
+
+	/**
 	 * Initialize the object
 	 *
 	 * @param string $strTable
@@ -483,13 +488,29 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 	public function showAll()
 	{
 		$isApiRequest = $this->isApiMode();
+		$panels = StringUtil::trimsplit('[;,]', $GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['panelLayout'] ?? '');
 
 		// Reuse the SQL limit for API pages without changing the configured tree limit
 		$apiSort = $isApiRequest ? (System::getContainer()->get('request_stack')->getSession()->getBag('contao_backend')->get('sorting')[$this->strTable] ?? null) : null;
 
-		if ($apiSort !== null && !\in_array('sort', StringUtil::trimsplit('[;,]', $GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['panelLayout'] ?? ''), true))
+		if ($apiSort !== null && !\in_array('sort', $panels, true))
 		{
 			throw new UnprocessableEntityHttpException('Sorting is not available in this data container.');
+		}
+
+		if ($isApiRequest)
+		{
+			$session = System::getContainer()->get('request_stack')->getSession()->getBag('contao_backend')->all();
+
+			if (!empty($session['filter'][$this->getFilterSessionKey()]) && !\in_array('filter', $panels, true))
+			{
+				throw new UnprocessableEntityHttpException('Filtering is not available in this data container.');
+			}
+
+			if (isset($session['search'][$this->strTable]) && !\in_array('search', $panels, true))
+			{
+				throw new UnprocessableEntityHttpException('Searching is not available in this data container.');
+			}
 		}
 
 		// Reading records through the API must not run backend cleanup writes
@@ -565,6 +586,8 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			);
 		}
 
+		$this->validateApiFilter();
+
 		$request = System::getContainer()->get('request_stack')->getCurrentRequest();
 
 		if ($isApiRequest)
@@ -574,13 +597,36 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 
 			if ($this->treeRecordLimitReached && \count($ids) < (int) $requested)
 			{
-				throw new UnprocessableEntityHttpException(\sprintf('The tree listing is limited to %d records.', $this->getTreeRecordLimit()));
+				throw new UnprocessableEntityHttpException(\sprintf('The tree listing is limited to %d records.', $this->getTreeRecordLimit()) . (array_intersect(array('filter', 'search'), $panels) ? ' Use filter or search to find the other records.' : ''));
 			}
 
 			return $ids;
 		}
 
 		return $this->render('show_all', $parameters);
+	}
+
+	private function getFilterSessionKey(): string
+	{
+		return ($GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['mode'] ?? null) == self::MODE_PARENT ? $this->strTable . '_' . $this->intCurrentPid : $this->strTable;
+	}
+
+	private function validateApiFilter(): void
+	{
+		if (!$this->isApiMode())
+		{
+			return;
+		}
+
+		$filter = System::getContainer()->get('request_stack')->getSession()->getBag('contao_backend')->get('filter')[$this->getFilterSessionKey()] ?? array();
+
+		foreach (array_keys($filter) as $field)
+		{
+			if (!\in_array($field, $this->apiFilterFields, true))
+			{
+				throw new UnprocessableEntityHttpException(\sprintf('The requested filter "%s" is not available in this data container.', $field));
+			}
+		}
 	}
 
 	private function handleSingleRecordOperationsRequest(): void
@@ -5046,6 +5092,11 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			return '';
 		}
 
+		if ($this->isApiMode() && isset($session['search'][$this->strTable]['field']) && !\in_array($session['search'][$this->strTable]['field'], $searchFields, true))
+		{
+			throw new UnprocessableEntityHttpException(\sprintf('The requested search field "%s" is not available in this data container.', $session['search'][$this->strTable]['field']));
+		}
+
 		// Store search value in the current session
 		if (Input::post('FORM_SUBMIT') == 'tl_filters')
 		{
@@ -5126,6 +5177,11 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			}
 
 			$this->values[] = $searchValue;
+		}
+
+		if ($this->isApiMode())
+		{
+			return '';
 		}
 
 		$options_sorter = array();
@@ -5521,6 +5577,11 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			return '';
 		}
 
+		if ($this->isApiMode())
+		{
+			$this->apiFilterFields = array_merge($this->apiFilterFields, $sortingFields);
+		}
+
 		$db = Database::getInstance();
 
 		// Set filter from user input
@@ -5550,6 +5611,11 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 
 				if (isset($session['filter'][$filter][$field]))
 				{
+					if ($this->isApiMode() && \in_array($GLOBALS['TL_DCA'][$this->strTable]['fields'][$field]['flag'] ?? null, array(self::SORT_DAY_ASC, self::SORT_DAY_DESC, self::SORT_DAY_BOTH, self::SORT_MONTH_ASC, self::SORT_MONTH_DESC, self::SORT_MONTH_BOTH, self::SORT_YEAR_ASC, self::SORT_YEAR_DESC, self::SORT_YEAR_BOTH)) && !preg_match('/^(-?\d+)?$/', (string) $session['filter'][$filter][$field]))
+					{
+						throw new UnprocessableEntityHttpException(\sprintf('The filter value for "%s" must be a Unix timestamp or an empty string.', $field));
+					}
+
 					// Sort by day
 					if (\in_array($GLOBALS['TL_DCA'][$this->strTable]['fields'][$field]['flag'] ?? null, array(self::SORT_DAY_ASC, self::SORT_DAY_DESC, self::SORT_DAY_BOTH)))
 					{
@@ -5622,6 +5688,11 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 					}
 				}
 			}
+		}
+
+		if ($this->isApiMode())
+		{
+			return '';
 		}
 
 		$table = ($GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['mode'] ?? null) == self::MODE_TREE_EXTENDED ? $this->ptable : $this->strTable;

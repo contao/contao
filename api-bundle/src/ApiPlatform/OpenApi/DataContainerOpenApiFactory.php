@@ -219,8 +219,19 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
     private function createGetCollectionOperation(string $table, string $shortName, string $schemaRef): Operation
     {
         $parameters = [];
+        $panels = $this->getPanels($table);
 
-        if ($this->supportsSorting($table)) {
+        if (\in_array('search', $panels, true)) {
+            $parameters[] = new Parameter(name: 'search', in: 'query', description: 'Backend search as one field name and value, e.g. search[title]=contao. The value is a case-insensitive MySQL regular expression; an invalid expression is matched literally.', schema: ['type' => 'object', 'properties' => $this->getSearchProperties($table), 'additionalProperties' => false, 'minProperties' => 1, 'maxProperties' => 1], style: 'deepObject', explode: true);
+        }
+
+        $filterProperties = \in_array('filter', $panels, true) ? $this->getFilterProperties($table) : [];
+
+        if ($filterProperties) {
+            $parameters[] = new Parameter(name: 'filter', in: 'query', description: 'Backend filters as field names and values, e.g. filter[published]=1. All filters must match. Values are the stored values the backend filter offers: 1 for a checked checkbox, one option of a multiple choice field, the ID of a related record, a Unix timestamp inside the day, month or year for date fields, or an empty string for empty values.', schema: ['type' => 'object', 'properties' => $filterProperties, 'additionalProperties' => false], style: 'deepObject', explode: true);
+        }
+
+        if ($this->supportsSorting($table, $panels)) {
             array_unshift($parameters, new Parameter(name: 'sort', in: 'query', description: 'Ordered backend sorting choices. Currently one choice is supported, e.g. title or title ASC/title DESC when the field allows both directions. Omit to use the configured backend default order.', schema: ['type' => 'array', 'items' => ['type' => 'string'], 'maxItems' => 1], style: 'form', explode: false));
         }
 
@@ -240,13 +251,65 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
         ;
     }
 
-    private function supportsSorting(string $table): bool
+    /**
+     * @return array<string, array<string, string>>
+     */
+    private function getSearchProperties(string $table): array
+    {
+        $properties = ['id' => ['type' => 'string']];
+
+        foreach ($GLOBALS['TL_DCA'][$table]['fields'] ?? [] as $name => $field) {
+            if ($field['search'] ?? false) {
+                $properties[$name] = ['type' => 'string'];
+            }
+        }
+
+        return $properties;
+    }
+
+    /**
+     * @return array<string, array<string, string>>
+     */
+    private function getFilterProperties(string $table): array
+    {
+        $properties = [];
+
+        foreach ($GLOBALS['TL_DCA'][$table]['fields'] ?? [] as $name => $field) {
+            if (!($field['filter'] ?? false)) {
+                continue;
+            }
+
+            $period = match ($field['flag'] ?? null) {
+                DataContainer::SORT_DAY_ASC, DataContainer::SORT_DAY_DESC, DataContainer::SORT_DAY_BOTH => 'day',
+                DataContainer::SORT_MONTH_ASC, DataContainer::SORT_MONTH_DESC, DataContainer::SORT_MONTH_BOTH => 'month',
+                DataContainer::SORT_YEAR_ASC, DataContainer::SORT_YEAR_DESC, DataContainer::SORT_YEAR_BOTH => 'year',
+                default => null,
+            };
+
+            $properties[$name] = null === $period ? ['type' => 'string'] : ['type' => 'string', 'pattern' => '^(-?[0-9]+)?$', 'description' => 'Unix timestamp inside the '.$period.', or an empty string for records without a date.'];
+        }
+
+        return $properties;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getPanels(string $table): array
+    {
+        return StringUtil::trimsplit('[;,]', $GLOBALS['TL_DCA'][$table]['list']['sorting']['panelLayout'] ?? '');
+    }
+
+    /**
+     * @param list<string> $panels
+     */
+    private function supportsSorting(string $table, array $panels): bool
     {
         $sorting = $GLOBALS['TL_DCA'][$table]['list']['sorting'] ?? [];
 
         if (
             !\in_array($sorting['mode'] ?? null, [DataContainer::MODE_SORTABLE, DataContainer::MODE_PARENT], true)
-            || !\in_array('sort', StringUtil::trimsplit('[;,]', $sorting['panelLayout'] ?? ''), true)
+            || !\in_array('sort', $panels, true)
         ) {
             return false;
         }
