@@ -50,21 +50,28 @@ class TableDataContainerRecords
     ) {
     }
 
-    public function find(string $table, int|string $id, DataContainerContext|null $context = null): DataContainerRecord|null
+    /**
+     * @param list<string>|null $properties
+     */
+    public function find(string $table, int|string $id, DataContainerContext|null $context = null, array|null $properties = null): DataContainerRecord|null
     {
+        if (null !== $properties) {
+            $this->mapper->validateProperties($table, $properties);
+        }
+
         $this->validateContext($context);
 
         return $this->run(
             $table,
             ['id' => $id, 'act' => 'show'],
-            function (DC_Table $dc) use ($table, $context): DataContainerRecord|null {
+            function (DC_Table $dc) use ($table, $context, $properties): DataContainerRecord|null {
                 $row = $dc->getCurrentRecord();
 
                 if (null !== $row) {
                     $this->validateParent($row, $context?->getImmediateParent());
                 }
 
-                return null === $row ? null : $this->mapper->fromRow($table, $row);
+                return null === $row ? null : $this->mapper->fromRow($table, $row, $properties);
             },
         );
     }
@@ -73,8 +80,9 @@ class TableDataContainerRecords
      * @param list<string>              $sort
      * @param array<string, string|int> $filter
      * @param array<string, string>     $search
+     * @param list<string>|null         $properties
      */
-    public function list(string $table, int $page = 1, DataContainerContext|null $context = null, int $itemsPerPage = DataContainerPage::DEFAULT_ITEMS_PER_PAGE, array $sort = [], array $filter = [], array $search = []): DataContainerPage
+    public function list(string $table, int $page = 1, DataContainerContext|null $context = null, int $itemsPerPage = DataContainerPage::DEFAULT_ITEMS_PER_PAGE, array $sort = [], array $filter = [], array $search = [], array|null $properties = null): DataContainerPage
     {
         if ($page < 1 || $itemsPerPage < 1) {
             throw new InvalidInputException('The page and itemsPerPage must be positive integers.');
@@ -102,6 +110,10 @@ class TableDataContainerRecords
             throw new InvalidInputException('The search must map a field name to a value.');
         }
 
+        if (null !== $properties) {
+            $this->mapper->validateProperties($table, $properties);
+        }
+
         $this->validateContext($context);
 
         $offset = ($page - 1) * $itemsPerPage;
@@ -109,7 +121,7 @@ class TableDataContainerRecords
         return $this->run(
             $table,
             ['act' => 'select'] + $this->getParentParameters($context),
-            function (DC_Table $dc, Request $request, ArrayAttributeBag $bag) use ($table, $page, $offset, $itemsPerPage, $sort, $filter, $search): DataContainerPage {
+            function (DC_Table $dc, Request $request, ArrayAttributeBag $bag) use ($table, $page, $offset, $itemsPerPage, $sort, $filter, $search, $properties): DataContainerPage {
                 if (isset($sort[0])) {
                     $this->setPanelValue($bag, 'sorting', $table, $sort[0]);
                 }
@@ -125,7 +137,7 @@ class TableDataContainerRecords
 
                 $tree = \in_array((int) ($GLOBALS['TL_DCA'][$table]['list']['sorting']['mode'] ?? 0), [DataContainer::MODE_TREE, DataContainer::MODE_TREE_EXTENDED], true);
                 $rows = $this->getListingRecords($dc, $offset, $itemsPerPage, $tree);
-                $records = array_map(fn ($row) => $this->mapper->fromRow($table, $row), \array_slice($rows, $offset, $itemsPerPage));
+                $records = array_map(fn ($row) => $this->mapper->fromRow($table, $row, $properties), \array_slice($rows, $offset, $itemsPerPage));
 
                 if ($tree) {
                     return new DataContainerTreePage($records, $page, $itemsPerPage, \count($rows));

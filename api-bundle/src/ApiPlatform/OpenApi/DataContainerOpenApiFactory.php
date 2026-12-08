@@ -148,6 +148,10 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
             return null;
         }
 
+        if ($metadata instanceof GetCollection || $metadata instanceof Get) {
+            $operation = $operation->withParameters([...($operation->getParameters() ?? []), $this->createPropertiesParameter(array_map(strval(...), array_keys($readSchema['properties'] ?? [])))]);
+        }
+
         $operation = $operation
             ->withOperationId($metadata->getName() ?? $operation->getOperationId())
             ->withTags([$category])
@@ -274,6 +278,16 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
         }
 
         return $properties ? ['id' => ['type' => 'string']] + $properties : [];
+    }
+
+    /**
+     * @param list<string> $readableFields
+     */
+    private function createPropertiesParameter(array $readableFields): Parameter
+    {
+        $fields = array_values(array_unique(['id', ...$readableFields]));
+
+        return new Parameter(name: 'properties', in: 'query', description: 'Fields to return for each record, e.g. properties=title,pid or properties[]=title&properties[]=pid. The id is always returned. Omit to return all fields.', schema: ['type' => 'array', 'items' => ['type' => 'string', 'enum' => $fields], 'minItems' => 1, 'uniqueItems' => true], style: 'form', explode: false);
     }
 
     private function supportsSorting(string $table): bool

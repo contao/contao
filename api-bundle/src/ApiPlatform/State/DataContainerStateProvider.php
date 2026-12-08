@@ -49,7 +49,13 @@ final class DataContainerStateProvider implements ProviderInterface
             return $this->provideCollection($table, $operation, $context, $dataContainerContext);
         }
 
-        if ($operation instanceof Get || $operation instanceof Patch || $operation instanceof Delete) {
+        if ($operation instanceof Get) {
+            $id = $uriVariables['id'] ?? null;
+
+            return null === $id ? null : $this->records->find($table, $id, $dataContainerContext, $this->getProperties($this->getQuery($context)));
+        }
+
+        if ($operation instanceof Patch || $operation instanceof Delete) {
             $id = $uriVariables['id'] ?? null;
 
             return null === $id ? null : $this->records->find($table, $id, $dataContainerContext);
@@ -60,14 +66,14 @@ final class DataContainerStateProvider implements ProviderInterface
 
     private function provideCollection(string $table, Operation $operation, array $context, DataContainerContext $dataContainerContext): DataContainerPage
     {
-        $context['filters'] = ($context['filters'] ?? []) + (($context['request'] ?? null)?->query->all() ?? []);
+        $context['filters'] = $this->getQuery($context);
         [$page, , $itemsPerPage] = $this->pagination->getPagination($operation, $context);
 
         if ($itemsPerPage < 1) {
             throw new InvalidArgumentException('The itemsPerPage must be a positive integer.');
         }
 
-        return $this->records->list($table, $page, $dataContainerContext, $itemsPerPage, $this->getSort($context['filters']), $this->getFilter($context['filters']), $this->getSearch($context['filters']));
+        return $this->records->list($table, $page, $dataContainerContext, $itemsPerPage, $this->getSort($context['filters']), $this->getFilter($context['filters']), $this->getSearch($context['filters']), $this->getProperties($context['filters']));
     }
 
     /**
@@ -132,6 +138,33 @@ final class DataContainerStateProvider implements ProviderInterface
         }
 
         return $search;
+    }
+
+    /**
+     * @return list<string>|null
+     */
+    private function getProperties(array $filters): array|null
+    {
+        $properties = $filters['properties'] ?? null;
+
+        if (null === $properties) {
+            return null;
+        }
+
+        if (\is_string($properties)) {
+            $properties = array_map(trim(...), explode(',', $properties));
+        }
+
+        if (!\is_array($properties) || [] === $properties || !array_is_list($properties) || array_filter($properties, static fn (mixed $property): bool => !\is_string($property) || '' === $property)) {
+            throw new InvalidArgumentException('The properties must be a list of field names, e.g. properties[]=title&properties[]=pid or properties=title,pid.');
+        }
+
+        return array_values(array_unique($properties));
+    }
+
+    private function getQuery(array $context): array
+    {
+        return ($context['filters'] ?? []) + (($context['request'] ?? null)?->query->all() ?? []);
     }
 
     private function isFieldValueMap(array $values): bool

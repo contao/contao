@@ -34,12 +34,15 @@ final class DataContainerRecordMapper
     ) {
     }
 
-    public function fromRow(string $table, array $row): DataContainerRecord
+    /**
+     * @param list<string>|null $properties
+     */
+    public function fromRow(string $table, array $row, array|null $properties = null): DataContainerRecord
     {
         $data = [];
 
         foreach ($this->schemaFactory->create($table)['properties'] as $field => $schema) {
-            if ('id' === $field || !\array_key_exists($field, $row) || ($schema['writeOnly'] ?? false)) {
+            if ('id' === $field || !\array_key_exists($field, $row) || ($schema['writeOnly'] ?? false) || (null !== $properties && !\in_array($field, $properties, true))) {
                 continue;
             }
 
@@ -65,6 +68,20 @@ final class DataContainerRecordMapper
         }
 
         return new DataContainerRecord($table, $data, $row['id']);
+    }
+
+    /**
+     * @param list<string> $properties
+     */
+    public function validateProperties(string $table, array $properties): void
+    {
+        $schema = $this->schemaFactory->create($table)['properties'];
+
+        foreach ($properties as $property) {
+            if ('id' !== $property && (!isset($schema[$property]) || ($schema[$property]['writeOnly'] ?? false))) {
+                throw new InvalidInputException(\sprintf('The requested property "%s" is not available in this data container.', $property));
+            }
+        }
     }
 
     public function toFormValues(string $table, array $values): array

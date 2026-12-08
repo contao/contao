@@ -236,6 +236,46 @@ class QueryParameterTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertSame(422, $response->getStatusCode(), $response->getContent(false));
     }
 
+    public function testReturnsOnlyTheSelectedProperties(): void
+    {
+        $fixtures = self::managedEdition()->database()->fixtures();
+
+        $headers = [
+            'Authorization' => 'Bearer '.self::backendAccessToken('kevin_jones'),
+            'Accept' => 'application/ld+json',
+        ];
+
+        $response = self::managedEdition()->send(HttpRequest::get('/contao/api/dc/page?'.http_build_query(['properties' => ['title', 'pid'], 'itemsPerPage' => 2]))->withHeaders($headers));
+        $data = $response->toArray(false);
+
+        $this->assertSame(200, $response->getStatusCode(), json_encode($data, JSON_PRETTY_PRINT));
+        $this->assertCount(2, $data['member'], json_encode($data, JSON_PRETTY_PRINT));
+
+        foreach ($data['member'] as $member) {
+            $this->assertSame(['@id', '@type', 'id', 'pid', 'title'], $this->sortedKeys($member), json_encode($data, JSON_PRETTY_PRINT));
+        }
+
+        $response = self::managedEdition()->send(HttpRequest::get($fixtures->interpolate('/contao/api/dc/page/{page_main_home}?properties=title'))->withHeaders($headers));
+        $data = $response->toArray(false);
+
+        $this->assertSame(200, $response->getStatusCode(), json_encode($data, JSON_PRETTY_PRINT));
+        $this->assertSame('Main website home', $data['title'] ?? null, json_encode($data, JSON_PRETTY_PRINT));
+        $this->assertSame(['@id', '@type', 'id', 'title'], $this->sortedKeys($data), json_encode($data, JSON_PRETTY_PRINT));
+
+        $requests = [
+            '/contao/api/dc/page?properties=title,unknown' => [422, 'The requested property "unknown" is not available in this data container.'],
+            '/contao/api/dc/page?'.http_build_query(['properties' => ['author' => ['name']]]) => [400, 'The properties must be a list of field names'],
+        ];
+
+        foreach ($requests as $path => [$status, $detail]) {
+            $response = self::managedEdition()->send(HttpRequest::get($path)->withHeaders($headers));
+            $content = $response->getContent(false);
+
+            $this->assertSame($status, $response->getStatusCode(), $path.' '.$content);
+            $this->assertStringContainsString($detail, $response->toArray(false)['detail'] ?? '', $path.' '.$content);
+        }
+    }
+
     protected static function createApplicationConfig(): ManagedEditionConfig
     {
         $composer = self::createMonorepoComposerConfig(
@@ -257,5 +297,16 @@ class QueryParameterTest extends AbstractContaoMonorepoE2ETestCase
             ->withDcaFile(self::projectDirectory().'/tests/E2E/Fixtures/QueryParameters/tl_article.php')
             ->withDcaFile(self::projectDirectory().'/tests/E2E/Fixtures/QueryParameters/tl_page.php')
         ;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function sortedKeys(array $data): array
+    {
+        $keys = array_values(array_diff(array_map(strval(...), array_keys($data)), ['@context']));
+        sort($keys);
+
+        return $keys;
     }
 }

@@ -296,6 +296,29 @@ final class DataContainerOpenApiFactoryTest extends ContaoTestCase
         yield 'no flags' => [DataContainer::MODE_SORTABLE, 'search,filter', false, null, null];
     }
 
+    public function testDocumentsTheSelectableProperties(): void
+    {
+        $openApi = $this->createPanelOpenApi(DataContainer::MODE_SORTABLE, '', true);
+
+        foreach ([['/contao/api/dc/content', 'getGet'], ['/contao/api/dc/content/{id}', 'getGet'], ['/contao/api/dc/content/{id}', 'getPatch']] as [$path, $method]) {
+            $parameters = [];
+
+            foreach ($openApi->getPaths()->getPath($path)->$method()->getParameters() as $parameter) {
+                $parameters[$parameter->getName()] = $parameter;
+            }
+
+            if ('getPatch' === $method) {
+                $this->assertArrayNotHasKey('properties', $parameters);
+
+                continue;
+            }
+
+            $this->assertSame(['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['id', 'title', 'type', 'date', 'published', 'start']], 'minItems' => 1, 'uniqueItems' => true], $parameters['properties']->getSchema(), $path);
+            $this->assertSame('form', $parameters['properties']->getStyle());
+            $this->assertFalse($parameters['properties']->getExplode());
+        }
+    }
+
     private function createPanelOpenApi(int $mode, string $panelLayout, bool $flagged): OpenApi
     {
         $controllerAdapter = $this->createAdapterStub(['loadDataContainer']);

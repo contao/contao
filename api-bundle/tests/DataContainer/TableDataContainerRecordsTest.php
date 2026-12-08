@@ -42,6 +42,7 @@ use Contao\CoreBundle\Widget\DateValueFormatter;
 use Contao\DataContainer;
 use Contao\DC_Table;
 use Contao\DcaLoader;
+use Contao\Password;
 use Contao\System;
 use Contao\TestCase\ContaoTestCase;
 use Contao\TextField;
@@ -108,6 +109,53 @@ final class TableDataContainerRecordsTest extends ContaoTestCase
 
         $this->assertSame(17, $record->id);
         $this->assertSame(['title' => 'Example'], $record->data);
+    }
+
+    public function testReturnsOnlyTheSelectedProperties(): void
+    {
+        $dc = $this->createMock(DC_Table::class);
+        $dc
+            ->expects($this->exactly(2))
+            ->method('getCurrentRecord')
+            ->willReturn(['id' => 17, 'pid' => 3, 'title' => 'Example', 'headline' => 'Headline'])
+        ;
+        $dc
+            ->expects($this->once())
+            ->method('showAll')
+            ->willReturn([17])
+        ;
+
+        $records = $this->createRecords($dc);
+        $GLOBALS['TL_DCA']['tl_content']['fields']['headline'] = ['inputType' => 'text', 'sql' => ['type' => 'string']];
+
+        $this->assertSame(['title' => 'Example'], $records->find('tl_content', 17, properties: ['title', 'id'])->data);
+        $this->assertSame([['headline' => 'Headline']], array_map(static fn (DataContainerRecord $record): array => $record->data, iterator_to_array($records->list('tl_content', properties: ['headline']))));
+    }
+
+    #[DataProvider('provideUnavailableProperties')]
+    public function testRejectsUnavailablePropertiesBeforeReading(string $property): void
+    {
+        $GLOBALS['BE_FFL']['password'] = Password::class;
+
+        $dc = $this->createMock(DC_Table::class);
+        $dc
+            ->expects($this->never())
+            ->method('getCurrentRecord')
+        ;
+
+        $records = $this->createRecords($dc);
+        $GLOBALS['TL_DCA']['tl_content']['fields']['password'] = ['inputType' => 'password', 'sql' => ['type' => 'string']];
+
+        $this->expectException(InvalidInputException::class);
+        $this->expectExceptionMessage('The requested property "'.$property.'" is not available in this data container.');
+
+        $records->find('tl_content', 17, properties: ['title', $property]);
+    }
+
+    public static function provideUnavailableProperties(): iterable
+    {
+        yield 'unknown field' => ['unknown'];
+        yield 'write-only field' => ['password'];
     }
 
     #[DataProvider('providePreviousTitles')]
