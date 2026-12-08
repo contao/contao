@@ -460,6 +460,38 @@ class DcTableTest extends TestCase
         $this->assertSame('', $method->invoke($dc));
     }
 
+    #[DataProvider('provideApiTreeLimits')]
+    public function testApiTreeRejectsPagesBeyondTheTreeLimit(string $panelLayout, string $message): void
+    {
+        $dc = $this->createLimitedTreeDataContainer([1, 2, 3], true, $panelLayout);
+        $dc->setLimit(4);
+
+        $this->expectException(UnprocessableEntityHttpException::class);
+        $this->expectExceptionMessage($message);
+
+        $dc->showAll();
+    }
+
+    public static function provideApiTreeLimits(): iterable
+    {
+        yield 'no search or filter panel' => ['sort', 'The tree listing is limited to 3 records.'];
+    }
+
+    #[DataProvider('provideTreePagesWithinTheLimit')]
+    public function testApiTreeReturnsPagesWithinTheTreeLimit(bool $limitReached, int $requested): void
+    {
+        $dc = $this->createLimitedTreeDataContainer([1, 2, 3], $limitReached);
+        $dc->setLimit($requested);
+
+        $this->assertSame([1, 2, 3], $dc->showAll());
+    }
+
+    public static function provideTreePagesWithinTheLimit(): iterable
+    {
+        yield 'full page at the limit' => [true, 3];
+        yield 'last page of a smaller tree' => [false, 30];
+    }
+
     private function createSortingDataContainer(string|null $sort): DC_Table
     {
         $request = new Request();
@@ -515,6 +547,42 @@ class DcTableTest extends TestCase
 
             protected function parentView(): string
             {
+                return '';
+            }
+        };
+    }
+
+    private function createLimitedTreeDataContainer(array $current, bool $limitReached, string $panelLayout = 'sort'): DC_Table
+    {
+        $this->createSortingDataContainer(null);
+
+        $GLOBALS['TL_DCA']['tl_test']['list']['sorting'] = ['mode' => DataContainer::MODE_TREE, 'panelLayout' => $panelLayout, 'treeRecordLimit' => 3];
+
+        return new class($current, $limitReached) extends DC_Table {
+            public function __construct(
+                private readonly array $ids,
+                private readonly bool $limitReached,
+            ) {
+                $this->strTable = 'tl_test';
+                $this->treeView = true;
+
+                $this->setApiMode();
+            }
+
+            protected function reviseTable(): void
+            {
+            }
+
+            protected function panel(): string
+            {
+                return '';
+            }
+
+            protected function treeView(): string
+            {
+                $this->current = $this->ids;
+                $this->treeRecordLimitReached = $this->limitReached;
+
                 return '';
             }
         };
