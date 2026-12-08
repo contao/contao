@@ -105,12 +105,14 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
         $schemaName = str_replace('/', '_', $schemaPath);
         $schemaRef = '#/components/schemas/'.$schemaName;
 
-        foreach ($this->schemaFactory->createOperationSchemas($table) as $action => $schema) {
+        $operationSchemas = $this->schemaFactory->createOperationSchemas($table);
+
+        foreach ($operationSchemas as $action => $schema) {
             $schemas[$schemaName.('read' === $action ? '' : '_'.$action)] = $this->createComponentSchema($schema);
         }
 
         foreach ($resource->getOperations() ?? [] as $metadata) {
-            $operation = $this->createOperation($metadata, $resource, $schemaRef);
+            $operation = $this->createOperation($metadata, $resource, $schemaRef, $operationSchemas['read']);
 
             if (!$operation) {
                 continue;
@@ -123,7 +125,7 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
         }
     }
 
-    private function createOperation(HttpOperation $metadata, ApiResource $resource, string $schemaRef): Operation|null
+    private function createOperation(HttpOperation $metadata, ApiResource $resource, string $schemaRef, array $readSchema): Operation|null
     {
         $table = $resource->getExtraProperties()['contao']['table'];
         $shortName = $resource->getShortName();
@@ -135,7 +137,7 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
 
         $operation = match (true) {
             'move' === ($metadata->getExtraProperties()['contao']['action'] ?? null) => $this->createMoveOperation($shortName, $schemaRef),
-            $metadata instanceof GetCollection => $this->withPaginationParameters($this->createGetCollectionOperation($table, $shortName, $schemaRef), $metadata),
+            $metadata instanceof GetCollection => $this->withPaginationParameters($this->createGetCollectionOperation($table, $shortName, $schemaRef, $readSchema), $metadata),
             $metadata instanceof Get => $this->createGetOperation($shortName, $schemaRef),
             $metadata instanceof Post => $this->createPostOperation($shortName, $schemaRef),
             $metadata instanceof Patch => $this->createPatchOperation($shortName, $schemaRef),
@@ -216,23 +218,30 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
         return $operation;
     }
 
-    private function createGetCollectionOperation(string $table, string $shortName, string $schemaRef): Operation
+    private function createGetCollectionOperation(string $table, string $shortName, string $schemaRef, array $readSchema): Operation
     {
         $parameters = [];
-        $panels = $this->getPanels($table);
         $treeNote = DataContainer::MODE_TREE === ($GLOBALS['TL_DCA'][$table]['list']['sorting']['mode'] ?? null) ? ' The tree returns only the matching records, without their parents.' : '';
 
-        if (\in_array('search', $panels, true)) {
-            $parameters[] = new Parameter(name: 'search', in: 'query', description: 'Backend search as one field name and value, e.g. search[title]=contao. The value is a case-insensitive MySQL regular expression; an invalid expression is matched literally.'.$treeNote, schema: ['type' => 'object', 'properties' => $this->getSearchProperties($table), 'additionalProperties' => false, 'minProperties' => 1, 'maxProperties' => 1], style: 'deepObject', explode: true);
+        $searchProperties = $this->getSearchProperties($table);
+
+        if ($searchProperties) {
+            $parameters[] = new Parameter(name: 'search', in: 'query', description: 'Backend search as one field name and value, e.g. search[title]=contao. The value is a case-insensitive MySQL regular expression; an invalid expression is matched literally.'.$treeNote, schema: ['type' => 'object', 'properties' => $searchProperties, 'additionalProperties' => false, 'minProperties' => 1, 'maxProperties' => 1], style: 'deepObject', explode: true);
         }
 
-        $filterProperties = \in_array('filter', $panels, true) ? $this->getFilterProperties($table) : [];
+        $filterProperties = $this->schemaFactory->createFilterSchema($table, $readSchema);
 
         if ($filterProperties) {
-            $parameters[] = new Parameter(name: 'filter', in: 'query', description: 'Backend filters as field names and values, e.g. filter[published]=1. All filters must match. Values are the stored values the backend filter offers: 1 for a checked checkbox, one option of a multiple choice field, the ID of a related record, a Unix timestamp inside the day, month or year for date fields, or an empty string for empty values.'.$treeNote, schema: ['type' => 'object', 'properties' => $filterProperties, 'additionalProperties' => false], style: 'deepObject', explode: true);
+            $parameters[] = new Parameter(name: 'filter', in: 'query', description: 'Backend filters as field names and values, e.g. filter[published]=true. All filters must match. Values are given as the API represents them: true or false for a checkbox, one member of a multiple choice field, the IRI of a related record, an ISO 8601 date-time like 2024-05-01T00:00:00+00:00 for date fields, or an empty string for empty values.'.$treeNote, schema: ['type' => 'object', 'properties' => $filterProperties, 'additionalProperties' => false], style: 'deepObject', explode: true);
         }
 
-        if ($this->supportsSorting($table, $panels)) {
+        $limitNote = '';
+
+        if (\in_array($GLOBALS['TL_DCA'][$table]['list']['sorting']['mode'] ?? null, [DataContainer::MODE_TREE, DataContainer::MODE_TREE_EXTENDED], true)) {
+            $limitNote = ' The tree listing is limited to the tree record limit, so totalItems is the number of records that can be read, not the number of matching records.'.($searchProperties || $filterProperties ? ' Use filter or search to narrow the result when the limit is reached.' : '');
+        }
+
+        if ($this->supportsSorting($table)) {
             array_unshift($parameters, new Parameter(name: 'sort', in: 'query', description: 'Ordered backend sorting choices. Currently one choice is supported, e.g. title or title ASC/title DESC when the field allows both directions. Omit to use the configured backend default order.', schema: ['type' => 'array', 'items' => ['type' => 'string'], 'maxItems' => 1], style: 'form', explode: false));
         }
 
@@ -243,7 +252,7 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
             ->withResponse(
                 200,
                 new Response(
-                    description: 'A collection of '.$shortName.' records.',
+                    description: 'A collection of '.$shortName.' records.'.$limitNote,
                     content: new \ArrayObject([
                         'application/json' => new MediaType($this->createCollectionSchema($schemaRef)),
                     ]),
@@ -257,7 +266,7 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
      */
     private function getSearchProperties(string $table): array
     {
-        $properties = ['id' => ['type' => 'string']];
+        $properties = [];
 
         foreach ($GLOBALS['TL_DCA'][$table]['fields'] ?? [] as $name => $field) {
             if ($field['search'] ?? false) {
@@ -265,52 +274,16 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
             }
         }
 
-        return $properties;
+        return $properties ? ['id' => ['type' => 'string']] + $properties : [];
     }
 
-    /**
-     * @return array<string, array<string, string>>
-     */
-    private function getFilterProperties(string $table): array
-    {
-        $properties = [];
-
-        foreach ($GLOBALS['TL_DCA'][$table]['fields'] ?? [] as $name => $field) {
-            if (!($field['filter'] ?? false)) {
-                continue;
-            }
-
-            $period = match ($field['flag'] ?? null) {
-                DataContainer::SORT_DAY_ASC, DataContainer::SORT_DAY_DESC, DataContainer::SORT_DAY_BOTH => 'day',
-                DataContainer::SORT_MONTH_ASC, DataContainer::SORT_MONTH_DESC, DataContainer::SORT_MONTH_BOTH => 'month',
-                DataContainer::SORT_YEAR_ASC, DataContainer::SORT_YEAR_DESC, DataContainer::SORT_YEAR_BOTH => 'year',
-                default => null,
-            };
-
-            $properties[$name] = null === $period ? ['type' => 'string'] : ['type' => 'string', 'pattern' => '^(-?[0-9]+)?$', 'description' => 'Unix timestamp inside the '.$period.', or an empty string for records without a date.'];
-        }
-
-        return $properties;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function getPanels(string $table): array
-    {
-        return StringUtil::trimsplit('[;,]', $GLOBALS['TL_DCA'][$table]['list']['sorting']['panelLayout'] ?? '');
-    }
-
-    /**
-     * @param list<string> $panels
-     */
-    private function supportsSorting(string $table, array $panels): bool
+    private function supportsSorting(string $table): bool
     {
         $sorting = $GLOBALS['TL_DCA'][$table]['list']['sorting'] ?? [];
 
         if (
             !\in_array($sorting['mode'] ?? null, [DataContainer::MODE_SORTABLE, DataContainer::MODE_PARENT], true)
-            || !\in_array('sort', $panels, true)
+            || !\in_array('sort', StringUtil::trimsplit('[;,]', $sorting['panelLayout'] ?? ''), true)
         ) {
             return false;
         }

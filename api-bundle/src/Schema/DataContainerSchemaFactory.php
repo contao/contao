@@ -22,6 +22,7 @@ use Contao\ApiBundle\Widget\WidgetConverterInterface;
 use Contao\ApiBundle\Widget\WidgetConverterRegistry;
 use Contao\Controller;
 use Contao\CoreBundle\Framework\ContaoFramework;
+use Contao\DataContainer;
 use Contao\DC_Table;
 use Contao\System;
 use Contao\Validator as ContaoValidator;
@@ -117,6 +118,40 @@ final class DataContainerSchemaFactory
         $converter = $this->converters->get($config);
 
         return $converter ? $this->createSchema(new DataContainerFieldContext($config), $converter) : [];
+    }
+
+    /**
+     * @return array<string, array<string, string>>
+     */
+    public function createFilterSchema(string $table, array $recordSchema): array
+    {
+        $filter = [];
+
+        foreach ($GLOBALS['TL_DCA'][$table]['fields'] ?? [] as $field => $config) {
+            if (!($config['filter'] ?? false)) {
+                continue;
+            }
+
+            $schema = $recordSchema['properties'][$field] ?? [];
+            $schema = \is_array($schema['items'] ?? null) ? $schema['items'] : $schema;
+
+            $period = match ($config['flag'] ?? null) {
+                DataContainer::SORT_DAY_ASC, DataContainer::SORT_DAY_DESC, DataContainer::SORT_DAY_BOTH => 'day',
+                DataContainer::SORT_MONTH_ASC, DataContainer::SORT_MONTH_DESC, DataContainer::SORT_MONTH_BOTH => 'month',
+                DataContainer::SORT_YEAR_ASC, DataContainer::SORT_YEAR_DESC, DataContainer::SORT_YEAR_BOTH => 'year',
+                default => null,
+            };
+
+            $filter[$field] = match (true) {
+                isset($schema['properties']['iri']) => ['type' => 'string', 'format' => 'iri-reference'],
+                null !== $period => ['type' => 'string', 'format' => 'date-time', 'description' => 'ISO 8601 date-time inside the '.$period.', or an empty string for records without a date.'],
+                'date-time' === ($schema['format'] ?? null) => ['type' => 'string', 'format' => 'date-time'],
+                'boolean' === ($schema['type'] ?? null) => ['type' => 'boolean'],
+                default => ['type' => 'string'],
+            };
+        }
+
+        return $filter;
     }
 
     private function projectSchema(array $schema, string $operation): array
