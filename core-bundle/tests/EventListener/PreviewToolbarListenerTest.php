@@ -27,6 +27,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\RouterInterface;
 use Twig\Environment;
@@ -42,7 +43,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $response = new Response($content);
@@ -82,7 +83,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -107,7 +108,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -132,7 +133,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -157,7 +158,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -182,7 +183,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -208,7 +209,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -247,7 +248,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -288,7 +289,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -313,7 +314,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -338,7 +339,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -382,7 +383,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $twig,
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);

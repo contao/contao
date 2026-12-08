@@ -1047,6 +1047,7 @@ services:
         class: Contao\CoreBundle\Routing\ResponseContext\Csp\CspHandlerFactory
         arguments:
             - '@contao.csp.parser'
+            - '@router'
             - 3072
             - '@?logger'
         tags:
@@ -1069,7 +1070,6 @@ services:
             - '@request_stack'
             - '@contao.insert_tag.parser'
             - '@contao.routing.response_context.csp_handler_factory'
-            - '@router'
             - '@security.helper'
 
     contao.routing.route_404_provider:
