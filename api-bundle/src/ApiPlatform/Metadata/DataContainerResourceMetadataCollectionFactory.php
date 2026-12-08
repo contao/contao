@@ -119,6 +119,7 @@ final class DataContainerResourceMetadataCollectionFactory implements ResourceMe
                 'sort' => new QueryParameter(key: 'sort'),
                 'filter' => new QueryParameter(key: 'filter'),
                 'search' => new QueryParameter(key: 'search'),
+                'properties' => new QueryParameter(key: 'properties'),
             ],
         );
     }
@@ -132,7 +133,7 @@ final class DataContainerResourceMetadataCollectionFactory implements ResourceMe
     {
         $operations = [
             'get_collection' => $this->createCollectionOperation(),
-            'get' => new Get(),
+            'get' => new Get(parameters: ['properties' => new QueryParameter(key: 'properties')]),
         ];
 
         $editable = !($config['notEditable'] ?? false);
