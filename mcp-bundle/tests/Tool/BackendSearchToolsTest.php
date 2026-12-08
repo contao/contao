@@ -61,6 +61,32 @@ final class BackendSearchToolsTest extends TestCase
         $this->assertSame(['key' => 'published', 'label' => 'Published', 'count' => 1], $result['tagFacets'][0]);
     }
 
+    public function testDoesNotReturnTheHitMetadata(): void
+    {
+        $document = new Document('1', 'contao.db.tl_user', 'admin');
+
+        $hit = new Hit($document, 'admin', '/contao?do=user&id=1')
+            ->withMetadata(['row' => ['id' => 1, 'password' => '$2y$13$hash', 'session' => 'secret']])
+        ;
+
+        $backendSearch = $this->createMock(BackendSearch::class);
+        $backendSearch
+            ->method('isAvailable')
+            ->willReturn(true)
+        ;
+        $backendSearch
+            ->expects($this->once())
+            ->method('search')
+            ->willReturn(new Result([$hit], [], []))
+        ;
+
+        $result = new BackendSearchTools($backendSearch)->search('admin');
+
+        $this->assertSame('1', $result['hits'][0]['id']);
+        $this->assertArrayNotHasKey('metadata', $result['hits'][0]);
+        $this->assertStringNotContainsString('$2y$13$hash', json_encode($result, JSON_THROW_ON_ERROR));
+    }
+
     public function testRejectsUnavailableBackendSearch(): void
     {
         $backendSearch = $this->createStub(BackendSearch::class);
