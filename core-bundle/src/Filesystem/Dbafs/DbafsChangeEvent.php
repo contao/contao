@@ -15,8 +15,7 @@ namespace Contao\CoreBundle\Filesystem\Dbafs;
 use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
-use Symfony\Component\Filesystem\Path;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 
 /**
  * @experimental
@@ -24,62 +23,50 @@ use Symfony\Component\Filesystem\Path;
 class DbafsChangeEvent
 {
     /**
-     * @interal
+     * @internal
      */
-    public function __construct(private readonly ChangeSet $changeSet)
-    {
+    public function __construct(
+        private readonly ChangeSet $changeSet,
+        private readonly string $filesystemName,
+    ) {
     }
 
+    public function getFilesystemName(): string
+    {
+        return $this->filesystemName;
+    }
+
+    /**
+     * Contains paths relative to the named virtual filesystem.
+     */
     public function getChangeSet(): ChangeSet
     {
         return $this->changeSet;
     }
 
-    public function getCreatedFilesystemItems(VirtualFilesystem $storage): FilesystemItemIterator
+    public function getCreatedFilesystemItems(VirtualFilesystemInterface $storage): FilesystemItemIterator
     {
         return new FilesystemItemIterator($this->listCreatedFilesystemItems($storage));
     }
 
-    public function getUpdatedFilesystemItems(VirtualFilesystem $storage, bool $includeLastModified = false): FilesystemItemIterator
+    public function getUpdatedFilesystemItems(VirtualFilesystemInterface $storage, bool $includeLastModified = false): FilesystemItemIterator
     {
         return new FilesystemItemIterator($this->listUpdatedFilesystemItems($storage, $includeLastModified));
     }
 
-    public function getDeletedFilesystemItems(VirtualFilesystem $storage): FilesystemItemIterator
+    public function getDeletedFilesystemItems(): FilesystemItemIterator
     {
-        return new FilesystemItemIterator($this->listDeletedFilesystemItems($storage));
+        return new FilesystemItemIterator($this->listDeletedFilesystemItems());
     }
 
     /**
      * @return \Generator<FilesystemItem>
      */
-    private function listCreatedFilesystemItems(VirtualFilesystem $storage): \Generator
+    private function listCreatedFilesystemItems(VirtualFilesystemInterface $storage): \Generator
     {
-        foreach ($this->changeSet->getItemsToCreate() as $itemToCreate) {
-            if (null !== ($path = $this->match($itemToCreate->getPath(), $storage))) {
-                yield $storage->get($path);
-            }
-        }
-    }
-
-    /**
-     * @return \Generator<FilesystemItem>
-     */
-    private function listUpdatedFilesystemItems(VirtualFilesystem $storage, bool $includeLastModified): \Generator
-    {
-        foreach ($this->changeSet->getItemsToUpdate($includeLastModified) as $itemToUpdate) {
-            $item = null;
-
-            if ($itemToUpdate->updatesPath() && null !== ($path = $this->match($itemToUpdate->getNewPath(), $storage))) {
-                yield $item = $storage->get($path);
-            }
-
-            if (null !== ($path = $this->match($itemToUpdate->getExistingPath(), $storage))) {
-                if (!$itemToUpdate->updatesPath()) {
-                    yield $storage->get($path);
-                } elseif (null !== ($type = $item?->isFile())) {
-                    yield new FilesystemItem($type, $path);
-                }
+        foreach ($this->changeSet->getItemsToCreate() as $item) {
+            if ($filesystemItem = $storage->get($item->getPath())) {
+                yield $filesystemItem;
             }
         }
     }
@@ -87,21 +74,31 @@ class DbafsChangeEvent
     /**
      * @return \Generator<FilesystemItem>
      */
-    private function listDeletedFilesystemItems(VirtualFilesystem $storage): \Generator
+    private function listUpdatedFilesystemItems(VirtualFilesystemInterface $storage, bool $includeLastModified): \Generator
     {
-        foreach ($this->changeSet->getItemsToDelete() as $itemToDelete) {
-            if (null !== ($path = $this->match($itemToDelete->getPath(), $storage))) {
-                yield new FilesystemItem($itemToDelete->isFile(), $path);
+        foreach ($this->changeSet->getItemsToUpdate($includeLastModified) as $item) {
+            $oldPath = $item->getExistingPath();
+            $path = $item->updatesPath() ? $item->getNewPath() : $oldPath;
+
+            if (!$filesystemItem = $storage->get($path)) {
+                continue;
+            }
+
+            yield $filesystemItem;
+
+            if ($item->updatesPath()) {
+                yield new FilesystemItem($filesystemItem->isFile(), $oldPath);
             }
         }
     }
 
-    private function match(string $path, VirtualFilesystem $storage): string|null
+    /**
+     * @return \Generator<FilesystemItem>
+     */
+    private function listDeletedFilesystemItems(): \Generator
     {
-        if (!Path::isBasePath($storage->getPrefix(), $path)) {
-            return null;
+        foreach ($this->changeSet->getItemsToDelete() as $item) {
+            yield new FilesystemItem($item->isFile(), $item->getPath());
         }
-
-        return Path::makeRelative($path, $storage->getPrefix());
     }
 }

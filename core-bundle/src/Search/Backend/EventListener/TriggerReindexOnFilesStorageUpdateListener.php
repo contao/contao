@@ -14,7 +14,7 @@ namespace Contao\CoreBundle\Search\Backend\EventListener;
 
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsChangeEvent;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Search\Backend\BackendSearch;
 use Contao\CoreBundle\Search\Backend\GroupedDocumentIds;
 use Contao\CoreBundle\Search\Backend\Provider\FilesStorageProvider;
@@ -26,15 +26,20 @@ class TriggerReindexOnFilesStorageUpdateListener
 {
     public function __construct(
         private readonly BackendSearch $backendSearch,
-        private readonly VirtualFilesystem $filesStorage,
+        private readonly VirtualFilesystemRegistry $filesystems,
+        private readonly string $filesystemName,
     ) {
     }
 
     public function __invoke(DbafsChangeEvent $event): void
     {
+        if ($event->getFilesystemName() !== $this->filesystemName) {
+            return;
+        }
+
         $documentIds = new GroupedDocumentIds();
 
-        foreach ($this->generateFilesystemItemsFromAllSources($event) as $item) {
+        foreach ($this->getChangedFiles($event) as $item) {
             $documentIds->addIdToType(FilesStorageProvider::TYPE, $item->getPath());
         }
 
@@ -48,10 +53,12 @@ class TriggerReindexOnFilesStorageUpdateListener
     /**
      * @return \Generator<FilesystemItem>
      */
-    private function generateFilesystemItemsFromAllSources(DbafsChangeEvent $event): \Generator
+    private function getChangedFiles(DbafsChangeEvent $event): \Generator
     {
-        yield from $event->getCreatedFilesystemItems($this->filesStorage)->files();
-        yield from $event->getUpdatedFilesystemItems($this->filesStorage)->files();
-        yield from $event->getDeletedFilesystemItems($this->filesStorage)->files();
+        $storage = $this->filesystems->get($this->filesystemName);
+
+        yield from $event->getCreatedFilesystemItems($storage)->files();
+        yield from $event->getUpdatedFilesystemItems($storage)->files();
+        yield from $event->getDeletedFilesystemItems()->files();
     }
 }

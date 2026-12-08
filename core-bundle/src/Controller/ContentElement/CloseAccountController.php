@@ -15,7 +15,7 @@ namespace Contao\CoreBundle\Controller\ContentElement;
 use Contao\ContentModel;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsContentElement;
 use Contao\CoreBundle\Event\CloseAccountEvent;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Form\Type\CloseAccountType;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
@@ -41,7 +41,7 @@ class CloseAccountController extends AbstractContentElementController
         private readonly Security $security,
         private readonly ContentUrlGenerator $contentUrlGenerator,
         private readonly LoggerInterface $logger,
-        private readonly VirtualFilesystem $storage,
+        private readonly VirtualFilesystemInterface $storage,
     ) {
     }
 

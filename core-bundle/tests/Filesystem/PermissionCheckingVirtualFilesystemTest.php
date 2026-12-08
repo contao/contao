@@ -14,13 +14,18 @@ namespace Contao\CoreBundle\Tests\Filesystem;
 
 use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
+use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
 use Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystem;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystemFactory;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Container;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 
@@ -29,12 +34,6 @@ class PermissionCheckingVirtualFilesystemTest extends TestCase
     #[DataProvider('provideOperationsThatShouldBeDenied')]
     public function testDeniesAccess(string $operation, array $arguments, array|string $permissionToDeny, string $exception): void
     {
-        $filesStorage = $this->createStub(VirtualFilesystem::class);
-        $filesStorage
-            ->method('getPrefix')
-            ->willReturn('files')
-        ;
-
         $authorizationChecker = $this->createStub(AuthorizationCheckerInterface::class);
         $authorizationChecker
             ->method('isGranted')
@@ -55,8 +54,9 @@ class PermissionCheckingVirtualFilesystemTest extends TestCase
         $container->set('security.authorization_checker', $authorizationChecker);
 
         $permissionCheckingVirtualFilesystem = new PermissionCheckingVirtualFilesystem(
-            $filesStorage,
+            $this->createStub(VirtualFilesystemInterface::class),
             new Security($container),
+            prefix: 'files',
         );
 
         $this->expectException(AccessDeniedException::class);
@@ -278,7 +278,7 @@ class PermissionCheckingVirtualFilesystemTest extends TestCase
     public function testDisallowsAccessForInvalidPaths(string $invalidPath, string $expectedMessage): void
     {
         $permissionCheckingVirtualFilesystem = new PermissionCheckingVirtualFilesystem(
-            $this->createStub(VirtualFilesystem::class),
+            $this->createStub(VirtualFilesystemInterface::class),
             $this->createStub(Security::class),
         );
 
@@ -308,30 +308,70 @@ class PermissionCheckingVirtualFilesystemTest extends TestCase
         ];
     }
 
-    public function testChecksPermissionForSpecificUser(): void
+    public function testReturnedItemsKeepThePermissionCheckingFilesystem(): void
+    {
+        $inner = $this->createStub(VirtualFilesystemInterface::class);
+        $item = new FilesystemItem(true, 'manual.pdf', storage: $inner);
+
+        $inner
+            ->method('get')
+            ->willReturn($item)
+        ;
+        $inner
+            ->method('listContents')
+            ->willReturn(new FilesystemItemIterator([$item]))
+        ;
+
+        $security = $this->createStub(Security::class);
+        $security
+            ->method('isGranted')
+            ->willReturn(true)
+        ;
+
+        $storage = new PermissionCheckingVirtualFilesystem($inner, $security);
+
+        $this->assertSame($storage, $storage->get('manual.pdf')?->getStorage());
+        $this->assertSame($storage, $storage->listContents('')->first()?->getStorage());
+    }
+
+    public function testChecksPermissionsWithoutAPrefix(): void
+    {
+        $security = $this->createMock(Security::class);
+        $security
+            ->expects($this->once())
+            ->method('isGranted')
+            ->with(ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'manual.pdf')
+            ->willReturn(true)
+        ;
+
+        $storage = new PermissionCheckingVirtualFilesystem($this->createStub(VirtualFilesystemInterface::class), $security);
+
+        $this->assertTrue($storage->canAccessLocation('manual.pdf'));
+    }
+
+    public function testChecksPermissionForSpecificUserAndDelegatesToRegisteredStorage(): void
     {
         $user = $this->createStub(UserInterface::class);
 
-        $filesStorage = $this->createStub(VirtualFilesystem::class);
+        $filesStorage = $this->createMock(VirtualFilesystemInterface::class);
         $filesStorage
-            ->method('getPrefix')
-            ->willReturn('files')
+            ->expects($this->once())
+            ->method('read')
+            ->with('manual.pdf')
+            ->willReturn('file content')
         ;
 
         $security = $this->createMock(Security::class);
         $security
             ->expects($this->once())
             ->method('isGrantedForUser')
-            ->with($user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'files/foo')
+            ->with($user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'files/manual.pdf')
             ->willReturn(true)
         ;
 
-        $permissionCheckingVirtualFilesystem = new PermissionCheckingVirtualFilesystem(
-            $filesStorage,
-            $security,
-            $user,
-        );
+        $registry = new VirtualFilesystemRegistry(new ServiceLocator(['files' => static fn () => $filesStorage]), ['files' => ['prefix' => 'files']]);
+        $factory = new PermissionCheckingVirtualFilesystemFactory($registry, $security);
 
-        $this->assertTrue($permissionCheckingVirtualFilesystem->canAccessLocation('foo'));
+        $this->assertSame('file content', $factory->create('files', $user)->read('manual.pdf'));
     }
 }
