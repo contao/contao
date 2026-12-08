@@ -54,6 +54,7 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\RateLimiter\Storage\CacheStorage;
+use Symfony\Component\Routing\Controller\RedirectController;
 use Toflar\CronjobSupervisor\Supervisor;
 
 class ContaoCoreExtension extends Extension implements PrependExtensionInterface, ConfigureFilesystemInterface
@@ -128,6 +129,9 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
         $container->setParameter('contao.upload_path', $config['upload_path']);
         $container->setParameter('contao.editable_files', $config['editable_files']);
         $container->setParameter('contao.max_file_upload_size', $config['max_file_upload_size']);
+        $container->setParameter('contao.retention.undo', $config['retention']['undo']);
+        $container->setParameter('contao.retention.versions', $config['retention']['versions']);
+        $container->setParameter('contao.retention.logs', $config['retention']['logs']);
         $container->setParameter('contao.preview_script', $config['preview_script']);
         $container->setParameter('contao.csrf_cookie_prefix', $config['csrf_cookie_prefix']);
         $container->setParameter('contao.csrf_token_name', $config['csrf_token_name']);
@@ -157,6 +161,7 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
         $container->setParameter('contao.sanitizer.allowed_url_protocols', $config['sanitizer']['allowed_url_protocols']);
         $container->setParameter('contao.registration.expiration', $config['registration']['expiration']);
 
+        $this->handleRedirectController($container);
         $this->handleMessengerConfig($config, $container);
         $this->handleSearchConfig($config, $container);
         $this->handleBackendSearchConfig($config, $container, $loader);
@@ -274,6 +279,23 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
         $config
             ->mountLocalAdapter('templates', 'user_templates', 'user_templates')
             ->addVirtualFilesystem('user_templates', 'user_templates')
+        ;
+    }
+
+    /**
+     * Backwards compatibility with symfony/routing <8.2: remove this method and
+     * configure the argument in the controller.yaml file once Symfony 8.2 is the
+     * minimum version.
+     */
+    private function handleRedirectController(ContainerBuilder $container): void
+    {
+        $controller = class_exists(RedirectController::class)
+            ? RedirectController::class
+            : \Symfony\Bundle\FrameworkBundle\Controller\RedirectController::class;
+
+        $container
+            ->getDefinition(\Contao\CoreBundle\Controller\RedirectController::class)
+            ->setArgument(0, new Reference($controller))
         ;
     }
 
@@ -706,9 +728,9 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
         }
 
         $altcha = $container->getDefinition('contao.altcha');
-        $altcha->setArgument(3, $config['altcha']['algorithm']);
-        $altcha->setArgument(4, $config['altcha']['range_max']);
-        $altcha->setArgument(5, $config['altcha']['challenge_expiry']);
+        $altcha->replaceArgument(2, $config['altcha']['algorithm']);
+        $altcha->replaceArgument(3, $config['altcha']['range_max']);
+        $altcha->replaceArgument(4, $config['altcha']['challenge_expiry']);
     }
 
     private function handleTemplateStudioConfig(array $config, ContainerBuilder $container, LoaderInterface $loader): void

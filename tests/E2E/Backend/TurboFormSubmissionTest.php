@@ -24,9 +24,7 @@ class TurboFormSubmissionTest extends AbstractContaoMonorepoE2ETestCase
 
     public function testShowsAnErrorIfTheTwoFactorCodeIsInvalid(): void
     {
-        $backend = $this->login();
-        $backend->visit('/contao?do=security&act=enable');
-
+        $backend = $this->login(path: '/contao?do=security&act=enable');
         $backend->page()->locator('#verify')->fill('000000');
         $backend->clickButton('.tl_two_factor_form button[type="submit"]');
 
@@ -40,7 +38,7 @@ class TurboFormSubmissionTest extends AbstractContaoMonorepoE2ETestCase
             self::fixtureDirectory().'/trusted-device.yaml',
         ]));
 
-        $backend = $this->login();
+        $backend = $this->login(path: '/contao?do=security&act=enable');
         $this->enableTwoFactor($backend);
 
         $backend->waitFor('.tl_trusted_devices tbody tr');
@@ -52,8 +50,6 @@ class TurboFormSubmissionTest extends AbstractContaoMonorepoE2ETestCase
 
     private function enableTwoFactor(BackendBrowser $backend): void
     {
-        $backend->visit('/contao?do=security&act=enable');
-
         $secret = $backend->page()->locator('.tl_two_factor_form code')->textContent();
         $code = TOTP::create($secret, clock: new NativeClock())->now();
 

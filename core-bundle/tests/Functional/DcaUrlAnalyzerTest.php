@@ -713,6 +713,6 @@ class DcaUrlAnalyzerTest extends FunctionalTestCase
 
         self::$lastImport = $fileName;
 
-        static::loadFixtures([__DIR__."/../Fixtures/Functional/DcaUrlAnalyzer/$fileName.yaml"]);
+        static::loadFixtures([__DIR__."/../Fixtures/functional/dca-url-analyzer/$fileName.yaml"]);
     }
 }

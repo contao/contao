@@ -33,12 +33,12 @@ class BackupRestoreCommandTest extends TestCase
     }
 
     #[DataProvider('successfulCommandRunProvider')]
-    public function testSuccessfulCommandRun(array $arguments, \Closure $expectedRestoreConfig, string $expectedOutput): void
+    public function testSuccessfulCommandRun(array $arguments, \Closure $expectedRestoreConfig, string $expectedOutput, array $options = []): void
     {
         $command = new BackupRestoreCommand($this->mockBackupManager($expectedRestoreConfig));
 
         $commandTester = new CommandTester($command);
-        $code = $commandTester->execute($arguments);
+        $code = $commandTester->execute($arguments, $options);
 
         $normalizedOutput = preg_replace('/\\s\\s+/', ' ', $commandTester->getDisplay(true));
 
@@ -187,11 +187,12 @@ class BackupRestoreCommandTest extends TestCase
         ];
 
         yield 'No interaction' => [
-            ['--no-interaction'],
+            [],
             static fn (RestoreConfig $config) => [] === $config->getTablesToIgnore()
                 && 'test__20211101141254.sql.gz' === $config->getBackup()->getFilename()
                 && false === $config->ignoreOriginCheck(),
             '[OK] Successfully restored backup from "test__20211101141254.sql.gz".',
+            ['interactive' => false],
         ];
     }
 

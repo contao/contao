@@ -10,6 +10,7 @@ and follow the conventions of the area being edited. **Do not over-engineer!**
 - Do not apply wholesale style conversions or unsolicited refactoring.
 - Do not create Git commits, edit changelogs, or touch generated dependency files unless requested.
 - Never discard unrelated working-tree changes. Keep patches narrowly scoped.
+- Never search, list, read, or edit anything in the directories listed under "Ignored directories (Strict)".
 
 ## Repository context
 
@@ -91,3 +92,25 @@ composer depcheck
 npx biome ci core-bundle/assets
 npx stylelint core-bundle/assets/styles
 ```
+
+## Upstream merges
+
+When reviewing or resolving a merge of an upstream branch (e.g. `6.0` into `main`), ignore the following files. Their
+state is updated separately, so do not report differences in them as missing or unmerged changes:
+
+- Translations in `*-bundle/contao/languages/` (except the English source files in `languages/en/`)
+- `CHANGELOG.md` and `CONTRIBUTORS.md`
+- `package-lock.json` and `biome.json`
+- `composer.lock` in the root directory and in `vendor-bin/*/`
+
+## Ignored directories (Strict)
+
+The following directories contain generated or cached files. **Never** search, list, read, or edit files in them,
+and always exclude them from grep/glob searches (also when searching from the parent Contao installation):
+
+- `.contao-e2e/` (contains several complete Contao installations set up for the E2E tests)
+- `.monorepo-split-cache/`
+- `.phpunit.cache/`
+- `.twig-cs-fixer.cache`
+- `core-bundle/public/` (compiled assets tracked in Git; edit the sources in `core-bundle/assets/` instead)
+- `core-bundle/var/`

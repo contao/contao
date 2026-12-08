@@ -130,7 +130,7 @@
                                                     .set('data-contao--table-wizard-target', 'input', not rte|default)
                                                     .set('data-action', 'keydown->contao--table-wizard#navigate', not rte|default)
                                                 %}
-                                                <textarea{{ cell_input_attributes }}>{{ cell.value }}</textarea>
+                                                <textarea{{ cell_input_attributes }}>{{ (rte|default ? cell.value|sanitize_html('contao') : cell.value)|e }}</textarea>
 
                                                 {% if rte|default %}
                                                     {% set cell_editor_attributes = attrs()
@@ -140,7 +140,7 @@
                                                         .set('data-contao--inline-rte-target', 'editor')
                                                         .set('data-action', 'focusin->contao--inline-rte#activate keydown->contao--inline-rte#navigate pointerdown->contao--inline-rte#click click->contao--inline-rte#click')
                                                     %}
-                                                    <div{{ cell_editor_attributes }}>{{ cell.value|raw }}</div>
+                                                    <div{{ cell_editor_attributes }}>{{ cell.value|sanitize_html('contao') }}</div>
                                                 {% endif %}
                                             </td>
                                         {% endfor %}

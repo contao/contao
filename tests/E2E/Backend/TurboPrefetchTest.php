@@ -26,8 +26,6 @@ class TurboPrefetchTest extends AbstractContaoMonorepoE2ETestCase
     public function testKeepsTheAdoptedPrefetchRequestWhenTheLinkIsHoveredAgain(): void
     {
         $backend = $this->login();
-        $backend->visit('/contao');
-
         $page = $backend->page();
         $link = $page->locator('a.navigation:text-is("Articles")');
 
@@ -57,8 +55,6 @@ class TurboPrefetchTest extends AbstractContaoMonorepoE2ETestCase
     public function testCancelsTheAdoptedPrefetchRequestWhenAnotherLinkIsClicked(): void
     {
         $backend = $this->login();
-        $backend->visit('/contao');
-
         $page = $backend->page();
         $link = $page->locator('a.navigation:text-is("Articles")');
 
@@ -92,8 +88,7 @@ class TurboPrefetchTest extends AbstractContaoMonorepoE2ETestCase
 
     public function testDoesNotStoreATwoFactorSecretWhenTheEnableLinkIsHovered(): void
     {
-        $backend = $this->login();
-        $backend->visit('/contao?do=security');
+        $backend = $this->login(path: '/contao?do=security');
 
         $this->hoverAndWaitForPrefetch($backend->page(), '.two-factor a[href*="act=enable"]');
 

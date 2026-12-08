@@ -40,6 +40,7 @@ class AuthCodeRepository implements AuthCodeRepositoryInterface
             $authCodeEntity->getExpiryDateTime(),
             $authCodeEntity->getClient()->getIdentifier(),
             $authCodeEntity->getUserIdentifier(),
+            $authCodeEntity->getClient()->getName(),
         ));
     }
 
