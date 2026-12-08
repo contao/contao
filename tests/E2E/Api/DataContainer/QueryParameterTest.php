@@ -98,6 +98,26 @@ class QueryParameterTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertSame(\array_slice($names, 2, 2), array_column($data['member'], 'name'));
     }
 
+    public function testRejectsATreePageBeyondTheTreeRecordLimit(): void
+    {
+        $headers = [
+            'Authorization' => 'Bearer '.self::backendAccessToken('kevin_jones'),
+            'Accept' => 'application/ld+json',
+        ];
+
+        $response = self::managedEdition()->send(HttpRequest::get('/contao/api/dc/article?itemsPerPage=1&page=1')->withHeaders($headers));
+        $data = $response->toArray(false);
+
+        $this->assertSame(200, $response->getStatusCode(), json_encode($data, JSON_PRETTY_PRINT));
+        $this->assertCount(1, $data['member'], json_encode($data, JSON_PRETTY_PRINT));
+
+        $response = self::managedEdition()->send(HttpRequest::get('/contao/api/dc/article?itemsPerPage=1&page=10')->withHeaders($headers));
+        $data = $response->toArray(false);
+
+        $this->assertSame(422, $response->getStatusCode(), json_encode($data, JSON_PRETTY_PRINT));
+        $this->assertStringStartsWith('The tree listing is limited to 4 records.', $data['detail'] ?? '', json_encode($data, JSON_PRETTY_PRINT));
+    }
+
     protected static function createApplicationConfig(): ManagedEditionConfig
     {
         $composer = self::createMonorepoComposerConfig(
@@ -114,6 +134,8 @@ class QueryParameterTest extends AbstractContaoMonorepoE2ETestCase
             ->withFixtureFile(self::projectDirectory().'/tests/E2E/Fixtures/Backend/default.yaml')
         ;
 
-        return ManagedEditionConfig::create($recipe, self::projectDirectory());
+        return ManagedEditionConfig::create($recipe, self::projectDirectory())
+            ->withDcaFile(self::projectDirectory().'/tests/E2E/Fixtures/QueryParameters/tl_article.php')
+        ;
     }
 }

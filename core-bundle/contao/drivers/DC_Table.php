@@ -569,7 +569,15 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 
 		if ($isApiRequest)
 		{
-			return array_values(array_unique($this->current));
+			$ids = array_values(array_unique($this->current));
+			list(, $requested) = explode(',', $this->limit ?? '') + array(null, null);
+
+			if ($this->treeRecordLimitReached && \count($ids) < (int) $requested)
+			{
+				throw new UnprocessableEntityHttpException(\sprintf('The tree listing is limited to %d records.', $this->getTreeRecordLimit()));
+			}
+
+			return $ids;
 		}
 
 		return $this->render('show_all', $parameters);
