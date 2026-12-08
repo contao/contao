@@ -17,6 +17,7 @@ use Contao\CoreBundle\Config\ResourceFinder;
 use Contao\CoreBundle\DataContainer\DcaUrlAnalyzer;
 use Contao\CoreBundle\DataContainer\VirtualFieldsHandler;
 use Contao\CoreBundle\Search\Backend\Document;
+use Contao\CoreBundle\Search\Backend\GroupedDocumentIds;
 use Contao\CoreBundle\Search\Backend\Provider\TableDataContainerProvider;
 use Contao\CoreBundle\Search\Backend\ReindexConfig;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
@@ -230,5 +231,18 @@ class TableDataContainerProviderTest extends AbstractProviderTestCase
         $this->assertSame('contao.db.tl_news', $documents[2]->getType());
         $this->assertSame('tl_news', $documents[2]->getMetadata()['table']);
         $this->assertSame('This is my news 3! Another great teaser!', $documents[2]->getSearchableContent());
+
+        $config = new ReindexConfig()->limitToDocumentIds(new GroupedDocumentIds([
+            'contao.db.tl_content' => ['1'],
+            'contao.db.tl_news' => ['3', '4'],
+        ]));
+
+        $documentIds = [];
+
+        foreach ($provider->updateIndex($config) as $document) {
+            $documentIds[] = $document->getType().':'.$document->getId();
+        }
+
+        $this->assertEqualsCanonicalizing(['contao.db.tl_content:1', 'contao.db.tl_news:3'], $documentIds);
     }
 }
