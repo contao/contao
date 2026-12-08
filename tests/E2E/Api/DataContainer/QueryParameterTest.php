@@ -98,6 +98,52 @@ class QueryParameterTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertSame(\array_slice($names, 2, 2), array_column($data['member'], 'name'));
     }
 
+    public function testFiltersAndSearchesLikeTheBackendPanel(): void
+    {
+        $fixtures = self::managedEdition()->database()->fixtures();
+
+        $collections = [
+            '/contao/api/dc/user?'.http_build_query(['filter' => ['admin' => '1'], 'sort' => 'name']) => ['name', ['Administrator', 'Kevin Jones']],
+            '/contao/api/dc/user?'.http_build_query(['search' => ['name' => '^admin']]) => ['name', ['Administrator']],
+            $fixtures->interpolate('/contao/api/dc/article/{article_microsite_home}/content?').http_build_query(['filter' => ['type' => 'table']]) => ['type', ['table']],
+        ];
+
+        foreach ($collections as $path => [$field, $expected]) {
+            $response = self::managedEdition()->send(HttpRequest::get($path)->withHeaders([
+                'Authorization' => 'Bearer '.self::backendAccessToken('kevin_jones'),
+                'Accept' => 'application/ld+json',
+            ]));
+
+            $data = $response->toArray(false);
+
+            $this->assertSame(200, $response->getStatusCode(), $path.' '.json_encode($data, JSON_PRETTY_PRINT));
+            $this->assertSame($expected, array_column($data['member'], $field), $path.' '.json_encode($data, JSON_PRETTY_PRINT));
+        }
+    }
+
+    public function testRejectsFiltersAndSearchesTheBackendPanelDoesNotOffer(): void
+    {
+        $requests = [
+            '/contao/api/dc/user?'.http_build_query(['filter' => 'admin']) => [400, 'The filter must map each field name to a single value'],
+            '/contao/api/dc/user?'.http_build_query(['search' => ['name' => 'a', 'email' => 'b']]) => [400, 'Exactly one search field is supported.'],
+            '/contao/api/dc/user?'.http_build_query(['filter' => ['password' => 'x']]) => [422, 'The requested filter "password" is not available in this data container.'],
+            '/contao/api/dc/user?'.http_build_query(['search' => ['password' => 'x']]) => [422, 'The requested search field "password" is not available in this data container.'],
+            '/contao/api/dc/theme?'.http_build_query(['filter' => ['name' => 'Editorial']]) => [422, 'Filtering is not available in this data container.'],
+        ];
+
+        foreach ($requests as $path => [$status, $detail]) {
+            $response = self::managedEdition()->send(HttpRequest::get($path)->withHeaders([
+                'Authorization' => 'Bearer '.self::backendAccessToken('kevin_jones'),
+                'Accept' => 'application/ld+json',
+            ]));
+
+            $content = $response->getContent(false);
+
+            $this->assertSame($status, $response->getStatusCode(), $path.' '.$content);
+            $this->assertStringContainsString($detail, $response->toArray(false)['detail'] ?? '', $path.' '.$content);
+        }
+    }
+
     public function testRejectsATreePageBeyondTheTreeRecordLimit(): void
     {
         $headers = [
@@ -116,6 +162,7 @@ class QueryParameterTest extends AbstractContaoMonorepoE2ETestCase
 
         $this->assertSame(422, $response->getStatusCode(), json_encode($data, JSON_PRETTY_PRINT));
         $this->assertStringStartsWith('The tree listing is limited to 4 records.', $data['detail'] ?? '', json_encode($data, JSON_PRETTY_PRINT));
+        $this->assertStringEndsWith(' Use filter or search to find the other records.', $data['detail'] ?? '', json_encode($data, JSON_PRETTY_PRINT));
     }
 
     protected static function createApplicationConfig(): ManagedEditionConfig

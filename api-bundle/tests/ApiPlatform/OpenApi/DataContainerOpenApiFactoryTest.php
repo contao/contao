@@ -244,6 +244,93 @@ final class DataContainerOpenApiFactoryTest extends ContaoTestCase
         yield 'no sortable fields' => [DataContainer::MODE_SORTABLE, 'sort', false, false];
     }
 
+    #[DataProvider('providePanelConfigurations')]
+    public function testDocumentsTheBackendFilterAndSearch(int $mode, string $panelLayout, array|null $filter, array|null $search): void
+    {
+        $openApi = $this->createPanelOpenApi($mode, $panelLayout);
+        $parameters = [];
+
+        foreach ($openApi->getPaths()->getPath('/contao/api/dc/content')->getGet()->getParameters() as $parameter) {
+            $parameters[$parameter->getName()] = $parameter;
+        }
+
+        foreach (['filter' => $filter, 'search' => $search] as $name => $properties) {
+            if (null === $properties) {
+                $this->assertArrayNotHasKey($name, $parameters);
+
+                continue;
+            }
+
+            $this->assertSame('deepObject', $parameters[$name]->getStyle());
+            $this->assertTrue($parameters[$name]->getExplode());
+            $this->assertSame($properties, $parameters[$name]->getSchema()['properties']);
+            $this->assertFalse($parameters[$name]->getSchema()['additionalProperties']);
+        }
+
+        if (null !== $search) {
+            $this->assertSame(1, $parameters['search']->getSchema()['maxProperties']);
+        }
+    }
+
+    public static function providePanelConfigurations(): iterable
+    {
+        $filter = [
+            'type' => ['type' => 'string'],
+            'date' => ['type' => 'string', 'pattern' => '^(-?[0-9]+)?$', 'description' => 'Unix timestamp inside the month, or an empty string for records without a date.'],
+        ];
+
+        $search = ['id' => ['type' => 'string'], 'title' => ['type' => 'string']];
+
+        yield 'search and filter panel' => [DataContainer::MODE_SORTABLE, 'search,filter;sort,limit', $filter, $search];
+        yield 'parent view' => [DataContainer::MODE_PARENT, 'filter,search,limit', $filter, $search];
+        yield 'tree view' => [DataContainer::MODE_TREE, 'search,filter', $filter, $search];
+        yield 'no filter panel' => [DataContainer::MODE_SORTABLE, 'search,sort,limit', null, $search];
+        yield 'no search panel' => [DataContainer::MODE_SORTABLE, 'filter,limit', $filter, null];
+        yield 'no panel' => [DataContainer::MODE_SORTABLE, '', null, null];
+    }
+
+    private function createPanelOpenApi(int $mode, string $panelLayout): OpenApi
+    {
+        $controllerAdapter = $this->createAdapterStub(['loadDataContainer']);
+        $controllerAdapter
+            ->method('loadDataContainer')
+            ->willReturnCallback(
+                static function () use ($mode, $panelLayout): void {
+                    $GLOBALS['TL_DCA']['tl_content']['list']['sorting'] = ['mode' => $mode, 'panelLayout' => $panelLayout];
+
+                    $GLOBALS['TL_DCA']['tl_content']['fields'] = [
+                        'id' => ['sql' => ['type' => 'int', 'unsigned' => true, 'notnull' => true, 'default' => 0]],
+                        'title' => ['inputType' => 'text', 'search' => true, 'sql' => ['type' => 'string', 'default' => '']],
+                        'type' => ['inputType' => 'text', 'filter' => true, 'sql' => ['type' => 'string', 'default' => '']],
+                        'date' => ['inputType' => 'text', 'filter' => true, 'flag' => DataContainer::SORT_MONTH_DESC, 'sql' => ['type' => 'integer', 'default' => 0]],
+                    ];
+                },
+            )
+        ;
+
+        $framework = $this->createContaoFrameworkStub([
+            Controller::class => $controllerAdapter,
+            System::class => $this->createAdapterStub(['loadLanguageFile']),
+        ]);
+
+        $converters = new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]);
+        $schemaFactory = new DataContainerSchemaFactory($framework, $converters, $this->createRelationResolver(), $this->createLocaleSwitcher(), $this->createRelationDefinitionFactory($converters), new DataContainerWidgetFactory());
+
+        $resourceMetadataCollectionFactory = $this->createStub(ResourceMetadataCollectionFactoryInterface::class);
+        $resourceMetadataCollectionFactory
+            ->method('create')
+            ->willReturn($this->createResourceMetadataCollection())
+        ;
+
+        $decorated = $this->createStub(OpenApiFactoryInterface::class);
+        $decorated
+            ->method('__invoke')
+            ->willReturn($this->createOpenApi())
+        ;
+
+        return new DataContainerOpenApiFactory($decorated, $resourceMetadataCollectionFactory, $schemaFactory, new Pagination(), '/contao/api')();
+    }
+
     public function testDoesNotLinkToAnUnsupportedMoveOperation(): void
     {
         $resource = new ApiResource(

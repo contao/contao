@@ -652,6 +652,79 @@ final class TableDataContainerRecordsTest extends ContaoTestCase
         $records->list('tl_content', sort: ['title']);
     }
 
+    public function testPassesTheFilterAndSearchToTheDataContainer(): void
+    {
+        $dc = $this->createMock(DC_Table::class);
+        $dc
+            ->expects($this->once())
+            ->method('showAll')
+            ->willReturnCallback(
+                function (): array {
+                    $bag = $this->requestStack->getCurrentRequest()->getSession()->getBag('contao_backend');
+                    $this->assertInstanceOf(AttributeBagInterface::class, $bag);
+                    $this->assertSame(['tl_content' => ['type' => 'text', 'invisible' => '1']], $bag->get('filter'));
+                    $this->assertSame(['tl_content' => ['field' => 'title', 'value' => 'contao']], $bag->get('search'));
+
+                    return [];
+                },
+            )
+        ;
+
+        $records = $this->createRecords($dc);
+        $records->list('tl_content', filter: ['type' => 'text', 'invisible' => 1], search: ['title' => '*contao']);
+    }
+
+    public function testStoresTheFilterOfAParentViewPerParent(): void
+    {
+        $dc = $this->createMock(DC_Table::class);
+        $dc
+            ->method('__get')
+            ->willReturnMap([['currentPid', 7]])
+        ;
+        $dc
+            ->expects($this->once())
+            ->method('showAll')
+            ->willReturnCallback(
+                function (): array {
+                    $bag = $this->requestStack->getCurrentRequest()->getSession()->getBag('contao_backend');
+                    $this->assertInstanceOf(AttributeBagInterface::class, $bag);
+                    $this->assertSame(['tl_content_7' => ['type' => 'text']], $bag->get('filter'));
+
+                    return [];
+                },
+            )
+        ;
+
+        $records = $this->createRecords($dc);
+        $GLOBALS['TL_DCA']['tl_content']['list']['sorting']['mode'] = DataContainer::MODE_PARENT;
+
+        $records->list('tl_content', filter: ['type' => 'text']);
+    }
+
+    #[DataProvider('provideInvalidFilterAndSearch')]
+    public function testRejectsAnInvalidFilterOrSearchBeforeListing(array $filter, array $search, string $message): void
+    {
+        $dc = $this->createMock(DC_Table::class);
+        $dc
+            ->expects($this->never())
+            ->method('showAll')
+        ;
+
+        $this->expectException(InvalidInputException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->createRecords($dc)->list('tl_content', filter: $filter, search: $search);
+    }
+
+    public static function provideInvalidFilterAndSearch(): iterable
+    {
+        yield 'filter without field' => [['text'], [], 'The filter must map each field name to a single value.'];
+        yield 'several filter values' => [['type' => ['text', 'image']], [], 'The filter must map each field name to a single value.'];
+        yield 'several search fields' => [[], ['title' => 'a', 'text' => 'b'], 'Exactly one search field is supported.'];
+        yield 'search without field' => [[], ['contao'], 'The search must map a field name to a value.'];
+        yield 'search value list' => [[], ['title' => ['contao']], 'The search must map a field name to a value.'];
+    }
+
     public function testListingDoesNotInheritTheBackendSession(): void
     {
         $dc = $this->createMock(DC_Table::class);

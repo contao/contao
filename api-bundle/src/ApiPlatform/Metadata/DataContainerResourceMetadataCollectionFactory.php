@@ -115,7 +115,11 @@ final class DataContainerResourceMetadataCollectionFactory implements ResourceMe
             paginationClientItemsPerPage: true, // Clients can choose the page size within the configured maximum
             paginationItemsPerPage: min(DataContainerPage::DEFAULT_ITEMS_PER_PAGE, $maximum),
             paginationMaximumItemsPerPage: $maximum,
-            parameters: ['sort' => new QueryParameter(key: 'sort')],
+            parameters: [
+                'sort' => new QueryParameter(key: 'sort'),
+                'filter' => new QueryParameter(key: 'filter'),
+                'search' => new QueryParameter(key: 'search'),
+            ],
         );
     }
 
