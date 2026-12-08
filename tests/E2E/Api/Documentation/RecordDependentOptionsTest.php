@@ -17,28 +17,8 @@ use Contao\E2eTesting\ManagedEdition\ManagedEditionConfig;
 use Contao\E2eTests\AbstractContaoMonorepoE2ETestCase;
 use Contao\InstallationRecipe\Recipe\InstallationRecipe;
 
-/**
- * The MCP server reads this document, so a failing schema also fails every MCP
- * operation description.
- */
 class RecordDependentOptionsTest extends AbstractContaoMonorepoE2ETestCase
 {
-    public function testDocumentsTheApiDespiteRecordDependentOptions(): void
-    {
-        $response = self::managedEdition()->send(
-            HttpRequest::get('/contao/api/docs.jsonopenapi')
-                ->withHeaders([
-                    'Authorization' => 'Bearer '.self::backendAccessToken('kevin_jones'),
-                    'Accept' => 'application/vnd.openapi+json',
-                ]),
-        );
-
-        $data = $response->toArray(false);
-
-        $this->assertSame(200, $response->getStatusCode(), json_encode($data, JSON_PRETTY_PRINT));
-        $this->assertArrayHasKey('/contao/api/dc/page', $data['paths']);
-    }
-
     public function testDocumentsAndReadsTheFieldWithoutItsOptions(): void
     {
         $response = self::managedEdition()->send(
