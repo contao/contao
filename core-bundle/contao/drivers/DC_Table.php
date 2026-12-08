@@ -629,6 +629,23 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 		}
 	}
 
+	private function removeApiTreeContext(array $found): void
+	{
+		if (!$this->isApiMode())
+		{
+			return;
+		}
+
+		$session = System::getContainer()->get('request_stack')->getSession()->getBag('contao_backend')->all();
+
+		if (empty($session['filter'][$this->getFilterSessionKey()]) && (string) ($session['search'][$this->strTable]['value'] ?? '') === '')
+		{
+			return;
+		}
+
+		$this->current = array_values(array_intersect($this->current, $found));
+	}
+
 	private function handleSingleRecordOperationsRequest(): void
 	{
 		$request = System::getContainer()->get('request_stack')->getCurrentRequest();
@@ -3773,6 +3790,11 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 		if ($this->treeRecordLimitReached)
 		{
 			$records[] = $this->generateTreeRecordLimitNotice();
+		}
+
+		if (!$blnModeTreeExtended)
+		{
+			$this->removeApiTreeContext($arrFound);
 		}
 
 		$parameters['records'] = $records;

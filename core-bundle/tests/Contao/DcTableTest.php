@@ -536,6 +536,39 @@ class DcTableTest extends TestCase
         $this->assertSame(['text'], new \ReflectionProperty($dc, 'values')->getValue($dc));
     }
 
+    #[DataProvider('provideTreeContexts')]
+    public function testApiTreeDropsTheContextParentsOnlyForAnApiFilterOrSearch(array $panel, array $expected): void
+    {
+        $dc = $this->createPanelDataContainer($panel, DataContainer::MODE_TREE);
+        $GLOBALS['TL_DCA']['tl_test']['list']['sorting']['filter'] = [['published=?', 1]];
+
+        new \ReflectionProperty($dc, 'current')->setValue($dc, [1, 2, 3, 4]);
+        new \ReflectionProperty($dc, 'procedure')->setValue($dc, ['published=?']);
+        new \ReflectionMethod($dc, 'removeApiTreeContext')->invoke($dc, [2, '4']);
+
+        $this->assertSame($expected, new \ReflectionProperty($dc, 'current')->getValue($dc));
+    }
+
+    public static function provideTreeContexts(): iterable
+    {
+        yield 'DCA filter only' => [[], [1, 2, 3, 4]];
+        yield 'empty API search' => [['search' => ['tl_test' => ['field' => 'title', 'value' => '']]], [1, 2, 3, 4]];
+        yield 'filter of another table' => [['filter' => ['tl_other' => ['type' => 'text']]], [1, 2, 3, 4]];
+        yield 'API filter' => [['filter' => ['tl_test' => ['type' => 'text']]], [2, 4]];
+        yield 'API search' => [['search' => ['tl_test' => ['field' => 'title', 'value' => 'home']]], [2, 4]];
+    }
+
+    public function testBackendTreeKeepsTheContextParents(): void
+    {
+        $dc = $this->createPanelDataContainer(['filter' => ['tl_test' => ['type' => 'text']]], DataContainer::MODE_TREE);
+        $dc->setApiMode(false);
+
+        new \ReflectionProperty($dc, 'current')->setValue($dc, [1, 2, 3]);
+        new \ReflectionMethod($dc, 'removeApiTreeContext')->invoke($dc, [2]);
+
+        $this->assertSame([1, 2, 3], new \ReflectionProperty($dc, 'current')->getValue($dc));
+    }
+
     #[DataProvider('provideUnavailableFilters')]
     public function testApiRejectsUnavailableFiltersAndSearches(array $panel, string $panelLayout, string $message): void
     {

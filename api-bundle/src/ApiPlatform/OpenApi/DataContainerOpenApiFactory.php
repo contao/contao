@@ -220,15 +220,16 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
     {
         $parameters = [];
         $panels = $this->getPanels($table);
+        $treeNote = DataContainer::MODE_TREE === ($GLOBALS['TL_DCA'][$table]['list']['sorting']['mode'] ?? null) ? ' The tree returns only the matching records, without their parents.' : '';
 
         if (\in_array('search', $panels, true)) {
-            $parameters[] = new Parameter(name: 'search', in: 'query', description: 'Backend search as one field name and value, e.g. search[title]=contao. The value is a case-insensitive MySQL regular expression; an invalid expression is matched literally.', schema: ['type' => 'object', 'properties' => $this->getSearchProperties($table), 'additionalProperties' => false, 'minProperties' => 1, 'maxProperties' => 1], style: 'deepObject', explode: true);
+            $parameters[] = new Parameter(name: 'search', in: 'query', description: 'Backend search as one field name and value, e.g. search[title]=contao. The value is a case-insensitive MySQL regular expression; an invalid expression is matched literally.'.$treeNote, schema: ['type' => 'object', 'properties' => $this->getSearchProperties($table), 'additionalProperties' => false, 'minProperties' => 1, 'maxProperties' => 1], style: 'deepObject', explode: true);
         }
 
         $filterProperties = \in_array('filter', $panels, true) ? $this->getFilterProperties($table) : [];
 
         if ($filterProperties) {
-            $parameters[] = new Parameter(name: 'filter', in: 'query', description: 'Backend filters as field names and values, e.g. filter[published]=1. All filters must match. Values are the stored values the backend filter offers: 1 for a checked checkbox, one option of a multiple choice field, the ID of a related record, a Unix timestamp inside the day, month or year for date fields, or an empty string for empty values.', schema: ['type' => 'object', 'properties' => $filterProperties, 'additionalProperties' => false], style: 'deepObject', explode: true);
+            $parameters[] = new Parameter(name: 'filter', in: 'query', description: 'Backend filters as field names and values, e.g. filter[published]=1. All filters must match. Values are the stored values the backend filter offers: 1 for a checked checkbox, one option of a multiple choice field, the ID of a related record, a Unix timestamp inside the day, month or year for date fields, or an empty string for empty values.'.$treeNote, schema: ['type' => 'object', 'properties' => $filterProperties, 'additionalProperties' => false], style: 'deepObject', explode: true);
         }
 
         if ($this->supportsSorting($table, $panels)) {
