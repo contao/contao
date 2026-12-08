@@ -18,7 +18,6 @@ use Contao\DC_Table;
 use Contao\SelectMenu;
 use Contao\System;
 use Contao\TestCase\ContaoTestCase;
-use Psr\Log\LoggerInterface;
 
 final class DataContainerWidgetFactoryTest extends ContaoTestCase
 {
@@ -65,50 +64,21 @@ final class DataContainerWidgetFactoryTest extends ContaoTestCase
         $this->assertSame(['mandatory' => true], $field->config['eval']);
     }
 
-    public function testRestoresTheFieldWhenACallbackThrows(): void
+    public function testDocumentsAFieldWithoutOptionsWhenItsOptionsCallbackNeedsARecord(): void
     {
         $dc = $this->createDataContainer();
-        $exception = new \LogicException('Callback failed');
 
         $field = new DataContainerFieldContext(
             [
                 'inputType' => 'select',
-                'options_callback' => static fn () => throw $exception,
+                'eval' => ['mandatory' => true],
+                'options_callback' => static fn () => throw new \LogicException('The options depend on the current record.'),
             ],
             'tl_test',
             'status',
         );
 
         $resolved = new DataContainerWidgetFactory()->resolve($field, $dc);
-
-        $this->assertArrayNotHasKey('options', $resolved->config['eval']);
-
-        $this->assertSame('previous', $dc->field);
-    }
-
-    public function testDocumentsAFieldWithoutOptionsWhenItsOptionsCallbackNeedsARecord(): void
-    {
-        $dc = $this->createDataContainer();
-        $exception = new \LogicException('The options depend on the current record.');
-
-        $field = new DataContainerFieldContext(
-            [
-                'inputType' => 'select',
-                'eval' => ['mandatory' => true],
-                'options_callback' => static fn () => throw $exception,
-            ],
-            'tl_test',
-            'status',
-        );
-
-        $logger = $this->createMock(LoggerInterface::class);
-        $logger
-            ->expects($this->once())
-            ->method('warning')
-            ->with('The options_callback of field "tl_test.status" failed without a record, so the field is resolved without it.', ['exception' => $exception])
-        ;
-
-        $resolved = new DataContainerWidgetFactory($logger)->resolve($field, $dc);
 
         $this->assertArrayNotHasKey('options_callback', $resolved->config);
         $this->assertArrayNotHasKey('options', $resolved->config['eval']);

@@ -14,14 +14,9 @@ namespace Contao\ApiBundle\DataContainer;
 
 use Contao\DC_Table;
 use Contao\Widget;
-use Psr\Log\LoggerInterface;
 
 final class DataContainerWidgetFactory
 {
-    public function __construct(private readonly LoggerInterface|null $logger = null)
-    {
-    }
-
     public function resolve(DataContainerFieldContext $field, DC_Table|null $dc = null): DataContainerFieldContext
     {
         /** @var class-string<Widget>|null $class */
@@ -44,8 +39,6 @@ final class DataContainerWidgetFactory
             $config['eval'] = $class::getAttributesFromDca($config, $field->name ?? '', null, $field->name ?? '', $field->table ?? '', $dc);
         } catch (\Throwable $exception) {
             if (isset($config['options_callback'])) {
-                $this->logger?->warning(\sprintf('The options_callback of field "%s.%s" failed without a record, so the field is resolved without it.', $field->table, $field->name), ['exception' => $exception]);
-
                 unset($config['options_callback']);
 
                 return $this->resolve(new DataContainerFieldContext($config, $field->table, $field->name), $dc);
