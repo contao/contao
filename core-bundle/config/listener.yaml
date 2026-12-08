@@ -47,7 +47,6 @@ services:
             - '@database_connection'
             - '@contao.routing.scope_matcher'
             - '%fragment.path%'
-            - false
 
     contao.listener.csp_report:
         class: Contao\CoreBundle\EventListener\CspReportListener
@@ -173,6 +172,11 @@ services:
         arguments:
             - '@contao.framework'
             - '@translator'
+
+    contao.listener.data_container.disable_search_index:
+        class: Contao\CoreBundle\EventListener\DataContainer\DisableSearchIndexListener
+        arguments:
+            - '@contao.routing.scope_matcher'
 
     contao.listener.data_container.dynamic_ptable:
         class: Contao\CoreBundle\EventListener\DataContainer\DynamicPtableListener

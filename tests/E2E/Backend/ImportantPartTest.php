@@ -117,8 +117,7 @@ class ImportantPartTest extends AbstractContaoMonorepoE2ETestCase
     {
         $this->registerDummyImage();
 
-        $backend = $this->login();
-        $backend->visit('/contao?do=files&act=edit&id='.self::DUMMY_IMAGE);
+        $backend = $this->login(path: '/contao?do=files&act=edit&id='.self::DUMMY_IMAGE);
         $backend->waitFor(self::PREVIEW.'.tl_edit_preview_enabled');
 
         return $backend;

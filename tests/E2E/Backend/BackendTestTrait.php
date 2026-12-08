@@ -14,6 +14,7 @@ namespace Contao\E2eTests\Backend;
 
 use Contao\E2eTesting\Browser\BackendBrowser;
 use Contao\E2eTesting\Browser\BrowserOptions;
+use Contao\E2eTesting\Browser\BrowserType;
 use Contao\E2eTesting\ManagedEdition\ManagedEditionConfig;
 use Contao\InstallationRecipe\File\FileMapping;
 use Contao\InstallationRecipe\Fixture\FixtureResult;
@@ -46,6 +47,8 @@ trait BackendTestTrait
             ->withFixtureFile(self::fixtureDirectory().'/'.self::FIXTURE_USERS)
             ->withFixtureFile(self::fixtureDirectory().'/'.self::FIXTURE_DEFAULT)
             ->withConfigFile(self::configDirectory().'/security.yaml')
+            ->withConfigFile(self::configDirectory().'/content_elements.yaml')
+            ->withFileMapping(new FileMapping(self::controllerDirectory().'/ContentElement/RowWizardMandatoryController.php', 'src/Controller/ContentElement/RowWizardMandatoryController.php'))
             ->withFileMapping(new FileMapping($dummyImage, self::DUMMY_IMAGE))
             ->withFileMapping(new FileMapping($dummyImage, 'files/media/dummy.jpg'))
             ->withFileMapping(new FileMapping($dummyImage, 'files/private/dummy.jpg'))
@@ -64,6 +67,11 @@ trait BackendTestTrait
     private static function customDcaDirectory(): string
     {
         return self::projectDirectory().'/tests/E2E/Fixtures/Dca';
+    }
+
+    private static function controllerDirectory(): string
+    {
+        return self::projectDirectory().'/tests/E2E/Fixtures/Controller';
     }
 
     private static function configDirectory(): string
@@ -91,15 +99,16 @@ trait BackendTestTrait
         return Uuid::fromBinary($uuid);
     }
 
-    private function login(string $userFixture = 'kevin_jones', BrowserOptions|null $options = null): BackendBrowser
+    private function login(string $userFixture = 'kevin_jones', BrowserOptions|null $options = null, string $path = '/contao'): BackendBrowser
     {
         $username = self::managedEdition()->database()->fixtures()->value($userFixture, 'username');
 
-        $backend = self::managedEdition()->createBackendBrowser(options: $options);
+        $backend = self::managedEdition()->createBackendBrowser(BrowserType::Chromium, options: $options);
         $backend->loginOrReuseSessionAs(
             $username,
             self::backendPassword($userFixture),
             fn (BackendBrowser $browser) => $this->assertBackendLogin($browser, $username),
+            path: $path,
         );
 
         return $backend;
@@ -133,10 +142,8 @@ trait BackendTestTrait
      */
     private function openArticle(FixtureResult $fixtures, string $articleFixture): array
     {
-        $backend = $this->login();
-
         $articleUrl = $fixtures->interpolate('/contao?do=article&table=tl_content&id={'.$articleFixture.'}');
-        $backend->visit($articleUrl);
+        $backend = $this->login(path: $articleUrl);
 
         return [$backend, $articleUrl];
     }

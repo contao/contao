@@ -18,10 +18,10 @@ $GLOBALS['TL_DCA']['tl_test_with_enums'] = [
             'sql' => "int(10) unsigned NOT NULL auto_increment"
         ],
         'foo' => [
-            'enum' => \Contao\CoreBundle\Tests\Fixtures\Enum\StringBackedEnum::class,
+            'enum' => \Contao\CoreBundle\Fixtures\Enum\StringBackedEnum::class,
         ],
         'bar' => [
-            'enum' => \Contao\CoreBundle\Tests\Fixtures\Enum\IntBackedEnum::class,
+            'enum' => \Contao\CoreBundle\Fixtures\Enum\IntBackedEnum::class,
         ],
     ],
 ];

@@ -87,10 +87,10 @@ class LoginControllerTest extends ContentElementTestCase
         $this->assertStringContainsString('<form action id="tl_login_42" method="post">', $content);
         $this->assertStringContainsString('<input type="hidden" name="FORM_SUBMIT" value="tl_login_42">', $content);
         $this->assertStringContainsString('<input type="hidden" name="_target_path" value="aHR0cDovLzov">', $content);
-        $this->assertStringContainsString('<label for="username">translated(contao_default:MSC.username)</label>', $content);
-        $this->assertStringContainsString('<input type="text" name="username" id="username" class="text" value="" autocapitalize="off" autocomplete="username" required>', $content);
-        $this->assertStringContainsString('<label for="password">translated(contao_default:MSC.password.0)</label>', $content);
-        $this->assertStringContainsString('<input type="password" name="password" id="password" class="text password" value="" autocomplete="current-password" required>', $content);
+        $this->assertStringContainsString('<label for="username_c42">translated(contao_default:MSC.username)</label>', $content);
+        $this->assertStringContainsString('<input type="text" name="username" id="username_c42" class="text" value="" autocapitalize="off" autocomplete="username" required>', $content);
+        $this->assertStringContainsString('<label for="password_c42">translated(contao_default:MSC.password.0)</label>', $content);
+        $this->assertStringContainsString('<input type="password" name="password" id="password_c42" class="text password" value="" autocomplete="current-password" required>', $content);
         $this->assertStringContainsString('<button type="submit" class="submit">MSC.login</button>', $content);
         $this->assertStringContainsString('<button type="button" class="passkey-login" data-passkey-button>translated(contao_default:MSC.passkeyLogin)</button>', $content);
 
@@ -413,15 +413,18 @@ class LoginControllerTest extends ContentElementTestCase
                 $this->createStub(EventDispatcherInterface::class),
                 $this->createStub(ContaoFramework::class),
             ),
-            ['type' => 'login'],
+            [
+                'id' => 42,
+                'type' => 'login',
+            ],
             adjustedContainer: $this->getAdjustedContainer($this->createStub(FrontendUser::class), false, true),
         );
 
         $content = $response->getContent();
 
         $this->assertStringContainsString('<h3>translated(contao_default:MSC.twoFactorAuthentication)</h3>', $content);
-        $this->assertStringContainsString('<label for="verify">translated(contao_default:MSC.twoFactorVerification)</label>', $content);
-        $this->assertStringContainsString('<input type="text" name="verify" id="verify" class="text" value="" autocapitalize="off" autocomplete="one-time-code" required>', $content);
+        $this->assertStringContainsString('<label for="verify_c42">translated(contao_default:MSC.twoFactorVerification)</label>', $content);
+        $this->assertStringContainsString('<input type="text" name="verify" id="verify_c42" class="text" value="" autocapitalize="off" autocomplete="one-time-code" required>', $content);
         $this->assertStringContainsString('<button type="submit" class="submit">MSC.continue</button>', $content);
     }
 
@@ -510,7 +513,10 @@ class LoginControllerTest extends ContentElementTestCase
                 $this->createStub(EventDispatcherInterface::class),
                 $this->createStub(ContaoFramework::class),
             ),
-            ['type' => 'login'],
+            [
+                'id' => 42,
+                'type' => 'login',
+            ],
             adjustedContainer: $this->getAdjustedContainer($this->createStub(FrontendUser::class), true),
             page: $page,
         );
@@ -518,12 +524,12 @@ class LoginControllerTest extends ContentElementTestCase
         $content = $response->getContent();
 
         $this->assertStringContainsString('<div class="content-login login" data-passkey-login data-passkey-config="{&quot;unsupported&quot;:&quot;translated(contao_default:ERR.passkeysUnsupported)&quot;,&quot;assertionFailure&quot;:&quot;translated(contao_default:ERR.passkeyAssertionFailure)&quot;,&quot;optionsUrl&quot;:&quot;&quot;,&quot;resultUrl&quot;:&quot;&quot;,&quot;requestTokenScript&quot;:&quot;&quot;,&quot;redirect&quot;:&quot;http:\/\/:\/&quot;}">', $content);
-        $this->assertStringContainsString('<form action id="tl_login_" method="post">', $content);
-        $this->assertStringContainsString('<input type="hidden" name="FORM_SUBMIT" value="tl_login_">', $content);
+        $this->assertStringContainsString('<form action id="tl_login_42" method="post">', $content);
+        $this->assertStringContainsString('<input type="hidden" name="FORM_SUBMIT" value="tl_login_42">', $content);
         $this->assertStringContainsString('<input type="hidden" name="_target_path" value="aHR0cDovLzov">', $content);
         $this->assertStringContainsString('<p class="login_info">translated(contao_default:MSC.loggedInAs[])<br>translated(contao_default:MSC.reauthenticate)</p>', $content);
-        $this->assertStringContainsString('<label for="password">translated(contao_default:MSC.password.0)</label>', $content);
-        $this->assertStringContainsString('<input type="password" name="password" id="password" class="text password" value="" autocomplete="current-password" required>', $content);
+        $this->assertStringContainsString('<label for="password_c42">translated(contao_default:MSC.password.0)</label>', $content);
+        $this->assertStringContainsString('<input type="password" name="password" id="password_c42" class="text password" value="" autocomplete="current-password" required>', $content);
         $this->assertStringContainsString('<button type="submit" class="submit">MSC.verify</button>', $content);
     }
 

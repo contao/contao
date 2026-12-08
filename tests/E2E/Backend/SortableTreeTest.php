@@ -400,8 +400,7 @@ class SortableTreeTest extends AbstractContaoMonorepoE2ETestCase
      */
     private function openPageTree(): array
     {
-        $backend = $this->login();
-        $backend->visit('/contao?do=page');
+        $backend = $this->login(path: '/contao?do=page');
 
         $tree = $backend->page()->locator('ul.tl_tree[data-id="0"]');
         $tree->waitFor(['state' => 'visible']);
@@ -432,8 +431,7 @@ class SortableTreeTest extends AbstractContaoMonorepoE2ETestCase
             self::fixtureDirectory().'/sortable_tree.yaml',
         ]));
 
-        $backend = $this->login();
-        $backend->visit('/contao?do='.$module);
+        $backend = $this->login(path: '/contao?do='.$module);
 
         $this->assertSame(1, $backend->page()->locator('ul.tl_listing[data-id="0"]')->count(), $backend->page()->locator('body')->innerText());
 
