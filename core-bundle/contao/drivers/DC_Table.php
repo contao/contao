@@ -494,11 +494,6 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 		// Reuse the SQL limit for API pages without changing the configured tree limit
 		$apiSort = $isApiRequest ? (System::getContainer()->get('request_stack')->getSession()->getBag('contao_backend')->get('sorting')[$this->strTable] ?? null) : null;
 
-		if ($apiSort !== null && !\in_array('sort', StringUtil::trimsplit('[;,]', $GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['panelLayout'] ?? ''), true))
-		{
-			throw new UnprocessableEntityHttpException('Sorting is not available in this data container.');
-		}
-
 		if ($isApiRequest)
 		{
 			$session = System::getContainer()->get('request_stack')->getSession()->getBag('contao_backend')->all();
@@ -564,6 +559,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 		{
 			$this->searchMenu();
 			$this->filterMenu(0);
+			$this->sortMenu();
 		}
 
 		// Render view

@@ -37,7 +37,6 @@ use ApiPlatform\State\Pagination\Pagination;
 use Contao\ApiBundle\Dto\DataContainerRecord;
 use Contao\ApiBundle\Schema\DataContainerSchemaFactory;
 use Contao\DataContainer;
-use Contao\StringUtil;
 
 final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
 {
@@ -281,10 +280,7 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
     {
         $sorting = $GLOBALS['TL_DCA'][$table]['list']['sorting'] ?? [];
 
-        if (
-            !\in_array($sorting['mode'] ?? null, [DataContainer::MODE_SORTABLE, DataContainer::MODE_PARENT], true)
-            || !\in_array('sort', StringUtil::trimsplit('[;,]', $sorting['panelLayout'] ?? ''), true)
-        ) {
+        if (!\in_array($sorting['mode'] ?? null, [DataContainer::MODE_SORTABLE, DataContainer::MODE_PARENT], true)) {
             return false;
         }
 

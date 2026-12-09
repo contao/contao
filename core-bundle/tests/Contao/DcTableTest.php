@@ -424,6 +424,16 @@ class DcTableTest extends TestCase
         yield 'date descending' => ['title', DataContainer::SORT_DAY_DESC, ['title', 'alias', 'id']];
     }
 
+    public function testApiSortingIgnoresThePanelLayout(): void
+    {
+        $dc = $this->createSortingDataContainer('title DESC');
+        $GLOBALS['TL_DCA']['tl_test']['list']['sorting']['panelLayout'] = 'search,limit';
+
+        $dc->showAll();
+
+        $this->assertSame(['title DESC', 'alias', 'id'], new \ReflectionProperty($dc, 'orderBy')->getValue($dc));
+    }
+
     #[DataProvider('provideUnavailableSorting')]
     public function testApiRejectsUnavailableSorting(string $sort, array $sorting, int $flag): void
     {
@@ -437,6 +447,17 @@ class DcTableTest extends TestCase
         $dc->showAll();
     }
 
+    public function testApiRejectsSortingWithoutSortingFields(): void
+    {
+        $dc = $this->createSortingDataContainer('title');
+        $GLOBALS['TL_DCA']['tl_test']['fields']['title']['sorting'] = false;
+
+        $this->expectException(UnprocessableEntityHttpException::class);
+        $this->expectExceptionMessage('Sorting is not available in this data container.');
+
+        $dc->showAll();
+    }
+
     public static function provideUnavailableSorting(): iterable
     {
         $sorting = ['mode' => DataContainer::MODE_SORTABLE, 'panelLayout' => 'sort'];
@@ -445,7 +466,6 @@ class DcTableTest extends TestCase
         yield 'SQL expression' => ['title DESC, id', $sorting, DataContainer::SORT_BOTH];
         yield 'unavailable direction' => ['title DESC', $sorting, DataContainer::SORT_ASC];
         yield 'direction required' => ['title', $sorting, DataContainer::SORT_BOTH];
-        yield 'no panel' => ['title ASC', ['mode' => DataContainer::MODE_SORTABLE], DataContainer::SORT_BOTH];
         yield 'fixed sorting' => ['title ASC', ['mode' => DataContainer::MODE_SORTED, 'panelLayout' => 'sort'], DataContainer::SORT_BOTH];
         yield 'tree' => ['title ASC', ['mode' => DataContainer::MODE_TREE, 'panelLayout' => 'sort'], DataContainer::SORT_BOTH];
     }
@@ -777,7 +797,7 @@ class DcTableTest extends TestCase
 
             protected function panel(): string
             {
-                return $this->sortMenu();
+                return '';
             }
 
             protected function listView(): string

@@ -241,7 +241,7 @@ final class DataContainerOpenApiFactoryTest extends ContaoTestCase
     public static function provideSortingConfigurations(): iterable
     {
         yield 'sortable panel' => [DataContainer::MODE_SORTABLE, 'search,filter,sort,limit', true, true];
-        yield 'no sort panel' => [DataContainer::MODE_SORTABLE, 'search,filter,limit', true, false];
+        yield 'no sort panel' => [DataContainer::MODE_SORTABLE, 'search,filter,limit', true, true];
         yield 'tree view' => [DataContainer::MODE_TREE, 'sort', true, false];
         yield 'no sortable fields' => [DataContainer::MODE_SORTABLE, 'sort', false, false];
     }
