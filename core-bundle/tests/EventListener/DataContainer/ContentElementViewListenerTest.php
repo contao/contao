@@ -343,13 +343,8 @@ class ContentElementViewListenerTest extends TestCase
         $this->assertSame('<p class="tl_error">foobar</p>', $label->htmlPreview);
     }
 
-    private function createContentElementViewListener(
-        ContaoFramework|null $framework = null,
-        TranslatorInterface|null $translator = null,
-        Connection|null $connection = null,
-        UrlGeneratorInterface|null $urlGenerator = null,
-        DcaUrlAnalyzer|null $dcaUrlAnalyzer = null,
-    ): ContentElementViewListener {
+    private function createContentElementViewListener(ContaoFramework|null $framework = null, TranslatorInterface|null $translator = null, Connection|null $connection = null, UrlGeneratorInterface|null $urlGenerator = null, DcaUrlAnalyzer|null $dcaUrlAnalyzer = null,): ContentElementViewListener
+    {
         $framework ??= $this->createContaoFrameworkStub();
         $translator ??= $this->createStub(TranslatorInterface::class);
 
