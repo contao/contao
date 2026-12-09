@@ -39,7 +39,7 @@ use Symfony\Component\Mime\Email as EmailMessage;
  * @property string  $logFile     The log file path
  * @property array   $failures    An array of rejected e-mail addresses
  *
- * @deprecated Deprecated since Contao 6.0, to be removed in Contao 7;
+ * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7;
  *             use the Symfony Mailer instead.
  */
 class Email
@@ -127,6 +127,8 @@ class Email
 	 */
 	public function __construct()
 	{
+		trigger_deprecation('contao/core-bundle', '6.1', 'Using the "%s" class is deprecated and will no longer work in Contao 7. Use the Symfony Mailer instead.', __CLASS__);
+
 		$this->objMailer = System::getContainer()->get('mailer');
 		$this->strCharset = System::getContainer()->getParameter('kernel.charset');
 		$this->objMessage = new EmailMessage();

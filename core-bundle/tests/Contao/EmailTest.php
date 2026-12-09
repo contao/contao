@@ -53,6 +53,8 @@ class EmailTest extends TestCase
         System::setContainer($container);
         Environment::set('base', 'https://example.com/');
 
+        $this->expectUserDeprecationMessage('Since contao/core-bundle 6.1: Using the "Contao\\Email" class is deprecated and will no longer work in Contao 7. Use the Symfony Mailer instead.');
+
         $email = new Email();
         $email->from = 'sender@example.com';
         $email->html = '<p><img src="https://example.com/images/dummy.jpg"></p>';
