@@ -134,6 +134,11 @@ services:
             - '@contao.framework'
             - '@translator'
 
+    contao.listener.data_container.disable_search_index:
+        class: Contao\CoreBundle\EventListener\DataContainer\DisableSearchIndexListener
+        arguments:
+            - '@contao.routing.scope_matcher'
+
     contao.listener.data_container.enum_options:
         class: Contao\CoreBundle\EventListener\DataContainer\EnumOptionsListener
         arguments:
@@ -449,6 +454,7 @@ services:
             - '@contao.routing.page_registry'
             - '@http_kernel'
             - '@contao.routing.page_finder'
+            - '@contao.routing.response_context.csp_handler_factory'
 
     contao.listener.preview_authentication:
         class: Contao\CoreBundle\EventListener\PreviewAuthenticationListener

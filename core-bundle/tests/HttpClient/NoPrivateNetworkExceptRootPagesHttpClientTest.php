@@ -17,11 +17,16 @@ use Contao\CoreBundle\Routing\ContentUrlGenerator;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\Model\Collection;
 use Contao\PageModel;
+use Symfony\Component\HttpClient\CachingHttpClient;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\AsyncResponse;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpClient\ScopingHttpClient;
+use Symfony\Component\HttpClient\TraceableHttpClient;
 use Symfony\Component\HttpFoundation\IpUtils;
+use Symfony\Component\HttpKernel\HttpCache\StoreInterface;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 class NoPrivateNetworkExceptRootPagesHttpClientTest extends TestCase
@@ -249,7 +254,210 @@ class NoPrivateNetworkExceptRootPagesHttpClientTest extends TestCase
         ];
     }
 
-    private function createClient(\Closure|null $responseFactory = null, array $rootPageUrls = [], bool $expectInternalRequests = true): NoPrivateNetworkExceptRootPagesHttpClient
+    public function testRedirectToAnotherOriginDropsDefaultCredentials(): void
+    {
+        $requests = [];
+        $mockClient = new MockHttpClient(
+            static function (string $method, string $url, array $options) use (&$requests) {
+                $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null, $options['auth_ntlm'] ?? null];
+
+                return match (\count($requests) % 4) {
+                    1 => new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.6/same-origin']),
+                    2 => new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/other-origin']),
+                    3 => new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.6/back']),
+                    default => new MockResponse('OK'),
+                };
+            },
+        );
+
+        $client = $this->createExternalClient($mockClient->withOptions([
+            'auth_basic' => 'foo:bar',
+            'headers' => ['Cookie' => 'a=b'],
+            'auth_ntlm' => 'foo:bar',
+        ]));
+        $client->request('GET', 'https://104.26.14.6/')->getContent();
+
+        $client = $this->createExternalClient($mockClient)->withOptions([
+            'auth_bearer' => 'foo',
+            'headers' => ['Cookie' => 'a=b'],
+        ]);
+        $client->request('GET', 'https://104.26.14.6/')->getContent();
+
+        $client = $this->createExternalClient(new TraceableHttpClient($mockClient->withOptions(['headers' => ['Authorization' => 'Bearer foo']])));
+        $client->request('GET', 'https://104.26.14.6/', ['auth_ntlm' => 'foo:bar'])->getContent();
+
+        $this->assertSame(
+            [
+                ['https://104.26.14.6/', 'Authorization: Basic Zm9vOmJhcg==', 'Cookie: a=b', 'foo:bar'],
+                ['https://104.26.14.6/same-origin', 'Authorization: Basic Zm9vOmJhcg==', 'Cookie: a=b', 'foo:bar'],
+                ['https://104.26.14.7/other-origin', null, null, null],
+                ['https://104.26.14.6/back', 'Authorization: Basic Zm9vOmJhcg==', 'Cookie: a=b', 'foo:bar'],
+                ['https://104.26.14.6/', 'Authorization: Bearer foo', 'Cookie: a=b', null],
+                ['https://104.26.14.6/same-origin', 'Authorization: Bearer foo', 'Cookie: a=b', null],
+                ['https://104.26.14.7/other-origin', null, null, null],
+                ['https://104.26.14.6/back', 'Authorization: Bearer foo', 'Cookie: a=b', null],
+                ['https://104.26.14.6/', 'Authorization: Bearer foo', null, 'foo:bar'],
+                ['https://104.26.14.6/same-origin', 'Authorization: Bearer foo', null, 'foo:bar'],
+                ['https://104.26.14.7/other-origin', null, null, null],
+                ['https://104.26.14.6/back', 'Authorization: Bearer foo', null, 'foo:bar'],
+            ],
+            $requests,
+        );
+    }
+
+    public function testRedirectToAnotherOriginDropsDefaultCredentialsBehindOtherDecorators(): void
+    {
+        $requests = [];
+        $mockClient = new MockHttpClient(
+            static function (string $method, string $url, array $options) use (&$requests) {
+                $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null, $options['auth_ntlm'] ?? null];
+
+                return 1 === \count($requests) % 2 ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/other-origin']) : new MockResponse('OK');
+            },
+        );
+        $mockClient = $mockClient->withOptions([
+            'auth_bearer' => 'foo',
+            'headers' => ['Cookie' => 'a=b'],
+            'auth_ntlm' => 'foo:bar',
+        ]);
+
+        $decorators = [
+            new ScopingHttpClient($mockClient, ['https://104\.26\.14\.7/' => ['headers' => ['X-Scope' => 'b']]]),
+            new CachingHttpClient($mockClient, $this->createMock(StoreInterface::class)),
+            $this->createExternalClient($mockClient),
+            $this->createExternalClient(new ScopingHttpClient($mockClient, ['https://104\.26\.14\.7/' => []])),
+        ];
+
+        foreach ($decorators as $decorator) {
+            $client = $this->createExternalClient($decorator);
+            $client->request('GET', 'https://104.26.14.6/', ['extra' => ['no_cache' => true]])->getContent();
+        }
+
+        $this->assertSame(array_merge(...array_fill(0, 4, [
+            ['https://104.26.14.6/', 'Authorization: Bearer foo', 'Cookie: a=b', 'foo:bar'],
+            ['https://104.26.14.7/other-origin', null, null, null],
+        ])), $requests);
+    }
+
+    public function testDecoratedClientAppliesItsDefaultOptions(): void
+    {
+        $requests = [];
+        $mockClient = new MockHttpClient(
+            static function (string $method, string $url, array $options) use (&$requests) {
+                $requests[] = [$url, $options['cafile'] ?? null, $options['proxy'] ?? null, $options['timeout'], $options['max_redirects'], $options['normalized_headers']['accept']];
+
+                return 1 === \count($requests) % 2 ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/']) : new MockResponse('OK');
+            },
+        );
+
+        $client = $this->createExternalClient($mockClient->withOptions([
+            'cafile' => '/path/to/ca.pem',
+            'proxy' => 'http://proxy.example:3128',
+            'timeout' => 7,
+            'headers' => ['Accept' => 'application/json'],
+        ]));
+        $client->request('GET', 'https://104.26.14.6/')->getContent();
+
+        $client = $this->createExternalClient(ScopingHttpClient::forBaseUri($mockClient, 'https://104.26.14.6/', ['cafile' => '/path/to/ca.pem']));
+        $client->request('GET', 'https://104.26.14.6/')->getContent();
+
+        $progress = false;
+        $client = $this->createExternalClient($mockClient)->withOptions([
+            'max_redirects' => 0,
+            'user_data' => 'foo',
+            'on_progress' => static function () use (&$progress): void { $progress = true; },
+        ]);
+        $response = $client->request('GET', 'https://104.26.14.6/');
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame('foo', $response->getInfo('user_data'));
+        $this->assertTrue($progress);
+
+        $this->assertSame(
+            [
+                ['https://104.26.14.6/', '/path/to/ca.pem', 'http://proxy.example:3128', 7.0, 0, ['Accept: application/json']],
+                ['https://104.26.14.7/', '/path/to/ca.pem', 'http://proxy.example:3128', 7.0, 0, ['Accept: application/json']],
+                ['https://104.26.14.6/', '/path/to/ca.pem', null, (float) \ini_get('default_socket_timeout'), 0, ['Accept: */*']],
+                ['https://104.26.14.7/', null, null, (float) \ini_get('default_socket_timeout'), 0, ['Accept: */*']],
+                ['https://104.26.14.6/', null, null, (float) \ini_get('default_socket_timeout'), 0, ['Accept: */*']],
+            ],
+            $requests,
+        );
+    }
+
+    public function testRedirectBetweenAllowedOriginsDropsCredentials(): void
+    {
+        $requests = [];
+        $client = $this->createClient(
+            static function (string $method, string $url, array $options) use (&$requests): MockResponse {
+                $requests[] = $options['normalized_headers'];
+
+                return 1 === \count($requests) ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'http://127.0.0.1/']) : new MockResponse('OK');
+            },
+            ['https://127.0.0.1/', 'http://127.0.0.1/'],
+        );
+        $client->request('GET', 'https://127.0.0.1/', ['auth_bearer' => 'secret', 'headers' => ['Cookie' => 'a=b']])->getContent();
+
+        $this->assertSame(['Authorization: Bearer secret'], $requests[0]['authorization']);
+        $this->assertSame(['Cookie: a=b'], $requests[0]['cookie']);
+        $this->assertEmpty($requests[1]['authorization'] ?? []);
+        $this->assertEmpty($requests[1]['cookie'] ?? []);
+    }
+
+    public function testRedirectDoesNotRepeatQueryOption(): void
+    {
+        $urls = [];
+        $client = $this->createClient(
+            static function (string $method, string $url) use (&$urls): MockResponse {
+                $urls[] = $url;
+
+                return 1 === \count($urls) ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.6/target?new=value']) : new MockResponse('OK');
+            },
+            expectInternalRequests: false,
+        );
+        $client->request('GET', 'https://104.26.14.6/', ['query' => ['original' => 'value']])->getContent();
+
+        $this->assertSame(['https://104.26.14.6/?original=value', 'https://104.26.14.6/target?new=value'], $urls);
+    }
+
+    /**
+     * @dataProvider getBodyRedirectStatusCodes
+     */
+    public function testRedirectSendsStreamBodyAgain(int $statusCode): void
+    {
+        $body = fopen('php://temp', 'r+');
+        fwrite($body, 'skipped foo=0123456789');
+        fseek($body, 8);
+        $requests = 0;
+        $client = $this->createClient(
+            function (string $method, string $url, array $options) use (&$requests, $statusCode): MockResponse {
+                $this->assertSame('POST', $method);
+                $this->assertSame('foo=0123456789', stream_get_contents($options['body']));
+
+                return 1 === ++$requests ? new MockResponse('', ['http_code' => $statusCode, 'redirect_url' => 'https://104.26.14.6/target']) : new MockResponse('OK');
+            },
+            expectInternalRequests: false,
+        );
+
+        try {
+            $this->assertSame('OK', $client->request('POST', 'https://104.26.14.6/', ['body' => $body])->getContent());
+            $this->assertSame(2, $requests);
+        } finally {
+            fclose($body);
+        }
+    }
+
+    public static function getBodyRedirectStatusCodes(): iterable
+    {
+        yield [307];
+        yield [308];
+    }
+
+    private function createExternalClient(HttpClientInterface $client): NoPrivateNetworkExceptRootPagesHttpClient
+    {
+        return $this->createClient($client, expectInternalRequests: false);
+    }
+
+    private function createClient(\Closure|HttpClientInterface|null $responseFactory = null, array $rootPageUrls = [], bool $expectInternalRequests = true): NoPrivateNetworkExceptRootPagesHttpClient
     {
         $pages = new Collection(
             array_map(
@@ -278,7 +486,7 @@ class NoPrivateNetworkExceptRootPagesHttpClientTest extends TestCase
         ;
 
         return new NoPrivateNetworkExceptRootPagesHttpClient(
-            new MockHttpClient($responseFactory),
+            $responseFactory instanceof HttpClientInterface ? $responseFactory : new MockHttpClient($responseFactory),
             $framework,
             $urlGenerator,
         );
