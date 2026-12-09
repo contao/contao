@@ -49,7 +49,7 @@ class ContaoMailerTest extends TestCase
 
         $email = new Email();
 
-        $contaoMailer = new ContaoMailer($mailer, $availableTransports, $requestStack);
+        $contaoMailer = new ContaoMailer($mailer, $availableTransports, $requestStack, $this->createContaoFrameworkStub(), $this->getInlineImageEmbedder());
         $contaoMailer->send($email);
 
         $this->assertTrue($email->getHeaders()->has('X-Transport'));
@@ -64,7 +64,7 @@ class ContaoMailerTest extends TestCase
         $email = new Email();
         $email->from('Foo Bar <foobar@example.com>');
 
-        $contaoMailer = new ContaoMailer($mailer, new AvailableTransports(), new RequestStack(), 'Override From <override@example.com>');
+        $contaoMailer = new ContaoMailer($mailer, new AvailableTransports(), new RequestStack(), $this->createContaoFrameworkStub(), $this->getInlineImageEmbedder(), 'Override From <override@example.com>');
         $contaoMailer->send($email);
 
         $from = $email->getFrom();
@@ -87,7 +87,7 @@ class ContaoMailerTest extends TestCase
         $email = new Email(new Headers(new UnstructuredHeader('X-Transport', 'foobar')));
         $email->from('Foo Bar <foobar@example.com>');
 
-        $contaoMailer = new ContaoMailer($mailer, $availableTransports, new RequestStack(), 'Override From <override@example.com>');
+        $contaoMailer = new ContaoMailer($mailer, $availableTransports, new RequestStack(), $this->createContaoFrameworkStub(), $this->getInlineImageEmbedder(), 'Override From <override@example.com>');
         $contaoMailer->send($email);
 
         $from = $email->getFrom();
@@ -112,7 +112,7 @@ class ContaoMailerTest extends TestCase
         $email->returnPath('return-path@example.com');
         $email->sender('sender@example.com');
 
-        $contaoMailer = new ContaoMailer($mailer, $availableTransports, new RequestStack());
+        $contaoMailer = new ContaoMailer($mailer, $availableTransports, new RequestStack(), $this->createContaoFrameworkStub(), $this->getInlineImageEmbedder());
         $contaoMailer->send($email);
 
         $from = $email->getFrom();
@@ -135,7 +135,7 @@ class ContaoMailerTest extends TestCase
         $email = new Email(new Headers(new UnstructuredHeader('X-Transport', 'foobar')));
         $envelope = new Envelope(Address::create('envelope-sender@example.com'), [Address::create('envelope-recipient@example.com')]);
 
-        $contaoMailer = new ContaoMailer($mailer, $availableTransports, new RequestStack());
+        $contaoMailer = new ContaoMailer($mailer, $availableTransports, new RequestStack(), $this->createContaoFrameworkStub(), $this->getInlineImageEmbedder());
         $contaoMailer->send($email, $envelope);
 
         $this->assertSame('envelope-sender@example.com', $envelope->getSender()->getAddress());
@@ -256,13 +256,17 @@ class ContaoMailerTest extends TestCase
 
     private function getContaoMailer(RequestStack $requestStack, array $adapters = [], InlineImageEmbedder|null $inlineImageEmbedder = null): ContaoMailer
     {
+        if (null === $inlineImageEmbedder) {
+            $inlineImageEmbedder = $this->getinlineImageEmbedder();
+        }
+
         return new ContaoMailer(
             new Mailer($this->createStub(TransportInterface::class)),
             new AvailableTransports(),
             $requestStack,
-            null,
             $this->createContaoFrameworkStub($adapters),
             $inlineImageEmbedder,
+            null,
         );
     }
 

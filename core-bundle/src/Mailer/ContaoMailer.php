@@ -30,9 +30,9 @@ final class ContaoMailer implements MailerInterface
         private readonly MailerInterface $mailer,
         private readonly AvailableTransports $transports,
         private readonly RequestStack $requestStack,
+        private readonly ContaoFramework|null $framework,
+        private readonly InlineImageEmbedder|null $inlineImageEmbedder,
         private readonly string|null $overrideFrom = null,
-        private readonly ContaoFramework|null $framework = null,
-        private readonly InlineImageEmbedder|null $inlineImageEmbedder = null,
     ) {
     }
 
@@ -57,10 +57,6 @@ final class ContaoMailer implements MailerInterface
         }
 
         $message->getHeaders()->remove(self::EMBED_IMAGES_HEADER);
-
-        if (!$this->inlineImageEmbedder) {
-            return;
-        }
 
         $request = $this->requestStack->getCurrentRequest();
         $baseUrl = $request ? $request->getSchemeAndHttpHost().$request->getBasePath().'/' : '';
@@ -167,10 +163,6 @@ final class ContaoMailer implements MailerInterface
         if ($page && $page->adminEmail) {
             $this->doSetFrom($message, $page->adminEmail);
 
-            return;
-        }
-
-        if (!$this->framework) {
             return;
         }
 
