@@ -20,12 +20,6 @@ services:
         arguments:
             - '@contao.routing.scope_matcher'
 
-    contao.listener.backend_locale:
-        class: Contao\CoreBundle\EventListener\BackendLocaleListener
-        arguments:
-            - '@security.helper'
-            - '@translation.locale_switcher'
-
     contao.listener.backend_noindex:
         class: Contao\CoreBundle\EventListener\BackendNoindexListener
         arguments:
@@ -53,7 +47,6 @@ services:
             - '@database_connection'
             - '@contao.routing.scope_matcher'
             - '%fragment.path%'
-            - false
 
     contao.listener.csp_report:
         class: Contao\CoreBundle\EventListener\CspReportListener
@@ -136,6 +129,11 @@ services:
             - '@contao.framework'
             - '@contao.resource_finder'
 
+    contao.listener.data_container.default_feed_base:
+        class: Contao\CoreBundle\EventListener\DataContainer\DefaultFeedBaseListener
+        arguments:
+            - '@request_stack'
+
     contao.listener.data_container.default_global_operations:
         class: Contao\CoreBundle\EventListener\DataContainer\DefaultGlobalOperationsListener
 
@@ -148,6 +146,13 @@ services:
             - '@contao.framework'
             - '@security.helper'
             - '@database_connection'
+
+    contao.listener.data_container.default_user_id:
+        class: Contao\CoreBundle\EventListener\DataContainer\DefaultUserIdListener
+        arguments:
+            - '@security.helper'
+        tags:
+            - { name: contao.callback, table: tl_article, target: fields.author.default }
 
     contao.listener.data_container.description_list_label:
         class: Contao\CoreBundle\EventListener\DataContainer\DescriptionListLabelListener
@@ -167,6 +172,11 @@ services:
         arguments:
             - '@contao.framework'
             - '@translator'
+
+    contao.listener.data_container.disable_search_index:
+        class: Contao\CoreBundle\EventListener\DataContainer\DisableSearchIndexListener
+        arguments:
+            - '@contao.routing.scope_matcher'
 
     contao.listener.data_container.dynamic_ptable:
         class: Contao\CoreBundle\EventListener\DataContainer\DynamicPtableListener
@@ -192,6 +202,7 @@ services:
             - '@security.helper'
             - '@contao.image.factory'
             - '%kernel.project_dir%'
+            - '@twig'
 
     contao.listener.data_container.frontend_module_permissions:
         class: Contao\CoreBundle\EventListener\DataContainer\FrontendModulePermissionsListener
@@ -308,6 +319,14 @@ services:
         class: Contao\CoreBundle\EventListener\DataContainer\StartStopValidationListener
         arguments:
             - '@translator'
+        tags:
+            - { name: contao.callback, table: tl_article, target: config.onbeforesubmit }
+            - { name: contao.callback, table: tl_content, target: config.onbeforesubmit }
+            - { name: contao.callback, table: tl_page, target: config.onbeforesubmit }
+            - { name: contao.callback, table: tl_member, target: config.onbeforesubmit }
+            - { name: contao.callback, table: tl_member_group, target: config.onbeforesubmit }
+            - { name: contao.callback, table: tl_user, target: config.onbeforesubmit }
+            - { name: contao.callback, table: tl_user_group, target: config.onbeforesubmit }
 
     contao.listener.data_container.switch_member_operation:
         class: Contao\CoreBundle\EventListener\DataContainer\SwitchMemberOperationListener
@@ -410,6 +429,7 @@ services:
         class: Contao\CoreBundle\EventListener\DoctrineSchemaListener
         arguments:
             - '@contao.doctrine.dca_schema_provider'
+            - '@contao.doctrine.escargot_schema_provider'
 
     contao.listener.exception_converter:
         class: Contao\CoreBundle\EventListener\ExceptionConverterListener
@@ -417,7 +437,6 @@ services:
     contao.listener.image_size_options:
         class: Contao\CoreBundle\EventListener\ImageSizeOptionsListener
         arguments:
-            - '@security.helper'
             - '@contao.image.sizes'
 
     contao.listener.insecure_installation:
@@ -477,7 +496,7 @@ services:
             - '@security.helper'
             - '@router'
             - '@request_stack'
-            - '@database_connection'
+            - '@contao.doctrine.dbal.hierarchy'
             - '@translator'
             - '@contao.csrf.token_manager'
 
@@ -486,14 +505,12 @@ services:
         arguments:
             - '@security.helper'
             - '@router'
-            - '@translator'
             - '@contao.framework'
 
     contao.listener.menu.backend_jobs:
         class: Contao\CoreBundle\EventListener\Menu\BackendJobsListener
         arguments:
             - '@security.helper'
-            - '@twig'
             - '@router'
             - '@contao.job.jobs'
 
@@ -524,7 +541,6 @@ services:
             - '@security.helper'
             - '@router'
             - '@request_stack'
-            - '@translator'
             - '@event_dispatcher'
 
     contao.listener.menu.backend_template_studio:
@@ -533,7 +549,6 @@ services:
             - '@security.helper'
             - '@router'
             - '@request_stack'
-            - '@translator'
             - '%contao.template_studio.enabled%'
 
     contao.listener.page_access:
@@ -558,6 +573,7 @@ services:
             - '@contao.routing.page_registry'
             - '@http_kernel'
             - '@contao.routing.page_finder'
+            - '@contao.routing.response_context.csp_handler_factory'
 
     contao.listener.preview_authentication:
         class: Contao\CoreBundle\EventListener\PreviewAuthenticationListener
@@ -674,6 +690,13 @@ services:
             - '@security.helper'
             - '@contao.routing.scope_matcher'
             - '@event_dispatcher'
+
+    contao.listener.user_state:
+        class: Contao\CoreBundle\EventListener\UserStateListener
+        arguments:
+            - '@contao.framework'
+            - '@security.helper'
+            - '@translation.locale_switcher'
 
     contao.listener.virtual_fields_mapping:
         class: Contao\CoreBundle\EventListener\VirtualFieldsMappingListener

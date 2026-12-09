@@ -194,6 +194,51 @@ class ContentElementViewListenerTest extends TestCase
         ];
     }
 
+    #[DataProvider('gridPreviewCommentsProvider')]
+    public function testHidesPreviewThatContainsOnlyHtmlComments(string $content, string $expectedPreview): void
+    {
+        $contentModel = $this->createStub(ContentModel::class);
+
+        $controllerAdapter = $this->createAdapterStub(['getContentElement']);
+        $controllerAdapter
+            ->method('getContentElement')
+            ->willReturn($content)
+        ;
+
+        $framework = $this->createContaoFrameworkStub(
+            [Controller::class => $controllerAdapter],
+            [ContentModel::class => $contentModel],
+        );
+
+        $translator = $this->createStub(TranslatorInterface::class);
+        $translator
+            ->method('trans')
+            ->willReturnArgument(0)
+        ;
+
+        $dc = $this->createClassWithPropertiesStub(DC_Table::class, [
+            'parentTable' => 'tl_article',
+        ]);
+
+        $listener = $this->createContentElementViewListener($framework, $translator);
+        $label = $listener->generateLabel(['type' => 'text'], '', $dc);
+
+        $this->assertSame($expectedPreview, $label->htmlPreview);
+    }
+
+    public static function gridPreviewCommentsProvider(): iterable
+    {
+        $largeComment = '<!--'.str_repeat("a\n", 20000).'-->';
+
+        yield 'only a comment' => ['<!-- foo -->', ''];
+        yield 'only a large comment' => [$largeComment, ''];
+        yield 'text and a large comment' => ['<p>foo</p>'.$largeComment, '<p>foo</p>'.$largeComment];
+        yield 'text after a large comment' => [$largeComment.'<p>foo</p>', $largeComment.'<p>foo</p>'];
+        yield 'only a huge comment' => ['<!--'.str_repeat("a\n", 2000000).'-->', ''];
+        yield 'comment with dashes' => ['<!-- a - b -- c --->', ''];
+        yield 'text and a comment' => ['<p>foo</p><!-- bar -->', '<p>foo</p><!-- bar -->'];
+    }
+
     public function testDisplaysErrorMessageIfGridPreviewThrowsException(): void
     {
         $contentModel = $this->createMock(ContentModel::class);

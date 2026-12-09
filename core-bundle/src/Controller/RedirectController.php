@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Controller;
 
 use Contao\PageModel;
-use Symfony\Bundle\FrameworkBundle\Controller\RedirectController as SymfonyRedirectController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -22,7 +21,13 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class RedirectController
 {
-    public function __construct(private readonly SymfonyRedirectController $controller)
+    /**
+     * Backwards compatibility with symfony/routing <8.2: use the native type instead
+     * of the PHPDoc type once Symfony 8.2 is the minimum version.
+     *
+     * @param \Symfony\Component\Routing\Controller\RedirectController $controller
+     */
+    public function __construct(private readonly object $controller)
     {
     }
 

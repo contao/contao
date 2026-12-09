@@ -72,7 +72,7 @@ class Theme extends Backend
 					// Skip folders
 					if (is_dir($this->strRootDir . '/' . $strFile))
 					{
-						Message::addError(\sprintf($GLOBALS['TL_LANG']['ERR']['importFolder'], basename($strFile)));
+						Message::addError(\sprintf($GLOBALS['TL_LANG']['ERR']['importFolder'], StringUtil::specialchars(basename($strFile))));
 						continue;
 					}
 
@@ -81,7 +81,7 @@ class Theme extends Backend
 					// Skip anything but .cto, .sql and .zip files
 					if ($objFile->extension != 'cto' && $objFile->extension != 'sql' && $objFile->extension != 'zip')
 					{
-						Message::addError(\sprintf($GLOBALS['TL_LANG']['ERR']['filetype'], $objFile->extension));
+						Message::addError(\sprintf($GLOBALS['TL_LANG']['ERR']['filetype'], StringUtil::specialchars($objFile->extension)));
 						continue;
 					}
 
@@ -135,7 +135,7 @@ class Theme extends Backend
 <div class="tl_formbody_edit">
 <input type="hidden" name="FORM_SUBMIT" value="tl_theme_import">
 <input type="hidden" name="REQUEST_TOKEN" value="' . htmlspecialchars(System::getContainer()->get('contao.csrf.token_manager')->getDefaultTokenValue(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5) . '">
-<input type="hidden" name="MAX_FILE_SIZE" value="' . Config::get('maxFileSize') . '">
+<input type="hidden" name="MAX_FILE_SIZE" value="' . System::getContainer()->get('contao.file.upload_size_provider')->getMaximumUploadSize() . '">
 
 <div class="tl_tbox">
   <div class="widget">
@@ -194,7 +194,7 @@ class Theme extends Backend
 			$return .= '
 
 <div class="tl_tbox theme_import">
-  <h3>' . basename($strFile) . '</h3>
+  <h3>' . StringUtil::specialchars(basename($strFile)) . '</h3>
   <h4>' . $GLOBALS['TL_LANG']['tl_theme']['tables_fields'] . '</h4>';
 
 			// Find the XML file
@@ -203,7 +203,7 @@ class Theme extends Backend
 			// Continue if there is no XML file
 			if ($objArchive->getFile('theme.xml') === false)
 			{
-				$return .= "\n  " . '<p class="tl_red" style="margin:0">' . \sprintf($GLOBALS['TL_LANG']['tl_theme']['missing_xml'], basename($strFile)) . "</p>\n</div>";
+				$return .= "\n  " . '<p class="tl_red" style="margin:0">' . \sprintf($GLOBALS['TL_LANG']['tl_theme']['missing_xml'], StringUtil::specialchars(basename($strFile))) . "</p>\n</div>";
 				continue;
 			}
 
@@ -250,7 +250,7 @@ class Theme extends Backend
 					if (!\in_array($name, $arrDbFields[$table]))
 					{
 						$blnHasError = true;
-						$return .= "\n  " . '<p class="tl_red" style="margin:0">' . \sprintf($GLOBALS['TL_LANG']['tl_theme']['missing_field'], $table . '.' . $name) . '</p>';
+						$return .= "\n  " . '<p class="tl_red" style="margin:0">' . \sprintf($GLOBALS['TL_LANG']['tl_theme']['missing_field'], StringUtil::specialchars($table . '.' . $name)) . '</p>';
 					}
 				}
 			}
@@ -284,7 +284,7 @@ class Theme extends Backend
 				if (file_exists($this->strRootDir . '/' . $objArchive->file_name))
 				{
 					$blnTplExists = true;
-					$return .= "\n  " . '<p class="tl_red" style="margin:0">' . \sprintf($GLOBALS['TL_LANG']['tl_theme']['template_exists'], $objArchive->file_name) . '</p>';
+					$return .= "\n  " . '<p class="tl_red" style="margin:0">' . \sprintf($GLOBALS['TL_LANG']['tl_theme']['template_exists'], StringUtil::specialchars($objArchive->file_name)) . '</p>';
 				}
 			}
 
@@ -406,14 +406,14 @@ class Theme extends Backend
 				}
 				catch (\Exception $e)
 				{
-					Message::addError($e->getMessage());
+					Message::addError(StringUtil::specialchars($e->getMessage()));
 				}
 			}
 
 			// Continue if there is no XML file
 			if (!$xml instanceof \DOMDocument)
 			{
-				Message::addError(\sprintf($GLOBALS['TL_LANG']['tl_theme']['missing_xml'], basename($strZipFile)));
+				Message::addError(\sprintf($GLOBALS['TL_LANG']['tl_theme']['missing_xml'], StringUtil::specialchars(basename($strZipFile))));
 				continue;
 			}
 
@@ -708,7 +708,7 @@ class Theme extends Backend
 			$db->unlockTables();
 
 			// Notify the user
-			Message::addConfirmation(\sprintf($GLOBALS['TL_LANG']['tl_theme']['theme_imported'], basename($strZipFile)));
+			Message::addConfirmation(\sprintf($GLOBALS['TL_LANG']['tl_theme']['theme_imported'], StringUtil::specialchars(basename($strZipFile))));
 
 			// HOOK: add custom logic
 			if (isset($GLOBALS['TL_HOOKS']['extractThemeFiles']) && \is_array($GLOBALS['TL_HOOKS']['extractThemeFiles']))
@@ -740,8 +740,15 @@ class Theme extends Backend
 
 	private function importExampleWebsite(string $exampleWebsite, bool $preserveData, bool $insertOnly): void
 	{
+		$user = System::getContainer()->get('security.helper')->getUser();
+
+		if (!$user instanceof BackendUser)
+		{
+			throw new AccessDeniedException('Cannot import themes without a backend user.');
+		}
+
 		$connection = System::getContainer()->get('database_connection');
-		$userRow = $connection->fetchAssociative('SELECT * FROM tl_user WHERE id = ?', array(BackendUser::getInstance()->id));
+		$userRow = $connection->fetchAssociative('SELECT * FROM tl_user WHERE id = ?', array($user->id));
 
 		if (!$preserveData && $insertOnly)
 		{
@@ -1215,7 +1222,7 @@ class Theme extends Backend
 			{
 				$this->addTemplateFiles($objArchive, $strFolder . '/' . $item);
 			}
-			elseif (preg_match('/\.(html5|sql|twig)$/', $item) && !str_starts_with($item, 'be_') && !str_starts_with($item, 'nl_'))
+			elseif (preg_match('/\.(sql|twig)$/', $item) && !str_starts_with($item, 'be_') && !str_starts_with($item, 'nl_'))
 			{
 				$objArchive->addFile($strFolder . '/' . $item);
 			}

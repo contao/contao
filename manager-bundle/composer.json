@@ -71,7 +71,7 @@
         "composer/composer": "^2.0",
         "contao/test-case": "self.version",
         "contao/news-bundle": "self.version",
-        "phpunit/phpunit": "^12.4"
+        "phpunit/phpunit": "^13.0"
     },
     "autoload": {
         "psr-4": {
@@ -80,6 +80,7 @@
     },
     "autoload-dev": {
         "psr-4": {
+            "Contao\\ManagerBundle\\Fixtures\\": "tests/Fixtures/src/",
             "Contao\\ManagerBundle\\Tests\\": "tests/"
         }
     },

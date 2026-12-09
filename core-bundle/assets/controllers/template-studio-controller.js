@@ -31,8 +31,11 @@ export default class extends Controller {
     }
 
     submitStart(event) {
-        // Add the currently open editor tabs to the request when selecting a theme
-        if (this.hasThemeSelectorTarget && event.target === this.themeSelectorTarget) {
+        // Keep open tabs current after changing the theme or restoring templates
+        if (
+            (this.hasThemeSelectorTarget && event.target === this.themeSelectorTarget) ||
+            event.detail.formSubmission.submitter?.dataset?.snapshotOperation === 'rollback'
+        ) {
             this.#addOpenEditorTabsToRequest(event);
         }
 
@@ -59,7 +62,7 @@ export default class extends Controller {
     }
 
     close(event) {
-        document.getElementById(event.target.getAttribute('aria-controls')).innerText = '';
+        document.getElementById(event.target.getAttribute('aria-controls')).textContent = '';
     }
 
     editorTargetConnected(el) {
@@ -74,7 +77,7 @@ export default class extends Controller {
     editorAnnotationsTargetConnected(el) {
         this.#editors
             .get(el.closest('*[data-contao--template-studio-target="editor"]'))
-            ?.setAnnotationsData(JSON.parse(el.innerText));
+            ?.setAnnotationsData(JSON.parse(el.textContent));
     }
 
     colorChange(event) {

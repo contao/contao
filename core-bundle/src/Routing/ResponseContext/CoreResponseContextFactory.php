@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Routing\ResponseContext;
 
-use Contao\CoreBundle\Controller\CspReporterController;
 use Contao\CoreBundle\Image\Studio\Studio;
 use Contao\CoreBundle\InsertTag\InsertTagParser;
 use Contao\CoreBundle\InsertTag\OutputType;
@@ -29,8 +28,6 @@ use Spatie\SchemaOrg\ImageObject;
 use Spatie\SchemaOrg\WebPage;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
-use Symfony\Component\Routing\Exception\RouteNotFoundException;
-use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 class CoreResponseContextFactory
@@ -42,7 +39,6 @@ class CoreResponseContextFactory
         private readonly RequestStack $requestStack,
         private readonly InsertTagParser $insertTagParser,
         private readonly CspHandlerFactory $cspHandlerFactory,
-        private readonly UrlGeneratorInterface $urlGenerator,
         private readonly Security $security,
         private readonly Studio $studio,
     ) {
@@ -79,6 +75,7 @@ class CoreResponseContextFactory
     public function createContaoWebpageResponseContext(PageModel $pageModel): ResponseContext
     {
         $context = $this->createWebpageResponseContext();
+
         $name = $this->insertTagParser->replaceInline($pageModel->title ?: '', OutputType::text);
         $title = $this->insertTagParser->replaceInline($pageModel->pageTitle ?: $pageModel->title ?: '', OutputType::text);
 
@@ -144,39 +141,11 @@ class CoreResponseContextFactory
             )
         ;
 
-        $this->addCspHandler($context, $pageModel);
+        if ($cspHandler = $this->cspHandlerFactory->createFromPage($pageModel)) {
+            $context->add($cspHandler);
+        }
 
         return $context;
-    }
-
-    private function addCspHandler(ResponseContext $context, PageModel $pageModel): void
-    {
-        if (!$pageModel->enableCsp) {
-            return;
-        }
-
-        $cspHandler = $this->cspHandlerFactory->create((string) $pageModel->csp);
-        $cspHandler->getDirectives()->setLevel1Fallback(false);
-        $cspHandler->setReportOnly($pageModel->cspReportOnly);
-
-        if ($pageModel->cspReportLog) {
-            $urlContext = $this->urlGenerator->getContext();
-            $baseUrl = $urlContext->getBaseUrl();
-
-            // Remove preview script if present
-            $urlContext->setBaseUrl('');
-
-            try {
-                $reportUri = $this->urlGenerator->generate(CspReporterController::class, ['page' => $pageModel->id], UrlGeneratorInterface::ABSOLUTE_URL);
-                $cspHandler->getDirectives()->setDirective('report-uri', $reportUri);
-            } catch (RouteNotFoundException) {
-                // noop
-            } finally {
-                $urlContext->setBaseUrl($baseUrl);
-            }
-        }
-
-        $context->add($cspHandler);
     }
 
     /**

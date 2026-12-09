@@ -31,17 +31,20 @@ parameters:
         - %currentWorkingDirectory%/news-bundle/tests
         - %currentWorkingDirectory%/newsletter-bundle/src
         - %currentWorkingDirectory%/newsletter-bundle/tests
+        - %currentWorkingDirectory%/oauth-server-bundle/src
+        - %currentWorkingDirectory%/oauth-server-bundle/tests
         - %currentWorkingDirectory%/test-case/src
+        - %currentWorkingDirectory%/tests
 
     universalObjectCratesClasses:
         - Contao\BackendUser
         - Contao\Database\Result
         - Contao\Model
         - Contao\Template
+        - Contao\DataContainer
 
     excludePaths:
         - %currentWorkingDirectory%/core-bundle/tests/Fixtures/*
-        - %currentWorkingDirectory%/core-bundle/tests/Functional/app/*
         - %currentWorkingDirectory%/core-bundle/tests/Functional/var/*
 
     ignoreErrors:
@@ -63,6 +66,14 @@ parameters:
         # https://github.com/sebastianbergmann/phpunit/issues/6163
         - identifier: argument.named
           path: %currentWorkingDirectory%/*-bundle/tests/*
+
+        # Backwards compatibility with symfony/framework-bundle <8.2
+        - message: '#^Call to an undefined method Symfony\\Bundle\\FrameworkBundle\\Controller\\RedirectController::urlRedirectAction\(\)\.$#'
+          path: %currentWorkingDirectory%/core-bundle/src/Controller/RedirectController.php
+          reportUnmatched: false
+        - message: '#^Trying to mock an undefined method urlRedirectAction\(\) on class Symfony\\Bundle\\FrameworkBundle\\Controller\\RedirectController\.$#'
+          path: %currentWorkingDirectory%/core-bundle/tests/Controller/RedirectControllerTest.php
+          reportUnmatched: false
 
     treatPhpDocTypesAsCertain: false
     rememberPossiblyImpureFunctionValues: false

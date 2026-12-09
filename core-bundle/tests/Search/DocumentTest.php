@@ -24,7 +24,7 @@ class DocumentTest extends TestCase
 {
     public function testSerializeAndUnserialize(): void
     {
-        $html = file_get_contents(__DIR__.'/../Fixtures/Functional/Search/site.html');
+        $html = file_get_contents(__DIR__.'/../Fixtures/search/site.html');
         $request = Request::create('https://example.com/foo?bar=baz');
         $response = new Response($html, 200, ['content-type' => ['text/html']]);
         $document = Document::createFromRequestResponse($request, $response);
@@ -51,7 +51,7 @@ class DocumentTest extends TestCase
     public function testSearchableContent(string $fixture, string $expectedResult, bool $allowProtected = false): void
     {
         $request = Request::create('https://example.com/foo?bar=baz');
-        $response = new Response(file_get_contents(__DIR__.'/../Fixtures/Functional/Search/'.$fixture), 200, ['content-type' => ['text/html']]);
+        $response = new Response(file_get_contents(__DIR__.'/../Fixtures/search/'.$fixture), 200, ['content-type' => ['text/html']]);
         $document = Document::createFromRequestResponse($request, $response);
         $this->assertSame($expectedResult, $document->getSearchableContent($allowProtected));
     }
@@ -75,9 +75,10 @@ class DocumentTest extends TestCase
         $html = '<body><style>body { background: grey; }</style></body>';
         $request = Request::create('https://example.com/foo?bar=baz');
         $response = new Response($html, 200, ['content-type' => ['text/html']]);
-        $document = Document::createFromRequestResponse($request, $response);
 
+        $document = Document::createFromRequestResponse($request, $response);
         $crawler = $document->getContentCrawler();
+
         $this->assertStringContainsString($html, $crawler->html());
 
         // Simulate some listener doing something with the document crawler and remove
@@ -196,6 +197,16 @@ class DocumentTest extends TestCase
                     'foobar' => true,
                 ],
             ],
+        ];
+
+        yield 'Test with one valid json ld element with multiple types' => [
+            '<html><body><script type="application/ld+json">{"@context":"https:\/\/schema.org","@type":["Product","SoftwareApplication"]}</script></body></html>',
+            [
+                [
+                    '@type' => ['Product', 'SoftwareApplication'],
+                ],
+            ],
+            'https://schema.org',
         ];
 
         yield 'Test with one valid json ld element with context prefix' => [

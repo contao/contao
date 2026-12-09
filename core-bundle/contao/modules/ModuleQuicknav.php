@@ -80,10 +80,13 @@ class ModuleQuicknav extends Module
 		}
 
 		$this->Template->formId = 'tl_quicknav_' . $this->id;
+		$this->Template->items = $this->getQuicknavPages($this->rootPage, 1, $host);
+		$this->Template->customLabel = $this->customLabel;
+
+		// Backwards compatibility
 		$this->Template->targetPage = $GLOBALS['TL_LANG']['MSC']['targetPage'];
 		$this->Template->button = $GLOBALS['TL_LANG']['MSC']['go'];
 		$this->Template->title = $this->customLabel ?: $GLOBALS['TL_LANG']['MSC']['quicknav'];
-		$this->Template->items = $this->getQuicknavPages($this->rootPage, 1, $host);
 	}
 
 	/**
@@ -151,7 +154,7 @@ class ModuleQuicknav extends Module
 					$arrPages[] = array
 					(
 						'level' => ($level - 2),
-						'title' => StringUtil::specialchars(StringUtil::stripInsertTags($objSubpage->pageTitle ?: $objSubpage->title)),
+						'title' => StringUtil::stripInsertTags($objSubpage->pageTitle ?: $objSubpage->title),
 						'href' => $href,
 						'link' => StringUtil::stripInsertTags($objSubpage->title),
 						'active' => ($objPage->id == $objSubpage->id || ($objSubpage->type == 'forward' && $objPage->id == $objSubpage->jumpTo))

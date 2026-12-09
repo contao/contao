@@ -61,7 +61,7 @@ class Configuration implements ConfigurationInterface
                             static function (array $options): array {
                                 foreach (array_keys($options) as $option) {
                                     if ($newKey = Config::getNewKey($option)) {
-                                        trigger_deprecation('contao/core-bundle', '5.0', 'Setting "contao.localconfig.%s" is deprecated and will no longer work in Contao 7. Use "%s" instead.', $option, $newKey);
+                                        trigger_deprecation('contao/core-bundle', Config::getDeprecatedSince($option), 'Setting "contao.localconfig.%s" is deprecated and will no longer work in Contao 7. Use "%s" instead.', $option, $newKey);
                                     }
                                 }
 
@@ -94,6 +94,11 @@ class Configuration implements ConfigurationInterface
                 ->scalarNode('editable_files')
                     ->defaultValue('css,csv,html,ini,js,json,less,md,scss,svg,svgz,ts,txt,xliff,xml,yml,yaml')
                 ->end()
+                ->integerNode('max_file_upload_size')
+                    ->info('The maximum size in bytes for uploaded files.')
+                    ->min(1)
+                    ->defaultValue(2048000)
+                ->end()
                 ->scalarNode('console_path')
                     ->info('The path to the Symfony console. Defaults to %kernel.project_dir%/bin/console.')
                     ->cannotBeEmpty()
@@ -125,6 +130,7 @@ class Configuration implements ConfigurationInterface
                 ->append($this->addAltchaNode())
                 ->append($this->addTemplateStudioNode())
                 ->append($this->addPaginationNode())
+                ->append($this->addRetentionNode())
                 ->scalarNode('auto_refresh_template_hierarchy')
                     ->info('Automatically refreshes the template hierarchy on every request.')
                     ->defaultNull()
@@ -701,6 +707,16 @@ class Configuration implements ConfigurationInterface
                     ->info('The name of the search index')
                     ->defaultValue('contao_backend')
                 ->end()
+                ->arrayNode('facets')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->integerNode('max_groups')
+                            ->info('Maximum number of backend user groups that are evaluated for indexing allowed group access. Set to 0 for no limit.')
+                            ->min(0)
+                            ->defaultValue(10)
+                        ->end()
+                    ->end()
+                ->end()
             ->end()
         ;
     }
@@ -1042,6 +1058,34 @@ class Configuration implements ConfigurationInterface
                     ->info('Sets the default range of items for the pagination factory.')
                     ->min(0)
                     ->defaultValue(7)
+                ->end()
+            ->end()
+        ;
+    }
+
+    /**
+     * @return ArrayNodeDefinition<TreeBuilder<'array'>>
+     */
+    private function addRetentionNode(): ArrayNodeDefinition
+    {
+        return new TreeBuilder('retention')
+            ->getRootNode()
+            ->addDefaultsIfNotSet()
+            ->children()
+                ->integerNode('undo')
+                    ->info('The retention period for undo records in seconds. Use 0 to disable cleanup.')
+                    ->min(0)
+                    ->defaultValue(2592000)
+                ->end()
+                ->integerNode('versions')
+                    ->info('The retention period for version records in seconds. Use 0 to disable cleanup.')
+                    ->min(0)
+                    ->defaultValue(7776000)
+                ->end()
+                ->integerNode('logs')
+                    ->info('The retention period for log records in seconds. Use 0 to disable cleanup.')
+                    ->min(0)
+                    ->defaultValue(604800)
                 ->end()
             ->end()
         ;

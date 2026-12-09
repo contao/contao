@@ -111,7 +111,7 @@ class ModuleQuicklink extends Module
 				$items[] = array
 				(
 					'href' => $href,
-					'title' => StringUtil::specialchars($objSubpage->pageTitle ?: $objSubpage->title),
+					'title' => $objSubpage->pageTitle ?: $objSubpage->title,
 					'link' => $objSubpage->title,
 					'active' => ($objPage->id == $objSubpage->id || ($objSubpage->type == 'forward' && $objPage->id == $objSubpage->jumpTo))
 				);
@@ -122,6 +122,8 @@ class ModuleQuicklink extends Module
 		$this->Template->formId = 'tl_quicklink_' . $this->id;
 		$this->Template->request = Environment::get('requestUri');
 		$this->Template->title = $this->customLabel ?: $GLOBALS['TL_LANG']['MSC']['quicklink'];
+
+		// Backwards compatibility
 		$this->Template->button = $GLOBALS['TL_LANG']['MSC']['go'];
 	}
 }

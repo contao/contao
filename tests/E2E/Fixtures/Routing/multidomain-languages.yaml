@@ -1,0 +1,862 @@
+tl_page:
+    page_example_com_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 128
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: example.com
+        urlPrefix: de
+    page_s1_example_com_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 512
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: s1.example.com
+        urlPrefix: de
+    page_s2_example_com_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 768
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: s2.example.com
+        urlPrefix: de
+    page_s9_example_com_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 640
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: s9.example.com
+    page_s10_example_com_en:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 0
+        pid: 0
+        sorting: 1152
+        title: Foo
+        type: root
+        alias: en
+        language: en
+        dns: s10.example.com
+    page_s5_example_com_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 1280
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: s5.example.com
+        urlPrefix: de
+    page_s6_example_com_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 1536
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: s6.example.com
+        urlPrefix: de
+    page_s7_example_com_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 1664
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: s7.example.com
+        urlPrefix: de
+    page_example_org_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 2048
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: example.org
+        urlPrefix: de
+    page_domain2_org_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 2816
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: domain2.org
+        urlPrefix: de
+    page_domain3_org_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 3200
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: domain3.org
+        urlPrefix: de
+    page_domain4_org_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 3584
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: domain4.org
+        urlPrefix: de
+    page_domain5_org_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 3968
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: domain5.org
+        urlPrefix: de
+    page_example_com_en:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 256
+        title: Foo
+        type: root
+        alias: en
+        language: en
+        dns: example.com
+        urlPrefix: en
+    page_example_com_fr:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 384
+        title: Foo
+        type: root
+        alias: fr
+        language: fr
+        dns: example.com
+        urlPrefix: fr
+    page_example_org_en:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 2176
+        title: Foo
+        type: root
+        alias: en
+        language: en
+        dns: example.org
+        urlPrefix: en
+    page_example_org_fr:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 2304
+        title: Foo
+        type: root
+        alias: fr
+        language: fr
+        dns: example.org
+        urlPrefix: fr
+    page_domain2_org_en:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 2944
+        title: Foo
+        type: root
+        alias: en
+        language: en
+        dns: domain2.org
+        urlPrefix: en
+    page_domain2_org_fr:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 3072
+        title: Foo
+        type: root
+        alias: fr
+        language: fr
+        dns: domain2.org
+        urlPrefix: fr
+    page_domain3_org_en:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 3328
+        title: Foo
+        type: root
+        alias: en
+        language: en
+        dns: domain3.org
+        urlPrefix: en
+    page_domain3_org_fr:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 3456
+        title: Foo
+        type: root
+        alias: fr
+        language: fr
+        dns: domain3.org
+        urlPrefix: fr
+    page_domain4_org_en:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 3712
+        title: Foo
+        type: root
+        alias: en
+        language: en
+        dns: domain4.org
+        urlPrefix: en
+    page_domain4_org_fr:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 3840
+        title: Foo
+        type: root
+        alias: fr
+        language: fr
+        dns: domain4.org
+        urlPrefix: fr
+    page_domain5_org_en:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 4096
+        title: Foo
+        type: root
+        alias: en
+        language: en
+        dns: domain5.org
+        urlPrefix: en
+    page_domain5_org_fr:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 4224
+        title: Foo
+        type: root
+        alias: fr
+        language: fr
+        dns: domain5.org
+        urlPrefix: fr
+    page_s2_example_com_en:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 896
+        title: Foo
+        type: root
+        alias: en
+        language: en
+        dns: s2.example.com
+        urlPrefix: en
+    page_s2_example_com_fr:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 1024
+        title: Foo
+        type: root
+        alias: fr
+        language: fr
+        dns: s2.example.com
+        urlPrefix: fr
+    page_domain6_org_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 2432
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: domain6.org
+        urlPrefix: de
+    page_domain7_org_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 2560
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: domain7.org
+        urlPrefix: de
+    page_domain7_org_en:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 2688
+        title: Foo
+        type: root
+        alias: en
+        language: en
+        dns: domain7.org
+        urlPrefix: en
+    page_s3_example_com_de_ch:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 1792
+        title: Foo
+        type: root
+        alias: de
+        language: de_CH
+        dns: s3.example.com
+        urlPrefix: de
+    page_s4_example_org_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 2752
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: s4.example.org
+        urlPrefix: de
+    page_s5_example_com_en:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 1344
+        title: Foo
+        type: root
+        alias: en
+        language: en
+        dns: s5.example.com
+        urlPrefix: en
+    page_domain8_org_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 1920
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: domain8.org
+        urlPrefix: de
+    page_domain9_org_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 4352
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: domain9.org
+        urlPrefix: de
+    page_domain10_org_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 4480
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: domain10.org
+        urlPrefix: de
+    page_s8_example_org_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 2784
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: s8.example.org
+        urlPrefix: de
+    page_domain1_org_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 4608
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: domain1.org
+        urlPrefix: de
+    page_domain1_org_en:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 4736
+        title: Foo
+        type: root
+        alias: en
+        language: en
+        dns: domain1.org
+        urlPrefix: en
+    page_domain11_org_de_ch:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 4864
+        title: Foo
+        type: root
+        alias: de
+        language: de_CH
+        dns: domain11.org
+        urlPrefix: de
+    page_example_ch_de:
+        fallback: 1
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 4992
+        title: Foo
+        type: root
+        alias: de
+        language: de
+        dns: example.ch
+        urlPrefix: de
+    page_example_ch_en:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: 0
+        sorting: 5120
+        title: Foo
+        type: root
+        alias: en
+        language: en
+        dns: example.ch
+        urlPrefix: en
+    page_example_com_de_index:
+        published: 1
+        pid: '@page_example_com_de'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_s1_example_com_de_index:
+        published: 1
+        pid: '@page_s1_example_com_de'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_s2_example_com_de_index:
+        published: 1
+        pid: '@page_s2_example_com_de'
+        sorting: 576
+        title: Foo
+        type: regular
+        alias: index
+    page_s9_example_com_de_index:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: '@page_s9_example_com_de'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_s10_example_com_en_index:
+        published: 1
+        pid: '@page_s10_example_com_en'
+        sorting: 576
+        title: Foo
+        type: regular
+        alias: index
+    page_s5_example_com_de_index:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: '@page_s5_example_com_de'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_s6_example_com_de_index:
+        layout: '@layout_default'
+        published: 1
+        pid: '@page_s6_example_com_de'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_s7_example_com_de_index:
+        published: 1
+        pid: '@page_s7_example_com_de'
+        sorting: 704
+        title: Foo
+        type: redirect
+        alias: index
+    page_example_org_de_index:
+        published: 1
+        pid: '@page_example_org_de'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_domain2_org_de_index:
+        published: 1
+        pid: '@page_domain2_org_de'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_domain3_org_de_index:
+        published: 1
+        pid: '@page_domain3_org_de'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_domain4_org_de_index:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: '@page_domain4_org_de'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_domain5_org_de_index:
+        published: 1
+        pid: '@page_domain5_org_de'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_example_com_en_index:
+        published: 1
+        pid: '@page_example_com_en'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_example_com_fr_index:
+        published: 1
+        pid: '@page_example_com_fr'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_example_org_en_index:
+        published: 1
+        pid: '@page_example_org_en'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_example_org_fr_index:
+        published: 1
+        pid: '@page_example_org_fr'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_domain2_org_en_index:
+        published: 1
+        pid: '@page_domain2_org_en'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_domain2_org_fr_index:
+        published: 1
+        pid: '@page_domain2_org_fr'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_domain3_org_en_index:
+        published: 1
+        pid: '@page_domain3_org_en'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_domain3_org_fr_index:
+        published: 1
+        pid: '@page_domain3_org_fr'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_domain4_org_en_index:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: '@page_domain4_org_en'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_domain4_org_fr_index:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: '@page_domain4_org_fr'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_domain5_org_en_index:
+        published: 1
+        pid: '@page_domain5_org_en'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_domain5_org_fr_index:
+        published: 1
+        pid: '@page_domain5_org_fr'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_s2_example_com_en_index:
+        published: 1
+        pid: '@page_s2_example_com_en'
+        sorting: 576
+        title: Foo
+        type: regular
+        alias: index
+    page_s2_example_com_fr_index:
+        published: 1
+        pid: '@page_s2_example_com_fr'
+        sorting: 576
+        title: Foo
+        type: regular
+        alias: index
+    page_domain6_org_de_index:
+        published: 1
+        pid: '@page_domain6_org_de'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_domain7_org_de_index:
+        published: 1
+        pid: '@page_domain7_org_de'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_domain7_org_en_home:
+        published: 1
+        pid: '@page_domain7_org_en'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: home
+    page_s3_example_com_de_ch_index:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: '@page_s3_example_com_de_ch'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_s4_example_org_de_index:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: '@page_s4_example_org_de'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_s5_example_com_en_index:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: '@page_s5_example_com_en'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_domain8_org_de_index:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: '@page_domain8_org_de'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_domain9_org_de_index:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: '@page_domain9_org_de'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_domain10_org_de_index:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: '@page_domain10_org_de'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_s8_example_org_de_index:
+        published: 1
+        pid: '@page_s8_example_org_de'
+        sorting: 576
+        title: Foo
+        type: regular
+        alias: index
+    page_domain1_org_de_index:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: '@page_domain1_org_de'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_domain1_org_en_index:
+        includeLayout: 1
+        layout: '@layout_default'
+        published: 1
+        pid: '@page_domain1_org_en'
+        sorting: 640
+        title: Foo
+        type: regular
+        alias: index
+    page_domain11_org_de_ch_index:
+        published: 1
+        pid: '@page_domain11_org_de_ch'
+        sorting: 128
+        title: Foo
+        type: regular
+        alias: index
+    page_example_ch_de_index:
+        published: 1
+        pid: '@page_example_ch_de'
+        sorting: 128
+        title: Foo
+        type: regular
+        alias: index
+    page_example_ch_en_index:
+        published: 1
+        pid: '@page_example_ch_en'
+        sorting: 128
+        title: Foo
+        type: regular
+        alias: index
+    page_example_ch_de_bar:
+        published: 1
+        pid: '@page_example_ch_de'
+        sorting: 608
+        title: Foo
+        type: regular
+        alias: bar
+    page_example_ch_de_bar_bar:
+        published: 1
+        pid: '@page_example_ch_de_bar'
+        sorting: 64
+        title: Bar
+        type: regular
+        alias: bar/bar
