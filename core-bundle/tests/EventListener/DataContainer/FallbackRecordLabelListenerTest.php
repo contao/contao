@@ -16,8 +16,8 @@ use Contao\Config;
 use Contao\CoreBundle\DataContainer\ValueFormatter;
 use Contao\CoreBundle\Event\DataContainerRecordLabelEvent;
 use Contao\CoreBundle\EventListener\DataContainer\FallbackRecordLabelListener;
+use Contao\CoreBundle\Fixtures\TranslatorStub;
 use Contao\CoreBundle\Framework\ContaoFramework;
-use Contao\CoreBundle\Tests\Fixtures\TranslatorStub;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\DataContainer;
 use Contao\DC_Table;
@@ -66,7 +66,6 @@ class FallbackRecordLabelListenerTest extends TestCase
             ->method('getCatalogue')
             ->willReturn($catalogue)
         ;
-
         $translator
             ->expects($this->once())
             ->method('trans')

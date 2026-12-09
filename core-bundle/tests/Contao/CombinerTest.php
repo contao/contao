@@ -30,7 +30,6 @@ class CombinerTest extends TestCase
         parent::setUp();
 
         $this->filesystem = new Filesystem();
-
         $this->filesystem->mkdir($this->getTempDir().'/assets/css');
         $this->filesystem->mkdir($this->getTempDir().'/public');
         $this->filesystem->mkdir($this->getTempDir().'/system/tmp');
@@ -279,6 +278,7 @@ class CombinerTest extends TestCase
 
         // Cached requests keep using the compiled output until the script cache is cleared.
         $this->assertSame($originalFile, $combiner->getCombinedFile());
+
         $this->filesystem->remove($this->getTempDir().'/assets/css');
 
         $updatedFile = $combiner->getCombinedFile();
@@ -297,7 +297,8 @@ class CombinerTest extends TestCase
 
         $link = $this->getTempDir().'/assets/css/file.scss-'.substr(md5('-ffile.scss-v1-mall'), 0, 8).'.css';
         $this->assertTrue(is_link($link));
-        $this->assertSame(realpath($this->getTempDir().'/'.$updatedFile), realpath($link));
+        $this->assertSame(basename($updatedFile), basename($this->filesystem->readlink($link)));
+        $this->assertFileEquals($this->getTempDir().'/'.$updatedFile, $link);
         $this->assertFileDoesNotExist($link.'.hash');
     }
 
@@ -309,7 +310,6 @@ class CombinerTest extends TestCase
             ->onlyMethods(['handleScssLess'])
             ->getMock()
         ;
-
         $combiner
             ->expects($this->once())
             ->method('handleScssLess')
@@ -337,7 +337,6 @@ class CombinerTest extends TestCase
             ->onlyMethods(['handleCss'])
             ->getMock()
         ;
-
         $cachedCombiner
             ->expects($this->never())
             ->method('handleCss')
@@ -380,7 +379,8 @@ class CombinerTest extends TestCase
         $combinedFile = $combiner->getCombinedFile();
 
         $this->assertTrue(is_link($link));
-        $this->assertSame(realpath($this->getTempDir().'/'.$combinedFile), realpath($link));
+        $this->assertSame(basename($combinedFile), basename($this->filesystem->readlink($link)));
+        $this->assertFileEquals($this->getTempDir().'/'.$combinedFile, $link);
         $this->assertStringEqualsFile($this->getTempDir().'/'.$combinedFile, "body { color: red }\n");
 
         if ('\\' !== \DIRECTORY_SEPARATOR) {

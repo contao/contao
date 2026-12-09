@@ -16,6 +16,7 @@ use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\GetCollection;
 use Contao\ApiBundle\ApiPlatform\State\VirtualFilesystemStateProvider;
 use Contao\ApiBundle\Dto\VirtualFilesystemItemFactory;
+use Contao\ApiBundle\Exception\ResourceNotFoundException;
 use Contao\ApiBundle\Serializer\SchemaAwareObjectNormalizer;
 use Contao\ApiBundle\Serializer\VirtualFilesystemMetadataNormalizationHandler;
 use Contao\CoreBundle\Exception\AccessDeniedException;
@@ -36,7 +37,6 @@ use Opis\JsonSchema\Validator;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\ServiceLocator;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Uid\Uuid;
 
 final class VirtualFilesystemStateProviderTest extends TestCase
@@ -59,13 +59,19 @@ final class VirtualFilesystemStateProviderTest extends TestCase
             ->willReturn(new FilesystemItem(true, 'example.txt', 1, 7, 'text/plain'))
         ;
 
-        $provider = new VirtualFilesystemStateProvider(new VirtualFilesystemRegistry(new ServiceLocator([
-            'files' => fn () => new PermissionCheckingVirtualFilesystem($files, $this->createSecurityStub()),
-            'test_files' => static fn () => $testFilesystem,
-        ]), ['files' => [], 'test_files' => []]), $this->createItemFactory());
+        $provider = new VirtualFilesystemStateProvider(
+            new VirtualFilesystemRegistry(
+                new ServiceLocator([
+                    'files' => fn () => new PermissionCheckingVirtualFilesystem($files, $this->createSecurityStub()),
+                    'test_files' => static fn () => $testFilesystem,
+                ]),
+                ['files' => [], 'test_files' => []],
+            ),
+            $this->createItemFactory(),
+        );
 
-        $this->assertSame(4, $provider->provide(new Get(extraProperties: ['contao' => ['filesystem' => 'files']]), ['pathOrUuid' => 'example.txt'])->fileSize);
-        $this->assertSame(7, $provider->provide(new Get(extraProperties: ['contao' => ['filesystem' => 'test_files']]), ['pathOrUuid' => 'example.txt'])->fileSize);
+        $this->assertSame(4, $provider->provide(new Get(extraProperties: ['contao' => ['filesystem' => 'files']]), ['path' => 'example.txt'])->fileSize);
+        $this->assertSame(7, $provider->provide(new Get(extraProperties: ['contao' => ['filesystem' => 'test_files']]), ['path' => 'example.txt'])->fileSize);
     }
 
     public function testChecksPermissionsBeforeReadingTheFilesystem(): void
@@ -79,7 +85,8 @@ final class VirtualFilesystemStateProviderTest extends TestCase
         $provider = new VirtualFilesystemStateProvider($this->createRegistry(new PermissionCheckingVirtualFilesystem($filesystem, $this->createStub(Security::class))), $this->createItemFactory());
 
         $this->expectException(AccessDeniedException::class);
-        $provider->provide(new Get(extraProperties: ['contao' => ['filesystem' => 'files']]), ['pathOrUuid' => 'example.txt']);
+
+        $provider->provide(new Get(extraProperties: ['contao' => ['filesystem' => 'files']]), ['path' => 'example.txt']);
     }
 
     public function testProvidesFileMetadataIncludingDbafsData(): void
@@ -111,11 +118,12 @@ final class VirtualFilesystemStateProviderTest extends TestCase
             ->willReturn($item)
         ;
 
-        $result = $this->createProvider($storage)->provide(new Get(extraProperties: ['contao' => ['filesystem' => 'files']]), ['pathOrUuid' => 'images/example.jpg']);
+        $result = $this->createProvider($storage)->provide(new Get(extraProperties: ['contao' => ['filesystem' => 'files']]), ['path' => 'images/example.jpg']);
 
         $this->assertSame('images/example.jpg', $result->path);
         $this->assertSame(456, $result->fileSize);
         $this->assertSame('image/jpeg', $result->mimeType);
+
         $this->assertSame(
             [
                 'uuid' => $uuid->toRfc4122(),
@@ -154,6 +162,27 @@ final class VirtualFilesystemStateProviderTest extends TestCase
         $this->assertSame('documents/notes.txt', $result[1]->path);
     }
 
+    public function testTreatsAUuidShapedPathAsALiteralPath(): void
+    {
+        $path = '171bb68d-0094-4f6c-88f5-9b83c0d01521';
+
+        $storage = $this->createMock(VirtualFilesystem::class);
+        $storage
+            ->expects($this->never())
+            ->method('resolveUuid')
+        ;
+        $storage
+            ->expects($this->once())
+            ->method('get')
+            ->with($path)
+            ->willReturn(new FilesystemItem(true, $path, 123, 7, 'text/plain'))
+        ;
+
+        $result = $this->createProvider($storage)->provide(new Get(extraProperties: ['contao' => ['filesystem' => 'files']]), ['path' => $path]);
+
+        $this->assertSame($path, $result->path);
+    }
+
     public function testProvidesAnItemByUuid(): void
     {
         $uuid = Uuid::fromString('171bb68d-0094-4f6c-88f5-9b83c0d01521');
@@ -166,7 +195,6 @@ final class VirtualFilesystemStateProviderTest extends TestCase
             ->with($uuid)
             ->willReturn('images/example.jpg')
         ;
-
         $storage
             ->expects($this->once())
             ->method('get')
@@ -174,7 +202,7 @@ final class VirtualFilesystemStateProviderTest extends TestCase
             ->willReturn($item)
         ;
 
-        $result = $this->createProvider($storage)->provide(new Get(extraProperties: ['contao' => ['filesystem' => 'files']]), ['pathOrUuid' => $uuid->toRfc4122()]);
+        $result = $this->createProvider($storage)->provide(new Get(extraProperties: ['contao' => ['filesystem' => 'files']]), ['uuid' => $uuid->toRfc4122()]);
 
         $this->assertSame('images/example.jpg', $result->path);
     }
@@ -191,7 +219,6 @@ final class VirtualFilesystemStateProviderTest extends TestCase
             ->with($uuid)
             ->willReturn('documents')
         ;
-
         $storage
             ->expects($this->once())
             ->method('listContents')
@@ -201,7 +228,7 @@ final class VirtualFilesystemStateProviderTest extends TestCase
 
         $result = $this->createProvider($storage)->provide(
             new GetCollection(extraProperties: ['contao' => ['filesystem' => 'files']]),
-            context: ['filters' => ['path' => $uuid->toRfc4122()]],
+            context: ['filters' => ['uuid' => $uuid->toRfc4122()]],
         );
 
         $this->assertSame('documents/example.txt', $result[0]->path);
@@ -219,16 +246,17 @@ final class VirtualFilesystemStateProviderTest extends TestCase
             ->willThrowException(new UnableToResolveUuidException($uuid))
         ;
 
-        $this->expectException(NotFoundHttpException::class);
+        $this->expectException(ResourceNotFoundException::class);
 
-        $this->createProvider($storage)->provide(new Get(extraProperties: ['contao' => ['filesystem' => 'files']]), ['path' => $uuid->toRfc4122()]);
+        $this->createProvider($storage)->provide(new Get(extraProperties: ['contao' => ['filesystem' => 'files']]), ['uuid' => $uuid->toRfc4122()]);
     }
 
     public function testReturnsNotFoundForAMissingItem(): void
     {
         $storage = $this->createStub(VirtualFilesystem::class);
 
-        $this->expectException(NotFoundHttpException::class);
+        $this->expectException(ResourceNotFoundException::class);
+
         $this->createProvider($storage)->provide(new Get(extraProperties: ['contao' => ['filesystem' => 'files']]), ['path' => 'missing.txt']);
     }
 

@@ -46,4 +46,6 @@ if ($console) {
 }
 
 // Symfony's Composer plugin compiles Contao's defaults and project runtime options.
-require_once $projectDir.'/vendor/autoload_runtime.php';
+$vendorDir = isset($_composer_autoload_path) ? dirname($_composer_autoload_path) : $projectDir.'/vendor';
+
+require_once $vendorDir.'/autoload_runtime.php';

@@ -29,6 +29,7 @@ use Contao\ApiBundle\ApiPlatform\State\ApiVersionStateProvider;
 use Contao\ApiBundle\ContaoApiBundle;
 use Contao\ApiBundle\DataContainer\DataContainerRelationDefinitionFactory;
 use Contao\ApiBundle\DataContainer\DataContainerRelationResolver;
+use Contao\ApiBundle\DataContainer\DataContainerWidgetFactory;
 use Contao\ApiBundle\Relation\RelationResolver;
 use Contao\ApiBundle\Relation\RelationResolverInterface;
 use Contao\ApiBundle\Version\ApiVersionProvider;
@@ -88,6 +89,8 @@ class ContaoApiExtensionTest extends ContaoTestCase
 
         $this->assertTrue($container->hasDefinition('contao_api.schema.data_container_factory'));
         $this->assertTrue($container->hasDefinition('contao_api.widget.converter_registry'));
+        $this->assertSame(DataContainerWidgetFactory::class, $container->getDefinition('contao_api.data_container.widget_factory')->getClass());
+        $this->assertSame('contao_api.data_container.widget_factory', (string) $container->getDefinition('contao_api.schema.data_container_factory')->getArgument('$widgetFactory'));
     }
 
     public function testCompilesTheApiVersionDecorators(): void
@@ -125,7 +128,7 @@ class ContaoApiExtensionTest extends ContaoTestCase
         $container->register('api_platform.state_processor.locator', CallableProcessor::class)->setPublic(true);
         $container->register('api_platform.serializer.context_builder', SerializerContextBuilder::class)->setPublic(true);
 
-        $factory = new class() implements OpenApiFactoryInterface {
+        $factory = new class implements OpenApiFactoryInterface {
             public function __invoke(array $context = []): OpenApi
             {
                 return new OpenApi(new Info('API', '1.0'), [], new Paths());
@@ -197,7 +200,6 @@ class ContaoApiExtensionTest extends ContaoTestCase
             ->with($relation)
             ->willReturn(true)
         ;
-
         $extension
             ->expects($this->once())
             ->method('resolveToReference')
@@ -245,6 +247,7 @@ class ContaoApiExtensionTest extends ContaoTestCase
         $registry = $container->get('contao_api.widget.converter_registry');
 
         $widgets = $GLOBALS['BE_FFL'] ?? null;
+
         $GLOBALS['BE_FFL']['custom'] = TextField::class;
         $GLOBALS['BE_FFL']['password'] = Password::class;
 
@@ -267,6 +270,7 @@ class ContaoApiExtensionTest extends ContaoTestCase
         $container->compile();
 
         $widgets = $GLOBALS['BE_FFL'] ?? null;
+
         $GLOBALS['BE_FFL']['rows'] = RowWizard::class;
         $GLOBALS['BE_FFL']['text'] = TextField::class;
 
@@ -295,13 +299,17 @@ class ContaoApiExtensionTest extends ContaoTestCase
 
         $widgets = $GLOBALS['BE_FFL'] ?? null;
         $dca = $GLOBALS['TL_DCA'] ?? null;
+
         $GLOBALS['BE_FFL']['rows'] = RowWizard::class;
         $GLOBALS['BE_FFL']['text'] = TextField::class;
 
-        $unsupported = ['inputType' => 'rows', 'fields' => [
-            'title' => ['inputType' => 'text'],
-            'unknown' => ['inputType' => 'unknown'],
-        ]];
+        $unsupported = [
+            'inputType' => 'rows',
+            'fields' => [
+                'title' => ['inputType' => 'text'],
+                'unknown' => ['inputType' => 'unknown'],
+            ],
+        ];
 
         $GLOBALS['TL_DCA']['tl_test']['fields'] = [
             'title' => ['inputType' => 'text'],
@@ -311,6 +319,7 @@ class ContaoApiExtensionTest extends ContaoTestCase
 
         try {
             $this->assertNull($container->get('contao_api.widget.converter_registry')->get($unsupported));
+
             $factory = $container->get('contao_api.schema.data_container_factory');
             $this->assertSame(['title'], array_keys($factory->create('tl_test')['properties']));
 
@@ -374,7 +383,7 @@ class ContaoApiExtensionTest extends ContaoTestCase
         $extension->load([], $container);
 
         foreach (array_keys($container->getDefinitions()) as $id) {
-            if (!\in_array($id, ['service_container', 'contao_api.widget.converter_registry', 'contao.api.widget_converter', 'contao.api.widget.row_wizard_converter', 'contao_api.schema.data_container_factory', 'contao.widget.date_value_formatter'], true)) {
+            if (!\in_array($id, ['service_container', 'contao_api.widget.converter_registry', 'contao.api.widget_converter', 'contao.api.widget.row_wizard_converter', 'contao_api.schema.data_container_factory', 'contao_api.data_container.widget_factory', 'contao.widget.date_value_formatter'], true)) {
                 $container->removeDefinition($id);
             }
         }

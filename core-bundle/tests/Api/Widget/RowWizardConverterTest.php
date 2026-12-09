@@ -14,22 +14,27 @@ namespace Contao\CoreBundle\Tests\Api\Widget;
 
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Get;
+use ApiPlatform\Metadata\Link;
 use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInterface;
 use ApiPlatform\Metadata\Resource\ResourceMetadataCollection;
 use Contao\ApiBundle\DataContainer\DataContainerRelationDefinitionFactory;
 use Contao\ApiBundle\DataContainer\DataContainerRelationResolver;
+use Contao\ApiBundle\DataContainer\DataContainerWidgetFactory;
 use Contao\ApiBundle\Dto\VirtualFilesystemItem;
 use Contao\ApiBundle\Relation\RelationReference;
 use Contao\ApiBundle\Relation\RelationResolver;
 use Contao\ApiBundle\Relation\RelationResolverInterface;
+use Contao\ApiBundle\Relation\VirtualFilesystemRelationDefinition;
 use Contao\ApiBundle\Relation\VirtualFilesystemRelationResolver;
 use Contao\ApiBundle\Schema\DataContainerSchemaFactory;
+use Contao\ApiBundle\Widget\RelationAwareWidgetConverterInterface;
 use Contao\ApiBundle\Widget\WidgetConverterInterface;
 use Contao\ApiBundle\Widget\WidgetConverterRegistry;
 use Contao\CoreBundle\Api\Widget\CoreWidgetConverter;
 use Contao\CoreBundle\Api\Widget\RowWizardConverter;
 use Contao\CoreBundle\DataContainer\DcaHierarchy;
 use Contao\CoreBundle\DataContainer\ForeignKeyParser;
+use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
@@ -71,10 +76,14 @@ class RowWizardConverterTest extends TestCase
 
     public function testConvertsCellsAndPreparesRowMarkers(): void
     {
-        $config = ['inputType' => 'rows', 'eval' => ['actions' => ['enable']], 'fields' => [
-            'id' => ['inputType' => 'text', 'eval' => ['maxlength' => 20]],
-            'file' => ['inputType' => 'file'],
-        ]];
+        $config = [
+            'inputType' => 'rows',
+            'eval' => ['actions' => ['enable']],
+            'fields' => [
+                'id' => ['inputType' => 'text', 'eval' => ['maxlength' => 20]],
+                'file' => ['inputType' => 'file'],
+            ],
+        ];
 
         $converter = $this->createConverter();
         $schema = $converter->getSchema($config, ['type' => 'string']);
@@ -108,21 +117,18 @@ class RowWizardConverterTest extends TestCase
             ->method('supports')
             ->willReturnCallback(static fn (array $config): bool => 'custom' === ($config['inputType'] ?? null))
         ;
-
         $child
             ->expects($this->once())
             ->method('getSchema')
             ->with($field, ['type' => 'string'])
             ->willReturn(['type' => 'integer'])
         ;
-
         $child
             ->expects($this->once())
             ->method('convertToApiValue')
             ->with('stored', $field, ['type' => 'integer'])
             ->willReturn(42)
         ;
-
         $child
             ->expects($this->once())
             ->method('convertToFormValue')
@@ -162,10 +168,13 @@ class RowWizardConverterTest extends TestCase
 
     public function testRespectsChildAccessAndSchemaOverrides(): void
     {
-        $config = ['inputType' => 'rows', 'fields' => [
-            'secret' => ['inputType' => 'password'],
-            'locked' => ['inputType' => 'text', 'eval' => ['readonly' => true], 'api' => ['schema' => ['enum' => ['test']]]],
-        ]];
+        $config = [
+            'inputType' => 'rows',
+            'fields' => [
+                'secret' => ['inputType' => 'password'],
+                'locked' => ['inputType' => 'text', 'eval' => ['readonly' => true], 'api' => ['schema' => ['enum' => ['test']]]],
+            ],
+        ];
 
         $converter = $this->createConverter();
         $schema = $converter->getSchema($config, []);
@@ -211,11 +220,14 @@ class RowWizardConverterTest extends TestCase
         $single = ['inputType' => 'file'];
         $multiple = ['inputType' => 'file', 'eval' => ['multiple' => true, 'binary' => false]];
 
-        $config = ['inputType' => 'rows', 'fields' => [
-            'single' => $single,
-            'multiple' => $multiple,
-            'nested' => ['inputType' => 'rows', 'fields' => ['file' => $single]],
-        ]];
+        $config = [
+            'inputType' => 'rows',
+            'fields' => [
+                'single' => $single,
+                'multiple' => $multiple,
+                'nested' => ['inputType' => 'rows', 'fields' => ['file' => $single]],
+            ],
+        ];
 
         $uuid = '12345678-1234-1234-8234-123456789abc';
         $schema = $converter->getSchema($config, []);
@@ -224,15 +236,19 @@ class RowWizardConverterTest extends TestCase
         $this->assertArrayNotHasKey('format', $schema['items']['properties']['single']);
         $this->assertSame(['object', 'null'], $schema['items']['properties']['multiple']['items']['type']);
 
-        $rows = $converter->convertToApiValue(serialize([[
-            'single' => StringUtil::uuidToBin($uuid),
-            'multiple' => [$uuid, $uuid],
-            'nested' => [['file' => StringUtil::uuidToBin($uuid)]],
-        ]]), $config, $schema);
+        $rows = $converter->convertToApiValue(
+            serialize([[
+                'single' => StringUtil::uuidToBin($uuid),
+                'multiple' => [$uuid, $uuid],
+                'nested' => [['file' => StringUtil::uuidToBin($uuid)]],
+            ]]),
+            $config,
+            $schema,
+        );
 
-        $this->assertEquals(new RelationReference($uuid, '/contao/api/files/'.$uuid), $rows[0]->single);
-        $this->assertEquals([new RelationReference($uuid, '/contao/api/files/'.$uuid), new RelationReference($uuid, '/contao/api/files/'.$uuid)], $rows[0]->multiple);
-        $this->assertEquals(new RelationReference($uuid, '/contao/api/files/'.$uuid), $rows[0]->nested[0]->file);
+        $this->assertEquals(new RelationReference($uuid, '/contao/api/files/by-uuid/'.$uuid), $rows[0]->single);
+        $this->assertEquals([new RelationReference($uuid, '/contao/api/files/by-uuid/'.$uuid), new RelationReference($uuid, '/contao/api/files/by-uuid/'.$uuid)], $rows[0]->multiple);
+        $this->assertEquals(new RelationReference($uuid, '/contao/api/files/by-uuid/'.$uuid), $rows[0]->nested[0]->file);
         $this->assertTrue(new Validator()->validate($rows, json_decode(json_encode($schema, JSON_THROW_ON_ERROR), false, 512, JSON_THROW_ON_ERROR))->isValid());
 
         $this->assertSame(
@@ -244,16 +260,61 @@ class RowWizardConverterTest extends TestCase
         );
     }
 
+    public function testSupportsCustomWidgetsStoringPathsWithoutUuids(): void
+    {
+        $custom = $this->createStub(RelationAwareWidgetConverterInterface::class);
+        $custom
+            ->method('supports')
+            ->willReturnCallback(static fn (array $config): bool => 'pathPicker' === ($config['inputType'] ?? null))
+        ;
+        $custom
+            ->method('getRelation')
+            ->willReturn(VirtualFilesystemRelationDefinition::forPath('files'))
+        ;
+        $custom
+            ->method('getSchema')
+            ->willReturn(['type' => 'string'])
+        ;
+        $custom
+            ->method('convertToApiValue')
+            ->willReturnArgument(0)
+        ;
+        $custom
+            ->method('convertToFormValue')
+            ->willReturnArgument(0)
+        ;
+
+        $converter = $this->createConverter($custom, true);
+        $config = ['inputType' => 'rows', 'fields' => ['file' => ['inputType' => 'pathPicker']]];
+        $schema = $converter->getSchema($config, []);
+
+        $this->assertTrue($converter->supports($config));
+        $this->assertSame(['object', 'null'], $schema['items']['properties']['file']['type']);
+
+        foreach (['documents/example.txt', '12345678-1234-1234-8234-123456789abc'] as $path) {
+            $rows = $converter->convertToApiValue(serialize([['file' => $path]]), $config, $schema);
+            $this->assertEquals(new RelationReference($path, '/contao/api/files/by-path/'.$path), $rows[0]->file);
+            $this->assertTrue(new Validator()->validate($rows, json_decode(json_encode($schema, JSON_THROW_ON_ERROR), false, 512, JSON_THROW_ON_ERROR))->isValid());
+
+            $this->assertSame(
+                ['_rows' => ['1'], ['file' => $path]],
+                $converter->convertToFormValue(json_decode(json_encode($rows, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR), $config, $schema),
+            );
+        }
+    }
+
     private function createConverter(WidgetConverterInterface|null $custom = null, bool $files = false): RowWizardConverter
     {
         $framework = $this->createStub(ContaoFramework::class);
+
         $converters = new \ArrayObject($custom ? [$custom] : []);
         $converters[] = new CoreWidgetConverter(new DateValueFormatter($framework));
+
         $registry = new WidgetConverterRegistry($converters);
 
         $resolver = $this->createRelationResolver($files);
         $definitions = $this->createRelationDefinitionFactory($registry);
-        $converter = new RowWizardConverter($registry, new DataContainerSchemaFactory($framework, $registry, $resolver, $this->createLocaleSwitcher(), $definitions), $resolver, $definitions);
+        $converter = new RowWizardConverter($registry, new DataContainerSchemaFactory($framework, $registry, $resolver, $this->createLocaleSwitcher(), $definitions, new DataContainerWidgetFactory()), $resolver, $definitions);
         $converters[] = $converter;
 
         return $converter;
@@ -264,7 +325,15 @@ class RowWizardConverterTest extends TestCase
         $metadataFactory = $this->createStub(ResourceMetadataCollectionFactoryInterface::class);
         $metadataFactory
             ->method('create')
-            ->willReturnCallback(static fn (string $class): ResourceMetadataCollection => new ResourceMetadataCollection($class, $files && VirtualFilesystemItem::class === $class ? [new ApiResource(operations: [new Get(name: 'files_get', extraProperties: ['contao' => ['filesystem' => 'files']])])] : []))
+            ->willReturnCallback(static fn (string $class): ResourceMetadataCollection => new ResourceMetadataCollection(
+                $class,
+                $files && VirtualFilesystemItem::class === $class ? [
+                    new ApiResource(operations: [
+                        new Get(name: 'files_get_by_uuid', uriVariables: ['uuid' => new Link(identifiers: ['metadata[uuid]'])], extraProperties: ['contao' => ['filesystem' => 'files']]),
+                        new Get(name: 'files_get_by_path', uriVariables: ['path' => new Link(identifiers: ['path'])], extraProperties: ['contao' => ['filesystem' => 'files']]),
+                    ]),
+                ] : [],
+            ))
         ;
 
         $this->relationMetadataFactory = $metadataFactory;
@@ -272,12 +341,11 @@ class RowWizardConverterTest extends TestCase
         $router = $this->createStub(RouterInterface::class);
         $router
             ->method('generate')
-            ->willReturnCallback(static fn (string $route, array $parameters): string => '/contao/api/files/'.$parameters['pathOrUuid'])
+            ->willReturnCallback(static fn (string $route, array $parameters): string => 'files_get_by_uuid' === $route ? '/contao/api/files/by-uuid/'.$parameters['uuid'] : '/contao/api/files/by-path/'.$parameters['path'])
         ;
-
         $router
             ->method('match')
-            ->willReturnCallback(static fn (string $path): array => ['_route' => 'files_get', 'pathOrUuid' => substr($path, \strlen('/contao/api/files/'))])
+            ->willReturnCallback(static fn (string $path): array => str_starts_with($path, '/contao/api/files/by-uuid/') ? ['_route' => 'files_get_by_uuid', 'uuid' => substr($path, \strlen('/contao/api/files/by-uuid/'))] : ['_route' => 'files_get_by_path', 'path' => substr($path, \strlen('/contao/api/files/by-path/'))])
         ;
 
         return new RelationResolver([
@@ -288,16 +356,14 @@ class RowWizardConverterTest extends TestCase
 
     private function createFilesStorage(): VirtualFilesystemInterface
     {
-        $item = $this->createStub(FilesystemItem::class);
-        $item
-            ->method('getUuid')
-            ->willReturn(Uuid::fromString('12345678-1234-1234-8234-123456789abc'))
-        ;
-
         $storage = $this->createStub(VirtualFilesystemInterface::class);
         $storage
             ->method('get')
-            ->willReturn($item)
+            ->willReturnCallback(static fn (Uuid|string $location): FilesystemItem => new FilesystemItem(
+                true,
+                $location instanceof Uuid ? 'documents/example.txt' : $location,
+                extraMetadata: new ExtraMetadata($location instanceof Uuid ? ['uuid' => $location] : []),
+            ))
         ;
 
         return $storage;

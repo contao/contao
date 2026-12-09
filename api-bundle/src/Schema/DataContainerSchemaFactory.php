@@ -14,6 +14,7 @@ namespace Contao\ApiBundle\Schema;
 
 use Contao\ApiBundle\DataContainer\DataContainerFieldContext;
 use Contao\ApiBundle\DataContainer\DataContainerRelationDefinitionFactory;
+use Contao\ApiBundle\DataContainer\DataContainerWidgetFactory;
 use Contao\ApiBundle\Dto\DataContainerMove;
 use Contao\ApiBundle\Dto\DataContainerRecord;
 use Contao\ApiBundle\Relation\RelationResolverInterface;
@@ -24,7 +25,6 @@ use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\DC_Table;
 use Contao\System;
 use Contao\Validator as ContaoValidator;
-use Contao\Widget;
 use Symfony\Component\Translation\LocaleSwitcher;
 
 final class DataContainerSchemaFactory
@@ -35,6 +35,7 @@ final class DataContainerSchemaFactory
         private readonly RelationResolverInterface $relationResolver,
         private readonly LocaleSwitcher $localeSwitcher,
         private readonly DataContainerRelationDefinitionFactory $relationDefinitionFactory,
+        private readonly DataContainerWidgetFactory $widgetFactory,
     ) {
     }
 
@@ -72,13 +73,14 @@ final class DataContainerSchemaFactory
         $this->framework->getAdapter(System::class)->loadLanguageFile($table);
 
         $properties = [];
+
         $dc = new \ReflectionClass(DC_Table::class)->newInstanceWithoutConstructor();
         $dc->strTable = $table;
 
         foreach ($GLOBALS['TL_DCA'][$table]['fields'] ?? [] as $fieldName => $config) {
             $fieldName = (string) $fieldName;
-            $config = $this->applyWidgetAttributes(\is_array($config) ? $config : [], $fieldName, $table, $dc);
-            $schema = $this->createFieldSchema(new DataContainerFieldContext($config, $table, $fieldName));
+            $field = new DataContainerFieldContext(\is_array($config) ? $config : [], $table, $fieldName);
+            $schema = $this->createFieldSchema($this->widgetFactory->resolve($field, $dc));
 
             if ([] === $schema) {
                 continue;
@@ -115,31 +117,6 @@ final class DataContainerSchemaFactory
         $converter = $this->converters->get($config);
 
         return $converter ? $this->createSchema(new DataContainerFieldContext($config), $converter) : [];
-    }
-
-    /**
-     * @param array<string, mixed> $config
-     *
-     * @return array<string, mixed>
-     */
-    private function applyWidgetAttributes(array $config, string $fieldName, string $table, DC_Table $dc): array
-    {
-        /** @var class-string<Widget>|null $widgetClass */
-        $widgetClass = $GLOBALS['BE_FFL'][$config['inputType'] ?? ''] ?? null;
-
-        if (!\is_string($widgetClass) || !is_a($widgetClass, Widget::class, true)) {
-            return $config;
-        }
-
-        $dc->field = $fieldName;
-
-        try {
-            $config['eval'] = $widgetClass::getAttributesFromDca($config, $fieldName, null, $fieldName, $table, $dc);
-        } catch (\Throwable $exception) {
-            throw new \RuntimeException(\sprintf('Could not resolve the widget attributes for field "%s.%s". Make sure the DCA callbacks work statically without a record.', $table, $fieldName), previous: $exception);
-        }
-
-        return $config;
     }
 
     private function projectSchema(array $schema, string $operation): array
@@ -291,7 +268,7 @@ final class DataContainerSchemaFactory
             $schema += $this->createStringSchema($config, $sql);
         }
 
-        if ($choices = $this->normalizeChoices($config['options'] ?? null)) {
+        if ('boolean' !== ($schema['type'] ?? null) && $choices = $this->normalizeChoices($config, $schema['type'] ?? null)) {
             $schema['enum'] = $choices;
         }
 
@@ -303,6 +280,14 @@ final class DataContainerSchemaFactory
             $schema['default'] = 'date-time' === ($schema['format'] ?? null)
                 ? ($sql['default'] ? date(\DateTimeInterface::ATOM, (int) $sql['default']) : null)
                 : $sql['default'];
+        }
+
+        if (false === ($sql['notnull'] ?? true) && !($eval['multiple'] ?? false) && \is_string($schema['type'] ?? null)) {
+            $schema['type'] = [$schema['type'], 'null'];
+
+            if (isset($schema['enum'])) {
+                $schema['enum'][] = null;
+            }
         }
 
         return $schema;
@@ -369,24 +354,37 @@ final class DataContainerSchemaFactory
     /**
      * @return list<scalar>
      */
-    private function normalizeChoices(mixed $choices): array
+    private function normalizeChoices(array $config, mixed $type): array
     {
-        if (!\is_array($choices)) {
+        $options = $config['options'] ?? null;
+
+        if (!\is_array($options)) {
             return [];
         }
 
+        $eval = $config['eval'] ?? [];
+        $isAssociative = ($eval['isAssociative'] ?? false) || !array_is_list($options);
         $normalized = [];
 
-        foreach ($choices as $choice) {
-            if (\is_array($choice)) {
-                continue;
-            }
+        foreach ($options as $key => $label) {
+            // An option group decides on its own whether it is associative (see
+            // Widget::getAttributesFromDca())
+            $group = \is_array($label) ? $label : [$key => $label];
+            $isAssociativeGroup = \is_array($label) ? !array_is_list($label) : $isAssociative;
 
-            if (null === $choice || \is_object($choice)) {
-                continue;
-            }
+            foreach ($group as $groupKey => $groupLabel) {
+                if (!\is_scalar($groupLabel)) {
+                    continue;
+                }
 
-            $normalized[] = $choice;
+                $choice = $isAssociativeGroup ? $groupKey : $groupLabel;
+                $normalized[] = 'string' === $type ? (string) $choice : $choice;
+            }
+        }
+
+        // The widget accepts an empty value if the field is not mandatory
+        if ([] !== $normalized && 'string' === $type && !($eval['multiple'] ?? false) && !($eval['mandatory'] ?? false) && !\in_array('', $normalized, true)) {
+            $normalized[] = '';
         }
 
         return $normalized;
@@ -399,8 +397,9 @@ final class DataContainerSchemaFactory
     {
         return match ($rgxp) {
             'email' => ['format' => 'email'],
-            'url' => ['format' => 'uri'],
-            'digit' => ['pattern' => ContaoValidator::REGEXP_DIGIT],
+            'digit' => ['pattern' => ContaoValidator::REGEXP_NUMERIC],
+            'natural' => ['pattern' => ContaoValidator::REGEXP_DIGIT],
+            'prcnt' => ['minimum' => 0, 'maximum' => 100],
             'alpha' => ['pattern' => ContaoValidator::REGEXP_ALPHA],
             'alnum' => ['pattern' => ContaoValidator::REGEXP_ALNUM],
             default => [],

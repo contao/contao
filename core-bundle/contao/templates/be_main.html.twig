@@ -45,6 +45,9 @@
             <meta name="generator" content="Contao Open Source CMS">
             <meta name="viewport" content="width=device-width,initial-scale=1.0,shrink-to-fit=no">
             <meta name="referrer" content="origin">
+            {% for metaTag in metaTags|default %}
+                <meta{{ metaTag }}>
+            {% endfor %}
         {% endblock %}
 
         <link rel="stylesheet" href="{{ asset('css/choices.min.css', 'contao-components/choices') }}" data-turbo-track="reload">
@@ -77,11 +80,11 @@
     {% if not renderMainOnly %}
         <header id="header">
             <div class="inner">
+                {% if badgeTitle|default %}
+                    <span class="badge-title" data-contao--tooltips-target="content">{{ badgeTitle }}</span>
+                {% endif %}
                 <a href="{{ path('contao_backend') }}" accesskey="h" id="home" title="{{ home }}" data-contao--tooltips-target="tooltip">
                     <span class="app-title">Contao</span>
-                    {% if badgeTitle|default %}
-                        <span class="badge-title">{{ badgeTitle }}</span>
-                    {% endif %}
                 </a>
                 {{ headerMenu|raw }}
             </div>
@@ -103,7 +106,7 @@
                     {{ menu|raw }}
                     <div class="version">
                         {% block version %}
-                            {{ version }}<br>{{ learnMore|raw }}
+                            {{ 'MSC.version'|trans }} {{ version }}<br>{{ learnMore|raw }}
                         {% endblock %}
                     </div>
                 </aside>

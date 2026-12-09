@@ -104,14 +104,6 @@ class LintServiceIdsCommand
     /**
      * @var array<string>
      */
-    private static array $exceptions = [
-        'contao.listener.menu.backend',
-        'contao.migration.version_400.version_400_update',
-    ];
-
-    /**
-     * @var array<string>
-     */
     private static array $tagToAttribute = [
         'contao.content_element' => '#[AsContentElement]',
         'contao.frontend_module' => '#[AsFrontendModule]',
@@ -252,7 +244,7 @@ class LintServiceIdsCommand
                     $this->error('The %s service defined in the %s file uses a FQCN as service ID, which is only allowed for controllers and repositories.', $serviceId, $fileName);
                 }
 
-                if (!isset($config['class'])) {
+                if (!isset($config['class']) || \in_array($config['class'], $ignoreClasses, true)) {
                     continue;
                 }
 
@@ -282,14 +274,6 @@ class LintServiceIdsCommand
                     $serviceIds[] = $serviceId;
                 }
 
-                if (\in_array($config['class'], $ignoreClasses, true)) {
-                    continue;
-                }
-
-                if (\in_array($serviceId, self::$exceptions, true)) {
-                    continue;
-                }
-
                 if (($id = $this->getServiceIdFromClass($config['class'])) && $id !== $serviceId) {
                     $this->error('The "%s" service defined in the %s file should have the ID "%s".', $serviceId, $fileName, $id);
                 }
@@ -297,12 +281,14 @@ class LintServiceIdsCommand
 
             $sortedIds = $serviceIds;
             usort($sortedIds, strnatcasecmp(...));
+
             $sortedIds = array_values($sortedIds);
 
             if ($serviceIds !== $sortedIds) {
                 $this->hasError = true;
 
                 $this->error('The services in the %s file are not sorted correctly.', $fileName);
+
                 $this->io->writeln(new \Diff($serviceIds, $sortedIds)->render(new \Diff_Renderer_Text_Unified()));
             }
         }

@@ -20,7 +20,7 @@
                 <div class="widget w50 clr">
                     <h3><label for="verify"{% if error|default %} class="error"{% endif %}>{{ 'MSC.twoFactorVerification'|trans }}</label></h3>
                     <input type="text" name="verify" id="verify" class="tl_text{% if error|default %} error{% endif %}" value="" autocapitalize="off" autocomplete="one-time-code" required>
-                    <p class="{{ error|default ? 'tl_error' : 'tl_help' }} tl_tip" data-contao--tooltips-target="content">{{ 'MSC.twoFactorVerificationHelp'|trans }}</p>
+                    <p class="{{ error|default ? 'tl_error' : 'tl_help' }} tl_tip" data-contao--tooltips-target="content">{{ verifyHelp }}</p>
                 </div>
                 <div class="submit_container cf">
                     <button type="submit" class="tl_submit">{{ 'MSC.enable'|trans }}</button>
@@ -37,7 +37,7 @@
                 <input type="hidden" name="FORM_SUBMIT" value="tl_two_factor_disable">
                 <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
                 <div class="submit_container cf">
-                    <a href="{{ path('contao_backend', {do: 'security', act: 'enable'}) }}" class="tl_submit">{{ 'MSC.edit'|trans }}</a>
+                    <a href="{{ path('contao_backend', {do: 'security', act: 'enable'}) }}" class="tl_submit" data-turbo-prefetch="false">{{ 'MSC.edit'|trans }}</a>
                     <button type="submit" class="tl_submit">{{ 'MSC.disable'|trans }}</button>
                 </div>
             </div>
@@ -46,10 +46,10 @@
             <h2 class="sub_headline">{{ 'MSC.twoFactorBackupCodesLabel'|trans }}</h2>
             <p>{{ 'MSC.twoFactorBackupCodesExplain'|trans }}</p>
             {% if showBackupCodes|default %}
-                <div class="tl_message" data-turbo-temporary>
+                <div class="tl_message">
                     <p class="tl_info">{{ 'MSC.twoFactorBackupCodesInfo'|trans }}</p>
                 </div>
-                <ul class="backup-codes" data-turbo-temporary>
+                <ul class="backup-codes">
                     {% for backupCode in backupCodes %}
                         <li><code>{{ backupCode }}</code></li>
                     {% endfor %}
@@ -110,7 +110,7 @@
     {% else %}
         <p>{{ 'MSC.twoFactorExplain'|trans }}</p>
         <div class="tl_submit_container">
-            <a href="{{ path('contao_backend', {do: 'security', act: 'enable'}) }}" class="tl_submit">{{ 'MSC.enable'|trans }}</a>
+            <a href="{{ path('contao_backend', {do: 'security', act: 'enable'}) }}" class="tl_submit" data-turbo-prefetch="false">{{ 'MSC.enable'|trans }}</a>
         </div>
     {% endif %}
 </div>
@@ -134,7 +134,7 @@
                             <tr class="hover-row">
                                 <td class="name">
                                     {% if editPassKeyId == credential.id %}
-                                        <form method="post" data-contao--passkeys-target="form" id="form-edit-passkey-{{ credential.id }}" data-turbo-temporary>
+                                        <form method="post" data-contao--passkeys-target="form" id="form-edit-passkey-{{ credential.id }}">
                                             <input type="hidden" name="FORM_SUBMIT" value="tl_passkeys_credentials_edit">
                                             <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
                                             <input type="hidden" name="credential_id" value="{{ credential.id }}">
@@ -206,7 +206,6 @@
                                             data-contao--clipboard-message-value="{{ 'MSC.clipboardCopy'|trans }}"
                                             data-action="contao--clipboard#write:prevent"
                                             data-contao--tooltips-target="tooltip"
-                                            data-turbo-temporary
                                         >
                                             <code>{{ created_pat_token }}</code>
                                         </button>
@@ -247,7 +246,7 @@
                 </table>
             {% endif %}
             {% if create_pat|default %}
-                <form class="tl_create_pat" method="post" novalidate data-turbo-temporary>
+                <form class="tl_create_pat" method="post" novalidate>
                     <input type="hidden" name="FORM_SUBMIT" value="tl_pat_create">
                     <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
                     <div class="formbody">
@@ -275,4 +274,6 @@
             {% endif %}
         </turbo-frame>
     </div>
+
+    {{ oauth_server_tokens|default|raw }}
 {% endif %}

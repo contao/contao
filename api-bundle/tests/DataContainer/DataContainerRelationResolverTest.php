@@ -19,13 +19,13 @@ use ApiPlatform\Metadata\Resource\ResourceMetadataCollection;
 use Contao\ApiBundle\DataContainer\DataContainerRelationDefinition;
 use Contao\ApiBundle\DataContainer\DataContainerRelationResolver;
 use Contao\ApiBundle\Dto\DataContainerRecord;
+use Contao\ApiBundle\Exception\InvalidInputException;
 use Contao\ApiBundle\Relation\RelationReference;
 use Contao\CoreBundle\DataContainer\DcaHierarchy;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\RouterInterface;
@@ -67,13 +67,12 @@ final class DataContainerRelationResolverTest extends TestCase
             ->expects($this->never())
             ->method('getContext')
         ;
-
         $router
             ->expects($this->never())
             ->method('match')
         ;
 
-        $this->expectException(UnprocessableEntityHttpException::class);
+        $this->expectException(InvalidInputException::class);
         $this->expectExceptionMessage('valid IRIs');
 
         $this->createResolver($router)->resolveToIdentifier(['iri' => $iri], $this->getPageRelation());
@@ -95,13 +94,12 @@ final class DataContainerRelationResolverTest extends TestCase
             ->method('getContext')
             ->willReturn($context)
         ;
-
         $router
             ->method('match')
             ->willThrowException(new ResourceNotFoundException())
         ;
 
-        $this->expectException(UnprocessableEntityHttpException::class);
+        $this->expectException(InvalidInputException::class);
 
         try {
             $this->createResolver($router)->resolveToIdentifier('/missing/12', $this->getPageRelation());
@@ -121,7 +119,6 @@ final class DataContainerRelationResolverTest extends TestCase
             ->with('page_get', ['id' => 12])
             ->willReturn('/pages/12')
         ;
-
         $router
             ->method('match')
             ->willReturn(['_route' => 'page_get', 'id' => '12'])
@@ -234,7 +231,6 @@ final class DataContainerRelationResolverTest extends TestCase
             ->method('getContext')
             ->willReturn($context)
         ;
-
         $router
             ->method('match')
             ->willReturnCallback(static fn (): array => 'GET' === $context->getMethod() ? ['_route' => 'page_get', 'id' => '12'] : ['_route' => 'page_post'])
@@ -254,7 +250,7 @@ final class DataContainerRelationResolverTest extends TestCase
             ->willReturn(['_route' => 'article_get', 'id' => '7'])
         ;
 
-        $this->expectException(UnprocessableEntityHttpException::class);
+        $this->expectException(InvalidInputException::class);
         $this->expectExceptionMessage('unexpected API resource');
 
         $this->createResolver($router)->resolveToIdentifier('/contao/api/dc/page/12/article/7', $this->getPageRelation());

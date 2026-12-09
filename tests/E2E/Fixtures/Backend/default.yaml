@@ -113,6 +113,41 @@ tl_article:
         alias: main-website-home
         inColumn: main
         published: 1
+    article_microsite_home:
+        pid: '@page_microsite_home'
+        sorting: 128
+        tstamp: 1704067200
+        title: Microsite home
+        alias: microsite-home
+        inColumn: main
+        published: 1
+
+tl_content:
+    content_list:
+        pid: '@article_microsite_home'
+        ptable: tl_article
+        sorting: 256
+        tstamp: 1704067200
+        type: list
+        listtype: unordered
+        listitems:
+            - item: Foo
+              list:
+                  - item: Bar
+                  - item: Baz
+            - item: Qux
+            - item: Quux
+    content_table:
+        pid: '@article_microsite_home'
+        ptable: tl_article
+        sorting: 128
+        tstamp: 1704067200
+        type: table
+        thead: 1
+        tableitems:
+            - [Name, Value, Link]
+            - [Lorem, Ipsum, <a href="https://contao.org">Contao</a>]
+            - [Dolor, Sit, Amet]
 
 tl_files:
     files_media:
@@ -363,6 +398,21 @@ tl_user_group:
         news:
             - '@news_archive_corporate'
         disable: 0
+    group_fields_news_basic:
+        tstamp: 1704067200
+        name: Fields | News | Basic
+        alexf:
+            - tl_news::headline
+            - tl_news::teaser
+            - tl_news_archive::title
+        disable: 0
+    group_records_news_create_update:
+        tstamp: 1704067200
+        name: Records | News | Create and update
+        cud:
+            - tl_news::create
+            - tl_news::update
+        disable: 0
     group_calendars_events:
         tstamp: 1704067200
         name: Calendars | Events | Edit
@@ -427,7 +477,7 @@ tl_user:
         name: Page mount manager
         email: page-mount-manager@example.com
         language: en
-        password: $argon2id$v=19$m=65536,t=4,p=1$UWdQamxXYUxFc0FOVlI2Qg$SywupsMOC9bZJn3xuIWq+7Eq0NbZ+WHVNH4KztCpc/g
+        password: backend
         groups:
             - '@group_pages_main_content'
             - '@group_fields_page_mount'
@@ -442,7 +492,7 @@ tl_user:
         name: Page mount editor
         email: page-mount-editor@example.com
         language: en
-        password: $argon2id$v=19$m=65536,t=4,p=1$UWdQamxXYUxFc0FOVlI2Qg$SywupsMOC9bZJn3xuIWq+7Eq0NbZ+WHVNH4KztCpc/g
+        password: backend
         groups:
             - '@group_pages_main_content'
             - '@group_fields_page_mount'
@@ -456,7 +506,7 @@ tl_user:
         name: Administrator
         email: administrator@example.com
         language: en
-        password: $argon2id$v=19$m=65536,t=4,p=1$UWdQamxXYUxFc0FOVlI2Qg$SywupsMOC9bZJn3xuIWq+7Eq0NbZ+WHVNH4KztCpc/g
+        password: backend
         admin: 1
         disable: 0
         dateAdded: 1704067200
@@ -466,7 +516,7 @@ tl_user:
         name: Content editor
         email: content-editor@example.com
         language: en
-        password: $argon2id$v=19$m=65536,t=4,p=1$UWdQamxXYUxFc0FOVlI2Qg$SywupsMOC9bZJn3xuIWq+7Eq0NbZ+WHVNH4KztCpc/g
+        password: backend
         groups:
             - '@group_pages_main_content'
             - '@group_content_elements_basic'
@@ -482,7 +532,7 @@ tl_user:
         name: Site manager
         email: site-manager@example.com
         language: en
-        password: $argon2id$v=19$m=65536,t=4,p=1$UWdQamxXYUxFc0FOVlI2Qg$SywupsMOC9bZJn3xuIWq+7Eq0NbZ+WHVNH4KztCpc/g
+        password: backend
         groups:
             - '@group_pages_microsite_structure'
             - '@group_themes_layouts'
@@ -499,7 +549,7 @@ tl_user:
         name: File uploader
         email: file-uploader@example.com
         language: en
-        password: $argon2id$v=19$m=65536,t=4,p=1$UWdQamxXYUxFc0FOVlI2Qg$SywupsMOC9bZJn3xuIWq+7Eq0NbZ+WHVNH4KztCpc/g
+        password: backend
         groups:
             - '@group_files_module'
             - '@group_file_mounts_media'
@@ -513,7 +563,7 @@ tl_user:
         name: File manager
         email: file-manager@example.com
         language: en
-        password: $argon2id$v=19$m=65536,t=4,p=1$UWdQamxXYUxFc0FOVlI2Qg$SywupsMOC9bZJn3xuIWq+7Eq0NbZ+WHVNH4KztCpc/g
+        password: backend
         groups:
             - '@group_files_module'
             - '@group_file_mounts_private'
@@ -527,7 +577,7 @@ tl_user:
         name: Form editor
         email: form-editor@example.com
         language: en
-        password: $argon2id$v=19$m=65536,t=4,p=1$UWdQamxXYUxFc0FOVlI2Qg$SywupsMOC9bZJn3xuIWq+7Eq0NbZ+WHVNH4KztCpc/g
+        password: backend
         groups:
             - '@group_forms_contact'
             - '@group_form_fields_basic'
@@ -541,7 +591,7 @@ tl_user:
         name: Member manager
         email: member-manager@example.com
         language: en
-        password: $argon2id$v=19$m=65536,t=4,p=1$UWdQamxXYUxFc0FOVlI2Qg$SywupsMOC9bZJn3xuIWq+7Eq0NbZ+WHVNH4KztCpc/g
+        password: backend
         groups:
             - '@group_members_customers'
         inherit: group
@@ -553,9 +603,36 @@ tl_user:
         name: News editor
         email: news-editor@example.com
         language: en
-        password: $argon2id$v=19$m=65536,t=4,p=1$UWdQamxXYUxFc0FOVlI2Qg$SywupsMOC9bZJn3xuIWq+7Eq0NbZ+WHVNH4KztCpc/g
+        password: backend
         groups:
             - '@group_news_corporate'
+        inherit: group
+        disable: 0
+        dateAdded: 1704067200
+    user_news_writer:
+        tstamp: 1704067200
+        username: news-writer
+        name: News writer
+        email: news-writer@example.com
+        language: en
+        password: backend
+        groups:
+            - '@group_news_corporate'
+            - '@group_fields_news_basic'
+        inherit: group
+        disable: 0
+        dateAdded: 1704067200
+    user_news_author:
+        tstamp: 1704067200
+        username: news-author
+        name: News author
+        email: news-author@example.com
+        language: en
+        password: backend
+        groups:
+            - '@group_news_corporate'
+            - '@group_fields_news_basic'
+            - '@group_records_news_create_update'
         inherit: group
         disable: 0
         dateAdded: 1704067200
@@ -565,7 +642,7 @@ tl_user:
         name: Calendar editor
         email: calendar-editor@example.com
         language: en
-        password: $argon2id$v=19$m=65536,t=4,p=1$UWdQamxXYUxFc0FOVlI2Qg$SywupsMOC9bZJn3xuIWq+7Eq0NbZ+WHVNH4KztCpc/g
+        password: backend
         groups:
             - '@group_calendars_events'
         inherit: group
@@ -577,7 +654,7 @@ tl_user:
         name: FAQ editor
         email: faq-editor@example.com
         language: en
-        password: $argon2id$v=19$m=65536,t=4,p=1$UWdQamxXYUxFc0FOVlI2Qg$SywupsMOC9bZJn3xuIWq+7Eq0NbZ+WHVNH4KztCpc/g
+        password: backend
         groups:
             - '@group_faqs_support'
         inherit: group
@@ -589,7 +666,7 @@ tl_user:
         name: Newsletter editor
         email: newsletter-editor@example.com
         language: en
-        password: $argon2id$v=19$m=65536,t=4,p=1$UWdQamxXYUxFc0FOVlI2Qg$SywupsMOC9bZJn3xuIWq+7Eq0NbZ+WHVNH4KztCpc/g
+        password: backend
         groups:
             - '@group_newsletters_marketing'
         inherit: group
@@ -601,7 +678,7 @@ tl_user:
         name: Restricted editor
         email: restricted-editor@example.com
         language: en
-        password: $argon2id$v=19$m=65536,t=4,p=1$UWdQamxXYUxFc0FOVlI2Qg$SywupsMOC9bZJn3xuIWq+7Eq0NbZ+WHVNH4KztCpc/g
+        password: backend
         groups:
             - '@group_fields_pages_seo'
         inherit: extend
@@ -616,7 +693,7 @@ tl_user:
         name: Media content editor
         email: media-content-editor@example.com
         language: en
-        password: $argon2id$v=19$m=65536,t=4,p=1$UWdQamxXYUxFc0FOVlI2Qg$SywupsMOC9bZJn3xuIWq+7Eq0NbZ+WHVNH4KztCpc/g
+        password: backend
         groups:
             - '@group_pages_main_content'
             - '@group_content_elements_basic'
@@ -637,7 +714,7 @@ tl_user:
         name: Private files content editor
         email: private-files-content-editor@example.com
         language: en
-        password: $argon2id$v=19$m=65536,t=4,p=1$UWdQamxXYUxFc0FOVlI2Qg$SywupsMOC9bZJn3xuIWq+7Eq0NbZ+WHVNH4KztCpc/g
+        password: backend
         groups:
             - '@group_pages_main_content'
             - '@group_content_elements_basic'
@@ -659,7 +736,7 @@ tl_user:
         name: Media file manager
         email: media-file-manager@example.com
         language: en
-        password: $argon2id$v=19$m=65536,t=4,p=1$UWdQamxXYUxFc0FOVlI2Qg$SywupsMOC9bZJn3xuIWq+7Eq0NbZ+WHVNH4KztCpc/g
+        password: backend
         groups:
             - '@group_files_module'
             - '@group_file_mounts_media'
@@ -673,7 +750,7 @@ tl_user:
         name: Private file uploader
         email: private-file-uploader@example.com
         language: en
-        password: $argon2id$v=19$m=65536,t=4,p=1$UWdQamxXYUxFc0FOVlI2Qg$SywupsMOC9bZJn3xuIWq+7Eq0NbZ+WHVNH4KztCpc/g
+        password: backend
         groups:
             - '@group_files_module'
             - '@group_file_mounts_private'
@@ -738,6 +815,14 @@ personal_access_token:
         <<: *backend_token_defaults
         id: !!binary zoTAH/eAWFyUSkDkAtMj8A==
         userId: '@user_news_editor'
+    user_news_writer_token:
+        <<: *backend_token_defaults
+        id: !!binary 6xHdyzkmVbmXbQlYUEo05Q==
+        userId: '@user_news_writer'
+    user_news_author_token:
+        <<: *backend_token_defaults
+        id: !!binary fH5uy5g4W0S3vQa4nzgXqA==
+        userId: '@user_news_author'
     user_calendar_editor_token:
         <<: *backend_token_defaults
         id: !!binary nP1xtZA0VA29W5poBEIqnQ==

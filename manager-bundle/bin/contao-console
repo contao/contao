@@ -14,7 +14,10 @@ declare(strict_types=1);
 use Contao\ManagerBundle\Runtime\ApplicationFactory;
 use Symfony\Component\Console\Input\InputInterface;
 
-if (file_exists(__DIR__.'/../autoload.php')) {
+if (isset($_composer_autoload_path)) {
+    $_composer_autoload_path = realpath($_composer_autoload_path) ?: $_composer_autoload_path;
+    $projectDir = dirname($_composer_autoload_path, 2);
+} elseif (file_exists(__DIR__.'/../autoload.php')) {
     $projectDir = dirname(__DIR__, 2);
 } elseif (file_exists(__DIR__.'/../../../autoload.php')) {
     $projectDir = dirname(__DIR__, 4);

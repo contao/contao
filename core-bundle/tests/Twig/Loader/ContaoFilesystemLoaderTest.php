@@ -63,12 +63,8 @@ class ContaoFilesystemLoaderTest extends TestCase
         ;
 
         $loader = $this->getContaoFilesystemLoaderWithTemplates(
-            [
-                'foo.html.twig' => '/test/foo.html.twig',
-            ],
-            [
-                'foo.html.twig' => '/theme/foo.html.twig',
-            ],
+            ['foo.html.twig' => '/test/foo.html.twig'],
+            ['foo.html.twig' => '/theme/foo.html.twig'],
             $pageFinder,
         );
 
@@ -102,7 +98,7 @@ class ContaoFilesystemLoaderTest extends TestCase
     public function testGetSourceContext(): void
     {
         $loader = $this->getContaoFilesystemLoaderWithPaths(null, [
-            $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/paths/1'),
+            $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/paths/1'),
         ]);
 
         $source = $loader->getSourceContext('@Contao/1.html.twig');
@@ -124,7 +120,7 @@ class ContaoFilesystemLoaderTest extends TestCase
         ;
 
         $loader = $this->getContaoFilesystemLoaderWithPaths(
-            $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance'),
+            $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance'),
             themePaths: ['templates/my/theme'],
             pageFinder: $pageFinder,
         );
@@ -148,7 +144,7 @@ class ContaoFilesystemLoaderTest extends TestCase
     public function testExists(): void
     {
         $loader = $this->getContaoFilesystemLoaderWithPaths(
-            Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance'),
+            Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance'),
         );
 
         $this->assertTrue($loader->exists('@Contao/text.html.twig'));
@@ -158,7 +154,7 @@ class ContaoFilesystemLoaderTest extends TestCase
     public function testExistsWithThemeTemplate(): void
     {
         $loader = $this->getContaoFilesystemLoaderWithPaths(
-            Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance'),
+            Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance'),
             themePaths: ['templates/my/theme'],
         );
 
@@ -186,7 +182,7 @@ class ContaoFilesystemLoaderTest extends TestCase
             ;
         }
 
-        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance');
+        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance');
         $loader = $this->getContaoFilesystemLoaderWithPaths($projectDir, [], ['templates/my/theme'], $pageFinder);
 
         $this->mockFilemtime($mtimeMappings);
@@ -196,7 +192,7 @@ class ContaoFilesystemLoaderTest extends TestCase
 
     public static function provideTemplateFilemtimeSamples(): iterable
     {
-        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance');
+        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance');
         $cacheTime = 1623924000;
 
         $fresh = $cacheTime;
@@ -257,7 +253,7 @@ class ContaoFilesystemLoaderTest extends TestCase
     public function testGetDynamicParentThrowsIfTemplateCannotBeFound(string $identifier, string $sourcePath, string $expectedException): void
     {
         $loader = $this->getContaoFilesystemLoaderWithPaths(
-            Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance'),
+            Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance'),
         );
 
         $this->expectException(\LogicException::class);
@@ -274,7 +270,7 @@ class ContaoFilesystemLoaderTest extends TestCase
             'The template "random" could not be found in the template hierarchy.',
         ];
 
-        $templatePath = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance/contao/templates/some/random/text.html.twig');
+        $templatePath = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance/contao/templates/some/random/text.html.twig');
 
         yield 'last in chain' => [
             'text',
@@ -297,7 +293,7 @@ class ContaoFilesystemLoaderTest extends TestCase
     public function testGetInheritanceChains(string|null $themeSlug, array $expectedChains): void
     {
         $loader = $this->getContaoFilesystemLoaderWithPaths(
-            Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance'),
+            Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance'),
             [],
             ['templates/my/theme'],
         );
@@ -307,7 +303,7 @@ class ContaoFilesystemLoaderTest extends TestCase
 
     public static function provideThemeSlugs(): iterable
     {
-        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance');
+        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance');
 
         $defaultChains = [
             'text' => [
@@ -373,17 +369,20 @@ class ContaoFilesystemLoaderTest extends TestCase
 
     public function testGetsHierarchy(): void
     {
-        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance');
+        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance');
 
         $resourceFinder = $this->createStub(ResourceFinder::class);
         $resourceFinder
             ->method('getExistingSubpaths')
-            ->willReturnMap([['templates', [
-                'CoreBundle' => Path::join($projectDir, 'vendor-bundles/CoreBundle/Resources/contao/templates'),
-                'foo' => Path::join($projectDir, 'system/modules/foo/templates'),
-                'BarBundle' => Path::join($projectDir, 'vendor-bundles/BarBundle/contao/templates'),
-                'App' => Path::join($projectDir, 'contao/templates'),
-            ]]])
+            ->willReturnMap([[
+                'templates',
+                [
+                    'CoreBundle' => Path::join($projectDir, 'vendor-bundles/CoreBundle/Resources/contao/templates'),
+                    'foo' => Path::join($projectDir, 'system/modules/foo/templates'),
+                    'BarBundle' => Path::join($projectDir, 'vendor-bundles/BarBundle/contao/templates'),
+                    'App' => Path::join($projectDir, 'contao/templates'),
+                ],
+            ]])
         ;
 
         $themePaths = [
@@ -498,12 +497,8 @@ class ContaoFilesystemLoaderTest extends TestCase
     public function testGetAllDynamicParentByThemeSlug(): void
     {
         $loader = $this->getContaoFilesystemLoaderWithTemplates(
-            [
-                'foo.html.twig' => '/test/foo.html.twig',
-            ],
-            [
-                'foo.html.twig' => '/theme/foo.html.twig',
-            ],
+            ['foo.html.twig' => '/test/foo.html.twig'],
+            ['foo.html.twig' => '/theme/foo.html.twig'],
         );
 
         $this->assertSame(
@@ -518,12 +513,8 @@ class ContaoFilesystemLoaderTest extends TestCase
     public function testGetAllFirstByThemeSlug(): void
     {
         $loader = $this->getContaoFilesystemLoaderWithTemplates(
-            [
-                'foo.html.twig' => '/test/foo.html.twig',
-            ],
-            [
-                'foo.html.twig' => '/theme/foo.html.twig',
-            ],
+            ['foo.html.twig' => '/test/foo.html.twig'],
+            ['foo.html.twig' => '/theme/foo.html.twig'],
         );
 
         $this->assertSame(
@@ -570,17 +561,18 @@ class ContaoFilesystemLoaderTest extends TestCase
             ->method('findThemeDirectories')
             ->willReturn([])
         ;
-
         $templateLocator1
             ->method('findResourcesPaths')
             ->willReturn([])
         ;
-
         $templateLocator1
             ->method('findTemplates')
-            ->willReturnMap([['/templates', [
-                'foo.html.twig' => '/templates/foo.html.twig',
-            ]]])
+            ->willReturnMap([[
+                '/templates',
+                [
+                    'foo.html.twig' => '/templates/foo.html.twig',
+                ],
+            ]])
         ;
 
         $loader1 = new ContaoFilesystemLoader(
@@ -592,6 +584,7 @@ class ContaoFilesystemLoaderTest extends TestCase
         );
 
         $this->assertEmpty(array_filter($cacheAdapter->getValues()), 'cache is empty at initial state');
+
         $loader1->warmUp();
         $this->assertNotEmpty(array_filter($cacheAdapter->getValues()), 'cache is written after hierarchy was built');
 
@@ -601,12 +594,10 @@ class ContaoFilesystemLoaderTest extends TestCase
             ->expects($this->never())
             ->method('findThemeDirectories')
         ;
-
         $templateLocator2
             ->expects($this->never())
             ->method('findResourcesPaths')
         ;
-
         $templateLocator2
             ->expects($this->never())
             ->method('findTemplates')
@@ -634,12 +625,10 @@ class ContaoFilesystemLoaderTest extends TestCase
             ->method('findThemeDirectories')
             ->willReturn(['2025' => '2025'])
         ;
-
         $templateLocator
             ->method('findResourcesPaths')
             ->willReturn([])
         ;
-
         $templateLocator
             ->method('findTemplates')
             ->willReturnMap([
@@ -678,7 +667,6 @@ class ContaoFilesystemLoaderTest extends TestCase
                 null !== $themeTemplates ? ['demo' => '/theme'] : [],
             )
         ;
-
         $templateLocator
             ->method('findResourcesPaths')
             ->willReturn([
@@ -715,12 +703,15 @@ class ContaoFilesystemLoaderTest extends TestCase
      */
     private function getContaoFilesystemLoaderWithPaths(string|null $projectDir = null, array $additionalPaths = [], array $themePaths = [], PageFinder|null $pageFinder = null): ContaoFilesystemLoader
     {
-        $projectDir ??= Path::canonicalize(__DIR__.'/../../Fixtures/Twig/default-project');
+        $projectDir ??= Path::canonicalize(__DIR__.'/../../Fixtures/twig/default-project');
 
-        $paths = array_combine(array_map(
-            static fn (int $key): string => "Test{$key}Bundle",
-            array_keys($additionalPaths),
-        ), $additionalPaths);
+        $paths = array_combine(
+            array_map(
+                static fn (int $key): string => "Test{$key}Bundle",
+                array_keys($additionalPaths),
+            ),
+            $additionalPaths,
+        );
 
         if (is_dir(Path::join($projectDir, 'contao/templates'))) {
             $paths['App'] = Path::join($projectDir, 'contao/templates');

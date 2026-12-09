@@ -961,6 +961,12 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 
 		if ($currentRecord === null)
 		{
+			// Let asynchronous requests know that nothing has been moved (e.g. drag and drop - see #10091)
+			if (Environment::get('isAjaxRequest'))
+			{
+				throw new AccessDeniedException('Cannot move record "' . $this->strTable . '.id=' . $this->intId . '".');
+			}
+
 			if (!$blnDoNotRedirect)
 			{
 				$this->redirect($this->getReferer());
@@ -2301,15 +2307,17 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			if ($intLatestVersion !== null && Input::post('VERSION_NUMBER') !== null && $intLatestVersion > Input::post('VERSION_NUMBER'))
 			{
 				$objTemplate = new BackendTemplate('be_conflict');
-				$objTemplate->language = $GLOBALS['TL_LANGUAGE'];
-				$objTemplate->title = $GLOBALS['TL_LANG']['MSC']['versionConflict'];
 				$objTemplate->host = Backend::getDecodedHostname();
 				$objTemplate->charset = System::getContainer()->getParameter('kernel.charset');
-				$objTemplate->h1 = $GLOBALS['TL_LANG']['MSC']['versionConflict'];
 				$objTemplate->explain1 = \sprintf($GLOBALS['TL_LANG']['MSC']['versionConflict1'], $intLatestVersion, Input::post('VERSION_NUMBER'));
 				$objTemplate->explain2 = \sprintf($GLOBALS['TL_LANG']['MSC']['versionConflict2'], $intLatestVersion + 1, $intLatestVersion);
 				$objTemplate->diff = $objVersions->compare(true);
 				$objTemplate->href = Environment::get('requestUri');
+
+				// Backwards compatibility
+				$objTemplate->language = $GLOBALS['TL_LANGUAGE'];
+				$objTemplate->title = $GLOBALS['TL_LANG']['MSC']['versionConflict'];
+				$objTemplate->h1 = $GLOBALS['TL_LANG']['MSC']['versionConflict'];
 				$objTemplate->button = $GLOBALS['TL_LANG']['MSC']['continue'];
 
 				// We need to set the status code to either 4xx or 5xx in order for Turbo to render this response.
@@ -2420,14 +2428,24 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 
 		$security = System::getContainer()->get('security.helper');
 
+		// Check the position where save and new/duplicate buttons redirect to (see #10474 and #10475)
+		if ($this->treeView || (($GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['mode'] ?? null) == self::MODE_PARENT && Database::getInstance()->fieldExists('sorting', $this->strTable)))
+		{
+			$arrNew = $this->addDynamicPtable(array('pid' => $currentRecord['pid'], 'sorting' => $currentRecord['sorting'] + 1));
+		}
+		else
+		{
+			$arrNew = $this->addDynamicPtable(array('pid' => $currentRecord['pid'] ?? null));
+		}
+
 		// Form settings and buttons
 		$parameters['form_buttons'] = System::getContainer()
 			->get('contao.data_container.buttons_builder')
 			->generateEditButtons(
 				$this->strTable,
 				(bool) $this->ptable,
-				$security->isGranted(ContaoCorePermissions::DC_PREFIX . $this->strTable, new CreateAction($this->strTable, $this->addDynamicPtable(array('pid' => $this->intCurrentPid)))),
-				$security->isGranted(ContaoCorePermissions::DC_PREFIX . $this->strTable, new CreateAction($this->strTable, array_replace($currentRecord, array('id' => null, 'sorting' => null)))),
+				$security->isGranted(ContaoCorePermissions::DC_PREFIX . $this->strTable, new CreateAction($this->strTable, $arrNew)),
+				$security->isGranted(ContaoCorePermissions::DC_PREFIX . $this->strTable, new CreateAction($this->strTable, array_replace($currentRecord, array('id' => null), $arrNew))),
 				$this
 			)
 		;
@@ -3585,7 +3603,10 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			$operations->append(array('html' => $buttons), true);
 		}
 
-		$operations->addFilterButton();
+		if (isset($GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['panelLayout']))
+		{
+			$operations->addFilterButton();
+		}
 
 		$parameters = array(
 			'extended_mode' => $blnModeTreeExtended,
@@ -4150,7 +4171,10 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 
 		if ($blnIsSortable && $isCurrentTable && System::getContainer()->get('security.helper')->isGranted(ContaoCorePermissions::DC_PREFIX . $this->strTable, new UpdateAction($this->strTable, $currentRecord)))
 		{
+			$labelCut = $GLOBALS['TL_LANG'][$this->strTable]['cut'] ?? $GLOBALS['TL_LANG']['DCA']['cut'] ?? '';
+
 			$parameters['allow_dragging'] = true;
+			$parameters['drag_handle_label'] = \sprintf(\is_array($labelCut) ? $labelCut[1] : $labelCut, $currentRecord['id']);
 		}
 
 		if ($table != $this->strTable)
@@ -4296,7 +4320,10 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			$operations->append(array('html' => $buttons), true);
 		}
 
-		$operations->addFilterButton();
+		if (isset($GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['panelLayout']))
+		{
+			$operations->addFilterButton();
+		}
 
 		// Get all details of the parent record
 		$objParent = $db
@@ -4817,7 +4844,10 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			$operations->append(array('html' => $buttons), true);
 		}
 
-		$operations->addFilterButton();
+		if (isset($GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['panelLayout']))
+		{
+			$operations->addFilterButton();
+		}
 
 		$parameters = array();
 		$records = array();

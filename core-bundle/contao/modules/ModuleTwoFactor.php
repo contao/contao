@@ -17,13 +17,16 @@ use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Exception\RedirectResponseException;
 use Contao\CoreBundle\Repository\PersonalAccessTokenRepository;
 use Contao\CoreBundle\Repository\WebauthnCredentialRepository;
+use Contao\CoreBundle\Routing\ResponseContext\HtmlHeadBag\HtmlHeadBag;
 use Contao\CoreBundle\Security\AccessToken\AccessTokenManager;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
+use Contao\CoreBundle\String\HtmlAttributes;
 use ParagonIE\ConstantTime\Base32;
 use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
  * Back end module "two factor".
@@ -81,11 +84,22 @@ class ModuleTwoFactor extends BackendModule
 		{
 			$this->Template->showBackupCodes = true;
 			$this->Template->backupCodes = System::getContainer()->get('contao.security.two_factor.backup_code_manager')->generateBackupCodes($user);
+
+			// Do not allow backup codes to be stored in Turbo's cache
+			$metaTag = (new HtmlAttributes())
+				->set('name', 'turbo-cache-control')
+				->set('content', 'no-cache')
+			;
+
+			$responseContext = System::getContainer()->get('contao.routing.response_context_accessor')->getResponseContext();
+			$responseContext->get(HtmlHeadBag::class)->addMetaTag($metaTag);
 		}
 
 		if (Input::post('FORM_SUBMIT') == 'tl_two_factor_clear_trusted_devices')
 		{
 			$container->get('contao.security.two_factor.trusted_device_manager')->clearTrustedDevices($user);
+
+			$this->reload();
 		}
 
 		$this->Template->isEnabled = $user->useTwoFactor;
@@ -241,6 +255,19 @@ class ModuleTwoFactor extends BackendModule
 
 			$session->remove('_created_pat_token');
 		}
+
+		// OAuth clients (if the contao/oauth-server-bundle is installed)
+		if (!$enforceTwoFactor && $container->has('contao_oauth_server.backend.oauth_token_manager'))
+		{
+			$oauthTokenManager = $container->get('contao_oauth_server.backend.oauth_token_manager');
+
+			if ($oauthTokenManager->handleRequest($request, $user))
+			{
+				$this->redirect($return);
+			}
+
+			$this->Template->oauth_server_tokens = $oauthTokenManager->render($user);
+		}
 	}
 
 	/**
@@ -266,6 +293,10 @@ class ModuleTwoFactor extends BackendModule
 
 				throw new RedirectResponseException($return);
 			}
+
+			// Set the status code to 422, so that Turbo can handle the error (see #10584)
+			$mainRequest = $container->get('request_stack')->getMainRequest();
+			$mainRequest->attributes->set('_contao_widget_errors', $mainRequest->attributes->get('_contao_widget_errors', new ConstraintViolationList()));
 
 			$this->Template->error = true;
 			$verifyHelp = $GLOBALS['TL_LANG']['ERR']['invalidTwoFactor'];

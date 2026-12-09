@@ -22,8 +22,8 @@ class LayoutTest extends AbstractContaoMonorepoE2ETestCase
     {
         $fixtures = self::managedEdition()->database()->fixtures();
         $path = $fixtures->interpolate('/contao?do=themes&table=tl_layout&act=edit&id={layout_editorial}');
-        $backend = $this->login();
-        $backend->visit($path);
+
+        $backend = $this->login(path: $path);
         $backend->page()->locator('fieldset.collapsed:has(select[name="template"]) legend button')->click();
         $backend->select('template', 'fe_page');
         $backend->submitForm('Save');

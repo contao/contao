@@ -81,6 +81,7 @@
     },
     "autoload-dev": {
         "psr-4": {
+            "Contao\\ManagerBundle\\Fixtures\\": "tests/Fixtures/src/",
             "Contao\\ManagerBundle\\Tests\\": "tests/"
         }
     },
