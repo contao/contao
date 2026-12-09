@@ -60,17 +60,23 @@
 {% enddefer %}
 {% block body %}
     {% block body_content %}
-        {% slot header %}
-            <header>{{ slot() }}</header>
-        {% endslot %}
+        {% block header %}
+            {% slot header %}
+                <header>{{ slot() }}</header>
+            {% endslot %}
+        {% endblock %}
 
-        {% slot main %}
-            <main>{{ slot() }}</main>
-        {% endslot %}
+        {% block main %}
+            {% slot main %}
+                <main>{{ slot() }}</main>
+            {% endslot %}
+        {% endblock %}
 
-        {% slot footer %}
-            <footer>{{ slot() }}</footer>
-        {% endslot %}
+        {% block footer %}
+            {% slot footer %}
+                <footer>{{ slot() }}</footer>
+            {% endslot %}
+        {% endblock %}
     {% endblock %}
 
     {# Access the response context inside a "defer" block, so that elements coming after it can still affect it. #}
