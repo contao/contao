@@ -724,6 +724,7 @@ class Dbafs implements DbafsInterface, ResetInterface
         $path = $this->convertToDatabasePath($searchPaths[0]);
         $platform = $this->connection->getDatabasePlatform();
         $conditions = ["path = ? OR path LIKE ? ESCAPE '!'"];
+
         // Every lower entry is already a direct child of one of the ancestors
         $root = $this->convertToDatabasePath(explode('/', $searchPaths[0], 2)[0]);
         $parameters = [$root, $platform->escapeStringForLike($path, '!').'/%'];
