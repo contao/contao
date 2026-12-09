@@ -785,6 +785,12 @@ class Dbafs implements DbafsInterface, ResetInterface
                 $shallow = true;
             }
 
+            if (!$shallow && $this->filesystem->fileExists($searchPath, VirtualFilesystemInterface::BYPASS_DBAFS)) {
+                yield $searchPath => self::RESOURCE_FILE;
+
+                continue;
+            }
+
             if (null === ($isDir = $analyzedPaths[$searchPath] ?? null)) {
                 // Analyze parent path. Do not use array_merge or array unpacking here, because
                 // there could be integer keys!
@@ -794,13 +800,6 @@ class Dbafs implements DbafsInterface, ResetInterface
 
             if ($isDir) {
                 yield from $traverseRecursively($searchPath, $shallow);
-
-                continue;
-            }
-
-            if (!$shallow && $this->filesystem->fileExists($searchPath, VirtualFilesystemInterface::BYPASS_DBAFS)) {
-                // Yield existing file
-                yield $searchPath => self::RESOURCE_FILE;
 
                 continue;
             }
