@@ -26,6 +26,11 @@ class ApplicationFactory
 
     public function createHttpKernel(Request $request, bool $preview = false): HttpKernelInterface
     {
+        // Disable the phar stream wrapper for security reasons (see #105)
+        if (in_array('phar', stream_get_wrappers(), true)) {
+            stream_wrapper_unregister('phar');
+        }
+
         if ($preview) {
             $request->attributes->set('_preview', true);
         }
@@ -35,6 +40,9 @@ class ApplicationFactory
 
     public function createConsoleApplication(InputInterface $input): ContaoApplication
     {
+        set_time_limit(0);
+        @ini_set('zlib.output_compression', '0');
+
         return new ContaoApplication(ContaoKernel::fromInput($this->projectDir, $input));
     }
 }

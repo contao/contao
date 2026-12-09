@@ -14,21 +14,30 @@ declare(strict_types=1);
 use Contao\ManagerBundle\Runtime\ApplicationFactory;
 use Symfony\Component\Console\Input\InputInterface;
 
+@ini_set('display_errors', '0');
+
 if (isset($_composer_autoload_path)) {
     $_composer_autoload_path = realpath($_composer_autoload_path) ?: $_composer_autoload_path;
-    $projectDir = dirname($_composer_autoload_path, 2);
+    $projectDir = \dirname($_composer_autoload_path, 2);
 } elseif (file_exists(__DIR__.'/../autoload.php')) {
-    $projectDir = dirname(__DIR__, 2);
+    $projectDir = \dirname(__DIR__, 2);
 } elseif (file_exists(__DIR__.'/../../../autoload.php')) {
-    $projectDir = dirname(__DIR__, 4);
+    $projectDir = \dirname(__DIR__, 4);
 } elseif (file_exists(__DIR__.'/../../../../autoload.php')) {
-    $projectDir = dirname(__DIR__, 5);
+    $projectDir = \dirname(__DIR__, 5);
 } elseif (false !== ($cwd = getcwd()) && file_exists($cwd.'/vendor/autoload.php')) {
     $projectDir = $cwd;
 } else {
-    $projectDir = dirname(__DIR__, 4);
+    $projectDir = \dirname(__DIR__, 4);
 }
 
-require_once __DIR__.'/../skeleton/contao-bootstrap.php';
+// System maintenance mode comes first as it has to work even if the vendor directory does not exist
+if ('contao:cron' === ($_SERVER['argv'][1] ?? null) && file_exists($projectDir.'/var/maintenance.html')) {
+    exit;
+}
+
+$vendorDir = isset($_composer_autoload_path) ? \dirname($_composer_autoload_path) : $projectDir.'/vendor';
+
+require_once $vendorDir.'/autoload_runtime.php';
 
 return static fn (InputInterface $input) => new ApplicationFactory($projectDir)->createConsoleApplication($input);

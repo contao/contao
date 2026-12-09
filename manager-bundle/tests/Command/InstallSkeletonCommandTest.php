@@ -44,7 +44,7 @@ class InstallSkeletonCommandTest extends ContaoTestCase
 
     protected function tearDown(): void
     {
-        $this->filesystem->remove($this->getTempDir().'/bootstrap.php');
+        $this->filesystem->remove($this->getTempDir().'/var/maintenance.html');
         $this->filesystem->remove($this->getTempDir().'/contao-bootstrap.php');
         $this->filesystem->remove($this->getTempDir().'/bin');
         $this->filesystem->remove($this->getTempDir().'/public');
@@ -75,7 +75,7 @@ class InstallSkeletonCommandTest extends ContaoTestCase
         $commandTester->execute([]);
 
         $this->assertFileExists($this->getTempDir().'/bin/console');
-        $this->assertFileExists($this->getTempDir().'/contao-bootstrap.php');
+        $this->assertFileDoesNotExist($this->getTempDir().'/contao-bootstrap.php');
 
         foreach ($this->webFiles as $file) {
             $this->assertFileExists($this->getTempDir().'/public/'.$file->getRelativePathname());
@@ -105,11 +105,11 @@ class InstallSkeletonCommandTest extends ContaoTestCase
     public function testPreservesProjectOwnedBootstrap(): void
     {
         $contents = '<?php /* Project-owned bootstrap */';
-        $this->filesystem->dumpFile($this->getTempDir().'/bootstrap.php', $contents);
+        $this->filesystem->dumpFile($this->getTempDir().'/contao-bootstrap.php', $contents);
 
         new CommandTester($this->command)->execute([]);
 
-        $this->assertStringEqualsFile($this->getTempDir().'/bootstrap.php', $contents);
+        $this->assertStringEqualsFile($this->getTempDir().'/contao-bootstrap.php', $contents);
     }
 
     public function testHtaccessIsNotChangedIfRewriteRuleExists(): void
