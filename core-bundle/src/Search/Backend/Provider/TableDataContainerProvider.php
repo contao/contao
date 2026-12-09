@@ -230,7 +230,7 @@ class TableDataContainerProvider implements ProviderInterface
         }
 
         if ($documentIds = $reindexConfig->getLimitedDocumentIds()->getDocumentIdsForType($this->getTypeFromTable($table))) {
-            $qb->expr()->in('id', $qb->createNamedParameter($documentIds, ArrayParameterType::STRING));
+            $qb->andWhere($qb->expr()->in('id', $qb->createNamedParameter($documentIds, ArrayParameterType::STRING)));
         }
 
         foreach ($qb->executeQuery()->iterateAssociative() as $row) {

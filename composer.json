@@ -298,6 +298,7 @@
             "Contao\\FaqBundle\\Tests\\": "faq-bundle/tests/",
             "Contao\\MakerBundle\\Fixtures\\": "maker-bundle/tests/Fixtures/src/",
             "Contao\\MakerBundle\\Tests\\": "maker-bundle/tests/",
+            "Contao\\ManagerBundle\\Fixtures\\": "manager-bundle/tests/Fixtures/src/",
             "Contao\\ManagerBundle\\Tests\\": "manager-bundle/tests/",
             "Contao\\NewBundle\\": "core-bundle/tests/Fixtures/vendor/contao/new-bundle/src/",
             "Contao\\NewsBundle\\Tests\\": "news-bundle/tests/",

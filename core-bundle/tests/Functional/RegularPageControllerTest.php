@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Functional;
 
 use Contao\CoreBundle\Controller\Page\RegularPageController;
-use Contao\CoreBundle\Tests\Fixtures\Functional\PageController\TestFragmentController;
+use Contao\CoreBundle\Fixtures\Functional\PageController\TestFragmentController;
 use Contao\PageModel;
 use Contao\System;
 use Contao\TestCase\FunctionalTestCase;
@@ -28,7 +28,7 @@ class RegularPageControllerTest extends FunctionalTestCase
         $container = self::createClient()->getContainer();
         System::setContainer($container);
 
-        static::loadFixtures([__DIR__.'/../Fixtures/Functional/PageController/page-with-layout-and-content.yaml']);
+        static::loadFixtures([__DIR__.'/../Fixtures/functional/page-controller/page-with-layout-and-content.yaml']);
 
         $page = PageModel::findOneByAlias('layout-test');
         $container->get('request_stack')->push(new Request(attributes: ['pageModel' => $page]));

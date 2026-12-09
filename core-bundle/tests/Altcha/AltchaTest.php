@@ -16,7 +16,6 @@ use Contao\CoreBundle\Altcha\Altcha;
 use Contao\CoreBundle\Altcha\Exception\InvalidAlgorithmException;
 use Contao\CoreBundle\Repository\AltchaRepository;
 use Contao\CoreBundle\Tests\TestCase;
-use Doctrine\ORM\EntityManager;
 
 class AltchaTest extends TestCase
 {
@@ -46,25 +45,18 @@ class AltchaTest extends TestCase
 
     public function testValidatesThePayload(): void
     {
+        $expiry = time() + 600;
         $repository = $this->createMock(AltchaRepository::class);
+
+        $altcha = $this->getAltcha($repository);
+        $challenge = $altcha->createChallenge('salt?expires='.$expiry, 42);
+
         $repository
             ->expects($this->once())
-            ->method('isReplay')
-            ->willReturn(false)
+            ->method('consume')
+            ->with($challenge->getChallenge(), new \DateTimeImmutable()->setTimestamp($expiry))
+            ->willReturn(true)
         ;
-
-        $entityManager = $this->createMock(EntityManager::class);
-        $entityManager
-            ->expects($this->once())
-            ->method('persist')
-        ;
-        $entityManager
-            ->expects($this->once())
-            ->method('flush')
-        ;
-
-        $altcha = $this->getAltcha($repository, $entityManager);
-        $challenge = $altcha->createChallenge('salt?expires='.(time() + 600), 42);
 
         $payload = $challenge->toArray();
         $payload['number'] = 42;
@@ -77,7 +69,7 @@ class AltchaTest extends TestCase
         $repository = $this->createMock(AltchaRepository::class);
         $repository
             ->expects($this->never())
-            ->method('isReplay')
+            ->method('consume')
         ;
 
         $altcha = $this->getAltcha($repository);
@@ -89,26 +81,16 @@ class AltchaTest extends TestCase
         $altcha->validate(base64_encode(json_encode($challenge->toArray(), JSON_THROW_ON_ERROR)));
     }
 
-    public function testDoesNotValidateThePayloadUponRelayAttacks(): void
+    public function testDoesNotValidateThePayloadIfTheChallengeWasAlreadyConsumed(): void
     {
         $repository = $this->createMock(AltchaRepository::class);
         $repository
             ->expects($this->once())
-            ->method('isReplay')
-            ->willReturn(true)
+            ->method('consume')
+            ->willReturn(false)
         ;
 
-        $entityManager = $this->createMock(EntityManager::class);
-        $entityManager
-            ->expects($this->never())
-            ->method('persist')
-        ;
-        $entityManager
-            ->expects($this->never())
-            ->method('flush')
-        ;
-
-        $altcha = $this->getAltcha($repository, $entityManager);
+        $altcha = $this->getAltcha($repository);
         $challenge = $altcha->createChallenge('salt?expires='.(time() + 600), 42);
 
         $payload = $challenge->toArray();
@@ -122,7 +104,7 @@ class AltchaTest extends TestCase
         $repository = $this->createMock(AltchaRepository::class);
         $repository
             ->expects($this->never())
-            ->method('isReplay')
+            ->method('consume')
         ;
 
         $altcha = $this->getAltcha($repository);
@@ -138,22 +120,11 @@ class AltchaTest extends TestCase
     {
         $repository = $this->createMock(AltchaRepository::class);
         $repository
-            ->expects($this->once())
-            ->method('isReplay')
-            ->willReturn(false)
+            ->expects($this->never())
+            ->method('consume')
         ;
 
-        $entityManager = $this->createMock(EntityManager::class);
-        $entityManager
-            ->expects($this->never())
-            ->method('persist')
-        ;
-        $entityManager
-            ->expects($this->never())
-            ->method('flush')
-        ;
-
-        $altcha = $this->getAltcha($repository, $entityManager);
+        $altcha = $this->getAltcha($repository);
         $challenge = $altcha->createChallenge('salt?expires='.(time() + 600), 42);
 
         $payload = $challenge->toArray();
@@ -167,22 +138,11 @@ class AltchaTest extends TestCase
     {
         $repository = $this->createMock(AltchaRepository::class);
         $repository
-            ->expects($this->once())
-            ->method('isReplay')
-            ->willReturn(false)
+            ->expects($this->never())
+            ->method('consume')
         ;
 
-        $entityManager = $this->createMock(EntityManager::class);
-        $entityManager
-            ->expects($this->never())
-            ->method('persist')
-        ;
-        $entityManager
-            ->expects($this->never())
-            ->method('flush')
-        ;
-
-        $altcha = $this->getAltcha($repository, $entityManager);
+        $altcha = $this->getAltcha($repository);
         $challenge = $altcha->createChallenge('salt?expires='.(time() + 600), 42);
 
         $payload = $challenge->toArray();
@@ -196,22 +156,11 @@ class AltchaTest extends TestCase
     {
         $repository = $this->createMock(AltchaRepository::class);
         $repository
-            ->expects($this->once())
-            ->method('isReplay')
-            ->willReturn(false)
+            ->expects($this->never())
+            ->method('consume')
         ;
 
-        $entityManager = $this->createMock(EntityManager::class);
-        $entityManager
-            ->expects($this->never())
-            ->method('persist')
-        ;
-        $entityManager
-            ->expects($this->never())
-            ->method('flush')
-        ;
-
-        $altcha = $this->getAltcha($repository, $entityManager);
+        $altcha = $this->getAltcha($repository);
         $challenge = $altcha->createChallenge('salt?expires='.(time() + 600), 42);
 
         $payload = $challenge->toArray();
@@ -221,11 +170,10 @@ class AltchaTest extends TestCase
         $this->assertFalse($altcha->validate(base64_encode(json_encode($payload, JSON_THROW_ON_ERROR))));
     }
 
-    private function getAltcha(AltchaRepository|null $repository = null, EntityManager|null $entityManager = null, string|null $algorithm = 'SHA-256'): Altcha
+    private function getAltcha(AltchaRepository|null $repository = null, string|null $algorithm = 'SHA-256'): Altcha
     {
         $repository ??= $this->createStub(AltchaRepository::class);
-        $entityManager ??= $this->createStub(EntityManager::class);
 
-        return new Altcha($repository, $entityManager, 'secret', $algorithm, 100_000, 3600);
+        return new Altcha($repository, 'secret', $algorithm, 100_000, 3600);
     }
 }

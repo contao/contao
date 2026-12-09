@@ -62,6 +62,11 @@ services:
             # The priority must be higher than the one of the "column to virtual" migration (see #10042)
             - { name: contao.migration, priority: 1 }
 
+    contao.migration.version_600.unique_altcha_challenge:
+        class: Contao\CoreBundle\Migration\Version600\UniqueAltchaChallengeMigration
+        arguments:
+            - '@database_connection'
+
     contao.migration.version_600.uploader:
         class: Contao\CoreBundle\Migration\Version600\UploaderMigration
         arguments:

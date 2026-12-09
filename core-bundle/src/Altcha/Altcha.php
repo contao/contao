@@ -14,9 +14,7 @@ namespace Contao\CoreBundle\Altcha;
 
 use Contao\CoreBundle\Altcha\Config\Algorithm;
 use Contao\CoreBundle\Altcha\Exception\InvalidAlgorithmException;
-use Contao\CoreBundle\Entity\Altcha as AltchaEntity;
 use Contao\CoreBundle\Repository\AltchaRepository;
-use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * @internal
@@ -25,7 +23,6 @@ class Altcha
 {
     public function __construct(
         private readonly AltchaRepository $repository,
-        private readonly EntityManagerInterface $entityManager,
         private readonly string $secret,
         private readonly string $altchaAlgorithm,
         private readonly int $altchaRangeMax,
@@ -80,10 +77,6 @@ class Altcha
             return false;
         }
 
-        if ($this->repository->isReplay($json['challenge'])) {
-            return false;
-        }
-
         $check = $this->createChallenge($json['salt'], $json['number']);
 
         if ($json['algorithm'] !== $check->getAlgorithm()) {
@@ -98,12 +91,8 @@ class Altcha
             return false;
         }
 
-        $entity = new AltchaEntity($json['challenge'], new \DateTimeImmutable()->setTimestamp($expiry));
-
-        // Save the solved challenge in the database to prevent replay attacks
-        $this->entityManager->persist($entity);
-        $this->entityManager->flush();
-
-        return true;
+        // The challenge may expire while the insert is waiting on the database.
+        return $this->repository->consume($json['challenge'], new \DateTimeImmutable()->setTimestamp($expiry))
+            && $expiry >= time();
     }
 }

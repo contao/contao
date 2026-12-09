@@ -255,6 +255,19 @@ class ModuleTwoFactor extends BackendModule
 
 			$session->remove('_created_pat_token');
 		}
+
+		// OAuth clients (if the contao/oauth-server-bundle is installed)
+		if (!$enforceTwoFactor && $container->has('contao_oauth_server.backend.oauth_token_manager'))
+		{
+			$oauthTokenManager = $container->get('contao_oauth_server.backend.oauth_token_manager');
+
+			if ($oauthTokenManager->handleRequest($request, $user))
+			{
+				$this->redirect($return);
+			}
+
+			$this->Template->oauth_server_tokens = $oauthTokenManager->render($user);
+		}
 	}
 
 	/**

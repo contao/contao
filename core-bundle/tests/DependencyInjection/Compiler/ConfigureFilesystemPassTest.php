@@ -17,7 +17,7 @@ use Contao\CoreBundle\DependencyInjection\Filesystem\FilesystemConfiguration;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\PublicUri\SymlinkedLocalFilesProvider;
-use Contao\CoreBundle\Tests\Fixtures\Filesystem\FilesystemConfiguringExtension;
+use Contao\CoreBundle\Fixtures\Filesystem\FilesystemConfiguringExtension;
 use Contao\CoreBundle\Tests\TestCase;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use League\FlysystemBundle\Adapter\Builder\LocalAdapterDefinitionBuilder;

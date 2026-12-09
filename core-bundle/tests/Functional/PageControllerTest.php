@@ -97,7 +97,7 @@ class PageControllerTest extends FunctionalTestCase
         self::$lastImport = $fileNames;
 
         static::loadFixtures(array_map(
-            static fn ($file) => __DIR__.'/../Fixtures/Functional/PageController/'.$file.'.yaml',
+            static fn ($file) => __DIR__.'/../Fixtures/functional/page-controller/'.$file.'.yaml',
             $fileNames,
         ));
     }

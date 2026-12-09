@@ -129,6 +129,9 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
         $container->setParameter('contao.upload_path', $config['upload_path']);
         $container->setParameter('contao.editable_files', $config['editable_files']);
         $container->setParameter('contao.max_file_upload_size', $config['max_file_upload_size']);
+        $container->setParameter('contao.retention.undo', $config['retention']['undo']);
+        $container->setParameter('contao.retention.versions', $config['retention']['versions']);
+        $container->setParameter('contao.retention.logs', $config['retention']['logs']);
         $container->setParameter('contao.preview_script', $config['preview_script']);
         $container->setParameter('contao.csrf_cookie_prefix', $config['csrf_cookie_prefix']);
         $container->setParameter('contao.csrf_token_name', $config['csrf_token_name']);
@@ -709,7 +712,7 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
     {
         if ($container->hasDefinition('contao.routing.response_context.csp_handler_factory')) {
             $factory = $container->getDefinition('contao.routing.response_context.csp_handler_factory');
-            $factory->setArgument(1, $config['csp']['max_header_size']);
+            $factory->setArgument('$maxHeaderLength', $config['csp']['max_header_size']);
         }
 
         if ($container->hasDefinition('contao.csp.wysiwyg_style_processor')) {
@@ -725,9 +728,9 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
         }
 
         $altcha = $container->getDefinition('contao.altcha');
-        $altcha->setArgument(3, $config['altcha']['algorithm']);
-        $altcha->setArgument(4, $config['altcha']['range_max']);
-        $altcha->setArgument(5, $config['altcha']['challenge_expiry']);
+        $altcha->replaceArgument(2, $config['altcha']['algorithm']);
+        $altcha->replaceArgument(3, $config['altcha']['range_max']);
+        $altcha->replaceArgument(4, $config['altcha']['challenge_expiry']);
     }
 
     private function handleTemplateStudioConfig(array $config, ContainerBuilder $container, LoaderInterface $loader): void
