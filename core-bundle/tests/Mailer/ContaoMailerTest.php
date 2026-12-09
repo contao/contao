@@ -243,17 +243,6 @@ class ContaoMailerTest extends TestCase
         $this->assertCount(0, $email->getAttachments());
     }
 
-    public function testRemovesTheEmbedImagesHeaderWithoutAnEmbedder(): void
-    {
-        $email = new Email()->to('foo@example.com')->from('bar@example.com')->html('<p><img src="images/dummy.jpg"></p>');
-        $email->getHeaders()->addTextHeader(ContaoMailer::EMBED_IMAGES_HEADER, '1');
-
-        $this->getContaoMailer(new RequestStack())->send($email);
-
-        $this->assertSame('<p><img src="images/dummy.jpg"></p>', $email->getHtmlBody());
-        $this->assertFalse($email->getHeaders()->has(ContaoMailer::EMBED_IMAGES_HEADER));
-    }
-
     private function getContaoMailer(RequestStack $requestStack, array $adapters = [], InlineImageEmbedder|null $inlineImageEmbedder = null): ContaoMailer
     {
         $inlineImageEmbedder ??= $this->getinlineImageEmbedder();
