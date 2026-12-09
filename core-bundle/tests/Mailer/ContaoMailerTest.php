@@ -256,9 +256,7 @@ class ContaoMailerTest extends TestCase
 
     private function getContaoMailer(RequestStack $requestStack, array $adapters = [], InlineImageEmbedder|null $inlineImageEmbedder = null): ContaoMailer
     {
-        if (null === $inlineImageEmbedder) {
-            $inlineImageEmbedder = $this->getinlineImageEmbedder();
-        }
+        $inlineImageEmbedder ??= $this->getinlineImageEmbedder();
 
         return new ContaoMailer(
             new Mailer($this->createStub(TransportInterface::class)),
