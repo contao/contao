@@ -205,7 +205,12 @@
     }
 
     .passkeys .credential-table td.actions,
-    .passkeys .credential-table td.created {
+    .passkeys .credential-table td.created,
+    .personal-access-tokens .pat-table td.expires,
+    .personal-access-tokens .pat-table td.last-used,
+    .personal-access-tokens .pat-table td.actions,
+    .oauth-server-tokens .ost-table td.expires,
+    .oauth-server-tokens .ost-table td.actions {
         width: auto;
     }
 }
@@ -247,6 +252,7 @@
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
+        max-width: unset;
     }
 }
 

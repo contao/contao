@@ -1,13 +1,13 @@
 {
     "require": {
-        "contao/easy-coding-standard": "^7.0"
+        "contao/easy-coding-standard": "^8.0"
     },
     "config": {
         "allow-plugins": {
             "dealerdirect/phpcodesniffer-composer-installer": true
         },
         "platform": {
-            "php": "8.4"
+            "php": "8.4.1"
         }
     }
 }

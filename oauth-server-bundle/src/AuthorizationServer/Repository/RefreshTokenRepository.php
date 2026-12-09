@@ -42,6 +42,7 @@ class RefreshTokenRepository implements RefreshTokenRepositoryInterface
             $refreshTokenEntity->getExpiryDateTime(),
             $accessToken->getClient()->getIdentifier(),
             $accessToken->getUserIdentifier(),
+            $accessToken->getClient()->getName(),
         ));
     }
 

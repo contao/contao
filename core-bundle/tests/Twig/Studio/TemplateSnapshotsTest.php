@@ -16,11 +16,14 @@ use Contao\CoreBundle\Tests\TestCase;
 use Contao\CoreBundle\Twig\Loader\ContaoFilesystemLoader;
 use Contao\CoreBundle\Twig\Studio\CacheInvalidator;
 use Contao\CoreBundle\Twig\Studio\TemplateSnapshots;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Process\Process;
 
 class TemplateSnapshotsTest extends TestCase
 {
+    private static bool|null $gitAvailable = null;
+
     private string $directory;
 
     protected function setUp(): void
@@ -56,7 +59,7 @@ class TemplateSnapshotsTest extends TestCase
 
         $snapshots = new TemplateSnapshots($this->directory, $this->directory.'/var/cache/test', $cacheInvalidator, $loader);
 
-        if (!$snapshots->isAvailable()) {
+        if (!$this->isGitAvailable()) {
             $this->markTestSkipped('Git is unavailable.');
         }
 
@@ -84,12 +87,12 @@ class TemplateSnapshotsTest extends TestCase
 
     public function testProjectRepositoryIsIndependent(): void
     {
-        $git = new Process(['git', 'init', $this->directory]);
-        $git->run();
-
-        if (!$git->isSuccessful()) {
+        if (!$this->isGitAvailable()) {
             $this->markTestSkipped('Git is unavailable.');
         }
+
+        $git = new Process(['git', 'init', $this->directory]);
+        $git->run();
 
         $filesystem = new Filesystem();
         $filesystem->dumpFile($this->directory.'/templates/page.twig', 'original');
@@ -105,21 +108,37 @@ class TemplateSnapshotsTest extends TestCase
         $this->assertFileExists($this->directory.'/.git');
     }
 
-    public function testCacheRemovalResetsHistory(): void
+    #[DataProvider('getCacheRemovalOperations')]
+    public function testCacheRemovalResetsHistory(bool $createDiff): void
     {
         $snapshots = $this->createSnapshots();
 
-        if (!$snapshots->isAvailable()) {
+        if (!$this->isGitAvailable()) {
             $this->markTestSkipped('Git is unavailable.');
         }
 
         $snapshots->snapshot();
-        new Filesystem()->remove($this->directory.'/var/cache/test');
+
+        $filesystem = new Filesystem();
+
+        if ($createDiff) {
+            $filesystem->dumpFile($this->directory.'/templates/page.twig', 'added');
+            $snapshots->diff();
+        }
+
+        $filesystem->remove($this->directory.'/var/cache/test');
 
         $this->assertSame([], $snapshots->listSnapshots());
         $this->assertNull($snapshots->latestSnapshot());
+
         $snapshots->snapshot();
         $this->assertCount(1, $snapshots->listSnapshots());
+    }
+
+    public static function getCacheRemovalOperations(): iterable
+    {
+        yield 'snapshot' => [false];
+        yield 'diff' => [true];
     }
 
     private function createSnapshots(): TemplateSnapshots
@@ -130,5 +149,12 @@ class TemplateSnapshotsTest extends TestCase
             $this->createStub(CacheInvalidator::class),
             $this->createStub(ContaoFilesystemLoader::class),
         );
+    }
+
+    private function isGitAvailable(): bool
+    {
+        self::$gitAvailable ??= 0 === new Process(['git', '--version'])->run();
+
+        return self::$gitAvailable;
     }
 }

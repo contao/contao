@@ -31,7 +31,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Routing\RouterInterface;
-use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class FilesStorageProviderTest extends AbstractProviderTestCase
@@ -90,11 +89,15 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
         $dbafs = $this->createStub(DbafsInterface::class);
         $dbafs
             ->method('getRecords')
-            ->willReturnMap([['', true, new \ArrayIterator([
-                new FilesystemItem(true, 'foo', 3600),
-                new FilesystemItem(true, 'bar', 3601),
-                new FilesystemItem(true, 'baz', 0),
-            ])]])
+            ->willReturnMap([[
+                '',
+                true,
+                new \ArrayIterator([
+                    new FilesystemItem(true, 'foo', 3600),
+                    new FilesystemItem(true, 'bar', 3601),
+                    new FilesystemItem(true, 'baz', 0),
+                ]),
+            ]])
         ;
 
         $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
@@ -130,11 +133,15 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
         $dbafs = $this->createStub(DbafsInterface::class);
         $dbafs
             ->method('getRecords')
-            ->willReturnMap([['', true, new \ArrayIterator([
-                new FilesystemItem(true, 'foo', 3600),
-                new FilesystemItem(true, 'bar', 3601),
-                new FilesystemItem(true, 'baz', 0),
-            ])]])
+            ->willReturnMap([[
+                '',
+                true,
+                new \ArrayIterator([
+                    new FilesystemItem(true, 'foo', 3600),
+                    new FilesystemItem(true, 'bar', 3601),
+                    new FilesystemItem(true, 'baz', 0),
+                ]),
+            ]])
         ;
 
         $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
@@ -200,14 +207,8 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
         $allowedDocument = new Document('', '', '')->withMetadata(['path' => 'foo']);
         $disallowedDocument = new Document('', '', '')->withMetadata(['path' => 'bar']);
 
-        $token = $this->createStub(TokenInterface::class);
-        $token
-            ->method('getUser')
-            ->willReturn($user)
-        ;
-
-        $this->assertTrue($provider->isDocumentGranted($token, $allowedDocument));
-        $this->assertFalse($provider->isDocumentGranted($token, $disallowedDocument));
+        $this->assertTrue($provider->isDocumentGranted($user, $allowedDocument));
+        $this->assertFalse($provider->isDocumentGranted($user, $disallowedDocument));
     }
 
     public function testConvertTypeToVisibleType(): void
