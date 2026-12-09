@@ -123,10 +123,11 @@ class TableDataContainerRecords
                     $this->setPanelValue($bag, 'search', $table, ['field' => array_key_first($search), 'value' => ltrim(reset($search), '*')]);
                 }
 
-                $rows = $this->getListingRecords($dc, $offset, $itemsPerPage);
+                $tree = \in_array((int) ($GLOBALS['TL_DCA'][$table]['list']['sorting']['mode'] ?? 0), [DataContainer::MODE_TREE, DataContainer::MODE_TREE_EXTENDED], true);
+                $rows = $this->getListingRecords($dc, $offset, $itemsPerPage, $tree);
                 $records = array_map(fn ($row) => $this->mapper->fromRow($table, $row), \array_slice($rows, $offset, $itemsPerPage));
 
-                if (\in_array((int) ($GLOBALS['TL_DCA'][$table]['list']['sorting']['mode'] ?? 0), [DataContainer::MODE_TREE, DataContainer::MODE_TREE_EXTENDED], true)) {
+                if ($tree) {
                     return new DataContainerTreePage($records, $page, $itemsPerPage, \count($rows));
                 }
 
@@ -264,10 +265,14 @@ class TableDataContainerRecords
         $bag->set($name, $values);
     }
 
-    private function getListingRecords(DC_Table $dc, int $offset, int $itemsPerPage): array
+    private function getListingRecords(DC_Table $dc, int $offset, int $itemsPerPage, bool $tree): array
     {
-        // Stop after the requested page without overflowing at the largest valid offset
-        $dc->setLimit($offset > PHP_INT_MAX - $itemsPerPage ? PHP_INT_MAX : $offset + $itemsPerPage);
+        if ($tree) {
+            $dc->setLimit($itemsPerPage, $offset);
+        } else {
+            // Stop after the requested page without overflowing at the largest valid offset
+            $dc->setLimit($offset > PHP_INT_MAX - $itemsPerPage ? PHP_INT_MAX : $offset + $itemsPerPage);
+        }
 
         $records = [];
 

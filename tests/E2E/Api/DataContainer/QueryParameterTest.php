@@ -148,25 +148,57 @@ class QueryParameterTest extends AbstractContaoMonorepoE2ETestCase
         }
     }
 
-    public function testRejectsATreePageBeyondTheTreeRecordLimit(): void
+    public function testFollowsTheNextPageOfALimitedTreeToItsLastRecord(): void
     {
+        $collections = [
+            '/contao/api/dc/page' => [['Main website', 'Main website home', 'Deep one'], ' Use filter or search to find the other records.'],
+            '/contao/api/dc/article' => [['Main website home', 'Deep article', 'Microsite home'], ' Use filter or search to find the other records.'],
+            '/contao/api/dc/page?'.http_build_query(['search' => ['title' => 'home|destination']]) => [['Main website home', 'Microsite home', 'Page mount home'], ' Use a more specific filter or search to find the other records.'],
+        ];
+
         $headers = [
             'Authorization' => 'Bearer '.self::backendAccessToken('kevin_jones'),
             'Accept' => 'application/ld+json',
         ];
 
-        $response = self::managedEdition()->send(HttpRequest::get('/contao/api/dc/article?itemsPerPage=1&page=1')->withHeaders($headers));
+        foreach ($collections as $path => [$expected, $hint]) {
+            $titles = [];
+            $next = $path.(str_contains($path, '?') ? '&' : '?').'itemsPerPage=2&page=1';
+
+            while (null !== $next) {
+                $response = self::managedEdition()->send(HttpRequest::get($next)->withHeaders($headers));
+                $data = $response->toArray(false);
+
+                $this->assertSame(200, $response->getStatusCode(), $next.' '.json_encode($data, JSON_PRETTY_PRINT));
+                $this->assertSame(3, $data['totalItems'] ?? null, $next.' '.json_encode($data, JSON_PRETTY_PRINT));
+
+                $titles = [...$titles, ...array_column($data['member'], 'title')];
+                $next = $data['view']['next'] ?? null;
+            }
+
+            $this->assertSame($expected, $titles, $path);
+
+            $beyond = $path.(str_contains($path, '?') ? '&' : '?').'itemsPerPage=2&page=3';
+
+            $response = self::managedEdition()->send(HttpRequest::get($beyond)->withHeaders($headers));
+            $data = $response->toArray(false);
+
+            $this->assertSame(422, $response->getStatusCode(), $beyond.' '.json_encode($data, JSON_PRETTY_PRINT));
+            $this->assertSame('The tree listing is limited to 3 records.'.$hint, $data['detail'] ?? '', $beyond);
+        }
+    }
+
+    public function testReturnsAnArticleBelowMoreAncestorsThanTheTreeRecordLimit(): void
+    {
+        $response = self::managedEdition()->send(HttpRequest::get('/contao/api/dc/article?'.http_build_query(['search' => ['title' => 'Deep article']]))->withHeaders([
+            'Authorization' => 'Bearer '.self::backendAccessToken('kevin_jones'),
+            'Accept' => 'application/ld+json',
+        ]));
+
         $data = $response->toArray(false);
 
         $this->assertSame(200, $response->getStatusCode(), json_encode($data, JSON_PRETTY_PRINT));
-        $this->assertCount(1, $data['member'], json_encode($data, JSON_PRETTY_PRINT));
-
-        $response = self::managedEdition()->send(HttpRequest::get('/contao/api/dc/article?itemsPerPage=1&page=10')->withHeaders($headers));
-        $data = $response->toArray(false);
-
-        $this->assertSame(422, $response->getStatusCode(), json_encode($data, JSON_PRETTY_PRINT));
-        $this->assertStringStartsWith('The tree listing is limited to 4 records.', $data['detail'] ?? '', json_encode($data, JSON_PRETTY_PRINT));
-        $this->assertStringEndsWith(' Use filter or search to find the other records.', $data['detail'] ?? '', json_encode($data, JSON_PRETTY_PRINT));
+        $this->assertSame(['Deep article'], array_column($data['member'], 'title'), json_encode($data, JSON_PRETTY_PRINT));
     }
 
     public function testReturnsAMatchBelowMoreAncestorsThanTheTreeRecordLimit(): void
