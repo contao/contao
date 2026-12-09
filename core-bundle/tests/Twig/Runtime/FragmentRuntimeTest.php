@@ -105,6 +105,36 @@ class FragmentRuntimeTest extends TestCase
         $this->assertSame('runtime-result', $result);
     }
 
+    public function testRenderPreloadedModule(): void
+    {
+        $controllerAdapter = $this->createAdapterMock(['getFrontendModule']);
+        $controllerAdapter
+            ->expects($this->never())
+            ->method('getFrontendModule')
+        ;
+
+        $runtime = new FragmentRuntime($this->createContaoFrameworkStub([Controller::class => $controllerAdapter]));
+        $result = $runtime->renderModule(['_slot_name' => 'main', '_preloaded_modules' => [42 => 'preloaded-result']], 42);
+
+        $this->assertSame('preloaded-result', $result);
+    }
+
+    public function testRenderArticleModuleWithPreloadedContentElements(): void
+    {
+        $controllerAdapter = $this->createAdapterMock(['getFrontendModule']);
+        $controllerAdapter
+            ->expects($this->once())
+            ->method('getFrontendModule')
+            ->with(0, 'main', [11 => 'preloaded-element'])
+            ->willReturn('runtime-result')
+        ;
+
+        $runtime = new FragmentRuntime($this->createContaoFrameworkStub([Controller::class => $controllerAdapter]));
+        $result = $runtime->renderModule(['_slot_name' => 'main', '_preloaded_content_elements' => [11 => 'preloaded-element']], 'article');
+
+        $this->assertSame('runtime-result', $result);
+    }
+
     public function testRenderModuleFromUnavailableId(): void
     {
         $controllerAdapter = $this->createAdapterMock(['getFrontendModule']);

@@ -40,11 +40,16 @@ final class FragmentRuntime implements RuntimeExtensionInterface
             $typeOrId = 0;
         }
 
+        if (!$data && isset($context['_preloaded_modules'][$typeOrId])) {
+            return $context['_preloaded_modules'][$typeOrId];
+        }
+
         return $this->framework
             ->getAdapter(Controller::class)
             ->getFrontendModule(
                 0 !== $typeOrId ? $this->getModel(ModuleModel::class, $typeOrId, $data) : 0,
                 $context['_slot_name'] ?? 'main',
+                $context['_preloaded_content_elements'] ?? [],
             )
         ;
     }

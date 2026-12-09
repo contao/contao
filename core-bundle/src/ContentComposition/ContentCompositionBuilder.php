@@ -13,6 +13,8 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\ContentComposition;
 
 use Contao\Config;
+use Contao\ContentModel;
+use Contao\Controller;
 use Contao\CoreBundle\Asset\ContaoContext;
 use Contao\CoreBundle\Event\LayoutEvent;
 use Contao\CoreBundle\Exception\NoLayoutSpecifiedException;
@@ -28,6 +30,8 @@ use Contao\CoreBundle\Twig\LayoutTemplate;
 use Contao\CoreBundle\Twig\Renderer\RendererInterface;
 use Contao\CoreBundle\Util\LocaleUtil;
 use Contao\LayoutModel;
+use Contao\Module;
+use Contao\ModuleModel;
 use Contao\PageModel;
 use Contao\StringUtil;
 use Contao\System;
@@ -384,10 +388,13 @@ class ContentCompositionBuilder
     {
         $template->set('element_references', $elementReferencesBySlot);
 
+        $preloadedModules = $this->preloadReaderModules($elementReferencesBySlot);
+        $preloadedContentElements = $this->preloadReaderContentElements($elementReferencesBySlot);
+
         foreach ($elementReferencesBySlot as $slot => $elementIds) {
             // We use a lazy value here, so that modules won't get rendered if not requested.
             // This is for instance the case if the slot's content was defined explicitly.
-            $lazyValue = new class(fn () => $this->renderSlot($slot, $elementIds)) {
+            $lazyValue = new class(fn () => $this->renderSlot($slot, $elementIds, $preloadedModules[$slot] ?? [], $preloadedContentElements)) {
                 public function __construct(private \Closure|string $value)
                 {
                 }
@@ -407,14 +414,128 @@ class ContentCompositionBuilder
     }
 
     /**
-     * @param list<array{type: string, id: int}> $elementReferences
+     * @param array<string, list<array{type: string, id: int}>> $elementReferencesBySlot
+     *
+     * @return array<string, array<int, string>>
      */
-    private function renderSlot(string $slot, array $elementReferences): string
+    private function preloadReaderModules(array $elementReferencesBySlot): array
     {
-        $result = $this->slotRenderer->render("@Contao/$this->slotTemplate.html.twig", [
+        if (!$request = $this->requestStack->getCurrentRequest()) {
+            return [];
+        }
+
+        $moduleIds = [];
+
+        foreach ($elementReferencesBySlot as $elementReferences) {
+            foreach ($elementReferences as $reference) {
+                if ('frontend_module' === $reference['type'] && $reference['id'] > 0) {
+                    $moduleIds[] = $reference['id'];
+                }
+            }
+        }
+
+        if (!$moduleIds || !$modules = $this->framework->getAdapter(ModuleModel::class)->findMultipleByIds(array_unique($moduleIds))) {
+            return [];
+        }
+
+        $moduleMapper = [];
+
+        foreach ($modules as $module) {
+            $moduleMapper[(int) $module->id] = $module;
+        }
+
+        $preloaded = [];
+        $moduleAdapter = $this->framework->getAdapter(Module::class);
+        $controllerAdapter = $this->framework->getAdapter(Controller::class);
+
+        foreach ($elementReferencesBySlot as $slot => $elementReferences) {
+            foreach ($elementReferences as $reference) {
+                if ('frontend_module' !== $reference['type'] || !$module = $moduleMapper[$reference['id']] ?? null) {
+                    continue;
+                }
+
+                $class = $moduleAdapter->findClass($module->type);
+
+                if (!is_a($class, Module::class, true) || !$class::shouldPreload($module->type, $this->page, $request)) {
+                    continue;
+                }
+
+                $preloaded[$slot][$reference['id']] ??= $controllerAdapter->getFrontendModule($module, $slot);
+            }
+        }
+
+        return $preloaded;
+    }
+
+    /**
+     * @param array<string, list<array{type: string, id: int}>> $elementReferencesBySlot
+     *
+     * @return array<int, string>
+     */
+    private function preloadReaderContentElements(array $elementReferencesBySlot): array
+    {
+        if (!$request = $this->requestStack->getCurrentRequest()) {
+            return [];
+        }
+
+        $articleColumns = [];
+
+        foreach ($elementReferencesBySlot as $slot => $elementReferences) {
+            foreach ($elementReferences as $reference) {
+                if ('frontend_module' === $reference['type'] && 0 === $reference['id']) {
+                    $articleColumns[] = $slot;
+                    break;
+                }
+            }
+        }
+
+        if (!$articleColumns) {
+            return [];
+        }
+
+        $preloaded = [];
+        $moduleAdapter = $this->framework->getAdapter(Module::class);
+        $controllerAdapter = $this->framework->getAdapter(Controller::class);
+
+        $result = $this->framework
+            ->getAdapter(ContentModel::class)
+            ->findModulesByArticleByPublishedPidAndColumns($this->page->id, $articleColumns)
+        ;
+
+        foreach ($result->fetchAllAssoc() as ['id' => $id, 'type' => $type, 'column' => $column]) {
+            $class = $moduleAdapter->findClass($type);
+
+            if (!is_a($class, Module::class, true) || !$class::shouldPreload($type, $this->page, $request)) {
+                continue;
+            }
+
+            $preloaded[(int) $id] = $controllerAdapter->getContentElement((int) $id, $column);
+        }
+
+        return $preloaded;
+    }
+
+    /**
+     * @param list<array{type: string, id: int}> $elementReferences
+     * @param array<int, string>                 $preloadedModules
+     * @param array<int, string>                 $preloadedContentElements
+     */
+    private function renderSlot(string $slot, array $elementReferences, array $preloadedModules = [], array $preloadedContentElements = []): string
+    {
+        $parameters = [
             '_slot_name' => $slot,
             'references' => $elementReferences,
-        ]);
+        ];
+
+        if ($preloadedModules) {
+            $parameters['_preloaded_modules'] = $preloadedModules;
+        }
+
+        if ($preloadedContentElements) {
+            $parameters['_preloaded_content_elements'] = $preloadedContentElements;
+        }
+
+        $result = $this->slotRenderer->render("@Contao/$this->slotTemplate.html.twig", $parameters);
 
         // If there is no non-whitespace character, do not output the slot at all
         if (preg_match('/^\s*$/', $result)) {

@@ -12,10 +12,13 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\ContentComposition;
 
+use Contao\ContentModel;
+use Contao\Controller;
 use Contao\CoreBundle\Asset\ContaoContext;
 use Contao\CoreBundle\ContentComposition\ContentCompositionBuilder;
 use Contao\CoreBundle\Event\LayoutEvent;
 use Contao\CoreBundle\Exception\NoLayoutSpecifiedException;
+use Contao\CoreBundle\Fragment\FragmentCompositor;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Image\PictureFactory;
 use Contao\CoreBundle\Image\Preview\PreviewFactory;
@@ -26,12 +29,19 @@ use Contao\CoreBundle\Routing\ResponseContext\ResponseContext;
 use Contao\CoreBundle\Routing\ResponseContext\ResponseContextAccessor;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\CoreBundle\Twig\Renderer\RendererInterface;
+use Contao\Database\Result;
 use Contao\LayoutModel;
+use Contao\Model\Collection;
+use Contao\Module;
+use Contao\ModuleModel;
+use Contao\ModuleNavigation;
+use Contao\ModuleProxy;
 use Contao\PageModel;
 use Contao\System;
 use Contao\ThemeModel;
 use Psr\Log\LoggerInterface;
 use Spatie\SchemaOrg\Graph;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -52,6 +62,8 @@ class ContentCompositionBuilderTest extends TestCase
             $GLOBALS['TL_JAVASCRIPT'],
             $GLOBALS['objPage'],
         );
+
+        $this->resetStaticProperties([System::class]);
 
         parent::tearDown();
     }
@@ -391,6 +403,191 @@ class ContentCompositionBuilderTest extends TestCase
         $this->assertSame('<content>', $template->getResponse()->getContent());
     }
 
+    public function testPreloadsReaderModulesBeforeRenderingSlots(): void
+    {
+        $layout = $this->createClassWithPropertiesStub(LayoutModel::class, [
+            'id' => 1,
+            'pid' => 42,
+            'defaultImageDensities' => '<densities>',
+            'template' => '<template>',
+            'type' => 'modern',
+            'modules' => serialize([
+                ['enable' => true, 'mod' => 'content-3', 'col' => 'hero'],
+                ['enable' => true, 'mod' => '0', 'col' => 'main'],
+                ['enable' => true, 'mod' => '7', 'col' => 'main'],
+                ['enable' => true, 'mod' => '8', 'col' => 'main'],
+            ]),
+        ]);
+
+        $readerModule = $this->createClassWithPropertiesStub(ModuleModel::class, ['id' => 7, 'type' => 'test_reader']);
+        $navigationModule = $this->createClassWithPropertiesStub(ModuleModel::class, ['id' => 8, 'type' => 'navigation']);
+
+        $moduleModelAdapter = $this->createAdapterMock(['findMultipleByIds']);
+        $moduleModelAdapter
+            ->expects($this->once())
+            ->method('findMultipleByIds')
+            ->with([7, 8])
+            ->willReturn(new Collection([$readerModule, $navigationModule], 'tl_module'))
+        ;
+
+        $moduleAdapter = $this->createAdapterStub(['findClass']);
+        $moduleAdapter
+            ->method('findClass')
+            ->willReturnMap([
+                ['test_reader', ModuleProxy::class],
+                ['navigation', ModuleNavigation::class],
+            ])
+        ;
+
+        $result = $this->createStub(Result::class);
+        $result
+            ->method('fetchAllAssoc')
+            ->willReturn([
+                ['id' => 11, 'type' => 'test_reader', 'column' => 'main'],
+                ['id' => 12, 'type' => 'navigation', 'column' => 'main'],
+            ])
+        ;
+
+        $contentModelAdapter = $this->createAdapterMock(['findModulesByArticleByPublishedPidAndColumns']);
+        $contentModelAdapter
+            ->expects($this->once())
+            ->method('findModulesByArticleByPublishedPidAndColumns')
+            ->with(5, ['main'])
+            ->willReturn($result)
+        ;
+
+        $calls = [];
+
+        $controllerAdapter = $this->createAdapterMock(['getFrontendModule', 'getContentElement']);
+        $controllerAdapter
+            ->expects($this->once())
+            ->method('getFrontendModule')
+            ->with($readerModule, 'main')
+            ->willReturnCallback(
+                static function () use (&$calls): string {
+                    $calls[] = 'preload module 7';
+
+                    return '<reader module>';
+                },
+            )
+        ;
+
+        $controllerAdapter
+            ->expects($this->once())
+            ->method('getContentElement')
+            ->with(11, 'main')
+            ->willReturnCallback(
+                static function () use (&$calls): string {
+                    $calls[] = 'preload content element 11';
+
+                    return '<reader element>';
+                },
+            )
+        ;
+
+        $slotParameters = [];
+
+        $renderer = $this->createStub(RendererInterface::class);
+        $renderer
+            ->method('render')
+            ->willReturnCallback(
+                static function (string $template, array $parameters) use (&$calls, &$slotParameters): string {
+                    $calls[] = "render slot {$parameters['_slot_name']}";
+                    $slotParameters[$parameters['_slot_name']] = $parameters;
+
+                    return '<slot>';
+                },
+            )
+        ;
+
+        $compositor = new FragmentCompositor();
+        $compositor->addPreload('contao.frontend_module.test_reader');
+
+        $container = new ContainerBuilder();
+        $container->set('contao.fragment.compositor', $compositor);
+
+        System::setContainer($container);
+
+        $requestStack = new RequestStack();
+        $requestStack->push(new Request(attributes: ['auto_item' => 'foo']));
+
+        $page = $this->createClassWithPropertiesStub(PageModel::class, ['id' => 5, 'layout' => 1, 'language' => 'en']);
+
+        $framework = $this->mockFramework($layout, [
+            ModuleModel::class => $moduleModelAdapter,
+            Module::class => $moduleAdapter,
+            ContentModel::class => $contentModelAdapter,
+            Controller::class => $controllerAdapter,
+        ]);
+
+        $template = $this
+            ->getContentCompositionBuilder($framework, $page, requestStack: $requestStack)
+            ->setSlotRenderer($renderer)
+            ->buildLayoutTemplate()
+        ;
+
+        $this->assertSame('<slot>', (string) $template->getSlot('hero'));
+        $this->assertSame('<slot>', (string) $template->getSlot('main'));
+
+        $this->assertSame(
+            ['preload module 7', 'preload content element 11', 'render slot hero', 'render slot main'],
+            $calls,
+        );
+
+        $this->assertSame(
+            [
+                '_slot_name' => 'hero',
+                'references' => [['type' => 'content_element', 'id' => 3]],
+                '_preloaded_content_elements' => [11 => '<reader element>'],
+            ],
+            $slotParameters['hero'],
+        );
+
+        $this->assertSame(
+            [
+                '_slot_name' => 'main',
+                'references' => [
+                    ['type' => 'frontend_module', 'id' => 0],
+                    ['type' => 'frontend_module', 'id' => 7],
+                    ['type' => 'frontend_module', 'id' => 8],
+                ],
+                '_preloaded_modules' => [7 => '<reader module>'],
+                '_preloaded_content_elements' => [11 => '<reader element>'],
+            ],
+            $slotParameters['main'],
+        );
+    }
+
+    public function testDoesNotPreloadModulesWithoutRequest(): void
+    {
+        $slotRenderer = $this->createMock(RendererInterface::class);
+        $slotRenderer
+            ->expects($this->once())
+            ->method('render')
+            ->with(
+                '@Contao/page/_element_group.html.twig',
+                [
+                    '_slot_name' => 'main',
+                    'references' => [
+                        ['type' => 'frontend_module', 'id' => 0],
+                        ['type' => 'frontend_module', 'id' => 7],
+                    ],
+                ],
+            )
+            ->willReturn('<slot>')
+        ;
+
+        $template = $this
+            ->getContentCompositionBuilder()
+            ->setSlotRenderer($slotRenderer)
+            ->addArticleToSlot('main')
+            ->addElementToSlot('main', 7, false)
+            ->buildLayoutTemplate()
+        ;
+
+        $this->assertSame('<slot>', (string) $template->getSlot('main'));
+    }
+
     public function testTestWithCustomImageDensities(): void
     {
         $pictureFactory = $this->createMock(PictureFactory::class);
@@ -482,7 +679,7 @@ class ContentCompositionBuilderTest extends TestCase
         );
     }
 
-    private function mockFramework(LayoutModel|null $layout = null): ContaoFramework
+    private function mockFramework(LayoutModel|null $layout = null, array $adapters = []): ContaoFramework
     {
         $layout ??= $this->createClassWithPropertiesStub(LayoutModel::class, [
             'id' => 1,
@@ -520,6 +717,7 @@ class ContentCompositionBuilderTest extends TestCase
             LayoutModel::class => $layoutAdapter,
             ThemeModel::class => $themeAdapter,
             System::class => $systemAdapter,
+            ...$adapters,
         ]);
 
         $framework
