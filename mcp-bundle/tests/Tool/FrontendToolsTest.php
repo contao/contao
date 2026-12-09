@@ -101,7 +101,6 @@ final class FrontendToolsTest extends ContaoTestCase
             ->method('getToken')
             ->willReturn(new UsernamePasswordToken(new InMemoryUser('admin', null, ['ROLE_USER']), 'contao_mcp', ['ROLE_USER']))
         ;
-
         $security
             ->method('isGranted')
             ->willReturn(true)
