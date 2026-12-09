@@ -38,6 +38,12 @@ final class DataContainerWidgetFactory
         try {
             $config['eval'] = $class::getAttributesFromDca($config, $field->name ?? '', null, $field->name ?? '', $field->table ?? '', $dc);
         } catch (\Throwable $exception) {
+            if (isset($config['options_callback'])) {
+                unset($config['options_callback']);
+
+                return $this->resolve(new DataContainerFieldContext($config, $field->table, $field->name), $dc);
+            }
+
             throw new \RuntimeException(\sprintf('Could not resolve the widget attributes for field "%s.%s". Make sure the DCA callbacks work statically without a record.', $field->table, $field->name), previous: $exception);
         } finally {
             $dc->field = $previous;

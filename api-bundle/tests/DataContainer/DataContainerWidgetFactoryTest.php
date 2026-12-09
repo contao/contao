@@ -64,15 +64,37 @@ final class DataContainerWidgetFactoryTest extends ContaoTestCase
         $this->assertSame(['mandatory' => true], $field->config['eval']);
     }
 
-    public function testRestoresTheFieldWhenACallbackThrows(): void
+    public function testDocumentsAFieldWithoutOptionsWhenItsOptionsCallbackNeedsARecord(): void
     {
         $dc = $this->createDataContainer();
-        $exception = new \LogicException('Callback failed');
 
         $field = new DataContainerFieldContext(
             [
                 'inputType' => 'select',
-                'options_callback' => static fn () => throw $exception,
+                'eval' => ['mandatory' => true],
+                'options_callback' => static fn () => throw new \LogicException('The options depend on the current record.'),
+            ],
+            'tl_test',
+            'status',
+        );
+
+        $resolved = new DataContainerWidgetFactory()->resolve($field, $dc);
+
+        $this->assertArrayNotHasKey('options_callback', $resolved->config);
+        $this->assertArrayNotHasKey('options', $resolved->config['eval']);
+        $this->assertTrue($resolved->config['eval']['mandatory']);
+        $this->assertSame('previous', $dc->field);
+    }
+
+    public function testStillFailsWhenTheAttributesCannotBeResolvedWithoutTheOptionsCallback(): void
+    {
+        $dc = $this->createDataContainer();
+
+        $field = new DataContainerFieldContext(
+            [
+                'inputType' => 'select',
+                'foreignKey' => 'tl_page.title',
+                'options_callback' => static fn () => throw new \LogicException('Callback failed'),
             ],
             'tl_test',
             'status',
@@ -82,7 +104,6 @@ final class DataContainerWidgetFactoryTest extends ContaoTestCase
             new DataContainerWidgetFactory()->resolve($field, $dc);
             $this->fail('Expected a widget attribute resolution error.');
         } catch (\RuntimeException $error) {
-            $this->assertSame($exception, $error->getPrevious());
             $this->assertStringContainsString('tl_test.status', $error->getMessage());
         }
 
