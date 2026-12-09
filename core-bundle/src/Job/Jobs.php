@@ -14,6 +14,9 @@ namespace Contao\CoreBundle\Job;
 
 use Contao\BackendUser;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\PublicUri\ContentDispositionOption;
+use Contao\CoreBundle\Filesystem\PublicUri\Options;
+use Contao\CoreBundle\Filesystem\PublicUri\TemporaryAccessOption;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Messenger\Message\JobIdAwareMessageInterface;
 use Doctrine\DBAL\ArrayParameterType;
@@ -24,10 +27,8 @@ use Doctrine\DBAL\Types\Types;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\Clock\NativeClock;
-use Symfony\Component\HttpFoundation\UriSigner;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Messenger\MessageBusInterface;
-use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
-use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Translation\TranslatableMessage;
 
 /**
@@ -35,30 +36,22 @@ use Symfony\Component\Translation\TranslatableMessage;
  */
 class Jobs
 {
+    public const ATTACHMENT_URL_TTL = 3600;
+
     public function __construct(
         private readonly Connection $connection,
         private readonly Security $security,
         private readonly VirtualFilesystemInterface $jobAttachmentsStorage,
-        private readonly RouterInterface $router,
         private readonly MessageBusInterface $messageBus,
-        private readonly UriSigner $uriSigner,
         private readonly ClockInterface $clock = new NativeClock(),
     ) {
     }
 
     public function hasAccess(Job $job): bool
     {
-        if ($job->getOwner()->isSystem()) {
-            return true;
-        }
+        $owner = $job->getOwner();
 
-        $userId = $this->getContaoBackendUserId();
-
-        if (0 === $userId) {
-            return true;
-        }
-
-        return $job->getOwner()->getId() === $userId;
+        return $owner->isSystem() || $owner->getId() === $this->getContaoBackendUserId();
     }
 
     public function dispatchJob(JobIdAwareMessageInterface $message, Job $job): void
@@ -151,14 +144,16 @@ class Jobs
     {
         $job = $jobOrUuid instanceof Job ? $jobOrUuid : $this->getByUuid($jobOrUuid);
 
-        if (!$job) {
+        if (!$job || !$this->hasAccess($job)) {
             return [];
         }
 
         $attachments = [];
 
         foreach ($this->jobAttachmentsStorage->listContents($job->getUuid())->files() as $fileItem) {
-            $attachments[] = $this->convertFilesystemItemToAttachment($job, $fileItem);
+            if ($attachment = $this->convertFilesystemItemToAttachment($job, $fileItem)) {
+                $attachments[] = $attachment;
+            }
         }
 
         return $attachments;
@@ -179,7 +174,7 @@ class Jobs
     {
         $job = $jobOrUuid instanceof Job ? $jobOrUuid : $this->getByUuid($jobOrUuid);
 
-        if (!$job) {
+        if (!$job || !$this->hasAccess($job)) {
             return null;
         }
 
@@ -319,18 +314,27 @@ class Jobs
         return $job->getUuid().'/'.$identifier;
     }
 
-    private function convertFilesystemItemToAttachment(Job $job, FilesystemItem $filesystemItem): Attachment
+    private function convertFilesystemItemToAttachment(Job $job, FilesystemItem $filesystemItem): Attachment|null
     {
+        $path = Path::canonicalize($filesystemItem->getPath());
+
+        if (!$filesystemItem->isFile() || !Path::isBasePath($job->getUuid(), $path) || $path === $job->getUuid()) {
+            return null;
+        }
+
+        $options = Options::create()
+            ->withSetting(Options::OPTION_TEMPORARY_ACCESS_INFORMATION, TemporaryAccessOption::createFromContent(self::ATTACHMENT_URL_TTL, [$job->getUuid(), $path]))
+            ->withSetting(Options::OPTION_CONTENT_DISPOSITION_TYPE, new ContentDispositionOption(false))
+        ;
+
+        if (!$uri = $this->jobAttachmentsStorage->generatePublicUri($path, $options)) {
+            return null;
+        }
+
         return new Attachment(
             $filesystemItem,
             new TranslatableMessage('MSC.downloadAttachment', [$filesystemItem->getName()], 'contao_default'),
-            $this->uriSigner->sign(
-                $this->router->generate(
-                    '_contao_jobs.download',
-                    ['jobUuid' => $job->getUuid(), 'identifier' => $filesystemItem->getName()],
-                    UrlGeneratorInterface::ABSOLUTE_URL,
-                ),
-            ),
+            (string) $uri,
         );
     }
 

@@ -18,7 +18,10 @@ use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\MountManager;
+use Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystemFactory;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Image\Studio\Studio;
 use Contao\CoreBundle\Search\Backend\Document;
 use Contao\CoreBundle\Search\Backend\GroupedDocumentIds;
@@ -29,6 +32,7 @@ use League\Flysystem\Config;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -38,12 +42,12 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
     public function testSupports(): void
     {
         $provider = new FilesStorageProvider(
-            $this->createStub(VirtualFilesystem::class),
-            $this->createStub(Security::class),
+            $this->createStub(VirtualFilesystemRegistry::class),
+            $this->createStub(PermissionCheckingVirtualFilesystemFactory::class),
             $this->createStub(Studio::class),
             $this->createStub(RouterInterface::class),
             $this->createStub(TranslatorInterface::class),
-            'files',
+            'documents',
         );
 
         $this->assertTrue($provider->supportsType(FilesStorageProvider::TYPE));
@@ -57,17 +61,18 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
         $adapter->write('foo/bar.jpg', '…', new Config());
 
         $filesystem = new VirtualFilesystem(
-            new MountManager($this->createStub(FileDownloadHelper::class))->mount($adapter),
+            new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class))->mount($adapter),
             $this->createStub(DbafsManager::class),
+            'test',
         );
 
         $provider = new FilesStorageProvider(
-            $filesystem,
-            $this->createStub(Security::class),
+            $this->createRegistry($filesystem),
+            $this->createStub(PermissionCheckingVirtualFilesystemFactory::class),
             $this->createStub(Studio::class),
             $this->createStub(RouterInterface::class),
             $this->createStub(TranslatorInterface::class),
-            'files',
+            'documents',
         );
 
         $documents = iterator_to_array($provider->updateIndex(new ReindexConfig()));
@@ -100,21 +105,25 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
             ]])
         ;
 
-        $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
-        $dbafsManager->register($dbafs, '');
+        $dbafsManager = new DbafsManager(
+            $this->createStub(EventDispatcherInterface::class),
+            $this->createConfiguredStub(VirtualFilesystemRegistry::class, ['getPrefix' => '']),
+        );
+        $dbafsManager->register($dbafs, 'root');
 
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $dbafsManager,
+            'test',
         );
 
         $provider = new FilesStorageProvider(
-            $filesystem,
-            $this->createStub(Security::class),
+            $this->createRegistry($filesystem),
+            $this->createStub(PermissionCheckingVirtualFilesystemFactory::class),
             $this->createStub(Studio::class),
             $this->createStub(RouterInterface::class),
             $this->createStub(TranslatorInterface::class),
-            'files',
+            'documents',
         );
 
         $since = new \DateTimeImmutable('1970-01-01 01:00:00+00:00');
@@ -144,21 +153,25 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
             ]])
         ;
 
-        $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
-        $dbafsManager->register($dbafs, '');
+        $dbafsManager = new DbafsManager(
+            $this->createStub(EventDispatcherInterface::class),
+            $this->createConfiguredStub(VirtualFilesystemRegistry::class, ['getPrefix' => '']),
+        );
+        $dbafsManager->register($dbafs, 'root');
 
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $dbafsManager,
+            'test',
         );
 
         $provider = new FilesStorageProvider(
-            $filesystem,
-            $this->createStub(Security::class),
+            $this->createRegistry($filesystem),
+            $this->createStub(PermissionCheckingVirtualFilesystemFactory::class),
             $this->createStub(Studio::class),
             $this->createStub(RouterInterface::class),
             $this->createStub(TranslatorInterface::class),
-            'files',
+            'documents',
         );
 
         $documents = iterator_to_array($provider->updateIndex(new ReindexConfig()->limitToDocumentIds(new GroupedDocumentIds([FilesStorageProvider::TYPE => ['bar']]))));
@@ -174,34 +187,23 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
     public function testIsHitGranted(): void
     {
         $user = $this->createClassWithPropertiesStub(BackendUser::class);
-        $method = new \ReflectionMethod(Security::class, 'isGranted');
-
-        // Backwards compatibility with symfony/security-core <7.3
-        if (2 === $method->getNumberOfParameters()) {
-            $returnMap = [
-                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'foo', true],
-                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'bar', false],
-            ];
-        } else {
-            $returnMap = [
-                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'foo', null, true],
-                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'bar', null, false],
-            ];
-        }
 
         $security = $this->createStub(Security::class);
         $security
             ->method('isGrantedForUser')
-            ->willReturnMap($returnMap)
+            ->willReturnCallback(static fn ($checkedUser, $permission, $path) => $user === $checkedUser && ContaoCorePermissions::USER_CAN_ACCESS_PATH === $permission && 'uploads/foo' === $path)
         ;
 
+        $filesystem = $this->createStub(VirtualFilesystemInterface::class);
+        $registry = $this->createRegistry($filesystem);
+
         $provider = new FilesStorageProvider(
-            $this->createStub(VirtualFilesystem::class),
-            $security,
+            $registry,
+            new PermissionCheckingVirtualFilesystemFactory($registry, $security),
             $this->createStub(Studio::class),
             $this->createStub(RouterInterface::class),
             $this->createStub(TranslatorInterface::class),
-            'files',
+            'documents',
         );
 
         $allowedDocument = new Document('', '', '')->withMetadata(['path' => 'foo']);
@@ -222,12 +224,12 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
         ;
 
         $provider = new FilesStorageProvider(
-            $this->createStub(VirtualFilesystem::class),
-            $this->createStub(Security::class),
+            $this->createStub(VirtualFilesystemRegistry::class),
+            $this->createStub(PermissionCheckingVirtualFilesystemFactory::class),
             $this->createStub(Studio::class),
             $this->createStub(RouterInterface::class),
             $translator,
-            'files',
+            'documents',
         );
 
         $this->assertSame('foobar', $provider->convertTypeToVisibleType('type'));
@@ -243,14 +245,19 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
     public function testGetFacetLabelForTag(string $tag, string $expected): void
     {
         $provider = new FilesStorageProvider(
-            $this->createStub(VirtualFilesystem::class),
-            $this->createStub(Security::class),
+            $this->createStub(VirtualFilesystemRegistry::class),
+            $this->createStub(PermissionCheckingVirtualFilesystemFactory::class),
             $this->createStub(Studio::class),
             $this->createStub(RouterInterface::class),
             $this->createStub(TranslatorInterface::class),
-            'files',
+            'documents',
         );
 
         $this->assertSame($expected, $provider->getFacetLabelForTag($tag));
+    }
+
+    private function createRegistry(VirtualFilesystemInterface $storage): VirtualFilesystemRegistry
+    {
+        return new VirtualFilesystemRegistry(new ServiceLocator(['documents' => static fn () => $storage]), ['documents' => ['prefix' => 'uploads']]);
     }
 }

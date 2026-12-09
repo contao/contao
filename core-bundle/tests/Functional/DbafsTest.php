@@ -19,6 +19,8 @@ use Contao\CoreBundle\Filesystem\Dbafs\Hashing\HashGenerator;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\TestCase\FunctionalTestCase;
 use League\Flysystem\Config;
 use League\Flysystem\FilesystemAdapter;
@@ -27,7 +29,7 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 class DbafsTest extends FunctionalTestCase
 {
-    private VirtualFilesystem $filesystem;
+    private VirtualFilesystemInterface $filesystem;
 
     private Dbafs $dbafs;
 
@@ -38,8 +40,12 @@ class DbafsTest extends FunctionalTestCase
         parent::setUp();
 
         $this->filesystem = new VirtualFilesystem(
-            new MountManager($this->createStub(FileDownloadHelper::class))->mount($this->adapter = new InMemoryFilesystemAdapter()),
-            $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class)),
+            new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class))->mount($this->adapter = new InMemoryFilesystemAdapter()),
+            $dbafsManager = new DbafsManager(
+                $this->createStub(EventDispatcherInterface::class),
+                $this->createConfiguredStub(VirtualFilesystemRegistry::class, ['getPrefix' => '']),
+            ),
+            'test',
         );
 
         $container = $this->createClient()->getContainer();
@@ -52,7 +58,7 @@ class DbafsTest extends FunctionalTestCase
             'tl_files',
         );
 
-        $dbafsManager->register($this->dbafs, '');
+        $dbafsManager->register($this->dbafs, 'root');
         $this->dbafs->useLastModified();
 
         static::resetDatabaseSchema();

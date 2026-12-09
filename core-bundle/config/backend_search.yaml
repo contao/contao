@@ -1,3 +1,6 @@
+parameters:
+    contao.search.backend.filesystem_name: files
+
 services:
     _defaults:
         autoconfigure: true
@@ -37,12 +40,12 @@ services:
     contao.search.backend.files_storage_provider:
         class: Contao\CoreBundle\Search\Backend\Provider\FilesStorageProvider
         arguments:
-            - '@contao.filesystem.virtual.files'
-            - '@security.helper'
+            - '@contao.filesystem.virtual_registry'
+            - '@contao.filesystem.permission_checking_virtual_factory'
             - '@contao.image.studio'
             - '@router'
             - '@translator'
-            - '%contao.upload_path%'
+            - '%contao.search.backend.filesystem_name%'
 
     contao.search.backend.format_binary_uuid_results_listener:
         class: Contao\CoreBundle\Search\Backend\EventListener\FormatBinaryUuidSearchResultsListener
@@ -86,7 +89,8 @@ services:
         class: Contao\CoreBundle\Search\Backend\EventListener\TriggerReindexOnFilesStorageUpdateListener
         arguments:
             - '@contao.search.backend'
-            - '@contao.filesystem.virtual.files'
+            - '@contao.filesystem.virtual_registry'
+            - '%contao.search.backend.filesystem_name%'
 
     contao.search.backend.trigger_reindex_on_table_data_container_invalidation_listener:
         class: Contao\CoreBundle\Search\Backend\EventListener\TriggerReindexOnTableDataContainerInvalidationListener

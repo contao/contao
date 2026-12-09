@@ -42,6 +42,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
     public function __construct(
         private readonly MountManager $mountManager,
         private readonly DbafsManager $dbafsManager,
+        private readonly string $name,
         private readonly string $prefix = '',
         private readonly bool $readonly = false,
     ) {
@@ -170,10 +171,10 @@ class VirtualFilesystem implements VirtualFilesystemInterface
             return new FilesystemItem(
                 true,
                 $relativePath,
-                fn () => $this->getLastModified($relativePath, $accessFlags),
-                fn () => $this->getFileSize($relativePath, $accessFlags),
-                fn () => $this->getMimeType($relativePath, $accessFlags),
-                fn () => $this->getExtraMetadata($relativePath, $accessFlags),
+                static fn (FilesystemItem $item) => $item->getStorage()->getLastModified($item->getPath(), $accessFlags),
+                static fn (FilesystemItem $item) => $item->getStorage()->getFileSize($item->getPath(), $accessFlags),
+                static fn (FilesystemItem $item) => $item->getStorage()->getMimeType($item->getPath(), $accessFlags),
+                static fn (FilesystemItem $item) => $item->getStorage()->getExtraMetadata($item->getPath(), $accessFlags),
                 $this,
             );
         }
@@ -185,7 +186,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
                 null,
                 null,
                 null,
-                fn () => $this->getExtraMetadata($relativePath, $accessFlags),
+                static fn (FilesystemItem $item) => $item->getStorage()->getExtraMetadata($item->getPath(), $accessFlags),
                 $this,
             );
         }
@@ -278,9 +279,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
 
     public function generatePublicUri(Uuid|string $location, Options|null $options = null): UriInterface|null
     {
-        $path = $this->resolve($location);
-
-        return $this->mountManager->generatePublicUri($path, $options);
+        return $this->mountManager->generatePublicUri($this->name, $this->resolveRelativePath($location), $options);
     }
 
     /**
@@ -337,17 +336,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
                     ->withStorage($this)
                 ;
 
-                if (!$item->isFile()) {
-                    yield $item;
-
-                    continue;
-                }
-
-                yield $item->withMetadataIfNotDefined(
-                    fn () => $this->mountManager->getLastModified($path),
-                    fn () => $this->mountManager->getFileSize($path),
-                    fn () => $this->mountManager->getMimeType($path),
-                );
+                yield $this->withLazyFileMetadata($item);
             }
 
             return;
@@ -362,15 +351,35 @@ class VirtualFilesystem implements VirtualFilesystemInterface
                 throw VirtualFilesystemException::encounteredInvalidPath($path);
             }
 
-            yield $item
+            $item = $item
                 ->withPath(Path::makeRelative($path, $this->prefix))
                 ->withStorage($this)
-                ->withExtraMetadata(fn () => $this->dbafsManager->getExtraMetadata($path))
+                ->withExtraMetadata(static fn (FilesystemItem $item) => $item->getStorage()->getExtraMetadata($item->getPath()))
             ;
+
+            yield $this->withLazyFileMetadata($item);
         }
     }
 
+    private function withLazyFileMetadata(FilesystemItem $item): FilesystemItem
+    {
+        if (!$item->isFile()) {
+            return $item;
+        }
+
+        return $item->withMetadataIfNotDefined(
+            static fn (FilesystemItem $item) => $item->getStorage()->getLastModified($item->getPath(), self::BYPASS_DBAFS),
+            static fn (FilesystemItem $item) => $item->getStorage()->getFileSize($item->getPath(), self::BYPASS_DBAFS),
+            static fn (FilesystemItem $item) => $item->getStorage()->getMimeType($item->getPath(), self::BYPASS_DBAFS),
+        );
+    }
+
     private function resolve(Uuid|string $location): string
+    {
+        return Path::join($this->prefix, $this->resolveRelativePath($location));
+    }
+
+    private function resolveRelativePath(Uuid|string $location): string
     {
         $path = $location instanceof Uuid
             ? Path::canonicalize($this->dbafsManager->resolveUuid($location, $this->prefix))
@@ -384,7 +393,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
             throw new \OutOfBoundsException(\sprintf('Virtual filesystem path "%s" must not escape the filesystem boundary.', $path));
         }
 
-        return Path::join($this->prefix, $path);
+        return $path;
     }
 
     private function ensureNotReadonly(): void

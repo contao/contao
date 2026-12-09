@@ -15,7 +15,8 @@ namespace Contao\CoreBundle\Filesystem\Dbafs;
 use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Uid\Uuid;
@@ -25,30 +26,33 @@ use Symfony\Component\Uid\Uuid;
  * registered with a prefix path and will be queried accordingly.
  *
  * Note: In general, user code should not directly interface with the
- *       DbafsManager, but use the VirtualFilesystem instead.
+ *       DbafsManager, but use a VirtualFilesystemInterface service instead.
  *
- * @see VirtualFilesystem
+ * @see VirtualFilesystemInterface
  *
  * @experimental
  */
 class DbafsManager
 {
     /**
-     * @var array<string|int, DbafsInterface>
+     * @var array<string|int, array{dbafs: DbafsInterface, filesystemName: string}>
      */
-    private array $dbafs = [];
+    private array $registrations = [];
 
-    public function __construct(private readonly EventDispatcherInterface $eventDispatcher)
-    {
+    public function __construct(
+        private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly VirtualFilesystemRegistry $filesystems,
+    ) {
     }
 
-    public function register(DbafsInterface $dbafs, string $pathPrefix): void
+    public function register(DbafsInterface $dbafs, string $filesystemName): void
     {
-        $this->dbafs[$pathPrefix] = $dbafs;
+        $pathPrefix = $this->filesystems->getPrefix($filesystemName);
+        $this->registrations[$pathPrefix] = ['dbafs' => $dbafs, 'filesystemName' => $filesystemName];
 
-        krsort($this->dbafs, SORT_NATURAL);
+        krsort($this->registrations, SORT_NATURAL);
 
-        if (\count($this->dbafs) > 1) {
+        if (\count($this->registrations) > 1) {
             $this->validateTransitiveProperties();
         }
     }
@@ -197,25 +201,24 @@ class DbafsManager
      */
     public function setExtraMetadata(string $path, ExtraMetadata $metadata): void
     {
-        $success = false;
+        $changesByPrefix = [];
 
         foreach ($this->getDbafsForPath($path) as $prefix => $dbafs) {
             $resolvedPath = Path::makeRelative($path, $prefix);
 
             try {
                 $dbafs->setExtraMetadata($resolvedPath, $metadata);
-                $success = true;
+                $changesByPrefix[$prefix] = new ChangeSet([], [$resolvedPath => []], []);
             } catch (\InvalidArgumentException) {
                 // ignore
             }
         }
 
-        if (!$success) {
+        if (!$changesByPrefix) {
             throw new \InvalidArgumentException(\sprintf('No resource exists for the given path "%s".', $path));
         }
 
-        $changeSet = new ChangeSet([], [$path => []], []);
-        $this->eventDispatcher->dispatch(new DbafsChangeEvent($changeSet));
+        $this->dispatchChangeEvents($changesByPrefix);
     }
 
     /**
@@ -255,7 +258,7 @@ class DbafsManager
         // Sync all DBAFS if no paths are supplied, otherwise individually match paths
         // according to the configured DBAFS prefixes
         if (!$paths) {
-            foreach ($this->dbafs as $prefix => $dbafs) {
+            foreach ($this->registrations as $prefix => ['dbafs' => $dbafs]) {
                 $dbafsAndPathsByPrefix[$prefix] = [$dbafs, []];
             }
         } else {
@@ -273,14 +276,29 @@ class DbafsManager
         ksort($dbafsAndPathsByPrefix, SORT_NATURAL);
 
         $changeSet = ChangeSet::createEmpty();
+        $changesByPrefix = [];
 
         foreach ($dbafsAndPathsByPrefix as $prefix => [$dbafs, $matchingPaths]) {
-            $changeSet = $changeSet->withOther($dbafs->sync(...$matchingPaths), (string) $prefix);
+            $changes = $dbafs->sync(...$matchingPaths);
+            $changesByPrefix[$prefix] = $changes;
+            $changeSet = $changeSet->withOther($changes, (string) $prefix);
         }
 
-        $this->eventDispatcher->dispatch(new DbafsChangeEvent($changeSet));
+        $this->dispatchChangeEvents($changesByPrefix);
 
         return $changeSet;
+    }
+
+    /**
+     * @param array<string|int, ChangeSet> $changesByPrefix
+     */
+    private function dispatchChangeEvents(array $changesByPrefix): void
+    {
+        foreach ($changesByPrefix as $prefix => $changes) {
+            if (!$changes->isEmpty(true)) {
+                $this->eventDispatcher->dispatch(new DbafsChangeEvent($changes, $this->registrations[$prefix]['filesystemName']));
+            }
+        }
     }
 
     private function getRecord(string $path): FilesystemItem|null
@@ -299,7 +317,7 @@ class DbafsManager
      */
     private function getCandidatesForPrefix(string $prefix): \Generator
     {
-        foreach ($this->dbafs as $dbafsPrefix => $dbafs) {
+        foreach ($this->registrations as $dbafsPrefix => ['dbafs' => $dbafs]) {
             if (Path::isBasePath("/$prefix", "/$dbafsPrefix")) {
                 yield (string) $dbafsPrefix => $dbafs;
             }
@@ -311,7 +329,7 @@ class DbafsManager
      */
     private function getDbafsForPath(string $path): \Generator
     {
-        foreach ($this->dbafs as $dbafsPrefix => $dbafs) {
+        foreach ($this->registrations as $dbafsPrefix => ['dbafs' => $dbafs]) {
             if (Path::isBasePath("/$dbafsPrefix", "/$path")) {
                 yield (string) $dbafsPrefix => $dbafs;
             }
@@ -331,7 +349,7 @@ class DbafsManager
         $currentPrefix = '';
         $supportedFeatures = DbafsInterface::FEATURES_NONE;
 
-        foreach (array_reverse($this->dbafs, true) as $prefix => $dbafs) {
+        foreach (array_reverse($this->registrations, true) as $prefix => ['dbafs' => $dbafs]) {
             if (Path::isBasePath("/$currentPrefix", "/$prefix")) {
                 // Find all feature flags that are required but not supported
                 $nonTransitive = $supportedFeatures & ~$dbafs->getSupportedFeatures();

@@ -24,13 +24,8 @@ use Symfony\Component\Uid\Uuid;
  *
  * @internal
  */
-class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
+class DirectoryFilterVirtualFilesystem extends AbstractVirtualFilesystemDecorator
 {
-    /**
-     * @phpstan-use VirtualFilesystemDecoratorTrait<VirtualFilesystemInterface>
-     */
-    use VirtualFilesystemDecoratorTrait;
-
     /**
      * @var list<string>
      */
@@ -46,7 +41,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
      */
     public function __construct(VirtualFilesystemInterface $virtualFilesystem, array $allowedDirectories)
     {
-        $this->inner = $virtualFilesystem;
+        parent::__construct($virtualFilesystem);
 
         // Normalize
         $allowedDirectories = array_map(Path::canonicalize(...), $allowedDirectories);
@@ -84,7 +79,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
             return false;
         }
 
-        return $this->inner->fileExists($path, $accessFlags);
+        return parent::fileExists($path, $accessFlags);
     }
 
     public function directoryExists(Uuid|string $location, int $accessFlags = self::NONE): bool
@@ -99,7 +94,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
             return false;
         }
 
-        return $this->inner->directoryExists($path, $accessFlags);
+        return parent::directoryExists($path, $accessFlags);
     }
 
     public function read(Uuid|string $location): string
@@ -108,7 +103,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
             throw VirtualFilesystemException::unableToRead($path);
         }
 
-        return $this->inner->read($path);
+        return parent::read($path);
     }
 
     public function readStream(Uuid|string $location)
@@ -117,7 +112,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
             throw VirtualFilesystemException::unableToRead($path);
         }
 
-        return $this->inner->readStream($path);
+        return parent::readStream($path);
     }
 
     public function write(Uuid|string $location, string $contents, array $options = []): void
@@ -126,7 +121,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
             throw VirtualFilesystemException::unableToWrite($path);
         }
 
-        $this->inner->write($path, $contents, $options);
+        parent::write($path, $contents, $options);
     }
 
     public function writeStream(Uuid|string $location, $contents, array $options = []): void
@@ -135,7 +130,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
             throw VirtualFilesystemException::unableToWrite($path);
         }
 
-        $this->inner->writeStream($path, $contents, $options);
+        parent::writeStream($path, $contents, $options);
     }
 
     public function delete(Uuid|string $location): void
@@ -144,7 +139,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
             throw VirtualFilesystemException::unableToDelete($path);
         }
 
-        $this->inner->delete($path);
+        parent::delete($path);
     }
 
     public function deleteDirectory(Uuid|string $location): void
@@ -155,7 +150,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
             throw VirtualFilesystemException::unableToDeleteDirectory($path);
         }
 
-        $this->inner->delete($path);
+        parent::delete($path);
     }
 
     public function createDirectory(Uuid|string $location, array $options = []): void
@@ -166,7 +161,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
             throw VirtualFilesystemException::unableToCreateDirectory($path);
         }
 
-        $this->inner->createDirectory($path, $options);
+        parent::createDirectory($path, $options);
     }
 
     public function copy(Uuid|string $source, string $destination, array $options = []): void
@@ -178,7 +173,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
             throw VirtualFilesystemException::unableToCopy($sourcePath, $destinationPath);
         }
 
-        $this->inner->copy($sourcePath, $destinationPath, $options);
+        parent::copy($sourcePath, $destinationPath, $options);
     }
 
     public function move(Uuid|string $source, string $destination, array $options = []): void
@@ -190,7 +185,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
             throw VirtualFilesystemException::unableToMove($sourcePath, $destinationPath);
         }
 
-        $this->inner->move($sourcePath, $destinationPath, $options);
+        parent::move($sourcePath, $destinationPath, $options);
     }
 
     public function get(Uuid|string $location, int $accessFlags = self::NONE): FilesystemItem|null
@@ -205,7 +200,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
             return null;
         }
 
-        return $this->inner->get($path, $accessFlags)?->withStorage($this);
+        return parent::get($path, $accessFlags);
     }
 
     public function listContents(Uuid|string $location, bool $deep = false, int $accessFlags = self::NONE): FilesystemItemIterator
@@ -219,7 +214,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
             throw VirtualFilesystemException::unableToRetrieveMetadata($path);
         }
 
-        return $this->inner->getLastModified($path, $accessFlags);
+        return parent::getLastModified($path, $accessFlags);
     }
 
     public function getFileSize(Uuid|string $location, int $accessFlags = self::NONE): int
@@ -228,7 +223,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
             throw VirtualFilesystemException::unableToRetrieveMetadata($path);
         }
 
-        return $this->inner->getFileSize($path, $accessFlags);
+        return parent::getFileSize($path, $accessFlags);
     }
 
     public function getMimeType(Uuid|string $location, int $accessFlags = self::NONE): string
@@ -237,7 +232,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
             throw VirtualFilesystemException::unableToRetrieveMetadata($path);
         }
 
-        return $this->inner->getMimeType($path, $accessFlags);
+        return parent::getMimeType($path, $accessFlags);
     }
 
     public function getExtraMetadata(Uuid|string $location, int $accessFlags = self::NONE): ExtraMetadata
@@ -254,7 +249,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
             return new ExtraMetadata([]);
         }
 
-        return $this->inner->getExtraMetadata($path, $accessFlags);
+        return parent::getExtraMetadata($path, $accessFlags);
     }
 
     public function resolveUuid(Uuid $uuid): string
@@ -272,7 +267,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
             return null;
         }
 
-        return $this->inner->generatePublicUri($path, $options);
+        return parent::generatePublicUri($path, $options);
     }
 
     /**
@@ -312,9 +307,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
         }
 
         // Accessible directories: delegate to inner storage
-        foreach ($this->inner->listContents($path, $deep, $accessFlags) as $item) {
-            yield $item->withStorage($this);
-        }
+        yield from parent::listContents($path, $deep, $accessFlags);
     }
 
     /**
@@ -323,7 +316,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
     private function resolveLocation(Uuid|string $location): string
     {
         if ($location instanceof Uuid) {
-            return $this->inner->resolveUuid($location);
+            return parent::resolveUuid($location);
         }
 
         return $location;

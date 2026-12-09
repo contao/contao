@@ -21,6 +21,8 @@ use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Tests\Filesystem\Dbafs\DbafsTest;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Types\Type;
+use Doctrine\DBAL\Types\Types;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Uid\Uuid;
@@ -29,7 +31,7 @@ use Symfony\Contracts\Service\ResetInterface;
 /**
  * @phpstan-type DatabasePaths array<string|int, self::RESOURCE_FILE|self::RESOURCE_DIRECTORY>
  * @phpstan-type FilesystemPaths \Generator<string, self::RESOURCE_*>
- * @phpstan-type Record array{isFile: bool, path: string, lastModified: ?int, fileSize: ?int, mimeType: ?string, extra: ExtraMetadata}
+ * @phpstan-type Record array{isFile: bool, path: string, lastModified: ?int, fileSize: ?int, mimeType: ?string, extra: ExtraMetadata, row: array}
  *
  * @phpstan-import-type CreateItemDefinition from ChangeSet
  * @phpstan-import-type UpdateItemDefinition from ChangeSet
@@ -84,6 +86,11 @@ class Dbafs implements DbafsInterface, ResetInterface
         private readonly VirtualFilesystemInterface $filesystem,
         private readonly string $table,
     ) {
+    }
+
+    public function getTable(): string
+    {
+        return $this->table;
     }
 
     public function setDatabasePathPrefix(string $prefix): void
@@ -167,29 +174,65 @@ class Dbafs implements DbafsInterface, ResetInterface
         }
     }
 
+    /**
+     * Returns the columns changed by the proposed metadata update, or null if the
+     * record does not exist.
+     *
+     * @return list<string>|null
+     */
+    public function getChangedMetadataFields(string $path, ExtraMetadata $metadata): array|null
+    {
+        if (!$this->getRecord($path)) {
+            return null;
+        }
+
+        $event = $this->createMetadataEvent($path, $metadata);
+        $columns = $this->connection->createSchemaManager()->introspectTableColumnsByUnquotedName($this->table);
+        $filter = array_flip($this->getExtraMetadataColumns($columns));
+
+        $current = $this->normalizeMetadataRow(array_intersect_key($this->records[$path]['row'], $filter), $columns);
+        $proposed = $this->normalizeMetadataRow(array_intersect_key($event->getRow(), $filter), $columns);
+        $changedFields = [];
+
+        foreach ($proposed as $field => $value) {
+            if (!\array_key_exists($field, $current) || $value !== $current[$field]) {
+                $changedFields[] = $field;
+            }
+        }
+
+        return $changedFields;
+    }
+
     public function setExtraMetadata(string $path, ExtraMetadata $metadata): void
     {
         if (!$this->getRecord($path)) {
             throw new \InvalidArgumentException(\sprintf('Record for path "%s" does not exist.', $path));
         }
 
-        $row = [
-            'uuid' => $uuid = array_flip($this->pathByUuid)[$path],
-            'path' => $path,
-        ];
-
         $columnFilter = array_flip($this->getExtraMetadataColumns());
-        $event = new StoreDbafsMetadataEvent($this->table, $row, $metadata);
-
-        $this->eventDispatcher->dispatch($event);
+        $event = $this->createMetadataEvent($path, $metadata);
 
         // Filter columns again before performing the query
         if ($data = array_intersect_key($event->getRow(), $columnFilter)) {
-            $this->connection->update($this->table, $data, ['uuid' => $uuid]);
+            $this->connection->update($this->table, $data, ['uuid' => $this->records[$path]['row']['uuid']]);
         }
 
         // Update the cache
         $this->records[$path]['extra'] = $event->getExtraMetadata();
+        $this->records[$path]['row'] = array_replace($this->records[$path]['row'], $data);
+    }
+
+    private function createMetadataEvent(string $path, ExtraMetadata $metadata): StoreDbafsMetadataEvent
+    {
+        $row = [
+            'uuid' => array_flip($this->pathByUuid)[$path],
+            'path' => $path,
+        ];
+
+        $event = new StoreDbafsMetadataEvent($this->table, $row, $metadata);
+        $this->eventDispatcher->dispatch($event);
+
+        return $event;
     }
 
     /**
@@ -516,6 +559,7 @@ class Dbafs implements DbafsInterface, ResetInterface
             'fileSize' => null,
             'mimeType' => null,
             'extra' => $event->getExtraMetadata(),
+            'row' => $row,
         ];
 
         if ($this->useLastModified) {
@@ -958,11 +1002,31 @@ class Dbafs implements DbafsInterface, ResetInterface
         return [$searchPaths, $parentPaths];
     }
 
-    private function getExtraMetadataColumns(): array
+    /**
+     * @param list<Column> $columns
+     */
+    private function normalizeMetadataRow(array $row, array $columns): array
+    {
+        $platform = $this->connection->getDatabasePlatform();
+
+        foreach ($columns as $column) {
+            $field = $column->getObjectName()->getIdentifier()->getValue();
+            $type = $column->getType();
+
+            // Normalize numeric driver values without turning blobs into streams
+            if (\array_key_exists($field, $row) && \in_array(Type::lookupName($type), [Types::SMALLINT, Types::INTEGER, Types::BIGINT, Types::FLOAT, Types::DECIMAL], true)) {
+                $row[$field] = $type->convertToPHPValue($row[$field], $platform);
+            }
+        }
+
+        return $row;
+    }
+
+    private function getExtraMetadataColumns(array|null $tableColumns = null): array
     {
         $columns = array_map(
             static fn (Column $column): string => $column->getObjectName()->getIdentifier()->getValue(),
-            $this->connection->createSchemaManager()->introspectTableColumnsByUnquotedName($this->table),
+            $tableColumns ?? $this->connection->createSchemaManager()->introspectTableColumnsByUnquotedName($this->table),
         );
 
         $defaultFields = [

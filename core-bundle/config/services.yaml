@@ -401,6 +401,7 @@ services:
         public: true
         arguments:
             - '@event_dispatcher'
+            - '@contao.filesystem.virtual_registry'
 
     contao.filesystem.file_download_helper:
         class: Contao\CoreBundle\Filesystem\FileDownloadHelper
@@ -410,12 +411,20 @@ services:
             - '@router'
             - '@security.helper'
             - '@contao.filesystem.mount_manager'
+            - '@contao.filesystem.virtual_registry'
 
     contao.filesystem.mount_manager:
         class: Contao\CoreBundle\Filesystem\MountManager
         arguments:
             - '@contao.filesystem.file_download_helper'
+            - '@contao.filesystem.virtual_registry'
             - !tagged_iterator contao.public_file_uri_provider
+
+    contao.filesystem.permission_checking_virtual_factory:
+        class: Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystemFactory
+        arguments:
+            - '@contao.filesystem.virtual_registry'
+            - '@security.helper'
 
     contao.filesystem.public_uri.flysystem_default_provider:
         class: Contao\CoreBundle\Filesystem\PublicUri\FlysystemDefaultProvider
@@ -439,6 +448,9 @@ services:
 
     contao.filesystem.virtual_registry:
         class: Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry
+        arguments:
+            - !abstract set by RegisterVirtualFilesystemsPass::process()
+            - !abstract set by RegisterVirtualFilesystemsPass::process()
 
     contao.fragment.compositor:
         class: Contao\CoreBundle\Fragment\FragmentCompositor
@@ -630,12 +642,11 @@ services:
               contao.assets.files_context: '@contao.assets.files_context'
               contao.routing.page_finder: '@contao.routing.page_finder'
               contao.framework: '@contao.framework'
-              contao.filesystem.virtual.files: '@contao.filesystem.virtual.files'
               contao.insert_tag.parser: '@contao.insert_tag.parser'
               event_dispatcher: '@event_dispatcher'
               contao.string.html_decoder: '@contao.string.html_decoder'
             - '%kernel.project_dir%'
-            - '%contao.upload_path%'
+            - '@=service("contao.filesystem.virtual_registry").getPrefix("files")'
             - '%contao.web_dir%'
             - '%contao.image.valid_extensions%'
 
@@ -754,9 +765,7 @@ services:
             - '@database_connection'
             - '@security.helper'
             - '@contao.filesystem.virtual.job-attachments'
-            - '@router'
             - '@messenger.bus.default'
-            - '@uri_signer'
 
     contao.mailer:
         class: Contao\CoreBundle\Mailer\ContaoMailer
@@ -1763,6 +1772,7 @@ services:
     Contao\CoreBundle\Doctrine\DBAL\Hierarchy: '@contao.doctrine.dbal.hierarchy'
     Contao\CoreBundle\File\UploadSizeProvider: '@contao.file.upload_size_provider'
     Contao\CoreBundle\Filesystem\FileDownloadHelper: '@contao.filesystem.file_download_helper'
+    Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystemFactory: '@contao.filesystem.permission_checking_virtual_factory'
     Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry: '@contao.filesystem.virtual_registry'
     Contao\CoreBundle\Fragment\FragmentCompositor: '@contao.fragment.compositor'
     Contao\CoreBundle\Framework\ContaoFramework: '@contao.framework'

@@ -13,8 +13,6 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Job;
 
 use Contao\CoreBundle\Filesystem\FilesystemItem;
-use Symfony\Component\HttpFoundation\HeaderUtils;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\Translation\TranslatableMessage;
 
 class Attachment
@@ -44,25 +42,5 @@ class Attachment
     public function getDownloadUrl(): string
     {
         return $this->downloadUrl;
-    }
-
-    public function toStreamedResponse(): StreamedResponse
-    {
-        $stream = $this->filesystemItem->getStorage()->readStream($this->filesystemItem->getPath());
-
-        $response = new StreamedResponse(
-            static function () use ($stream): void {
-                stream_copy_to_stream($stream, fopen('php://output', 'w'));
-            },
-        );
-
-        $response->headers->set('Content-Type', $this->filesystemItem->getMimeType('application/octet-stream'));
-
-        $response->headers->set(
-            'Content-Disposition',
-            HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $this->filesystemItem->getName()),
-        );
-
-        return $response;
     }
 }

@@ -13,12 +13,12 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Asset\Package;
 
 use Contao\CoreBundle\Filesystem\PublicUri\AbstractPublicUriProvider;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Symfony\Component\Asset\PackageInterface;
 
 class VirtualFilesystemStoragePackage implements PackageInterface
 {
-    public function __construct(private readonly VirtualFilesystem $storage)
+    public function __construct(private readonly VirtualFilesystemInterface $storage)
     {
     }
 

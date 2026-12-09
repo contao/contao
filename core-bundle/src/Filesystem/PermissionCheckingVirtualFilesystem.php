@@ -23,58 +23,54 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * This decorator adds security checks to all methods accessing resources and can
- * be used with any Contao\CoreBundle\Filesystem\VirtualFilesystem implementation.
+ * be used with any virtual filesystem with a known prefix in the file tree.
  *
  * @internal
  */
-class PermissionCheckingVirtualFilesystem implements VirtualFilesystemInterface
+class PermissionCheckingVirtualFilesystem extends AbstractVirtualFilesystemDecorator
 {
-    /**
-     * @phpstan-use VirtualFilesystemDecoratorTrait<VirtualFilesystem>
-     */
-    use VirtualFilesystemDecoratorTrait;
-
     public function __construct(
-        VirtualFilesystem $virtualFilesystem,
+        VirtualFilesystemInterface $virtualFilesystem,
         private readonly Security $security,
         private readonly UserInterface|null $user = null,
+        private readonly string $prefix = '',
     ) {
-        $this->inner = $virtualFilesystem;
+        parent::__construct($virtualFilesystem);
     }
 
     public function has(Uuid|string $location, int $accessFlags = VirtualFilesystemInterface::NONE): bool
     {
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $location);
 
-        return $this->inner->has($location, $accessFlags);
+        return parent::has($location, $accessFlags);
     }
 
     public function fileExists(Uuid|string $location, int $accessFlags = VirtualFilesystemInterface::NONE): bool
     {
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $location);
 
-        return $this->inner->fileExists($location, $accessFlags);
+        return parent::fileExists($location, $accessFlags);
     }
 
     public function directoryExists(Uuid|string $location, int $accessFlags = VirtualFilesystemInterface::NONE): bool
     {
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $location);
 
-        return $this->inner->directoryExists($location, $accessFlags);
+        return parent::directoryExists($location, $accessFlags);
     }
 
     public function read(Uuid|string $location): string
     {
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $location);
 
-        return $this->inner->read($location);
+        return parent::read($location);
     }
 
     public function readStream(Uuid|string $location)
     {
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $location);
 
-        return $this->inner->readStream($location);
+        return parent::readStream($location);
     }
 
     public function write(Uuid|string $location, string $contents, array $options = []): void
@@ -82,7 +78,7 @@ class PermissionCheckingVirtualFilesystem implements VirtualFilesystemInterface
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_SUBPATH, $location);
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_UPLOAD_FILES);
 
-        $this->inner->write($location, $contents, $options);
+        parent::write($location, $contents, $options);
     }
 
     public function writeStream(Uuid|string $location, $contents, array $options = []): void
@@ -90,7 +86,7 @@ class PermissionCheckingVirtualFilesystem implements VirtualFilesystemInterface
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_SUBPATH, $location);
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_UPLOAD_FILES);
 
-        $this->inner->writeStream($location, $contents, $options);
+        parent::writeStream($location, $contents, $options);
     }
 
     public function delete(Uuid|string $location): void
@@ -98,7 +94,7 @@ class PermissionCheckingVirtualFilesystem implements VirtualFilesystemInterface
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_SUBPATH, $location);
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_DELETE_FILE);
 
-        $this->inner->delete($location);
+        parent::delete($location);
     }
 
     public function deleteDirectory(Uuid|string $location): void
@@ -106,7 +102,7 @@ class PermissionCheckingVirtualFilesystem implements VirtualFilesystemInterface
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_SUBPATH, $location);
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_DELETE_RECURSIVELY);
 
-        $this->inner->deleteDirectory($location);
+        parent::deleteDirectory($location);
     }
 
     public function createDirectory(Uuid|string $location, array $options = []): void
@@ -114,7 +110,7 @@ class PermissionCheckingVirtualFilesystem implements VirtualFilesystemInterface
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_SUBPATH, $location);
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_UPLOAD_FILES);
 
-        $this->inner->createDirectory($location, $options);
+        parent::createDirectory($location, $options);
     }
 
     public function copy(Uuid|string $source, string $destination, array $options = []): void
@@ -122,7 +118,7 @@ class PermissionCheckingVirtualFilesystem implements VirtualFilesystemInterface
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $destination);
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_UPLOAD_FILES);
 
-        $this->inner->copy($source, $destination, $options);
+        parent::copy($source, $destination, $options);
     }
 
     public function move(Uuid|string $source, string $destination, array $options = []): void
@@ -131,63 +127,63 @@ class PermissionCheckingVirtualFilesystem implements VirtualFilesystemInterface
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_SUBPATH, $destination);
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_RENAME_FILE);
 
-        $this->inner->move($source, $destination, $options);
+        parent::move($source, $destination, $options);
     }
 
     public function get(Uuid|string $location, int $accessFlags = VirtualFilesystemInterface::NONE): FilesystemItem|null
     {
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $location);
 
-        return $this->inner->get($location, $accessFlags);
+        return parent::get($location, $accessFlags);
     }
 
     public function listContents(Uuid|string $location, bool $deep = false, int $accessFlags = VirtualFilesystemInterface::NONE): FilesystemItemIterator
     {
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $location);
 
-        return $this->inner->listContents($location, $deep, $accessFlags);
+        return parent::listContents($location, $deep, $accessFlags);
     }
 
     public function getLastModified(Uuid|string $location, int $accessFlags = VirtualFilesystemInterface::NONE): int
     {
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $location);
 
-        return $this->inner->getLastModified($location, $accessFlags);
+        return parent::getLastModified($location, $accessFlags);
     }
 
     public function getFileSize(Uuid|string $location, int $accessFlags = VirtualFilesystemInterface::NONE): int
     {
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $location);
 
-        return $this->inner->getFileSize($location, $accessFlags);
+        return parent::getFileSize($location, $accessFlags);
     }
 
     public function getMimeType(Uuid|string $location, int $accessFlags = VirtualFilesystemInterface::NONE): string
     {
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $location);
 
-        return $this->inner->getMimeType($location, $accessFlags);
+        return parent::getMimeType($location, $accessFlags);
     }
 
     public function getExtraMetadata(Uuid|string $location, int $accessFlags = VirtualFilesystemInterface::NONE): ExtraMetadata
     {
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $location);
 
-        return $this->inner->getExtraMetadata($location, $accessFlags);
+        return parent::getExtraMetadata($location, $accessFlags);
     }
 
     public function setExtraMetadata(Uuid|string $location, ExtraMetadata $metadata): void
     {
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $location);
 
-        $this->inner->setExtraMetadata($location, $metadata);
+        parent::setExtraMetadata($location, $metadata);
     }
 
     public function generatePublicUri(Uuid|string $location, Options|null $options = null): UriInterface|null
     {
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $location);
 
-        return $this->inner->generatePublicUri($location, $options);
+        return parent::generatePublicUri($location, $options);
     }
 
     public function canAccessLocation(Uuid|string $location): bool
@@ -221,19 +217,14 @@ class PermissionCheckingVirtualFilesystem implements VirtualFilesystemInterface
 
     private function canAccess(string $attribute, Uuid|string $location): bool
     {
-        $path = $location instanceof Uuid
-            ? Path::canonicalize($this->inner->resolveUuid($location))
-            : Path::canonicalize($location);
+        $path = Path::canonicalize($location instanceof Uuid ? parent::resolveUuid($location) : $location);
 
-        // Deny access for resources where we cannot generate a meaningful root storage
-        // relative path.
+        // Reject locations that cannot be represented as paths relative to the root storage
         if (Path::isAbsolute($path) || str_starts_with($path, '..')) {
             return false;
         }
 
-        $rootStorageRelativePath = Path::join($this->inner->getPrefix(), $path);
-
-        return $this->isGranted($attribute, $rootStorageRelativePath);
+        return $this->isGranted($attribute, Path::join($this->prefix, $path));
     }
 
     private function isGranted(string $attribute, mixed $subject = null): bool

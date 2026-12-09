@@ -23,6 +23,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\Clock;
+use Symfony\Component\DependencyInjection\Argument\ServiceLocatorArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\ParameterBag\ContainerBag;
@@ -115,6 +116,12 @@ abstract class ContaoTestCase extends TestCase
             // Load the default configuration
             $extension = new ContaoCoreExtension();
             $extension->load([], $cachedContainers[$projectDir]);
+
+            // This container is used without running the filesystem compiler passes
+            $cachedContainers[$projectDir]->getDefinition('contao.filesystem.virtual_registry')->setArguments([
+                new ServiceLocatorArgument([]),
+                ['files' => ['prefix' => '%contao.upload_path%']],
+            ]);
         }
 
         $container = new ContainerBuilder();

@@ -203,9 +203,8 @@ services:
     contao_api.filesystem.files:
         autoconfigure: false
         class: Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystem
-        arguments:
-            $virtualFilesystem: '@contao.filesystem.virtual.files'
-            $security: '@security.helper'
+        factory: ['@contao.filesystem.permission_checking_virtual_factory', create]
+        arguments: [files]
         tags:
             - contao.virtual_filesystem:
                   name: api_files

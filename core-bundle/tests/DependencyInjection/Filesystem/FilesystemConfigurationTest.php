@@ -56,7 +56,7 @@ class FilesystemConfigurationTest extends TestCase
         $this->assertSame(VirtualFilesystem::class, $definition->getClass());
         $this->assertSame('contao.filesystem.virtual_factory', (string) $definition->getFactory()[0]);
 
-        $this->assertSame(['some/prefix', $readOnly], $definition->getArguments());
+        $this->assertSame(['foo', 'some/prefix', $readOnly], $definition->getArguments());
         $this->assertTrue($definition->hasTag('contao.virtual_filesystem'));
         $this->assertSame([['name' => 'foo', 'prefix' => 'some/prefix']], $definition->getTag('contao.virtual_filesystem'));
     }
@@ -250,12 +250,23 @@ class FilesystemConfigurationTest extends TestCase
         $dbafsDefinition = $this->createStub(Definition::class);
 
         $config = new FilesystemConfiguration($container);
-        $config->registerDbafs($dbafsDefinition, 'foo/bar');
+        $config->addVirtualFilesystem('foo', 'foo/bar');
+        $config->registerDbafs($dbafsDefinition, 'foo');
 
         $calls = $container->getDefinition('contao.filesystem.dbafs_manager')->getMethodCalls();
 
         $this->assertCount(1, $calls);
-        $this->assertSame(['register', [$dbafsDefinition, 'foo/bar']], $calls[0]);
+        $this->assertSame(['register', [$dbafsDefinition, 'foo']], $calls[0]);
+    }
+
+    public function testRegisterDbafsRejectsUnknownFilesystem(): void
+    {
+        $config = new FilesystemConfiguration($this->getContainerBuilder());
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('A virtual filesystem with the name "unknown" does not exist.');
+
+        $config->registerDbafs(new Definition(), 'unknown');
     }
 
     #[DataProvider('provideUseLastModifiedValues')]
@@ -293,7 +304,7 @@ class FilesystemConfigurationTest extends TestCase
 
         // Registered at DbafsManager
         $this->assertSame(
-            ['register', [$definition, 'some/prefix']],
+            ['register', [$definition, 'foo']],
             $container->getDefinition('contao.filesystem.dbafs_manager')->getMethodCalls()[0],
         );
     }

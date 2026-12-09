@@ -15,11 +15,14 @@ namespace Contao\CoreBundle\Controller\ContentElement;
 use Contao\Config;
 use Contao\ContentModel;
 use Contao\CoreBundle\Exception\ResponseException;
+use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
+use Contao\CoreBundle\Filesystem\FilesystemUtil;
 use Contao\CoreBundle\Filesystem\PublicUri\ContentDispositionOption;
 use Contao\CoreBundle\Filesystem\PublicUri\Options;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemException;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Image\Preview\MissingPreviewProviderException;
 use Contao\CoreBundle\Image\Preview\PreviewFactory;
@@ -194,22 +197,19 @@ abstract class AbstractDownloadContentElementController extends AbstractContentE
      */
     protected function getPreviews(FilesystemItem $filesystemItem, FigureBuilder $figureBuilder, PictureConfiguration|ResizeConfiguration|array|int|string|null $size, int $numberOfItems = PHP_INT_MAX): \Generator
     {
-        $path = $filesystemItem->getPath();
-        $vfs = $this->getVirtualFilesystem();
-
-        // TODO: As soon as our image libraries support this case, read from the public
-        // path instead and drop this check
-        if (!method_exists($vfs, 'getPrefix')) {
-            throw new \LogicException('Your virtual file system has to implement the getPrefix() method for now!');
-        }
-
         try {
+            $stream = $this->getVirtualFilesystem()->readStream($filesystemItem->getPath());
+            $path = FilesystemUtil::getLocalPathFromStream($stream);
+
+            // TODO: Pass the stream directly once the preview libraries support it
+            if (null === $path) {
+                return;
+            }
+
             $previewSize = $this->container->get('contao.image.preview_factory')->getPreviewSizeFromImageSize($size);
 
             $previews = $this->container->get('contao.image.preview_factory')->createPreviews(
-                // TODO: As soon as our image libraries support this case, read from the public
-                // path instead.
-                Path::join($this->getParameter('kernel.project_dir'), $vfs->getPrefix(), $path),
+                $path,
                 $previewSize,
                 $numberOfItems,
             );
@@ -217,8 +217,12 @@ abstract class AbstractDownloadContentElementController extends AbstractContentE
             foreach ($previews as $image) {
                 yield $figureBuilder->fromImage($image)->build();
             }
-        } catch (MissingPreviewProviderException|UnableToGeneratePreviewException) {
+        } catch (MissingPreviewProviderException|UnableToGeneratePreviewException|UnableToResolveUuidException|VirtualFilesystemException) {
             // ignore
+        } finally {
+            if (isset($stream)) {
+                fclose($stream);
+            }
         }
     }
 }

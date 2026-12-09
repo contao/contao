@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Filesystem;
 
+use Contao\CoreBundle\Filesystem\AbstractVirtualFilesystemDecorator;
 use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
@@ -23,7 +24,10 @@ use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemException;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Tests\TestCase;
+use League\Flysystem\FileAttributes;
+use League\Flysystem\FilesystemAdapter;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -46,6 +50,7 @@ class VirtualFilesystemTest extends TestCase
         $virtualFilesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $this->createStub(DbafsManager::class),
+            'test',
             'some/prefix',
         );
 
@@ -64,6 +69,7 @@ class VirtualFilesystemTest extends TestCase
         $virtualFilesystem = new VirtualFilesystem(
             $mountManager,
             $this->createStub(DbafsManager::class),
+            'test',
         );
 
         $this->assertSame('', $virtualFilesystem->getPrefix());
@@ -76,6 +82,7 @@ class VirtualFilesystemTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $this->createStub(DbafsManager::class),
+            'test',
             '',
             false,
         );
@@ -83,6 +90,7 @@ class VirtualFilesystemTest extends TestCase
         $readOnlyFilesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $this->createStub(DbafsManager::class),
+            'test',
             '',
             true,
         );
@@ -97,6 +105,7 @@ class VirtualFilesystemTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $this->createStub(DbafsManager::class),
+            'test',
             'prefix',
         );
 
@@ -118,6 +127,7 @@ class VirtualFilesystemTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $dbafsManager,
+            'test',
             'prefix',
         );
 
@@ -165,6 +175,7 @@ class VirtualFilesystemTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $dbafsManager,
+            'test',
             'prefix',
         );
 
@@ -185,6 +196,7 @@ class VirtualFilesystemTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $this->createStub(DbafsManager::class),
+            'test',
         );
 
         $this->expectException(\LogicException::class);
@@ -199,6 +211,7 @@ class VirtualFilesystemTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $this->createStub(DbafsManager::class),
+            'test',
         );
 
         $this->expectException(\LogicException::class);
@@ -213,6 +226,7 @@ class VirtualFilesystemTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $this->createStub(DbafsManager::class),
+            'test',
         );
 
         $this->expectException(\LogicException::class);
@@ -261,7 +275,7 @@ class VirtualFilesystemTest extends TestCase
             ->willReturn(false)
         ;
 
-        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
+        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'test', 'prefix');
 
         foreach (['has', 'fileExists', 'directoryExists'] as $method) {
             $this->assertSame(
@@ -307,7 +321,7 @@ class VirtualFilesystemTest extends TestCase
             ->willReturnMap([['prefix/path', $resourceExists]])
         ;
 
-        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
+        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'test', 'prefix');
 
         $this->assertSame($resourceExists, $filesystem->fileExists('path'));
         $this->assertSame($resourceExists, $filesystem->directoryExists('path'));
@@ -403,6 +417,33 @@ class VirtualFilesystemTest extends TestCase
         $filesystem->move($this->defaultUuid, 'to/path', ['some' => 'option']);
     }
 
+    public function testLazyMetadataUsesTheItemsDecoratedStorage(): void
+    {
+        $mounts = new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class));
+
+        $adapter = $this->createStub(FilesystemAdapter::class);
+        $adapter
+            ->method('fileExists')
+            ->willReturn(true)
+        ;
+        $adapter
+            ->method('listContents')
+            ->willReturn([new FileAttributes('uploads/manual')])
+        ;
+
+        $mounts->mount($adapter);
+
+        $storage = new class(new VirtualFilesystem($mounts, $this->createStub(DbafsManager::class), 'files', 'uploads')) extends AbstractVirtualFilesystemDecorator {
+            public function getMimeType(Uuid|string $location, int $accessFlags = self::NONE): string
+            {
+                return 'application/pdf';
+            }
+        };
+
+        $this->assertSame('application/pdf', $storage->get('manual')->getMimeType());
+        $this->assertSame('application/pdf', $storage->listContents('')->first()->getMimeType());
+    }
+
     public function testGetFilesystemItems(): void
     {
         $handlerInvocationCount = 0;
@@ -494,10 +535,13 @@ class VirtualFilesystemTest extends TestCase
             ->willReturn(new ChangeSet([], [], []))
         ;
 
-        $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
+        $dbafsManager = new DbafsManager(
+            $this->createStub(EventDispatcherInterface::class),
+            $this->createConfiguredStub(VirtualFilesystemRegistry::class, ['getPrefix' => 'foo']),
+        );
         $dbafsManager->register($dbafs, 'foo');
 
-        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'foo');
+        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'test', 'foo');
 
         // Read from the MountManager
         $this->assertNull($filesystem->get('non-existing', VirtualFilesystemInterface::BYPASS_DBAFS));
@@ -567,7 +611,7 @@ class VirtualFilesystemTest extends TestCase
             ->willReturn(new ExtraMetadata(['extra' => 'data']))
         ;
 
-        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
+        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'test', 'prefix');
         $listedContents = $filesystem->listContents('foo/bar', $deep, VirtualFilesystemInterface::BYPASS_DBAFS)->toArray();
 
         $this->assertSame(['extra' => 'data'], $listedContents[0]->getExtraMetadata()->all());
@@ -645,7 +689,7 @@ class VirtualFilesystemTest extends TestCase
             ->willReturn($this->getGenerator($listing))
         ;
 
-        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
+        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'test', 'prefix');
         $listedContents = $filesystem->listContents('foo/bar', $deep)->toArray();
 
         $this->assertSame(['extra' => 'data'], $listedContents[0]->getExtraMetadata()->all());
@@ -732,7 +776,7 @@ class VirtualFilesystemTest extends TestCase
             ->willReturn($this->getGenerator([]))
         ;
 
-        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
+        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'test', 'prefix');
         $filesystem->listContents('foo/bar', false, VirtualFilesystemInterface::FORCE_SYNC)->toArray();
     }
 
@@ -779,6 +823,7 @@ class VirtualFilesystemTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $dbafsManager,
+            'test',
             'prefix',
         );
 
@@ -835,6 +880,7 @@ class VirtualFilesystemTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $dbafsManager,
+            'test',
             'prefix',
         );
 
@@ -850,6 +896,7 @@ class VirtualFilesystemTest extends TestCase
         $readOnlyFilesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $this->createStub(DbafsManager::class),
+            'test',
             '',
             true,
         );
@@ -917,8 +964,9 @@ class VirtualFilesystemTest extends TestCase
         }
 
         $filesystem = new VirtualFilesystem(
-            new MountManager($this->createStub(FileDownloadHelper::class))->mount(new InMemoryFilesystemAdapter()),
+            new MountManager($this->createStub(FileDownloadHelper::class), $this->createStub(VirtualFilesystemRegistry::class))->mount(new InMemoryFilesystemAdapter()),
             $this->createStub(DbafsManager::class),
+            'test',
         );
 
         $filesystem->createDirectory("b\xE4r");
@@ -962,7 +1010,7 @@ class VirtualFilesystemTest extends TestCase
             ])
         ;
 
-        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
+        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'test', 'prefix');
 
         $this->assertSame($value, $filesystem->$method($this->defaultUuid, $accessFlags));
         $this->assertSame($value, $filesystem->$method('path1', $accessFlags));
@@ -1001,7 +1049,7 @@ class VirtualFilesystemTest extends TestCase
             ->with(...($sync ?? []))
         ;
 
-        return new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
+        return new VirtualFilesystem($mountManager, $dbafsManager, 'test', 'prefix');
     }
 
     /**

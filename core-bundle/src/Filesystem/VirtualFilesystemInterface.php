@@ -102,12 +102,18 @@ interface VirtualFilesystemInterface
     public function move(Uuid|string $source, string $destination, array $options = []): void;
 
     /**
+     * If an item is returned, its getStorage() must return $this. Decorators can
+     * rebind forwarded items with $item->withStorage($this).
+     *
      * @throws VirtualFilesystemException
      * @throws UnableToResolveUuidException
      */
     public function get(Uuid|string $location, int $accessFlags = self::NONE): FilesystemItem|null;
 
     /**
+     * Every item yielded by the iterator must return $this from getStorage().
+     * Decorators can rebind forwarded items with $item->withStorage($this).
+     *
      * @throws VirtualFilesystemException
      * @throws UnableToResolveUuidException
      */

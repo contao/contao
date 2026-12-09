@@ -57,6 +57,20 @@ class VirtualFilesystemRegistry
     }
 
     /**
+     * Returns the filesystem's prefix in Contao's logical file tree.
+     */
+    public function getPrefix(string $identifier): string
+    {
+        $prefix = $this->getTags($identifier)['prefix'] ?? null;
+
+        if (!\is_string($prefix)) {
+            throw new \InvalidArgumentException(\sprintf('The virtual filesystem with the name "%s" has no configured prefix.', $identifier));
+        }
+
+        return $prefix;
+    }
+
+    /**
      * Returns all metadata for filesystems matching every criterion using strict equality.
      *
      * @param array<string, mixed> $criteria

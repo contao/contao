@@ -28,13 +28,14 @@ class VirtualFilesystemFactoryTest extends TestCase
         $dbafsManager = $this->createStub(DbafsManager::class);
 
         $factory = new VirtualFilesystemFactory($mountManager, $dbafsManager);
-        $dbafs = $factory('some/prefix', $readonly);
+        $dbafs = $factory('documents', 'some/prefix', $readonly);
 
         $reflection = new \ReflectionClass(VirtualFilesystem::class);
 
         $expectedValues = [
             'mountManager' => $mountManager,
             'dbafsManager' => $dbafsManager,
+            'name' => 'documents',
             'prefix' => 'some/prefix',
             'readonly' => $readonly,
         ];

@@ -31,9 +31,9 @@ use Symfony\Component\HttpFoundation\HeaderUtils;
  * path (prefix) each adapter is registered with.
  *
  * Note: In general, user code should not directly interface with the
- *       MountManager, but use the VirtualFilesystem instead.
+ *       MountManager, but use a VirtualFilesystemInterface service instead.
  *
- * @see VirtualFilesystem
+ * @see VirtualFilesystemInterface
  *
  * @experimental
  */
@@ -49,6 +49,7 @@ class MountManager
      */
     public function __construct(
         private readonly FileDownloadHelper $fileDownloadHelper,
+        private readonly VirtualFilesystemRegistry $filesystems,
         private readonly iterable $publicUriProviders = [],
     ) {
     }
@@ -281,13 +282,7 @@ class MountManager
 
         $storageAttributes = $adapter->mimeType($adapterPath);
 
-        $item = FilesystemItem::fromStorageAttributes($storageAttributes, $prefix);
-
-        return $item->withMetadataIfNotDefined(
-            fn () => $this->getLastModified($path),
-            fn () => $this->getFileSize($path),
-            fn () => $this->getMimeType($path),
-        );
+        return FilesystemItem::fromStorageAttributes($storageAttributes, $prefix);
     }
 
     /**
@@ -377,8 +372,9 @@ class MountManager
         }
     }
 
-    public function generatePublicUri(string $path, Options|null $options = null): UriInterface|null
+    public function generatePublicUri(string $filesystemName, string $relativePath, Options|null $options = null): UriInterface|null
     {
+        $path = Path::join($this->filesystems->getPrefix($filesystemName), $relativePath);
         [$adapter, $adapterPath] = $this->getAdapterAndPath($path);
 
         foreach ($this->publicUriProviders as $provider) {
@@ -387,13 +383,7 @@ class MountManager
             }
         }
 
-        $uri = $this->generateTemporaryPublicUri($path, $options);
-
-        if ($uri instanceof UriInterface) {
-            return $uri;
-        }
-
-        return null;
+        return $this->generateTemporaryPublicUri($filesystemName, $relativePath, $options);
     }
 
     /**
@@ -432,21 +422,10 @@ class MountManager
             // be another adapter mounted further down in the tree.
             foreach ($adapter->listContents($adapterPath, FilesystemReader::LIST_SHALLOW) as $flysystemItem) {
                 $item = FilesystemItem::fromStorageAttributes($flysystemItem, $prefix);
-                $itemPath = $item->getPath();
-
-                if ($item->isFile()) {
-                    yield $item->withMetadataIfNotDefined(
-                        fn () => $this->getLastModified($itemPath),
-                        fn () => $this->getFileSize($itemPath),
-                        fn () => $this->getMimeType($itemPath),
-                    );
-
-                    continue;
-                }
 
                 yield $item;
 
-                if ($deep) {
+                if ($deep && !$item->isFile()) {
                     yield from $this->doListContents(Path::join($prefix, $flysystemItem->path()), true);
                 }
             }
@@ -455,7 +434,7 @@ class MountManager
         }
     }
 
-    private function generateTemporaryPublicUri(string $path, Options|null $options): UriInterface|null
+    private function generateTemporaryPublicUri(string $filesystemName, string $path, Options|null $options): UriInterface|null
     {
         $temporaryAccessOption = $options?->get(Options::OPTION_TEMPORARY_ACCESS_INFORMATION);
 
@@ -470,6 +449,6 @@ class MountManager
             $disposition = $dispositionOption->getContentDispositionType();
         }
 
-        return new Uri($this->fileDownloadHelper->generateUrl($path, $temporaryAccessOption, null, $disposition));
+        return new Uri($this->fileDownloadHelper->generateUrl($filesystemName, $path, $temporaryAccessOption, null, $disposition));
     }
 }

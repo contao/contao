@@ -15,6 +15,7 @@ namespace Contao\CoreBundle\Tests\DependencyInjection\Compiler;
 use Contao\CoreBundle\DependencyInjection\Compiler\RegisterVirtualFilesystemsPass;
 use Contao\CoreBundle\DependencyInjection\Filesystem\FilesystemConfiguration;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
+use Contao\CoreBundle\Filesystem\DirectoryFilterVirtualFilesystem;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemFactory;
@@ -44,9 +45,14 @@ class RegisterVirtualFilesystemsPassTest extends TestCase
         $container->register('contao.filesystem.dbafs_manager', DbafsManager::class)->setSynthetic(true)->setPublic(true);
 
         $config = new FilesystemConfiguration($container);
-        $config->addVirtualFilesystem('files', 'files');
+        $config->addVirtualFilesystem('files', 'uploads');
         $config->addVirtualFilesystem('backups', 'backups');
-        $config->addVirtualFilesystem('files#readonly', 'files', true);
+        $config->addVirtualFilesystem('files#readonly', 'uploads', true);
+
+        $container->register('files.decorator', DirectoryFilterVirtualFilesystem::class)
+            ->setDecoratedService('contao.filesystem.virtual.files')
+            ->setArguments([new Reference('.inner'), []])
+        ;
 
         $container->addCompilerPass(new RegisterVirtualFilesystemsPass());
         $container->compile();
@@ -54,7 +60,7 @@ class RegisterVirtualFilesystemsPassTest extends TestCase
         $registry = $container->get('contao.filesystem.virtual_registry');
 
         $this->assertInstanceOf(VirtualFilesystemRegistry::class, $registry);
-        $this->assertSame(['files' => ['prefix' => 'files'], 'backups' => ['prefix' => 'backups'], 'files#readonly' => ['prefix' => 'files']], $registry->findByTags());
+        $this->assertSame(['files' => ['prefix' => 'uploads'], 'backups' => ['prefix' => 'backups'], 'files#readonly' => ['prefix' => 'uploads']], $registry->findByTags());
         $this->assertFalse($container->initialized('contao.filesystem.virtual_factory'));
 
         $container->set('contao.filesystem.mount_manager', $this->createStub(MountManager::class));
@@ -63,10 +69,9 @@ class RegisterVirtualFilesystemsPassTest extends TestCase
         $files = $registry->get('files');
         $readonlyFiles = $registry->get('files#readonly');
 
-        $this->assertInstanceOf(VirtualFilesystem::class, $files);
+        $this->assertInstanceOf(DirectoryFilterVirtualFilesystem::class, $files);
         $this->assertInstanceOf(VirtualFilesystem::class, $readonlyFiles);
-        $this->assertSame('files', $files->getPrefix());
-        $this->assertFalse($files->isReadOnly());
+        $this->assertSame('uploads', $registry->getPrefix('files'));
         $this->assertTrue($readonlyFiles->isReadOnly());
         $this->assertSame($files, $registry->get('files'));
     }

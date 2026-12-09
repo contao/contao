@@ -15,7 +15,7 @@ namespace Contao\CoreBundle\Tests\Controller\ContentElement;
 use Contao\CoreBundle\Controller\ContentElement\PlayerController;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\PublicUri\Options;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Nyholm\Psr7\Uri;
 use Symfony\Component\Uid\Uuid;
 
@@ -23,11 +23,7 @@ class PlayerControllerTest extends ContentElementTestCase
 {
     public function testOutputsFigure(): void
     {
-        $storage = $this->createStub(VirtualFilesystem::class);
-        $storage
-            ->method('getPrefix')
-            ->willReturn('files')
-        ;
+        $storage = $this->createStub(VirtualFilesystemInterface::class);
         $storage
             ->method('get')
             ->willReturnCallback(

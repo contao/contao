@@ -78,6 +78,7 @@ class FilesystemItem implements \Stringable
             $this->fileSize,
             $this->mimeType,
             $extraMetadata,
+            $this->storage,
         );
     }
 
