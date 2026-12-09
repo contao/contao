@@ -30,8 +30,8 @@ final class ContaoMailer implements MailerInterface
         private readonly MailerInterface $mailer,
         private readonly AvailableTransports $transports,
         private readonly RequestStack $requestStack,
-        private readonly ContaoFramework|null $framework,
-        private readonly InlineImageEmbedder|null $inlineImageEmbedder,
+        private readonly ContaoFramework $framework,
+        private readonly InlineImageEmbedder $inlineImageEmbedder,
         private readonly string|null $overrideFrom = null,
     ) {
     }
