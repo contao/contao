@@ -399,7 +399,7 @@ class Newsletter extends Backend
 		// Add transport
 		if (!empty($objNewsletter->mailerTransport) || !empty($objNewsletter->channelMailerTransport))
 		{
-			$objEmail->getHeaders()->addHeader('X-Transport', $objNewsletter->mailerTransport ?: $objNewsletter->channelMailerTransport);
+			$objEmail->getHeaders()->addTextHeader('X-Transport', $objNewsletter->mailerTransport ?: $objNewsletter->channelMailerTransport);
 		}
 
 		// Embed images

@@ -24,7 +24,7 @@ use Symfony\Component\Mime\RawMessage;
 
 final class ContaoMailer implements MailerInterface
 {
-    public const EMBED_IMAGES_HEADER = 'X-Contao-Embed-Images';
+    public const EMBED_IMAGES_HEADER = 'Contao-Embed-Images';
 
     public function __construct(
         private readonly MailerInterface $mailer,
