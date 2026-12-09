@@ -1122,7 +1122,7 @@ abstract class DataContainer extends Backend
 						break;
 
 					case 'sort':
-						$panel = $this->sortMenu();
+						$panel = $this->isApiMode() ? '' : $this->sortMenu();
 						break;
 
 					case 'filter':
