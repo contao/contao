@@ -665,7 +665,7 @@ class Dbafs implements DbafsInterface, ResetInterface
      * resources that reside in it.
      *
      * This method also builds lookup tables for hashes, "last modified" timestamps
-     * and UUIDs of the entire table.
+     * and UUIDs needed to compute and apply the change set.
      *
      * @param array<string> $searchPaths       non-empty list of search paths
      * @param array<string> $parentDirectories parent directories to consider
@@ -681,13 +681,7 @@ class Dbafs implements DbafsInterface, ResetInterface
         $allLastModifiedByPath = [];
         $allUuidsByPath = [];
 
-        $items = $this->connection->fetchAllNumeric(
-            \sprintf(
-                "SELECT path, uuid, hash, IF(type='folder', 1, 0), %s FROM %s",
-                $this->useLastModified ? 'lastModified' : 'NULL',
-                $this->connection->quoteIdentifier($this->table),
-            ),
-        );
+        $items = $this->fetchSyncRows($searchPaths, $parentDirectories);
 
         $fullScope = '' === $searchPaths[0];
 
@@ -706,6 +700,44 @@ class Dbafs implements DbafsInterface, ResetInterface
         }
 
         return [$dbPaths, $allHashesByPath, $allLastModifiedByPath, $allUuidsByPath];
+    }
+
+    /**
+     * @param array<string> $searchPaths
+     * @param array<string> $parentDirectories
+     *
+     * @return list<list<mixed>>
+     */
+    private function fetchSyncRows(array $searchPaths, array $parentDirectories): array
+    {
+        $sql = \sprintf(
+            "SELECT path, uuid, hash, IF(type='folder', 1, 0), %s FROM %s",
+            $this->useLastModified ? 'lastModified' : 'NULL',
+            $this->connection->quoteIdentifier($this->table),
+        );
+
+        if (1 !== \count($searchPaths) || '' === $searchPaths[0] || str_ends_with($searchPaths[0], self::PATH_SUFFIX_SHALLOW_DIRECTORY)) {
+            return $this->connection->fetchAllNumeric($sql);
+        }
+
+        // Include descendants even when a file has replaced a directory
+        $path = $this->convertToDatabasePath($searchPaths[0]);
+        $platform = $this->connection->getDatabasePlatform();
+        $conditions = ["path = ? OR path LIKE ? ESCAPE '!'"];
+        // Every lower entry is already a direct child of one of the ancestors
+        $root = $this->convertToDatabasePath(explode('/', $searchPaths[0], 2)[0]);
+        $parameters = [$root, $platform->escapeStringForLike($path, '!').'/%'];
+
+        // Recomputing an ancestor's hash needs its direct children, including
+        // untouched siblings
+        foreach ($parentDirectories as $directory) {
+            $directory = $this->convertToDatabasePath($directory);
+            $prefix = $platform->escapeStringForLike($directory, '!').'/';
+            $conditions[] = "(path LIKE ? ESCAPE '!' AND path NOT LIKE ? ESCAPE '!')";
+            array_push($parameters, $prefix.'%', $prefix.'%/%');
+        }
+
+        return $this->connection->fetchAllNumeric($sql.' WHERE '.implode(' OR ', $conditions), $parameters);
     }
 
     /**
