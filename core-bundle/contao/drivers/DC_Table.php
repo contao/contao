@@ -595,11 +595,22 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 		if ($isApiRequest)
 		{
 			$ids = array_values(array_unique($this->current));
-			list(, $requested) = explode(',', $this->limit ?? '') + array(null, null);
+			list($offset) = explode(',', $this->limit ?? '');
 
-			if ($this->treeRecordLimitReached && \count($ids) < (int) $requested)
+			if ($this->treeRecordLimitReached && $this->treeRecordCount <= (int) $offset)
 			{
-				throw new UnprocessableEntityHttpException(\sprintf('The tree listing is limited to %d records.', $this->getTreeRecordLimit()) . ($this->hasFieldFlag('filter') || $this->hasFieldFlag('search') ? ' Use filter or search to find the other records.' : ''));
+				$message = \sprintf('The tree listing is limited to %d records.', $this->getTreeRecordLimit());
+
+				if ($this->hasApiFilterOrSearch())
+				{
+					$message .= ' Use a more specific filter or search to find the other records.';
+				}
+				elseif ($this->hasFieldFlag('filter') || $this->hasFieldFlag('search'))
+				{
+					$message .= ' Use filter or search to find the other records.';
+				}
+
+				throw new UnprocessableEntityHttpException($message);
 			}
 
 			return $ids;
@@ -636,9 +647,9 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 		}
 	}
 
-	private function removesApiTreeContext(): bool
+	private function hasApiFilterOrSearch(): bool
 	{
-		if (!$this->isApiMode() || ($GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['mode'] ?? null) == self::MODE_TREE_EXTENDED)
+		if (!$this->isApiMode())
 		{
 			return false;
 		}
@@ -3777,7 +3788,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 
 		$this->treeRecordCount = 0;
 		$this->treeRecordLimitReached = false;
-		$this->apiTreeContextRemoved = $this->removesApiTreeContext();
+		$this->apiTreeContextRemoved = !$blnModeTreeExtended && $this->hasApiFilterOrSearch();
 
 		if (!empty($topMostRootIds))
 		{
@@ -3960,7 +3971,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			return '';
 		}
 
-		if (!$isTopMostRecord && !$this->canRenderTreeRecord())
+		if ($this->isApiMode() ? $this->treeRecordLimitReached : !$isTopMostRecord && !$this->canRenderTreeRecord())
 		{
 			return '';
 		}
@@ -3995,6 +4006,8 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			$currentRecord = null;
 		}
 
+		$countsTowardsLimit = !$this->isApiMode() || (null !== $currentRecord && $this->strTable == $table && (!$this->apiTreeContextRemoved || \in_array($id, $arrFound)));
+
 		// Special handling for visible root trails, which are tree nodes the user does not have access to.
 		// $this->getCurrentRecord() can deny access, but we still need the record to render a label.
 		if (null === $currentRecord && !empty($this->visibleRootTrails))
@@ -4017,8 +4030,13 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			return '';
 		}
 
-		if (!$this->apiTreeContextRemoved || \in_array($id, $arrFound))
+		if ($countsTowardsLimit)
 		{
+			if ($this->isApiMode() && !$this->canRenderTreeRecord())
+			{
+				return '';
+			}
+
 			$this->countTreeRecord();
 		}
 

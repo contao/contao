@@ -703,7 +703,12 @@ final class TableDataContainerRecordsTest extends ContaoTestCase
 
     public function testReportsTheReadableRecordsOfATreeAsItsTotal(): void
     {
-        $dc = $this->createStub(DC_Table::class);
+        $dc = $this->createMock(DC_Table::class);
+        $dc
+            ->expects($this->once())
+            ->method('setLimit')
+            ->with(2, 2)
+        ;
         $dc
             ->method('showAll')
             ->willReturn([1, 2, 3, 4, 5])

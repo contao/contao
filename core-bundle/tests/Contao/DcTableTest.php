@@ -15,11 +15,13 @@ namespace Contao\CoreBundle\Tests\Contao;
 use Contao\CoreBundle\Csrf\ContaoCsrfTokenManager;
 use Contao\CoreBundle\DataContainer\VirtualFieldsHandler;
 use Contao\CoreBundle\Doctrine\DBAL\Hierarchy;
+use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Exception\ResponseException;
 use Contao\CoreBundle\Routing\PageFinder;
 use Contao\CoreBundle\Session\Attribute\ArrayAttributeBag;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\Database;
+use Contao\Database\Result as DatabaseResult;
 use Contao\Database\Statement;
 use Contao\DataContainer;
 use Contao\DC_Table;
@@ -467,10 +469,10 @@ class DcTableTest extends TestCase
     }
 
     #[DataProvider('provideApiTreeLimits')]
-    public function testApiTreeRejectsPagesBeyondTheTreeLimit(array $fields, string $message): void
+    public function testApiTreeRejectsPagesBeyondTheTreeLimit(array $fields, array $panel, string $message): void
     {
-        $dc = $this->createLimitedTreeDataContainer([1, 2, 3], true, $fields);
-        $dc->setLimit(4);
+        $dc = $this->createLimitedTreeDataContainer([1, 2, 3], true, $fields, $panel);
+        $dc->setLimit(2, 3);
 
         $this->expectException(UnprocessableEntityHttpException::class);
         $this->expectExceptionMessage($message);
@@ -480,24 +482,28 @@ class DcTableTest extends TestCase
 
     public static function provideApiTreeLimits(): iterable
     {
-        yield 'search and filter fields' => [['title' => ['search' => true], 'type' => ['filter' => true]], 'The tree listing is limited to 3 records. Use filter or search to find the other records.'];
-        yield 'search field' => [['title' => ['search' => true]], 'The tree listing is limited to 3 records. Use filter or search to find the other records.'];
-        yield 'no search or filter fields' => [[], 'The tree listing is limited to 3 records.'];
+        $fields = ['title' => ['search' => true], 'type' => ['filter' => true]];
+
+        yield 'search and filter fields' => [$fields, [], 'The tree listing is limited to 3 records. Use filter or search to find the other records.'];
+        yield 'search field' => [['title' => ['search' => true]], [], 'The tree listing is limited to 3 records. Use filter or search to find the other records.'];
+        yield 'no search or filter fields' => [[], [], 'The tree listing is limited to 3 records.'];
+        yield 'search in the request' => [$fields, ['search' => ['tl_test' => ['field' => 'title', 'value' => 'home']]], 'The tree listing is limited to 3 records. Use a more specific filter or search to find the other records.'];
     }
 
     #[DataProvider('provideTreePagesWithinTheLimit')]
-    public function testApiTreeReturnsPagesWithinTheTreeLimit(bool $limitReached, int $requested): void
+    public function testApiTreeReturnsPagesWithinTheTreeLimit(bool $limitReached, int $itemsPerPage, int $offset): void
     {
         $dc = $this->createLimitedTreeDataContainer([1, 2, 3], $limitReached);
-        $dc->setLimit($requested);
+        $dc->setLimit($itemsPerPage, $offset);
 
         $this->assertSame([1, 2, 3], $dc->showAll());
     }
 
     public static function provideTreePagesWithinTheLimit(): iterable
     {
-        yield 'full page at the limit' => [true, 3];
-        yield 'last page of a smaller tree' => [false, 30];
+        yield 'full page at the limit' => [true, 3, 0];
+        yield 'partly filled last page at the limit' => [true, 2, 2];
+        yield 'page beyond a smaller tree' => [false, 30, 30];
     }
 
     #[DataProvider('provideApiFilters')]
@@ -545,7 +551,7 @@ class DcTableTest extends TestCase
         $dc = $this->createPanelDataContainer($panel, DataContainer::MODE_TREE);
         $GLOBALS['TL_DCA']['tl_test']['list']['sorting']['filter'] = [['published=?', 1]];
 
-        $this->assertSame($expected, new \ReflectionMethod($dc, 'removesApiTreeContext')->invoke($dc));
+        $this->assertSame($expected, new \ReflectionMethod($dc, 'hasApiFilterOrSearch')->invoke($dc));
     }
 
     public static function provideTreeContexts(): iterable
@@ -562,7 +568,7 @@ class DcTableTest extends TestCase
         $dc = $this->createPanelDataContainer(['filter' => ['tl_test' => ['type' => 'text']]], DataContainer::MODE_TREE);
         $dc->setApiMode(false);
 
-        $this->assertFalse(new \ReflectionMethod($dc, 'removesApiTreeContext')->invoke($dc));
+        $this->assertFalse(new \ReflectionMethod($dc, 'hasApiFilterOrSearch')->invoke($dc));
     }
 
     #[DataProvider('provideTreeRecordCounts')]
@@ -581,6 +587,41 @@ class DcTableTest extends TestCase
     {
         yield 'API filter or search' => [true, [1, 2, 3, 4, 5], false];
         yield 'unfiltered tree' => [false, [1, 2], true];
+    }
+
+    #[DataProvider('provideTreeLimitEnds')]
+    public function testApiTreeReportsTheLimitOnlyIfAnotherReadableRecordFollows(bool $contextRemoved, array $found, array $unreadable): void
+    {
+        $dc = $this->createTreeDataContainer([1 => [2, 3]], unreadable: $unreadable);
+        new \ReflectionProperty(DC_Table::class, 'apiTreeContextRemoved')->setValue($dc, $contextRemoved);
+
+        new \ReflectionMethod($dc, 'generateTree')->invoke($dc, 'tl_test', 1, [], false, -16, false, false, false, false, $found);
+
+        $this->assertFalse(new \ReflectionProperty($dc, 'treeRecordLimitReached')->getValue($dc));
+    }
+
+    public static function provideTreeLimitEnds(): iterable
+    {
+        yield 'unreadable record after the last match' => [false, [], [3]];
+        yield 'other record after the last match' => [true, [1, 2], []];
+    }
+
+    #[DataProvider('provideExtendedTrees')]
+    public function testApiExtendedTreeCountsOnlyTheChildRecordsTowardsTheTreeLimit(array $articles, array $expected, bool $limitReached): void
+    {
+        $dc = $this->createTreeDataContainer([1 => [2], 2 => [3], 3 => [4]], DataContainer::MODE_TREE_EXTENDED, $articles);
+
+        new \ReflectionMethod($dc, 'generateTree')->invoke($dc, 'tl_page', 1, [], false, -16, false, false, false, false, []);
+
+        $this->assertSame($expected, new \ReflectionProperty($dc, 'current')->getValue($dc));
+        $this->assertSame($limitReached, new \ReflectionProperty($dc, 'treeRecordLimitReached')->getValue($dc));
+    }
+
+    public static function provideExtendedTrees(): iterable
+    {
+        yield 'deep match' => [[4 => [10]], [10], false];
+        yield 'deep matches within the limit' => [[4 => [10, 11]], [10, 11], false];
+        yield 'deep matches beyond the limit' => [[2 => [10], 4 => [11, 12]], [10, 11], true];
     }
 
     #[DataProvider('provideUnavailableFilters')]
@@ -751,9 +792,10 @@ class DcTableTest extends TestCase
         };
     }
 
-    private function createLimitedTreeDataContainer(array $current, bool $limitReached, array $fields = []): DC_Table
+    private function createLimitedTreeDataContainer(array $current, bool $limitReached, array $fields = [], array $panel = []): DC_Table
     {
         $this->createSortingDataContainer(null);
+        System::getContainer()->get('request_stack')->getSession()->getBag('contao_backend')->replace($panel);
 
         $GLOBALS['TL_DCA']['tl_test']['list']['sorting'] = ['mode' => DataContainer::MODE_TREE, 'panelLayout' => 'sort', 'treeRecordLimit' => 3];
         $GLOBALS['TL_DCA']['tl_test']['fields'] = $fields;
@@ -791,6 +833,7 @@ class DcTableTest extends TestCase
             protected function treeView(): string
             {
                 $this->current = $this->ids;
+                $this->treeRecordCount = \count($this->ids);
                 $this->treeRecordLimitReached = $this->limitReached;
 
                 return '';
@@ -798,7 +841,7 @@ class DcTableTest extends TestCase
         };
     }
 
-    private function createTreeDataContainer(array $children): DC_Table
+    private function createTreeDataContainer(array $children, int $mode = DataContainer::MODE_TREE, array $articles = [], array $unreadable = []): DC_Table
     {
         $this->createSortingDataContainer(null);
 
@@ -823,13 +866,39 @@ class DcTableTest extends TestCase
         System::getContainer()->set('contao.doctrine.dbal.hierarchy', $hierarchy);
         System::getContainer()->set('contao.csrf.token_manager', $this->createStub(ContaoCsrfTokenManager::class));
 
-        new \ReflectionProperty(Database::class, 'objInstance')->setValue(null, $this->createStub(Database::class));
+        $database = $this->createStub(Database::class);
+        $database
+            ->method('prepare')
+            ->willReturnCallback(
+                function (string $query) use ($articles): Statement {
+                    $statement = $this->createStub(Statement::class);
+                    $statement
+                        ->method('execute')
+                        ->willReturnCallback(
+                            static fn (int $pid): DatabaseResult => new DatabaseResult(str_contains($query, 'pid=?') ? array_map(static fn (int $id): array => ['id' => $id, 'pid' => $pid], $articles[$pid] ?? []) : [], $query),
+                        )
+                    ;
 
-        $GLOBALS['TL_DCA']['tl_test']['list']['sorting'] = ['mode' => DataContainer::MODE_TREE, 'treeRecordLimit' => 2];
+                    return $statement;
+                },
+            )
+        ;
 
-        return new class extends DC_Table {
-            public function __construct()
-            {
+        new \ReflectionProperty(Database::class, 'objInstance')->setValue(null, $database);
+
+        $GLOBALS['TL_DCA']['tl_test']['list']['sorting'] = ['mode' => $mode, 'treeRecordLimit' => 2];
+
+        $pids = [];
+
+        foreach ($articles as $pid => $ids) {
+            $pids += array_fill_keys($ids, $pid);
+        }
+
+        return new class($pids, $unreadable) extends DC_Table {
+            public function __construct(
+                private readonly array $pids,
+                private readonly array $unreadable,
+            ) {
                 $this->strTable = 'tl_test';
                 $this->visibleRootTrails = [1, 2, 3, 4, 5];
 
@@ -838,7 +907,11 @@ class DcTableTest extends TestCase
 
             public function getCurrentRecord(int|string|null $id = null, string|null $table = null): array
             {
-                return ['id' => $id];
+                if (\in_array($id, $this->unreadable, true)) {
+                    throw new AccessDeniedException();
+                }
+
+                return ['id' => $id, 'pid' => $this->pids[$id] ?? 0];
             }
 
             protected static function preloadCurrentRecords(array $ids, string $table): void

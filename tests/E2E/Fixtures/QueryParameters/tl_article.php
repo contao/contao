@@ -10,4 +10,4 @@ declare(strict_types=1);
  * @license LGPL-3.0-or-later
  */
 
-$GLOBALS['TL_DCA']['tl_article']['list']['sorting']['treeRecordLimit'] = 4;
+$GLOBALS['TL_DCA']['tl_article']['list']['sorting']['treeRecordLimit'] = 3;
