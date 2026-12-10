@@ -716,6 +716,7 @@ class Dbafs implements DbafsInterface, ResetInterface
             $this->connection->quoteIdentifier($this->table),
         );
 
+        // In cases we cannot optimize the conditions, return all results
         if (1 !== \count($searchPaths) || '' === $searchPaths[0] || str_ends_with($searchPaths[0], self::PATH_SUFFIX_SHALLOW_DIRECTORY)) {
             return $this->connection->fetchAllNumeric($sql);
         }
