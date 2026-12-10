@@ -194,7 +194,7 @@ class ModuleUnsubscribe extends Module
 
 		$this->Template->selectedChannels = $arrChannels;
 
-		// Validate the captcha before checking for existing subscriptions
+		// Validate the captcha before checking for new subscriptions
 		if ($objWidget !== null)
 		{
 			$objWidget->validate();
