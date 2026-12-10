@@ -541,12 +541,22 @@ class Dbafs implements DbafsInterface, ResetInterface
         };
 
         $allLastModifiedUpdatesByPath = [];
+        $movedUuidsByPath = [];
 
         foreach ($changeSet->getItemsToUpdate(true) as $itemToUpdate) {
             if ($itemToUpdate->updatesLastModified()) {
                 $allLastModifiedUpdatesByPath[$itemToUpdate->getExistingPath()] = $itemToUpdate->getLastModified();
             }
+
+            if ($itemToUpdate->updatesPath() && isset($allUuidsByPath[$itemToUpdate->getExistingPath()])) {
+                $movedUuidsByPath[$itemToUpdate->getNewPath()] = $allUuidsByPath[$itemToUpdate->getExistingPath()];
+            }
         }
+
+        // Add the UUIDs of moved resources under their new path to the lookup, so that
+        // child entries will be able to reference their moved parent. Do not use
+        // array_merge or array unpacking here, because there could be integer keys!
+        $allUuidsByPath = $movedUuidsByPath + $allUuidsByPath;
 
         $this->connection->beginTransaction();
 

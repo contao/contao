@@ -1314,6 +1314,56 @@ class DbafsTest extends TestCase
         yield 'in-memory' => [false];
     }
 
+    public function testSyncWithMovedDirectoryUpdatesParentOfChildren(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('fetchAllNumeric')
+            ->willReturn([
+                ['foo', 'aa01', '9160a71afc35df24f46afeecd46b02bd', 1, null],
+                ['foo/moo', 'bb02', '60e5636323f6200a3003cd5d26d5f229', 1, null],
+                ['foo/moo/bar', 'cc03', 'fdc43e4749862887eb87d5dde07c5cd8', 1, null],
+                ['foo/moo/bar/file', 'dd04', 'acbd18db4cc2f85cedef654fccc4a4d8', 0, null],
+            ])
+        ;
+
+        $pidUpdates = [];
+
+        $connection
+            ->method('update')
+            ->willReturnCallback(
+                static function (string $table, array $updates, array $criteria) use (&$pidUpdates): int {
+                    if (\array_key_exists('pid', $updates)) {
+                        $pidUpdates[$criteria['path']] = [$updates['path'], $updates['pid']];
+                    }
+
+                    return 1;
+                },
+            )
+        ;
+
+        $filesystem = new VirtualFilesystem(
+            $this->getMountManagerWithRootAdapter(),
+            $this->createMock(DbafsManager::class),
+        );
+
+        // Directory "foo/moo/bar" was moved one level up to "foo/bar"
+        $filesystem->createDirectory('foo/moo');
+        $filesystem->write('foo/bar/file', 'foo');
+
+        $dbafs = $this->getDbafs($connection, $filesystem);
+        $dbafs->sync('foo/moo/bar', 'foo/bar');
+
+        $this->assertSame(
+            [
+                'foo/moo/bar' => ['foo/bar', 'aa01'],
+                'foo/moo/bar/file' => ['foo/bar/file', 'cc03'], // UUID of the moved parent directory
+            ],
+            $pidUpdates,
+        );
+    }
+
     public function testSyncWithoutChanges(): void
     {
         $filesystem = $this->createMock(VirtualFilesystemInterface::class);
