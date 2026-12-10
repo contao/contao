@@ -19,7 +19,7 @@ use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
 use Contao\CoreBundle\Filesystem\FilesystemUtil;
 use Contao\CoreBundle\Filesystem\SortMode;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\CoreBundle\Twig\FragmentTemplate;
 use Contao\StringUtil;
@@ -47,7 +47,7 @@ class PlayerController extends AbstractContentElementController
      */
     private array $publicUriByStoragePath = [];
 
-    public function __construct(private readonly VirtualFilesystem $filesStorage)
+    public function __construct(private readonly VirtualFilesystemInterface $filesStorage)
     {
     }
 

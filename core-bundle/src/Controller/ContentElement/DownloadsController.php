@@ -18,7 +18,6 @@ use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
 use Contao\CoreBundle\Filesystem\FilesystemUtil;
 use Contao\CoreBundle\Filesystem\SortMode;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Twig\FragmentTemplate;
 use Contao\FrontendUser;
@@ -32,7 +31,7 @@ class DownloadsController extends AbstractDownloadContentElementController
 {
     public function __construct(
         private readonly Security $security,
-        private readonly VirtualFilesystem $filesStorage,
+        private readonly VirtualFilesystemInterface $filesStorage,
     ) {
     }
 
