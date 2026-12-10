@@ -1454,6 +1454,11 @@ class DbafsTest extends TestCase
                 ->with('tl_files')
                 ->willReturn('tl_files')
             ;
+
+            $connection
+                ->method('getDatabasePlatform')
+                ->willReturn(new MySQLPlatform())
+            ;
         }
 
         if (!$eventDispatcher) {
