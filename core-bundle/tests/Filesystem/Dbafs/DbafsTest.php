@@ -1314,6 +1314,57 @@ class DbafsTest extends TestCase
         yield 'in-memory' => [false];
     }
 
+    public function testSyncUpdatesParentUuidWhenMovingADirectory(): void
+    {
+        $fileHash = md5('content');
+        $directoryHash = md5($fileHash.'file.txt');
+        $parentHash = md5($directoryHash.'bar');
+
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('fetchAllNumeric')
+            ->willReturn([
+                ['foo', 'foo-uuid', md5($parentHash.'moo'), 1, null],
+                ['foo/moo', 'moo-uuid', $parentHash, 1, null],
+                ['foo/moo/bar', 'bar-uuid', $directoryHash, 1, null],
+                ['foo/moo/bar/file.txt', 'file-uuid', $fileHash, 0, null],
+            ])
+        ;
+
+        $parentsByMovedPath = [];
+
+        $connection
+            ->method('update')
+            ->willReturnCallback(
+                static function (string $table, array $updates) use (&$parentsByMovedPath): int {
+                    if (isset($updates['path'])) {
+                        $parentsByMovedPath[$updates['path']] = $updates['pid'];
+                    }
+
+                    return 1;
+                },
+            )
+        ;
+
+        $filesystem = new VirtualFilesystem(
+            $this->getMountManagerWithRootAdapter(),
+            new DbafsManager(),
+        );
+        $filesystem->createDirectory('foo/moo');
+        $filesystem->write('foo/bar/file.txt', 'content');
+
+        $this->getDbafs($connection, $filesystem)->sync('foo/moo/bar', 'foo/bar');
+
+        $this->assertSame(
+            [
+                'foo/bar' => 'foo-uuid',
+                'foo/bar/file.txt' => 'bar-uuid',
+            ],
+            $parentsByMovedPath,
+        );
+    }
+
     public function testSyncWithoutChanges(): void
     {
         $filesystem = $this->createMock(VirtualFilesystemInterface::class);

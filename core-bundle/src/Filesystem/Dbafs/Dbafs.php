@@ -208,7 +208,7 @@ class Dbafs implements DbafsInterface, ResetInterface
         $filesystemIterator = $this->getFilesystemPaths($searchPaths, $parentPaths);
 
         $changeSet = $this->doComputeChangeSet($dbPaths, $allDbHashesByPath, $allLastModifiedByPath, $filesystemIterator, $searchPaths);
-        $this->applyChangeSet($changeSet, $allUuidsByPath);
+        $this->applyChangeSet($changeSet, $this->getUuidsByPathAfterMoves($changeSet, $allUuidsByPath));
 
         // Update previously cached items
         foreach ($changeSet->getItemsToCreate() as $itemToCreate) {
@@ -521,6 +521,25 @@ class Dbafs implements DbafsInterface, ResetInterface
     }
 
     /**
+     * @param array<string|int, string> $uuidsByPath
+     *
+     * @return array<string|int, string>
+     */
+    private function getUuidsByPathAfterMoves(ChangeSet $changeSet, array $uuidsByPath): array
+    {
+        $updatedUuidsByPath = $uuidsByPath;
+
+        // Child entries need the parent's UUID at its new path before any writes
+        foreach ($changeSet->getItemsToUpdate() as $itemToUpdate) {
+            if ($itemToUpdate->updatesPath()) {
+                $updatedUuidsByPath[$itemToUpdate->getNewPath()] = $uuidsByPath[$itemToUpdate->getExistingPath()];
+            }
+        }
+
+        return $updatedUuidsByPath;
+    }
+
+    /**
      * Updates the database from a given change set. We're using chunked inserts for
      * better performance.
      *
@@ -672,7 +691,7 @@ class Dbafs implements DbafsInterface, ResetInterface
      *
      * @return array<array<string|int, string|int|null>>
      *
-     * @phpstan-return array{0: DatabasePaths, 1: array<string|int, string>, 2: array<string|int, int|null>, 3: array<string|int, string|int>}
+     * @phpstan-return array{0: DatabasePaths, 1: array<string|int, string>, 2: array<string|int, int|null>, 3: array<string|int, string>}
      */
     private function getDatabaseEntries(array $searchPaths, array $parentDirectories): array
     {
