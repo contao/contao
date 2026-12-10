@@ -786,6 +786,7 @@ class Dbafs implements DbafsInterface, ResetInterface
             }
 
             if (!$shallow && $this->filesystem->fileExists($searchPath, VirtualFilesystemInterface::BYPASS_DBAFS)) {
+                // Yield existing file
                 yield $searchPath => self::RESOURCE_FILE;
 
                 continue;
