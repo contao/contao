@@ -18,6 +18,7 @@ use Contao\PageModel;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\Message;
 use Symfony\Component\Mime\RawMessage;
@@ -121,6 +122,8 @@ final class ContaoMailer implements MailerInterface
 
     private function doSetFrom(Email $message, string $from): void
     {
+        $from = $this->createAddressFromString($from);
+
         $message->from($from);
 
         // Also override "Return-Path" and "Sender" if set (see #4712)
@@ -131,6 +134,15 @@ final class ContaoMailer implements MailerInterface
         if ($message->getSender()) {
             $message->sender($from);
         }
+    }
+
+    private function createAddressFromString(string $address): Address
+    {
+        if (preg_match('/^(.*)\[([^]]+)]$/', trim($address), $matches)) {
+            return new Address(trim($matches[2]), trim($matches[1], ' "'));
+        }
+
+        return Address::create($address);
     }
 
     private function getCurrentPage(): PageModel|null

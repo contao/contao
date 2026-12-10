@@ -144,7 +144,7 @@ class ContaoMailerTest extends TestCase
     public function testSetsTheAdminEmailOfThePageAsDefaultFrom(): void
     {
         $pageModel = $this->createClassWithPropertiesStub(PageModel::class);
-        $pageModel->adminEmail = 'Lorem Ipsum <lorem@example.com>';
+        $pageModel->adminEmail = 'Lorem Ipsum [lorem@example.com]';
 
         $request = new Request();
         $request->attributes->set('pageModel', $pageModel);
