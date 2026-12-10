@@ -31,6 +31,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\Column;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
+use League\Flysystem\Local\LocalFilesystemAdapter;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Bridge\PhpUnit\ExpectDeprecationTrait;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -1247,6 +1248,64 @@ class DbafsTest extends TestCase
 
         $dbafs = $this->getDbafs($connection, $filesystem);
         $dbafs->sync();
+    }
+
+    public function testSingleFileSyncSkipsDirectoryListing(): void
+    {
+        $adapter = $this->getMockBuilder(InMemoryFilesystemAdapter::class)->onlyMethods(['listContents'])->getMock();
+        $adapter
+            ->expects($this->never())
+            ->method('listContents')
+        ;
+
+        $filesystem = new VirtualFilesystem((new MountManager())->mount($adapter), new DbafsManager());
+        $filesystem->write('file', 'content');
+
+        $changes = $this->getDbafs(null, $filesystem)->computeChangeSet('file');
+
+        $this->assertCount(1, $changes->getItemsToCreate());
+        $this->assertTrue($changes->getItemsToCreate()[0]->isFile());
+    }
+
+    /**
+     * @dataProvider provideAdapterTypes
+     */
+    public function testScopedDirectoryAndDeletedFileSync(bool $local): void
+    {
+        $adapter = $local ? new LocalFilesystemAdapter(self::getTempDir().'/local') : new InMemoryFilesystemAdapter();
+        $filesystem = new VirtualFilesystem((new MountManager())->mount($adapter), new DbafsManager());
+        $filesystem->write('dir/direct', 'direct');
+        $filesystem->write('dir/nested/child', 'child');
+        $filesystem->write('removed', 'old');
+        $filesystem->delete('removed');
+
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->method('fetchAllNumeric')
+            ->willReturn([['removed', $this->generateUuid(1)->toBinary(), md5('old'), 0, null]])
+        ;
+        $dbafs = $this->getDbafs($connection, $filesystem);
+
+        $deleted = $dbafs->computeChangeSet('removed')->getItemsToDelete();
+        $this->assertCount(1, $deleted);
+        $this->assertSame('removed', $deleted[0]->getPath());
+        $this->assertTrue($deleted[0]->isFile());
+
+        foreach (['dir/*' => ['dir', 'dir/direct'], 'dir' => ['dir', 'dir/direct', 'dir/nested', 'dir/nested/child']] as $scope => $expected) {
+            $paths = [];
+
+            foreach ($dbafs->computeChangeSet($scope)->getItemsToCreate() as $item) {
+                $paths[] = $item->getPath();
+            }
+
+            $this->assertEqualsCanonicalizing($expected, $paths);
+        }
+    }
+
+    public static function provideAdapterTypes(): iterable
+    {
+        yield 'local' => [true];
+        yield 'in-memory' => [false];
     }
 
     public function testSyncWithoutChanges(): void
