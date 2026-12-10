@@ -29,7 +29,7 @@ class ModuleSearchTest extends FunctionalTestCase
         $GLOBALS['TL_LANGUAGE'] = 'en';
 
         System::setContainer(static::getContainer());
-        System::loadLanguageFile('default');
+        System::loadLanguageFile('default', 'en', true);
 
         static::loadFixtures([__DIR__.'/../Fixtures/Functional/Search/search-module.yaml']);
 
@@ -49,30 +49,42 @@ class ModuleSearchTest extends FunctionalTestCase
     {
         $crawler = $this->search('"foo bar"');
 
-        $this->assertSame(['https://contao.wip/phrase'], $crawler->filter('h3 a')->each(static fn (Crawler $link) => $link->attr('href')));
+        $this->assertSame(['https://contao.wip/phrase'], $crawler->filterXPath('//h3/a')->each(static fn (Crawler $link) => $link->attr('href')));
     }
 
     public function testFindsKeywordWithHashSign(): void
     {
         $crawler = $this->search('C#');
 
-        $this->assertSame(['https://contao.wip/csharp'], $crawler->filter('h3 a')->each(static fn (Crawler $link) => $link->attr('href')));
+        $this->assertSame(['https://contao.wip/csharp'], $crawler->filterXPath('//h3/a')->each(static fn (Crawler $link) => $link->attr('href')));
     }
 
     public function testShowsKeywordInSearchField(): void
     {
         $crawler = $this->search('"foo bar" C#');
 
-        $this->assertSame('"foo bar" C#', $crawler->filter('input[name="keywords"]')->attr('value'));
+        $this->assertSame('"foo bar" C#', $crawler->filterXPath('//input[@name="keywords"]')->attr('value'));
+    }
+
+    public function testEncodesKeywordInHeader(): void
+    {
+        $html = $this->generate('<b>{{date}}</b>');
+
+        $this->assertStringContainsString('<strong>&lt;b&gt;&#123;&#123;date&#125;&#125;&lt;/b&gt;</strong>', $html);
     }
 
     private function search(string $keywords): Crawler
+    {
+        return new Crawler($this->generate($keywords));
+    }
+
+    private function generate(string $keywords): string
     {
         static::getContainer()->get('request_stack')->push(new Request(['keywords' => $keywords]));
 
         $module = new ModuleSearch(ModuleModel::findById(1));
 
-        return new Crawler($module->generate());
+        return $module->generate();
     }
 
     private function indexPage(string $url, string $content): void
