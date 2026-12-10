@@ -8,7 +8,7 @@
 {% endblock %}
 
 {% block body_end %}
-    {% set script_nonce = csp_handler is defined ? csp_handler.getNonce('script-src') : null %}
+    {% set script_nonce = csp_handler|default ? csp_handler.getNonce('script-src') : null %}
     <script data-labels="{{ defaultLabels|json_encode() }}"{% if script_nonce %} nonce="{{ script_nonce }}"{% endif %}>
         (function (n, d) {
             let language = n.language;
