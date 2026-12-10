@@ -13,29 +13,25 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Search\Backend\EventListener;
 
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsChangeEvent;
-use Contao\CoreBundle\Filesystem\FilesystemItem;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Search\Backend\BackendSearch;
 use Contao\CoreBundle\Search\Backend\GroupedDocumentIds;
 use Contao\CoreBundle\Search\Backend\Provider\FilesStorageProvider;
 use Contao\CoreBundle\Search\Backend\ReindexConfig;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 
-#[AsEventListener]
+#[AsEventListener('contao.dbafs.changed.files')]
 class TriggerReindexOnFilesStorageUpdateListener
 {
-    public function __construct(
-        private readonly BackendSearch $backendSearch,
-        private readonly VirtualFilesystem $filesStorage,
-    ) {
+    public function __construct(private readonly BackendSearch $backendSearch)
+    {
     }
 
     public function __invoke(DbafsChangeEvent $event): void
     {
         $documentIds = new GroupedDocumentIds();
 
-        foreach ($this->generateFilesystemItemsFromAllSources($event) as $item) {
-            $documentIds->addIdToType(FilesStorageProvider::TYPE, $item->getPath());
+        foreach ($event->getAffectedPaths() as $path) {
+            $documentIds->addIdToType(FilesStorageProvider::TYPE, $path);
         }
 
         if ($documentIds->isEmpty()) {
@@ -43,15 +39,5 @@ class TriggerReindexOnFilesStorageUpdateListener
         }
 
         $this->backendSearch->reindex(new ReindexConfig()->limitToDocumentIds($documentIds));
-    }
-
-    /**
-     * @return \Generator<FilesystemItem>
-     */
-    private function generateFilesystemItemsFromAllSources(DbafsChangeEvent $event): \Generator
-    {
-        yield from $event->getCreatedFilesystemItems($this->filesStorage)->files();
-        yield from $event->getUpdatedFilesystemItems($this->filesStorage)->files();
-        yield from $event->getDeletedFilesystemItems($this->filesStorage)->files();
     }
 }

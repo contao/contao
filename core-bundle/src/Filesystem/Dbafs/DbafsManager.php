@@ -16,6 +16,7 @@ use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Uid\Uuid;
@@ -38,8 +39,10 @@ class DbafsManager
      */
     private array $dbafs = [];
 
-    public function __construct(private readonly EventDispatcherInterface $eventDispatcher)
-    {
+    public function __construct(
+        private readonly EventDispatcherInterface $eventDispatcher,
+        private readonly VirtualFilesystemRegistry|null $filesystems = null,
+    ) {
     }
 
     public function register(DbafsInterface $dbafs, string $pathPrefix): void
@@ -215,7 +218,7 @@ class DbafsManager
         }
 
         $changeSet = new ChangeSet([], [$path => []], []);
-        $this->eventDispatcher->dispatch(new DbafsChangeEvent($changeSet));
+        $this->dispatchFilesystemChanges($changeSet);
     }
 
     /**
@@ -278,9 +281,78 @@ class DbafsManager
             $changeSet = $changeSet->withOther($dbafs->sync(...$matchingPaths), (string) $prefix);
         }
 
-        $this->eventDispatcher->dispatch(new DbafsChangeEvent($changeSet));
+        $this->dispatchFilesystemChanges($changeSet);
 
         return $changeSet;
+    }
+
+    private function dispatchFilesystemChanges(ChangeSet $changeSet): void
+    {
+        if (!$this->filesystems || $changeSet->isEmpty()) {
+            return;
+        }
+
+        $itemsToCreate = $changeSet->getItemsToCreate();
+        $itemsToUpdate = $changeSet->getItemsToUpdate();
+        $itemsToDelete = $changeSet->getItemsToDelete();
+
+        // Dispatch an individual DbafsChangeEvent for each affected VFS storage
+        foreach ($this->filesystems->findByTags() as $name => $tags) {
+            if (!\is_string($prefix = $tags['prefix'] ?? null)) {
+                continue;
+            }
+
+            $toStorageRelativePath = static function (string $rootRelativePath) use ($prefix): string|null {
+                if ('' === $prefix) {
+                    return $rootRelativePath;
+                }
+
+                return Path::isBasePath($prefix, $rootRelativePath) ? Path::makeRelative($rootRelativePath, $prefix) : null;
+            };
+
+            $created = $updated = $deleted = [];
+
+            foreach ($itemsToCreate as $item) {
+                if (null !== ($path = $toStorageRelativePath($item->getPath()))) {
+                    $created[] = $path;
+                }
+            }
+
+            foreach ($itemsToDelete as $item) {
+                if (null !== ($path = $toStorageRelativePath($item->getPath()))) {
+                    $deleted[] = $path;
+                }
+            }
+
+            foreach ($itemsToUpdate as $item) {
+                $path = $toStorageRelativePath($item->getExistingPath());
+
+                if (!$item->updatesPath()) {
+                    if (null !== $path) {
+                        $updated[] = ['path' => $path];
+                    }
+
+                    continue;
+                }
+
+                $newPath = $toStorageRelativePath($item->getNewPath());
+
+                // A null path is outside this storage. Moves across its boundary appear as
+                // creations at the destination and deletions at the source.
+                if (null !== $path && null !== $newPath) {
+                    $updated[] = ['path' => $path, 'newPath' => $newPath];
+                } elseif (null !== $newPath) {
+                    $created[] = $newPath;
+                } elseif (null !== $path) {
+                    $deleted[] = $path;
+                }
+            }
+
+            if ($created || $updated || $deleted) {
+                $event = new DbafsChangeEvent($created, $updated, $deleted);
+                $this->eventDispatcher->dispatch($event, 'contao.dbafs.changed.'.$name);
+            }
+        }
     }
 
     private function getRecord(string $path): FilesystemItem|null
