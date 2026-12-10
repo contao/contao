@@ -528,6 +528,7 @@ services:
             - '%contao.image.imagine_options%'
             - '%contao.image.valid_extensions%'
             - '%kernel.project_dir%/%contao.upload_path%'
+            - '@?logger'
         tags:
             - { name: monolog.logger, channel: contao.error }
 
