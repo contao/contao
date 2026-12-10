@@ -206,6 +206,7 @@ services:
         arguments:
             $virtualFilesystem: '@contao.filesystem.virtual.files'
             $security: '@security.helper'
+            $voterPathPrefix: '%contao.upload_path%'
         tags:
             - contao.virtual_filesystem:
                   name: api_files
