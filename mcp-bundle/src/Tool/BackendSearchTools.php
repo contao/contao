@@ -53,7 +53,7 @@ final class BackendSearchTools
         $result = $this->backendSearch->search(new Query($limit, $keywords, $type, $tag));
 
         return [
-            'hits' => array_map(static fn (Hit $hit): array => $hit->toArray(), $result->getHits()),
+            'hits' => array_map(static fn (Hit $hit): array => $hit->toPublicArray(), $result->getHits()),
             'typeFacets' => array_map(static fn ($facet) => $facet->toArray(), $result->getTypeFacets()),
             'tagFacets' => array_map(static fn ($facet) => $facet->toArray(), $result->getTagFacets()),
         ];

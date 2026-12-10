@@ -29,6 +29,7 @@ class HitTest extends TestCase
             ->withEditUrl('https://example.com?edit=true')
             ->withBreadcrumbs([['label' => 'Website']])
             ->withMetadata(['foo' => 'bar'])
+            ->withPublicData(['baz' => 'qux'])
         ;
 
         $this->assertSame('title', $hit->getTitle());
@@ -37,22 +38,23 @@ class HitTest extends TestCase
         $this->assertSame($figureBuilder, $hit->getImageFigureBuilder());
         $this->assertSame('https://example.com?edit=true', $hit->getEditUrl());
         $this->assertSame(['foo' => 'bar'], $hit->getMetadata());
+        $this->assertSame(['baz' => 'qux'], $hit->getPublicData());
         $this->assertSame('type', $hit->getVisibleType());
 
-        $this->assertSame(
-            [
-                'id' => '42',
-                'type' => 'type',
-                'visibleType' => 'type',
-                'title' => 'title',
-                'viewUrl' => 'https://example.com',
-                'editUrl' => 'https://example.com?edit=true',
-                'breadcrumbs' => [['label' => 'Website']],
-                'context' => 'context',
-                'metadata' => ['foo' => 'bar'],
-            ],
-            $hit->toArray(),
-        );
+        $publicArray = [
+            'id' => '42',
+            'type' => 'type',
+            'visibleType' => 'type',
+            'title' => 'title',
+            'viewUrl' => 'https://example.com',
+            'editUrl' => 'https://example.com?edit=true',
+            'breadcrumbs' => [['label' => 'Website']],
+            'context' => 'context',
+            'publicData' => ['baz' => 'qux'],
+        ];
+
+        $this->assertSame($publicArray, $hit->toPublicArray());
+        $this->assertSame([...$publicArray, 'metadata' => ['foo' => 'bar']], $hit->toArray());
 
         $hit = $hit->withVisibleType('visible-type');
         $this->assertSame('visible-type', $hit->getVisibleType());
