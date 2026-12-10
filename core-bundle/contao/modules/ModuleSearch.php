@@ -91,10 +91,11 @@ class ModuleSearch extends Module
 		}
 
 		$strKeywords = trim($strKeywords);
+		$strPlainKeywords = StringUtil::revertInputEncoding($strKeywords);
 
 		$this->Template->uniqueId = $this->id;
 		$this->Template->queryType = $strQueryType;
-		$this->Template->keyword = $strKeywords;
+		$this->Template->keyword = $strPlainKeywords;
 		$this->Template->keywordLabel = $GLOBALS['TL_LANG']['MSC']['keywords'];
 		$this->Template->optionsLabel = $GLOBALS['TL_LANG']['MSC']['options'];
 		$this->Template->search = $GLOBALS['TL_LANG']['MSC']['searchLabel'];
@@ -160,7 +161,7 @@ class ModuleSearch extends Module
 
 			try
 			{
-				$objResult = Search::query($strKeywords, $strQueryType == 'or', $arrPages, $blnFuzzy, $this->minKeywordLength);
+				$objResult = Search::query($strPlainKeywords, $strQueryType == 'or', $arrPages, $blnFuzzy, $this->minKeywordLength);
 			}
 			catch (\Exception $e)
 			{
