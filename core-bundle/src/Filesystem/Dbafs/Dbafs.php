@@ -724,18 +724,18 @@ class Dbafs implements DbafsInterface, ResetInterface
         // Include descendants even when a file has replaced a directory
         $path = $this->convertToDatabasePath($searchPaths[0]);
         $platform = $this->connection->getDatabasePlatform();
-        $conditions = ["path = ? OR path LIKE ? ESCAPE '!'"];
+        $conditions = ['path = ? OR path LIKE ?'];
 
         // Every lower entry is already a direct child of one of the ancestors
         $root = $this->convertToDatabasePath(explode('/', $searchPaths[0], 2)[0]);
-        $parameters = [$root, $platform->escapeStringForLike($path, '!').'/%'];
+        $parameters = [$root, $platform->escapeStringForLike($path, '\\').'/%'];
 
         // Recomputing an ancestor's hash needs its direct children, including
         // untouched siblings
         foreach ($parentDirectories as $directory) {
             $directory = $this->convertToDatabasePath($directory);
-            $prefix = $platform->escapeStringForLike($directory, '!').'/';
-            $conditions[] = "(path LIKE ? ESCAPE '!' AND path NOT LIKE ? ESCAPE '!')";
+            $prefix = $platform->escapeStringForLike($directory, '\\').'/';
+            $conditions[] = '(path LIKE ? AND path NOT LIKE ?)';
             array_push($parameters, $prefix.'%', $prefix.'%/%');
         }
 
