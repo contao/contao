@@ -2,6 +2,39 @@
 
 This project adheres to [Semantic Versioning].
 
+## [5.3.55] (2026-12-11)
+
+**Fixed issues:**
+
+- [#9728] Increase the size of the remove button for multiSrcSortables ([zoglo])
+- [#10614] Prevent circular forward page resolution ([Toflar])
+- [#10695] Preserve DBAFS parent UUIDs when moving folders ([Toflar])
+- [#10692] Prevent Twig exceptions with `is defined` ([leofeyer])
+- [#10688] Limit DBAFS row loading for single-path syncs ([Toflar])
+- [#10690] Skip parent directory listings when syncing an existing file ([Toflar])
+- [#10664] Keep the "copy multiple" clipboard when creating or moving records ([Lars-])
+- [#10686] Make the permission warnings more specific ([leofeyer])
+- [#10641] Use CSP on the pretty error screen ([fritzmg])
+- [#10666] Integrate the upstream changes to `NoPrivateNetworkExceptRootPagesHttpClient` ([ausi])
+- [#10656] Make the field IDs of the login module unique ([tonsinn])
+- [#10671] Move the CAPTCHA validation before the newsletter channel check ([lukasbableck])
+- [#10669] Encode HTML content in the theme import view ([ausi])
+- [#10660] Fix content element previews not working for very large HTML comments ([fritzmg])
+- [#10647] Simplify the `cross_env` cache definition ([leofeyer])
+- [#10639] Throw a recursion exception in `InsertTagParser` ([fritzmg])
+- [#10638] Remove search index tables and maintenance tasks when disabled ([fritzmg])
+- [#10629] Use `datetime_immutable` everywhere ([fritzmg])
+- [#10618] Fix a deprecation in `BackendMain::compileTemplateData()` ([fritzmg])
+- [#10613] Use the correct variable in `System::loadLanguageFile()` ([leofeyer])
+- [#10586] Fix the default file uploader not being used ([zoglo])
+- [#10587] Show the error message if the 2FA verification code is invalid ([zoglo])
+- [#10581] Use `source_attr` from figure options ([ausi])
+- [#10567] Remove table locking from cron ([ausi])
+- [#10569] Fix the cron scheduler auto mode argument ([Toflar])
+- [#10552] Only pass string values to `Input::setGet()` ([aschempp])
+- [#10124] Use a shared app cache for cron and web worker ([fritzmg])
+- [#10558] Use the Escargot factory to get the crawl queue schema ([aschempp])
+
 ## [5.3.54] (2026-11-11)
 
 **Security fixes:**
@@ -1080,6 +1113,7 @@ This project adheres to [Semantic Versioning].
 - [#6530] Also remove global operations in bundles ([aschempp])
 
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
+[5.3.55]: https://github.com/contao/contao/releases/tag/5.3.55
 [5.3.54]: https://github.com/contao/contao/releases/tag/5.3.54
 [5.3.53]: https://github.com/contao/contao/releases/tag/5.3.53
 [5.3.52]: https://github.com/contao/contao/releases/tag/5.3.52
@@ -1192,6 +1226,7 @@ This project adheres to [Semantic Versioning].
 [kllmanu]: https://github.com/kllmanu
 [koertho]: https://github.com/koertho
 [kuestenweb]: https://github.com/kuestenweb
+[Lars-]: https://github.com/Lars-
 [leofeyer]: https://github.com/leofeyer
 [lukasbableck]: https://github.com/lukasbableck
 [m-vo]: https://github.com/m-vo
@@ -1209,6 +1244,7 @@ This project adheres to [Semantic Versioning].
 [stefansl]: https://github.com/stefansl
 [Tastaturberuf]: https://github.com/Tastaturberuf
 [Toflar]: https://github.com/Toflar
+[tonsinn]: https://github.com/tonsinn
 [veronikaplenta]: https://github.com/veronikaplenta
 [zoglo]: https://github.com/zoglo
 [zonky2]: https://github.com/zonky2
@@ -1830,6 +1866,7 @@ This project adheres to [Semantic Versioning].
 [#9704]: https://github.com/contao/contao/pull/9704
 [#9711]: https://github.com/contao/contao/pull/9711
 [#9717]: https://github.com/contao/contao/pull/9717
+[#9728]: https://github.com/contao/contao/pull/9728
 [#9730]: https://github.com/contao/contao/pull/9730
 [#9736]: https://github.com/contao/contao/pull/9736
 [#9756]: https://github.com/contao/contao/pull/9756
@@ -1877,6 +1914,7 @@ This project adheres to [Semantic Versioning].
 [#10111]: https://github.com/contao/contao/pull/10111
 [#10122]: https://github.com/contao/contao/pull/10122
 [#10123]: https://github.com/contao/contao/pull/10123
+[#10124]: https://github.com/contao/contao/pull/10124
 [#10138]: https://github.com/contao/contao/pull/10138
 [#10157]: https://github.com/contao/contao/pull/10157
 [#10158]: https://github.com/contao/contao/pull/10158
@@ -1929,3 +1967,29 @@ This project adheres to [Semantic Versioning].
 [#10539]: https://github.com/contao/contao/pull/10539
 [#10542]: https://github.com/contao/contao/pull/10542
 [#10545]: https://github.com/contao/contao/pull/10545
+[#10552]: https://github.com/contao/contao/pull/10552
+[#10558]: https://github.com/contao/contao/pull/10558
+[#10567]: https://github.com/contao/contao/pull/10567
+[#10569]: https://github.com/contao/contao/pull/10569
+[#10581]: https://github.com/contao/contao/pull/10581
+[#10586]: https://github.com/contao/contao/pull/10586
+[#10587]: https://github.com/contao/contao/pull/10587
+[#10613]: https://github.com/contao/contao/pull/10613
+[#10614]: https://github.com/contao/contao/pull/10614
+[#10618]: https://github.com/contao/contao/pull/10618
+[#10629]: https://github.com/contao/contao/pull/10629
+[#10638]: https://github.com/contao/contao/pull/10638
+[#10639]: https://github.com/contao/contao/pull/10639
+[#10641]: https://github.com/contao/contao/pull/10641
+[#10647]: https://github.com/contao/contao/pull/10647
+[#10656]: https://github.com/contao/contao/pull/10656
+[#10660]: https://github.com/contao/contao/pull/10660
+[#10664]: https://github.com/contao/contao/pull/10664
+[#10666]: https://github.com/contao/contao/pull/10666
+[#10669]: https://github.com/contao/contao/pull/10669
+[#10671]: https://github.com/contao/contao/pull/10671
+[#10686]: https://github.com/contao/contao/pull/10686
+[#10688]: https://github.com/contao/contao/pull/10688
+[#10690]: https://github.com/contao/contao/pull/10690
+[#10692]: https://github.com/contao/contao/pull/10692
+[#10695]: https://github.com/contao/contao/pull/10695

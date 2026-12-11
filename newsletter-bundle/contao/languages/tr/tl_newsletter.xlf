@@ -11,11 +11,11 @@
       </trans-unit>
       <trans-unit id="tl_newsletter.alias.0">
         <source>Newsletter alias</source>
-        <target>Haber bülteni kısaltması</target>
+        <target>Haber bülteni adres son eki</target>
       </trans-unit>
       <trans-unit id="tl_newsletter.alias.1">
         <source>The newsletter alias is a unique reference to the newsletter which can be called instead of its numeric ID.</source>
-        <target>Haber bülteni kısaltması haberin sayısal kimliği olarak kullanılacak eşsiz bir belirteçtir.</target>
+        <target>Haber bülteni adres son eki haberin sayısal kimliği olarak kullanılacak eşsiz bir belirteçtir.</target>
       </trans-unit>
       <trans-unit id="tl_newsletter.preheader.0">
         <source>Preheader text</source>

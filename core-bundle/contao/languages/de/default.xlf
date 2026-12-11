@@ -2762,44 +2762,44 @@
         <target>Favoriten bearbeiten</target>
       </trans-unit>
       <trans-unit id="MSC.userTemplateEditor">
-        <source>There is at least one regular user with access to the template editor. Since templates are PHP files, these users implicitly have full control over the system!</source>
-        <target>Mindestens ein regulärer Benutzer hat Zugriff auf den Template-Editor. Da Templates PHP-Dateien sind, haben diese Benutzer implizit die volle Kontrolle über das System!</target>
+        <source>There is at least one regular user with access to the template editor. Since templates are PHP files, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <target>Mindestens ein regulärer Benutzer hat Zugriff auf den Template-Editor. Da Templates PHP-Dateien sind, hat dieser Benutzer faktisch die volle Kontrolle über das System. Dasselbe gilt für alle, die diesen Benutzer bearbeiten oder sich als dieser Benutzer anmelden können.</target>
       </trans-unit>
       <trans-unit id="MSC.groupTemplateEditor">
-        <source>There is at least one user group granting access to the template editor. Since templates are PHP files, users of these groups implicitly have full control over the system!</source>
-        <target>Mindestens eine Benutzergruppe gewährt Zugriff auf den Template-Editor. Da Templates PHP-Dateien sind, haben die Benutzer dieser Gruppen implizit die volle Kontrolle über das System!</target>
+        <source>There is at least one user group granting access to the template editor. Since templates are PHP files, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <target>Es gibt mindestens eine Benutzergruppe, die Zugriff auf den Template-Editor gewährt. Da Templates PHP-Dateien sind, haben Mitglieder dieser Gruppe faktisch die volle Kontrolle über das System. Dasselbe gilt für alle, die die Gruppe bearbeiten oder sich selbst zu ihr hinzufügen können.</target>
       </trans-unit>
       <trans-unit id="MSC.userThemeImport">
-        <source>There is at least one regular user with permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, these users implicitly have full control over the system!</source>
-        <target>Mindestens ein regulärer Benutzer hat das Recht, Themes zu importieren. Da Themes beliebige Templates enthalten können und Templates PHP-Dateien sind, haben diese Benutzer implizit die volle Kontrolle über das System!</target>
+        <source>There is at least one regular user with permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <target>Mindestens ein regulärer Benutzer hat die Berechtigung, Themes zu importieren. Da Themes beliebige Templates enthalten können und Templates PHP-Dateien sind, hat dieser Benutzer faktisch die volle Kontrolle über das System. Dasselbe gilt für alle, die diesen Benutzer bearbeiten oder sich als dieser Benutzer anmelden können.</target>
       </trans-unit>
       <trans-unit id="MSC.groupThemeImport">
-        <source>There is at least one user group granting permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, users of these groups implicitly have full control over the system!</source>
-        <target>Mindestens eine Benutzergruppe gewährt das Recht, Themes zu importieren. Da Themes beliebige Templates enthalten können und Templates PHP-Dateien sind, haben die Benutzer dieser Gruppen implizit die volle Kontrolle über das System!</target>
+        <source>There is at least one user group granting permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <target>Es gibt mindestens eine Benutzergruppe, die die Berechtigung zum Importieren von Themes gewährt. Da Themes beliebige Templates enthalten können und Templates PHP-Dateien sind, haben Mitglieder dieser Gruppe faktisch die volle Kontrolle über das System. Dasselbe gilt für alle, die die Gruppe bearbeiten oder sich selbst zu ihr hinzufügen können.</target>
       </trans-unit>
       <trans-unit id="MSC.userThemeLayout">
-        <source>There is at least one regular user with permission to edit page layouts. Since layouts can contain arbitrary scripts, these users implicitly have full control over the system!</source>
-        <target>Mindestens ein regulärer Benutzer hat das Recht, Seitenlayouts zu bearbeiten. Da Layouts beliebige Skripte enthalten können, haben diese Benutzer implizit die volle Kontrolle über das System!</target>
+        <source>There is at least one regular user with permission to edit page layouts. Since layouts can contain arbitrary scripts, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <target>Mindestens ein regulärer Benutzer hat die Berechtigung, Seitenlayouts zu bearbeiten. Da Layouts beliebige Skripte enthalten können, hat dieser Benutzer faktisch die volle Kontrolle über das System. Dasselbe gilt für alle, die diesen Benutzer bearbeiten oder sich als dieser Benutzer anmelden können.</target>
       </trans-unit>
       <trans-unit id="MSC.groupThemeLayout">
-        <source>There is at least one user group granting permission to edit page layouts. Since layouts can contain arbitrary scripts, users of these groups implicitly have full control over the system!</source>
-        <target>Mindestens eine Benutzergruppe gewährt das Recht, Seitenlayouts zu bearbeiten. Da Layouts beliebige Skripte enthalten können, haben die Benutzer dieser Gruppen implizit die volle Kontrolle über das System!</target>
+        <source>There is at least one user group granting permission to edit page layouts. Since layouts can contain arbitrary scripts, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <target>Es gibt mindestens eine Benutzergruppe, die die Berechtigung zum Bearbeiten von Seitenlayouts gewährt. Da Layouts beliebige Skripte enthalten können, haben Mitglieder dieser Gruppe faktisch die volle Kontrolle über das System. Dasselbe gilt für alle, die die Gruppe bearbeiten oder sich selbst zu ihr hinzufügen können.</target>
       </trans-unit>
       <trans-unit id="MSC.userListingModule">
-        <source>There is at least one regular user with access to the listing module. Since the module can contain arbitrary SQL queries, these users implicitly have full control over the system!</source>
-        <target>Mindestens ein regulärer Benutzer hat Zugriff auf das Listing-Modul. Da das Modul beliebige SQL-Abfragen enthalten kann, haben diese Benutzer implizit die volle Kontrolle über das System!</target>
+        <source>There is at least one regular user with access to the listing module. Since the module can contain arbitrary SQL queries, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <target>Mindestens ein regulärer Benutzer hat Zugriff auf das Listenmodul. Da das Modul beliebige SQL-Abfragen enthalten kann, hat dieser Benutzer faktisch die volle Kontrolle über das System. Dasselbe gilt für alle, die diesen Benutzer bearbeiten oder sich als dieser Benutzer anmelden können.</target>
       </trans-unit>
       <trans-unit id="MSC.groupListingModule">
-        <source>There is at least one user group granting access to the listing module. Since the module can contain arbitrary SQL queries, users of these groups implicitly have full control over the system!</source>
-        <target>Mindestens eine Benutzergruppe gewährt Zugriff auf das Listing-Modul. Da das Modul beliebige SQL-Abfragen enthalten kann, haben die Benutzer dieser Gruppen implizit die volle Kontrolle über das System!</target>
+        <source>There is at least one user group granting access to the listing module. Since the module can contain arbitrary SQL queries, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <target>Es gibt mindestens eine Benutzergruppe, die Zugriff auf das Listenmodul gewährt. Da das Modul beliebige SQL-Abfragen enthalten kann, haben Mitglieder dieser Gruppe faktisch die volle Kontrolle über das System. Dasselbe gilt für alle, die die Gruppe bearbeiten oder sich selbst zu ihr hinzufügen können.</target>
       </trans-unit>
       <trans-unit id="MSC.groupUnfilteredHtml">
-        <source>There is at least one user group that grants access to the unfiltered HTML element. Since the HTML code of this element is not filtered, the users of these groups implicitly have full control over the system!</source>
-        <target>Mindestens eine Benutzergruppe gewährt Zugriff auf das ungefilterte HTML-Element. Da der HTML-Code dieses Elements nicht gefiltert wird, haben die Benutzer dieser Gruppen implizit die volle Kontrolle über das System!</target>
+        <source>There is at least one user group that grants access to the unfiltered HTML element. Since the HTML code of this element is not filtered, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <target>Mindestens ein regulärer Benutzer hat Zugriff auf das ungefilterte HTML-Element. Da der HTML-Code dieses Elements nicht gefiltert wird, hat dieser Benutzer faktisch die volle Kontrolle über das System. Dasselbe gilt für alle, die diesen Benutzer bearbeiten oder sich als dieser Benutzer anmelden können.</target>
       </trans-unit>
       <trans-unit id="MSC.userUnfilteredHtml">
-        <source>There is at least one regular user with access to the unfiltered HTML element. Since the HTML code of that element is not filtered, these users implicitly have full control over the system!</source>
-        <target>Mindestens ein regulärer Benutzer hat Zugriff auf das ungefilterte HTML-Element. Da der HTML-Code dieses Elements nicht gefiltert wird, haben diese Benutzer implizit die volle Kontrolle über das System!</target>
+        <source>There is at least one regular user with access to the unfiltered HTML element. Since the HTML code of that element is not filtered, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <target>Es gibt mindestens eine Benutzergruppe, die Zugriff auf das ungefilterte HTML-Element gewährt. Da der HTML-Code dieses Elements nicht gefiltert wird, haben Mitglieder dieser Gruppe faktisch die volle Kontrolle über das System. Dasselbe gilt für alle, die die Gruppe bearbeiten oder sich selbst zu ihr hinzufügen können.</target>
       </trans-unit>
       <trans-unit id="MSC.enable">
         <source>Enable</source>

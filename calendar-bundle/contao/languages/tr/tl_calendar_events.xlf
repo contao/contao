@@ -11,11 +11,11 @@
       </trans-unit>
       <trans-unit id="tl_calendar_events.alias.0">
         <source>Event alias</source>
-        <target>Etkinlik kısaltması</target>
+        <target>Etkinlik adres son eki</target>
       </trans-unit>
       <trans-unit id="tl_calendar_events.alias.1">
         <source>The event alias is a unique reference to the event which can be called instead of its numeric ID.</source>
-        <target>Etkinlik kısaltması etkinliğin sayısal kimliği olarak kullanılacak eşsiz bir belirteçtir.</target>
+        <target>Etkinlik adres son eki etkinliğin sayısal kimliği olarak kullanılacak eşsiz bir belirteçtir.</target>
       </trans-unit>
       <trans-unit id="tl_calendar_events.author.0">
         <source>Author</source>

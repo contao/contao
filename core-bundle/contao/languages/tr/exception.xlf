@@ -67,7 +67,7 @@
       </trans-unit>
       <trans-unit id="XPT.missingRouteParameters.matter">
         <source>The URL could not be generated, because the route has mandatory parameters that are not given. Additional information (e.g. a news alias) must be provided.</source>
-        <target>Yolda belirtilmemiş zorunlu parametreler bulunduğundan adres oluşturulamadı. Ek bilgiler (bir haber kısaltması gibi) belirtilmelidir.</target>
+        <target>Yolda belirtilmemiş zorunlu parametreler bulunduğundan adres oluşturulamadı. Ek bilgiler (bir haber adres son eki gibi) belirtilmelidir.</target>
       </trans-unit>
       <trans-unit id="XPT.missingRouteParameters.explain">
         <source>Symfony routes can have variable parameters, which are validated using regular expressions. The following configuration could not be resolved:</source>
