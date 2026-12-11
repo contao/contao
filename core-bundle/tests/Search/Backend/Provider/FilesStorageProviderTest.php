@@ -179,13 +179,13 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
         // Backwards compatibility with symfony/security-core <7.3
         if (2 === $method->getNumberOfParameters()) {
             $returnMap = [
-                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'foo', true],
-                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'bar', false],
+                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'files/foo', true],
+                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'files/bar', false],
             ];
         } else {
             $returnMap = [
-                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'foo', null, true],
-                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'bar', null, false],
+                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'files/foo', null, true],
+                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'files/bar', null, false],
             ];
         }
 

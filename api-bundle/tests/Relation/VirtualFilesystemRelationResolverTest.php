@@ -25,7 +25,6 @@ use Contao\ApiBundle\Relation\VirtualFilesystemRelationResolver;
 use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystem;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -80,7 +79,7 @@ final class VirtualFilesystemRelationResolverTest extends TestCase
     #[DataProvider('provideIdentifierTypes')]
     public function testResolvesRelationsThroughTheExposedPermissionCheckingFilesystem(VirtualFilesystemRelationDefinition $relation): void
     {
-        $filesystem = $this->createMock(VirtualFilesystem::class);
+        $filesystem = $this->createMock(VirtualFilesystemInterface::class);
         $filesystem
             ->expects($this->never())
             ->method('get')
@@ -100,7 +99,7 @@ final class VirtualFilesystemRelationResolverTest extends TestCase
             ),
         ]);
 
-        $resolver = $this->createResolver([$resource], new PermissionCheckingVirtualFilesystem($filesystem, $this->createStub(Security::class)), $router);
+        $resolver = $this->createResolver([$resource], new PermissionCheckingVirtualFilesystem($filesystem, $this->createStub(Security::class), 'files'), $router);
 
         $this->assertTrue($resolver->supports($relation));
         $this->expectException(AccessDeniedException::class);

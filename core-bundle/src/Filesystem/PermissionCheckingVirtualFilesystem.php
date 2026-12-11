@@ -30,13 +30,14 @@ use Symfony\Component\Uid\Uuid;
 class PermissionCheckingVirtualFilesystem implements VirtualFilesystemInterface
 {
     /**
-     * @phpstan-use VirtualFilesystemDecoratorTrait<VirtualFilesystem>
+     * @phpstan-use VirtualFilesystemDecoratorTrait<VirtualFilesystemInterface>
      */
     use VirtualFilesystemDecoratorTrait;
 
     public function __construct(
-        VirtualFilesystem $virtualFilesystem,
+        VirtualFilesystemInterface $virtualFilesystem,
         private readonly Security $security,
+        private readonly string $voterPathPrefix,
         private readonly UserInterface|null $user = null,
     ) {
         $this->inner = $virtualFilesystem;
@@ -231,9 +232,10 @@ class PermissionCheckingVirtualFilesystem implements VirtualFilesystemInterface
             return false;
         }
 
-        $rootStorageRelativePath = Path::join($this->inner->getPrefix(), $path);
+        // Translate storage path into voter path
+        $voterPath = Path::join($this->voterPathPrefix, $path);
 
-        return $this->isGranted($attribute, $rootStorageRelativePath);
+        return $this->isGranted($attribute, $voterPath);
     }
 
     private function isGranted(string $attribute, mixed $subject = null): bool
