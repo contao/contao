@@ -17,7 +17,6 @@ use Contao\CoreBundle\Image\Studio\Figure;
 use Contao\CoreBundle\Pagination\LegacyTemplatePaginationProxy;
 use Contao\CoreBundle\Pagination\PaginationConfig;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
-use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
  * Front end module "search".
@@ -61,14 +60,15 @@ class ModuleSearch extends Module
 	 */
 	protected function compile()
 	{
-		$paginationRequest = System::getContainer()->get('request_stack')->getCurrentRequest();
+		$request = System::getContainer()->get('request_stack')->getCurrentRequest();
+		$paginationRequest = $request;
 
 		// Trigger the search module from a custom form
-		if (Input::get('keywords') === null && Input::post('FORM_SUBMIT') == 'tl_search')
+		if (!$request->query->has('keywords') && $request->request->getString('FORM_SUBMIT') == 'tl_search')
 		{
-			$strKeywords = Input::post('keywords');
-			$strQueryType = Input::post('query_type');
-			$per_page = Input::post('per_page');
+			$strKeywords = $request->request->getString('keywords');
+			$strQueryType = $request->request->getString('query_type');
+			$per_page = $request->request->getInt('per_page');
 
 			$paginationRequest = $paginationRequest->duplicate();
 			$paginationRequest->query->set('keywords', $strKeywords);
@@ -77,20 +77,18 @@ class ModuleSearch extends Module
 		}
 		else
 		{
-			$strKeywords = Input::get('keywords');
-			$strQueryType = Input::get('query_type');
-			$per_page = Input::get('per_page');
+			$strKeywords = $request->query->getString('keywords');
+			$strQueryType = $request->query->getString('query_type');
+			$per_page = $request->query->getInt('per_page');
 		}
 
 		$blnFuzzy = $this->fuzzy;
 		$strQueryType = $strQueryType ?: $this->queryType;
 
-		if (\is_array($strKeywords))
-		{
-			throw new BadRequestHttpException('Expected string, got array');
-		}
-
 		$strKeywords = trim($strKeywords);
+
+		// The header is output unescaped, so encode the keywords and their insert tags
+		$strHeaderKeywords = Input::encodeInsertTags(StringUtil::specialchars($strKeywords));
 
 		$this->Template->uniqueId = $this->id;
 		$this->Template->queryType = $strQueryType;
@@ -199,7 +197,7 @@ class ModuleSearch extends Module
 			// No results
 			if ($count < 1)
 			{
-				$this->Template->header = \sprintf($GLOBALS['TL_LANG']['MSC']['sEmpty'], $strKeywords);
+				$this->Template->header = \sprintf($GLOBALS['TL_LANG']['MSC']['sEmpty'], $strHeaderKeywords);
 				$this->Template->duration = System::getFormattedNumber($query_endtime - $query_starttime, 3) . ' ' . $GLOBALS['TL_LANG']['MSC']['seconds'];
 
 				return;
@@ -212,7 +210,7 @@ class ModuleSearch extends Module
 			if ($this->perPage > 0)
 			{
 				$param = 'page_s' . $this->id;
-				$per_page = (int) $per_page ?: $this->perPage;
+				$per_page = $per_page ?: $this->perPage;
 
 				try
 				{
@@ -290,7 +288,7 @@ class ModuleSearch extends Module
 				$this->Template->results .= $objTemplate->parse();
 			}
 
-			$this->Template->header = vsprintf($GLOBALS['TL_LANG']['MSC']['sResults'], array($from + 1, $to, $count, $strKeywords));
+			$this->Template->header = vsprintf($GLOBALS['TL_LANG']['MSC']['sResults'], array($from + 1, $to, $count, $strHeaderKeywords));
 			$this->Template->duration = System::getFormattedNumber($query_endtime - $query_starttime, 3) . ' ' . $GLOBALS['TL_LANG']['MSC']['seconds'];
 		}
 	}
