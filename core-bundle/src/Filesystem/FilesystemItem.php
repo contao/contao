@@ -127,6 +127,9 @@ class FilesystemItem implements \Stringable
 
     /**
      * @internal
+     *
+     * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7;
+     *             pass the virtual filesystem explicitly to consumers instead.
      */
     public function getStorage(): VirtualFilesystemInterface
     {
