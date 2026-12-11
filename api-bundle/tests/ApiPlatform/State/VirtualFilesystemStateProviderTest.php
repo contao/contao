@@ -29,7 +29,6 @@ use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
 use Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystem;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\Image\ImportantPart;
@@ -43,7 +42,7 @@ final class VirtualFilesystemStateProviderTest extends TestCase
 {
     public function testUsesTheFilesystemSelectedByTheOperation(): void
     {
-        $files = $this->createMock(VirtualFilesystem::class);
+        $files = $this->createMock(VirtualFilesystemInterface::class);
         $files
             ->expects($this->once())
             ->method('get')
@@ -62,7 +61,7 @@ final class VirtualFilesystemStateProviderTest extends TestCase
         $provider = new VirtualFilesystemStateProvider(
             new VirtualFilesystemRegistry(
                 new ServiceLocator([
-                    'files' => fn () => new PermissionCheckingVirtualFilesystem($files, $this->createSecurityStub()),
+                    'files' => fn () => new PermissionCheckingVirtualFilesystem($files, $this->createSecurityStub(), 'files'),
                     'test_files' => static fn () => $testFilesystem,
                 ]),
                 ['files' => [], 'test_files' => []],
@@ -76,13 +75,13 @@ final class VirtualFilesystemStateProviderTest extends TestCase
 
     public function testChecksPermissionsBeforeReadingTheFilesystem(): void
     {
-        $filesystem = $this->createMock(VirtualFilesystem::class);
+        $filesystem = $this->createMock(VirtualFilesystemInterface::class);
         $filesystem
             ->expects($this->never())
             ->method('get')
         ;
 
-        $provider = new VirtualFilesystemStateProvider($this->createRegistry(new PermissionCheckingVirtualFilesystem($filesystem, $this->createStub(Security::class))), $this->createItemFactory());
+        $provider = new VirtualFilesystemStateProvider($this->createRegistry(new PermissionCheckingVirtualFilesystem($filesystem, $this->createStub(Security::class), 'files')), $this->createItemFactory());
 
         $this->expectException(AccessDeniedException::class);
 
@@ -110,7 +109,7 @@ final class VirtualFilesystemStateProviderTest extends TestCase
             ]),
         );
 
-        $storage = $this->createMock(VirtualFilesystem::class);
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->once())
             ->method('get')
@@ -143,7 +142,7 @@ final class VirtualFilesystemStateProviderTest extends TestCase
             new FilesystemItem(true, 'documents/notes.txt', 124, 12, 'text/plain'),
         ]);
 
-        $storage = $this->createMock(VirtualFilesystem::class);
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->once())
             ->method('listContents')
@@ -166,7 +165,7 @@ final class VirtualFilesystemStateProviderTest extends TestCase
     {
         $path = '171bb68d-0094-4f6c-88f5-9b83c0d01521';
 
-        $storage = $this->createMock(VirtualFilesystem::class);
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->never())
             ->method('resolveUuid')
@@ -188,7 +187,7 @@ final class VirtualFilesystemStateProviderTest extends TestCase
         $uuid = Uuid::fromString('171bb68d-0094-4f6c-88f5-9b83c0d01521');
         $item = new FilesystemItem(true, 'images/example.jpg', 123, 456, 'image/jpeg');
 
-        $storage = $this->createMock(VirtualFilesystem::class);
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->once())
             ->method('resolveUuid')
@@ -212,7 +211,7 @@ final class VirtualFilesystemStateProviderTest extends TestCase
         $uuid = Uuid::fromString('171bb68d-0094-4f6c-88f5-9b83c0d01521');
         $items = new FilesystemItemIterator([new FilesystemItem(true, 'documents/example.txt', 123, 7, 'text/plain')]);
 
-        $storage = $this->createMock(VirtualFilesystem::class);
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->once())
             ->method('resolveUuid')
@@ -238,7 +237,7 @@ final class VirtualFilesystemStateProviderTest extends TestCase
     {
         $uuid = Uuid::fromString('171bb68d-0094-4f6c-88f5-9b83c0d01521');
 
-        $storage = $this->createMock(VirtualFilesystem::class);
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->once())
             ->method('resolveUuid')
@@ -253,16 +252,16 @@ final class VirtualFilesystemStateProviderTest extends TestCase
 
     public function testReturnsNotFoundForAMissingItem(): void
     {
-        $storage = $this->createStub(VirtualFilesystem::class);
+        $storage = $this->createStub(VirtualFilesystemInterface::class);
 
         $this->expectException(ResourceNotFoundException::class);
 
         $this->createProvider($storage)->provide(new Get(extraProperties: ['contao' => ['filesystem' => 'files']]), ['path' => 'missing.txt']);
     }
 
-    private function createProvider(VirtualFilesystem $storage): VirtualFilesystemStateProvider
+    private function createProvider(VirtualFilesystemInterface $storage): VirtualFilesystemStateProvider
     {
-        return new VirtualFilesystemStateProvider($this->createRegistry(new PermissionCheckingVirtualFilesystem($storage, $this->createSecurityStub())), $this->createItemFactory());
+        return new VirtualFilesystemStateProvider($this->createRegistry(new PermissionCheckingVirtualFilesystem($storage, $this->createSecurityStub(), 'files')), $this->createItemFactory());
     }
 
     private function createRegistry(VirtualFilesystemInterface $filesystem): VirtualFilesystemRegistry

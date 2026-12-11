@@ -19,6 +19,7 @@ use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -344,22 +345,14 @@ class DbafsManagerTest extends TestCase
         $eventDispatcher
             ->expects($this->once())
             ->method('dispatch')
-            ->with($this->callback(
-                function (DbafsChangeEvent $event) {
-                    $itemsToUpdate = $event->getChangeSet()->getItemsToUpdate();
-
-                    $this->assertCount(1, $itemsToUpdate);
-                    $this->assertSame('foo/bar/baz', $itemsToUpdate[0]->getExistingPath());
-                    $this->assertFalse($itemsToUpdate[0]->updatesHash());
-                    $this->assertFalse($itemsToUpdate[0]->updatesPath());
-
-                    return true;
-                },
-            ))
+            ->with(
+                $this->callback(static fn (DbafsChangeEvent $event): bool => [['path' => 'bar/baz']] === $event->getUpdatedPaths()),
+                'contao.dbafs.changed.files',
+            )
             ->willReturnArgument(0)
         ;
 
-        $manager = $this->getDbafsManager($eventDispatcher);
+        $manager = $this->getDbafsManager($eventDispatcher, ['files' => ['prefix' => 'foo']]);
         $manager->register($dbafs1, 'foo');
         $manager->register($dbafs2, 'foo/bar');
         $manager->register($dbafs3, 'other');
@@ -510,54 +503,108 @@ class DbafsManagerTest extends TestCase
         $this->assertTrue($itemsToDelete[1]->isFile());
     }
 
-    public function testDispatchesEventOnSync(): void
+    public function testDispatchesChangesPerVirtualFilesystem(): void
     {
-        $filesDbafs = $this->createMock(DbafsInterface::class);
-        $filesDbafs
-            ->expects($this->once())
+        $dbafs = $this->createStub(DbafsInterface::class);
+        $dbafs
             ->method('sync')
-            ->with()
-            ->willReturn(
-                new ChangeSet(
-                    [['hash' => '1234', 'path' => 'foo', 'type' => ChangeSet::TYPE_FILE]],
-                    ['bar' => ['path' => 'bar2']],
-                    ['baz' => ChangeSet::TYPE_FILE],
-                ),
-            )
+            ->willReturn(new ChangeSet(
+                [
+                    ['hash' => '1234', 'path' => 'files/documents/shared.txt', 'type' => ChangeSet::TYPE_FILE],
+                    ['hash' => '1234', 'path' => 'backups/documents/shared.txt', 'type' => ChangeSet::TYPE_FILE],
+                ],
+                [
+                    'files/documents/old.txt' => ['path' => 'backups/moved.txt'],
+                    'files/before.txt' => ['path' => 'files/after.txt', 'hash' => 'new-hash'],
+                ],
+                ['files/deleted.txt' => ChangeSet::TYPE_FILE],
+                ['files/timestamp-only.txt' => 1234],
+            ))
         ;
 
-        $changeSetFromEvent = null;
+        $nestedDbafs = $this->createStub(DbafsInterface::class);
+        $nestedDbafs
+            ->method('sync')
+            ->willReturn(new ChangeSet(
+                [['hash' => '1234', 'path' => 'shared.txt', 'type' => ChangeSet::TYPE_FILE]],
+                [],
+                [],
+            ))
+        ;
+
+        $events = [];
 
         $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
         $eventDispatcher
-            ->expects($this->once())
+            ->expects($this->exactly(4))
             ->method('dispatch')
             ->willReturnCallback(
-                function (DbafsChangeEvent $event) use (&$changeSetFromEvent): DbafsChangeEvent {
-                    $changeSetFromEvent = $event->getChangeSet();
-
-                    $this->assertSame('files/foo', $changeSetFromEvent->getItemsToCreate()[0]->getPath());
-                    $this->assertSame('files/bar', $changeSetFromEvent->getItemsToUpdate()[0]->getExistingPath());
-                    $this->assertSame('files/baz', $changeSetFromEvent->getItemsToDelete()[0]->getPath());
+                static function (DbafsChangeEvent $event, string $eventName) use (&$events): DbafsChangeEvent {
+                    $events[$eventName] = $event;
 
                     return $event;
                 },
             )
         ;
 
-        $manager = $this->getDbafsManager($eventDispatcher);
-        $manager->register($filesDbafs, 'files');
+        $manager = $this->getDbafsManager($eventDispatcher, [
+            'files' => ['prefix' => 'files'],
+            'documents' => ['prefix' => 'files/documents'],
+            'backups' => ['prefix' => 'backups'],
+            'root' => ['prefix' => ''],
+            'other' => ['prefix' => 'other'],
+            'api_files' => ['api_exposure' => true],
+        ]);
+        $manager->register($dbafs, '');
+        $manager->register($nestedDbafs, 'files/documents');
 
         $changeSet = $manager->sync();
-        $this->assertSame($changeSetFromEvent, $changeSet);
+
+        $this->assertSame('files/documents/old.txt', $changeSet->getItemsToUpdate()[0]->getExistingPath());
+
+        $this->assertSame(
+            [
+                'contao.dbafs.changed.files',
+                'contao.dbafs.changed.documents',
+                'contao.dbafs.changed.backups',
+                'contao.dbafs.changed.root',
+            ],
+            array_keys($events),
+        );
+
+        $files = $events['contao.dbafs.changed.files'];
+        $this->assertEqualsCanonicalizing(['documents/shared.txt', 'documents/old.txt', 'before.txt', 'after.txt', 'deleted.txt'], $files->getAffectedPaths());
+        $this->assertSame(['documents/shared.txt'], $files->getCreatedPaths());
+        $this->assertSame(['deleted.txt', 'documents/old.txt'], $files->getDeletedPaths());
+        $this->assertSame([['path' => 'before.txt', 'newPath' => 'after.txt']], $files->getUpdatedPaths());
+
+        $documents = $events['contao.dbafs.changed.documents'];
+        $this->assertSame(['old.txt'], $documents->getDeletedPaths());
+        $this->assertEqualsCanonicalizing(['shared.txt', 'old.txt'], $documents->getAffectedPaths());
+
+        $backups = $events['contao.dbafs.changed.backups'];
+        $this->assertSame(['documents/shared.txt', 'moved.txt'], $backups->getCreatedPaths());
+        $this->assertSame([], $backups->getDeletedPaths());
+        $this->assertEqualsCanonicalizing(['documents/shared.txt', 'moved.txt'], $backups->getAffectedPaths());
+
+        $root = $events['contao.dbafs.changed.root'];
+        $this->assertCount(2, $root->getCreatedPaths());
+        $this->assertCount(1, $root->getDeletedPaths());
+        $this->assertSame(['path' => 'files/documents/old.txt', 'newPath' => 'backups/moved.txt'], $root->getUpdatedPaths()[0]);
     }
 
     /**
      * @param (EventDispatcherInterface&MockObject)|null $eventDispatcher
      */
-    private function getDbafsManager(EventDispatcherInterface|null $eventDispatcher = null): DbafsManager
+    private function getDbafsManager(EventDispatcherInterface|null $eventDispatcher = null, array $filesystems = []): DbafsManager
     {
-        return new DbafsManager($eventDispatcher ?? $this->createStub(EventDispatcherInterface::class));
+        $registry = $this->createStub(VirtualFilesystemRegistry::class);
+        $registry
+            ->method('findByTags')
+            ->willReturn($filesystems)
+        ;
+
+        return new DbafsManager($eventDispatcher ?? $this->createStub(EventDispatcherInterface::class), $registry);
     }
 
     private function getDbafsListingRecords(string $path, array $listing, bool $deep): DbafsInterface

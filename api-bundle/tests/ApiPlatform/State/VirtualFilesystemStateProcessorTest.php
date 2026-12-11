@@ -29,7 +29,6 @@ use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystem;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Opis\JsonSchema\Validator;
@@ -46,7 +45,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
 {
     public function testWritesToTheFilesystemSelectedByTheOperation(): void
     {
-        $files = $this->createMock(VirtualFilesystem::class);
+        $files = $this->createMock(VirtualFilesystemInterface::class);
         $files
             ->expects($this->once())
             ->method('writeStream')
@@ -72,7 +71,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
 
         $registry = new VirtualFilesystemRegistry(
             new ServiceLocator([
-                'files' => fn () => new PermissionCheckingVirtualFilesystem($files, $this->createSecurityStub()),
+                'files' => fn () => new PermissionCheckingVirtualFilesystem($files, $this->createSecurityStub(), 'files'),
                 'test_files' => static fn () => $testFilesystem,
             ]),
             ['files' => [], 'test_files' => []],
@@ -87,14 +86,14 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
 
     public function testChecksPermissionsBeforeWritingTheFilesystem(): void
     {
-        $filesystem = $this->createMock(VirtualFilesystem::class);
+        $filesystem = $this->createMock(VirtualFilesystemInterface::class);
         $filesystem
             ->expects($this->never())
             ->method('writeStream')
         ;
 
         $normalizer = $this->createObjectNormalizer();
-        $processor = new VirtualFilesystemStateProcessor($this->createRegistry(new PermissionCheckingVirtualFilesystem($filesystem, $this->createStub(Security::class))), new RequestStack(), $normalizer, new VirtualFilesystemItemFactory($normalizer), $this->createUploadSizeProvider(1234));
+        $processor = new VirtualFilesystemStateProcessor($this->createRegistry(new PermissionCheckingVirtualFilesystem($filesystem, $this->createStub(Security::class), 'files')), new RequestStack(), $normalizer, new VirtualFilesystemItemFactory($normalizer), $this->createUploadSizeProvider(1234));
 
         $this->expectException(AccessDeniedException::class);
 
@@ -105,7 +104,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
     {
         $item = new FilesystemItem(true, 'documents/example.txt', 123, 7, 'text/plain');
 
-        $storage = $this->createMock(VirtualFilesystem::class);
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->once())
             ->method('writeStream')
@@ -129,7 +128,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
 
     public function testRejectsUploadsLargerThanTheConfiguredMaximum(): void
     {
-        $storage = $this->createMock(VirtualFilesystem::class);
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->once())
             ->method('writeStream')
@@ -157,7 +156,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
         $uuid = Uuid::fromString('171bb68d-0094-4f6c-88f5-9b83c0d01521');
         $item = new FilesystemItem(true, 'documents/example.txt', 123, 7, 'text/plain');
 
-        $storage = $this->createMock(VirtualFilesystem::class);
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->exactly(2))
             ->method('resolveUuid')
@@ -189,7 +188,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
     {
         $item = new FilesystemItem(true, 'archive/example.txt', 123, 7, 'text/plain');
 
-        $storage = $this->createMock(VirtualFilesystem::class);
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->once())
             ->method('move')
@@ -214,7 +213,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
         $destinationUuid = Uuid::fromString('26f19570-3e8e-4f03-9cf8-abc2a9bb6e0d');
         $item = new FilesystemItem(true, 'archive/example.txt', 123, 7, 'text/plain');
 
-        $storage = $this->createMock(VirtualFilesystem::class);
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->exactly(2))
             ->method('resolveUuid')
@@ -246,7 +245,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
     {
         $uuid = Uuid::fromString('171bb68d-0094-4f6c-88f5-9b83c0d01521');
 
-        $storage = $this->createMock(VirtualFilesystem::class);
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->once())
             ->method('resolveUuid')
@@ -270,7 +269,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
             'de' => new Metadata(['title' => 'Deutscher Titel']),
         ]));
 
-        $storage = $this->createMock(VirtualFilesystem::class);
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->once())
             ->method('setExtraMetadata')
@@ -300,7 +299,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
         $uuid = Uuid::fromString('171bb68d-0094-4f6c-88f5-9b83c0d01521');
         $extra = new ExtraMetadata();
 
-        $storage = $this->createMock(VirtualFilesystem::class);
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->exactly(3))
             ->method('resolveUuid')
@@ -334,7 +333,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
     {
         $extra = new ExtraMetadata();
 
-        $storage = $this->createMock(VirtualFilesystem::class);
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->once())
             ->method('setExtraMetadata')
@@ -366,7 +365,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
 
     public function testRejectsInvalidLocalizedMetadata(): void
     {
-        $storage = $this->createMock(VirtualFilesystem::class);
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->never())
             ->method('setExtraMetadata')
@@ -385,7 +384,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
 
     public function testRejectsMetadataWithoutAPath(): void
     {
-        $storage = $this->createMock(VirtualFilesystem::class);
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->never())
             ->method('setExtraMetadata')
@@ -404,7 +403,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
 
     public function testRejectsMetadataUpdatesForMissingFiles(): void
     {
-        $storage = $this->createMock(VirtualFilesystem::class);
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->once())
             ->method('get')
@@ -448,11 +447,11 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
         return $security;
     }
 
-    private function createProcessor(VirtualFilesystem $storage, int $maximumUploadSize = 1234): VirtualFilesystemStateProcessor
+    private function createProcessor(VirtualFilesystemInterface $storage, int $maximumUploadSize = 1234): VirtualFilesystemStateProcessor
     {
         $normalizer = $this->createObjectNormalizer();
 
-        return new VirtualFilesystemStateProcessor($this->createRegistry(new PermissionCheckingVirtualFilesystem($storage, $this->createSecurityStub())), new RequestStack(), $normalizer, new VirtualFilesystemItemFactory($normalizer), $this->createUploadSizeProvider($maximumUploadSize));
+        return new VirtualFilesystemStateProcessor($this->createRegistry(new PermissionCheckingVirtualFilesystem($storage, $this->createSecurityStub(), 'files')), new RequestStack(), $normalizer, new VirtualFilesystemItemFactory($normalizer), $this->createUploadSizeProvider($maximumUploadSize));
     }
 
     private function createUploadSizeProvider(int $maximumUploadSize): UploadSizeProvider
