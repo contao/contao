@@ -78,6 +78,7 @@ class FilesystemItem implements \Stringable
             $this->fileSize,
             $this->mimeType,
             $extraMetadata,
+            $this->storage,
         );
     }
 
@@ -112,6 +113,10 @@ class FilesystemItem implements \Stringable
         );
     }
 
+    /**
+     * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7;
+     *             pass the VFS storage explicitly to consumers instead.
+     */
     public function withStorage(VirtualFilesystemInterface $storage): self
     {
         return new self(
