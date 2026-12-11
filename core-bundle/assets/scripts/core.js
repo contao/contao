@@ -885,11 +885,12 @@ window.Backend =
 			}
 			$(oid).value = els.join(',');
 		});
+		var icon = '<img src="' + Backend.themePath + 'icons/close.svg" width="16" height="16" alt="" class="color-scheme--light"><img src="' + Backend.themePath + 'icons/close--dark.svg" width="16" height="16" alt="" class="color-scheme--dark">';
 		$(id).getElements('.gimage').each(function(el) {
 			if (el.hasClass('removable')) {
 				new Element('button', {
 					type: 'button',
-					html: '&times;',
+					html: icon,
 					'class': 'tl_red'
 				}).addEvent('click', function() {
 					var li = el.getParent('li'),
@@ -901,7 +902,7 @@ window.Backend =
 			} else {
 				new Element('button', {
 					type: 'button',
-					html: '&times',
+					html: icon,
 					disabled: true
 				}).inject(el, 'after');
 			}

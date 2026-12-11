@@ -2450,24 +2450,20 @@ ul.sortable button {
 	border-radius: 2px;
 	background: var(--form-button);
 	margin: 0;
-	padding: 0 0 3px;
+	padding: 0;
 	font-size: 22px;
 	line-height: 9px;
 	cursor: pointer;
 	transition: all .1s linear;
 }
 
-ul.sortable button:hover {
+ul.sortable button:not([disabled]):hover {
 	background: var(--form-button-hover);
 }
 
 ul.sortable button[disabled] {
 	color: var(--gray);
 	cursor: not-allowed;
-}
-
-ul.sortable button[disabled]:hover {
-	background: rgba(255,255,255,.7);
 }
 
 #picker-menu {
