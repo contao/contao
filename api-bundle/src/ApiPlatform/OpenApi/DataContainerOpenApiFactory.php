@@ -37,7 +37,6 @@ use ApiPlatform\State\Pagination\Pagination;
 use Contao\ApiBundle\Dto\DataContainerRecord;
 use Contao\ApiBundle\Schema\DataContainerSchemaFactory;
 use Contao\DataContainer;
-use Contao\StringUtil;
 
 final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
 {
@@ -105,12 +104,14 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
         $schemaName = str_replace('/', '_', $schemaPath);
         $schemaRef = '#/components/schemas/'.$schemaName;
 
-        foreach ($this->schemaFactory->createOperationSchemas($table) as $action => $schema) {
+        $operationSchemas = $this->schemaFactory->createOperationSchemas($table);
+
+        foreach ($operationSchemas as $action => $schema) {
             $schemas[$schemaName.('read' === $action ? '' : '_'.$action)] = $this->createComponentSchema($schema);
         }
 
         foreach ($resource->getOperations() ?? [] as $metadata) {
-            $operation = $this->createOperation($metadata, $resource, $schemaRef);
+            $operation = $this->createOperation($metadata, $resource, $schemaRef, $operationSchemas['read']);
 
             if (!$operation) {
                 continue;
@@ -123,7 +124,7 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
         }
     }
 
-    private function createOperation(HttpOperation $metadata, ApiResource $resource, string $schemaRef): Operation|null
+    private function createOperation(HttpOperation $metadata, ApiResource $resource, string $schemaRef, array $readSchema): Operation|null
     {
         $table = $resource->getExtraProperties()['contao']['table'];
         $shortName = $resource->getShortName();
@@ -135,7 +136,7 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
 
         $operation = match (true) {
             'move' === ($metadata->getExtraProperties()['contao']['action'] ?? null) => $this->createMoveOperation($shortName, $schemaRef),
-            $metadata instanceof GetCollection => $this->withPaginationParameters($this->createGetCollectionOperation($table, $shortName, $schemaRef), $metadata),
+            $metadata instanceof GetCollection => $this->withPaginationParameters($this->createGetCollectionOperation($table, $shortName, $schemaRef, $readSchema), $metadata),
             $metadata instanceof Get => $this->createGetOperation($shortName, $schemaRef),
             $metadata instanceof Post => $this->createPostOperation($shortName, $schemaRef),
             $metadata instanceof Patch => $this->createPatchOperation($shortName, $schemaRef),
@@ -145,6 +146,10 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
 
         if (!$operation) {
             return null;
+        }
+
+        if ($metadata instanceof GetCollection || $metadata instanceof Get) {
+            $operation = $operation->withParameters([...($operation->getParameters() ?? []), $this->createPropertiesParameter(array_map(strval(...), array_keys($readSchema['properties'] ?? [])))]);
         }
 
         $operation = $operation
@@ -216,9 +221,28 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
         return $operation;
     }
 
-    private function createGetCollectionOperation(string $table, string $shortName, string $schemaRef): Operation
+    private function createGetCollectionOperation(string $table, string $shortName, string $schemaRef, array $readSchema): Operation
     {
         $parameters = [];
+        $treeNote = DataContainer::MODE_TREE === ($GLOBALS['TL_DCA'][$table]['list']['sorting']['mode'] ?? null) ? ' The tree returns only the matching records, without their parents.' : '';
+
+        $searchProperties = $this->getSearchProperties($table);
+
+        if ($searchProperties) {
+            $parameters[] = new Parameter(name: 'search', in: 'query', description: 'Backend search as one field name and value, e.g. search[title]=contao. The value is a case-insensitive MySQL regular expression; an invalid expression is matched literally.'.$treeNote, schema: ['type' => 'object', 'properties' => $searchProperties, 'additionalProperties' => false, 'minProperties' => 1, 'maxProperties' => 1], style: 'deepObject', explode: true);
+        }
+
+        $filterProperties = $this->schemaFactory->createFilterSchema($table, $readSchema);
+
+        if ($filterProperties) {
+            $parameters[] = new Parameter(name: 'filter', in: 'query', description: 'Backend filters as field names and values, e.g. filter[published]=true. All filters must match. Values are given as the API represents them: true or false for a checkbox, one member of a multiple choice field, the IRI of a related record, an ISO 8601 date-time like 2024-05-01T00:00:00+00:00 for date fields, or an empty string for empty values.'.$treeNote, schema: ['type' => 'object', 'properties' => $filterProperties, 'additionalProperties' => false], style: 'deepObject', explode: true);
+        }
+
+        $limitNote = '';
+
+        if (\in_array($GLOBALS['TL_DCA'][$table]['list']['sorting']['mode'] ?? null, [DataContainer::MODE_TREE, DataContainer::MODE_TREE_EXTENDED], true)) {
+            $limitNote = ' The tree listing is limited to the tree record limit, so totalItems is the number of records that can be read, not the number of matching records.'.($searchProperties || $filterProperties ? ' Use filter or search to narrow the result when the limit is reached.' : '');
+        }
 
         if ($this->supportsSorting($table)) {
             array_unshift($parameters, new Parameter(name: 'sort', in: 'query', description: 'Ordered backend sorting choices. Currently one choice is supported, e.g. title or title ASC/title DESC when the field allows both directions. Omit to use the configured backend default order.', schema: ['type' => 'array', 'items' => ['type' => 'string'], 'maxItems' => 1], style: 'form', explode: false));
@@ -231,7 +255,7 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
             ->withResponse(
                 200,
                 new Response(
-                    description: 'A collection of '.$shortName.' records.',
+                    description: 'A collection of '.$shortName.' records.'.$limitNote,
                     content: new \ArrayObject([
                         'application/json' => new MediaType($this->createCollectionSchema($schemaRef)),
                     ]),
@@ -240,14 +264,37 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
         ;
     }
 
+    /**
+     * @return array<string, array<string, string>>
+     */
+    private function getSearchProperties(string $table): array
+    {
+        $properties = [];
+
+        foreach ($GLOBALS['TL_DCA'][$table]['fields'] ?? [] as $name => $field) {
+            if ($field['search'] ?? false) {
+                $properties[$name] = ['type' => 'string'];
+            }
+        }
+
+        return $properties ? ['id' => ['type' => 'string']] + $properties : [];
+    }
+
+    /**
+     * @param list<string> $readableFields
+     */
+    private function createPropertiesParameter(array $readableFields): Parameter
+    {
+        $fields = array_values(array_unique(['id', ...$readableFields]));
+
+        return new Parameter(name: 'properties', in: 'query', description: 'Fields to return for each record, e.g. properties=title,pid or properties[]=title&properties[]=pid. The id is always returned. Omit to return all fields.', schema: ['type' => 'array', 'items' => ['type' => 'string', 'enum' => $fields], 'minItems' => 1, 'uniqueItems' => true], style: 'form', explode: false);
+    }
+
     private function supportsSorting(string $table): bool
     {
         $sorting = $GLOBALS['TL_DCA'][$table]['list']['sorting'] ?? [];
 
-        if (
-            !\in_array($sorting['mode'] ?? null, [DataContainer::MODE_SORTABLE, DataContainer::MODE_PARENT], true)
-            || !\in_array('sort', StringUtil::trimsplit('[;,]', $sorting['panelLayout'] ?? ''), true)
-        ) {
+        if (!\in_array($sorting['mode'] ?? null, [DataContainer::MODE_SORTABLE, DataContainer::MODE_PARENT], true)) {
             return false;
         }
 

@@ -1118,16 +1118,16 @@ abstract class DataContainer extends Backend
 						break;
 
 					case 'search':
-						$panel = $this->searchMenu();
+						$panel = $this->isApiMode() ? '' : $this->searchMenu();
 						break;
 
 					case 'sort':
-						$panel = $this->sortMenu();
+						$panel = $this->isApiMode() ? '' : $this->sortMenu();
 						break;
 
 					case 'filter':
 						// Multiple filter sub-panels can be defined to split the fields across panels
-						$panel = $this->filterMenu(++$intFilterPanel);
+						$panel = $this->isApiMode() ? '' : $this->filterMenu(++$intFilterPanel);
 						break;
 
 					default:

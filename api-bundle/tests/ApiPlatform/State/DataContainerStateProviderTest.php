@@ -218,6 +218,131 @@ final class DataContainerStateProviderTest extends TestCase
         new DataContainerStateProvider($records, new Pagination())->provide($operation, context: ['filters' => ['sort' => ['title' => 'DESC']]]);
     }
 
+    public function testPassesTheFilterAndSearchToTheDataContainer(): void
+    {
+        $records = $this->createMock(TableDataContainerRecords::class);
+        $records
+            ->expects($this->once())
+            ->method('list')
+            ->with('tl_content', 1, $this->isInstanceOf(DataContainerContext::class), 30, [], ['type' => 'text', 'invisible' => ''], ['headline' => 'contao'])
+            ->willReturn(new DataContainerPage([], 1))
+        ;
+
+        $operation = new GetCollection(extraProperties: ['contao' => ['table' => 'tl_content']]);
+        $request = Request::create('/?filter[type]=text&filter[invisible]=&search[headline]=contao');
+
+        new DataContainerStateProvider($records, new Pagination())->provide($operation, context: ['request' => $request]);
+    }
+
+    #[DataProvider('provideMalformedFilterAndSearch')]
+    public function testRejectsAMalformedFilterOrSearch(array $query, string $message): void
+    {
+        $records = $this->createMock(TableDataContainerRecords::class);
+        $records
+            ->expects($this->never())
+            ->method('list')
+        ;
+
+        $operation = new GetCollection(extraProperties: ['contao' => ['table' => 'tl_content']]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        new DataContainerStateProvider($records, new Pagination())->provide($operation, context: ['request' => new Request($query)]);
+    }
+
+    public static function provideMalformedFilterAndSearch(): iterable
+    {
+        $filter = 'The filter must map each field name to a single value, e.g. filter[published]=1.';
+        $search = 'The search must map a field name to a value, e.g. search[headline]=contao.';
+
+        yield 'filter without field' => [['filter' => 'text'], $filter];
+        yield 'filter list' => [['filter' => ['text']], $filter];
+        yield 'several values of one filter' => [['filter' => ['type' => ['text', 'image']]], $filter];
+        yield 'search without field' => [['search' => 'contao'], $search];
+        yield 'search list' => [['search' => ['contao']], $search];
+        yield 'nested search value' => [['search' => ['headline' => ['contao']]], $search];
+        yield 'empty search' => [['search' => []], 'Exactly one search field is supported.'];
+        yield 'several search fields' => [['search' => ['headline' => 'contao', 'text' => 'contao']], 'Exactly one search field is supported.'];
+    }
+
+    #[DataProvider('provideSelectedProperties')]
+    public function testPassesTheSelectedPropertiesToTheDataContainer(string $query): void
+    {
+        $records = $this->createMock(TableDataContainerRecords::class);
+        $records
+            ->expects($this->once())
+            ->method('list')
+            ->with('tl_content', 1, $this->isInstanceOf(DataContainerContext::class), 30, [], [], [], ['title', 'pid'])
+            ->willReturn(new DataContainerPage([], 1))
+        ;
+        $records
+            ->expects($this->once())
+            ->method('find')
+            ->with('tl_content', 17, $this->isInstanceOf(DataContainerContext::class), ['title', 'pid'])
+            ->willReturn(new DataContainerRecord('tl_content', [], 17))
+        ;
+
+        $provider = new DataContainerStateProvider($records, new Pagination());
+        $context = ['request' => Request::create('/?'.$query)];
+
+        $provider->provide(new GetCollection(extraProperties: ['contao' => ['table' => 'tl_content']]), context: $context);
+        $provider->provide(new Get(extraProperties: ['contao' => ['table' => 'tl_content']]), ['id' => 17], $context);
+    }
+
+    public static function provideSelectedProperties(): iterable
+    {
+        yield 'list' => ['properties[]=title&properties[]=pid'];
+        yield 'comma-separated' => ['properties=title,%20pid'];
+        yield 'duplicates' => ['properties=title,pid,title'];
+    }
+
+    public function testDoesNotSelectPropertiesForWriteOperations(): void
+    {
+        $records = $this->createMock(TableDataContainerRecords::class);
+        $records
+            ->expects($this->exactly(2))
+            ->method('find')
+            ->with('tl_content', 17, $this->isInstanceOf(DataContainerContext::class))
+            ->willReturnCallback(
+                function (string $table, int|string $id, DataContainerContext|null $context = null, array|null $properties = null): DataContainerRecord {
+                    $this->assertNull($properties);
+
+                    return new DataContainerRecord($table, [], $id);
+                },
+            )
+        ;
+
+        $provider = new DataContainerStateProvider($records, new Pagination());
+        $context = ['request' => Request::create('/?properties=title')];
+
+        $provider->provide(new Patch(extraProperties: ['contao' => ['table' => 'tl_content']]), ['id' => 17], $context);
+        $provider->provide(new Delete(extraProperties: ['contao' => ['table' => 'tl_content']]), ['id' => 17], $context);
+    }
+
+    #[DataProvider('provideMalformedProperties')]
+    public function testRejectsMalformedProperties(string $query): void
+    {
+        $records = $this->createMock(TableDataContainerRecords::class);
+        $records
+            ->expects($this->never())
+            ->method('list')
+        ;
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The properties must be a list of field names, e.g. properties[]=title&properties[]=pid or properties=title,pid.');
+
+        new DataContainerStateProvider($records, new Pagination())->provide(new GetCollection(extraProperties: ['contao' => ['table' => 'tl_content']]), context: ['request' => Request::create('/?'.$query)]);
+    }
+
+    public static function provideMalformedProperties(): iterable
+    {
+        yield 'empty' => ['properties='];
+        yield 'empty entry' => ['properties=title,,pid'];
+        yield 'nested relation' => ['properties[author][]=name'];
+        yield 'nested list' => ['properties[][]=title'];
+    }
+
     public function testReturnsNullWhenNoContaoTableIsConfigured(): void
     {
         $records = $this->createMock(TableDataContainerRecords::class);

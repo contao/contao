@@ -19,7 +19,7 @@ use Contao\ApiBundle\Dto\DataContainerRecord;
  * @implements \IteratorAggregate<DataContainerRecord>
  * @implements PartialPaginatorInterface<DataContainerRecord>
  */
-final class DataContainerPage implements \IteratorAggregate, PartialPaginatorInterface
+class DataContainerPage implements \IteratorAggregate, PartialPaginatorInterface
 {
     public const DEFAULT_ITEMS_PER_PAGE = 30;
 

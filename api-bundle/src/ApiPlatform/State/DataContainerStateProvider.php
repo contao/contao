@@ -49,7 +49,13 @@ final class DataContainerStateProvider implements ProviderInterface
             return $this->provideCollection($table, $operation, $context, $dataContainerContext);
         }
 
-        if ($operation instanceof Get || $operation instanceof Patch || $operation instanceof Delete) {
+        if ($operation instanceof Get) {
+            $id = $uriVariables['id'] ?? null;
+
+            return null === $id ? null : $this->records->find($table, $id, $dataContainerContext, $this->getProperties($this->getQuery($context)));
+        }
+
+        if ($operation instanceof Patch || $operation instanceof Delete) {
             $id = $uriVariables['id'] ?? null;
 
             return null === $id ? null : $this->records->find($table, $id, $dataContainerContext);
@@ -60,14 +66,14 @@ final class DataContainerStateProvider implements ProviderInterface
 
     private function provideCollection(string $table, Operation $operation, array $context, DataContainerContext $dataContainerContext): DataContainerPage
     {
-        $context['filters'] = ($context['filters'] ?? []) + (($context['request'] ?? null)?->query->all() ?? []);
+        $context['filters'] = $this->getQuery($context);
         [$page, , $itemsPerPage] = $this->pagination->getPagination($operation, $context);
 
         if ($itemsPerPage < 1) {
             throw new InvalidArgumentException('The itemsPerPage must be a positive integer.');
         }
 
-        return $this->records->list($table, $page, $dataContainerContext, $itemsPerPage, $this->getSort($context['filters']));
+        return $this->records->list($table, $page, $dataContainerContext, $itemsPerPage, $this->getSort($context['filters']), $this->getFilter($context['filters']), $this->getSearch($context['filters']), $this->getProperties($context['filters']));
     }
 
     /**
@@ -92,6 +98,84 @@ final class DataContainerStateProvider implements ProviderInterface
         }
 
         return $choices;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function getFilter(array $filters): array
+    {
+        $filter = $filters['filter'] ?? null;
+
+        if (null === $filter) {
+            return [];
+        }
+
+        if (!\is_array($filter) || !$this->isFieldValueMap($filter)) {
+            throw new InvalidArgumentException('The filter must map each field name to a single value, e.g. filter[published]=1.');
+        }
+
+        return $filter;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function getSearch(array $filters): array
+    {
+        $search = $filters['search'] ?? null;
+
+        if (null === $search) {
+            return [];
+        }
+
+        if (!\is_array($search) || !$this->isFieldValueMap($search)) {
+            throw new InvalidArgumentException('The search must map a field name to a value, e.g. search[headline]=contao.');
+        }
+
+        if (1 !== \count($search)) {
+            throw new InvalidArgumentException('Exactly one search field is supported.');
+        }
+
+        return $search;
+    }
+
+    /**
+     * @return list<string>|null
+     */
+    private function getProperties(array $filters): array|null
+    {
+        $properties = $filters['properties'] ?? null;
+
+        if (null === $properties) {
+            return null;
+        }
+
+        if (\is_string($properties)) {
+            $properties = array_map(trim(...), explode(',', $properties));
+        }
+
+        if (!\is_array($properties) || [] === $properties || !array_is_list($properties) || array_filter($properties, static fn (mixed $property): bool => !\is_string($property) || '' === $property)) {
+            throw new InvalidArgumentException('The properties must be a list of field names, e.g. properties[]=title&properties[]=pid or properties=title,pid.');
+        }
+
+        return array_values(array_unique($properties));
+    }
+
+    private function getQuery(array $context): array
+    {
+        return ($context['filters'] ?? []) + (($context['request'] ?? null)?->query->all() ?? []);
+    }
+
+    private function isFieldValueMap(array $values): bool
+    {
+        foreach ($values as $field => $value) {
+            if (!\is_string($field) || '' === $field || !\is_string($value)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function getTable(Operation $operation): string|null
