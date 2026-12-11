@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Filesystem;
 
 use Contao\CoreBundle\File\Metadata;
+use Contao\CoreBundle\Util\DeprecationHelper;
 use League\Flysystem\FileAttributes;
 use League\Flysystem\StorageAttributes;
 use Symfony\Component\Filesystem\Path;
@@ -119,6 +120,8 @@ class FilesystemItem implements \Stringable
      */
     public function withStorage(VirtualFilesystemInterface $storage): self
     {
+        DeprecationHelper::triggerIfCalledFromOutside('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Pass the VFS storage explicitly to consumers instead.', __METHOD__);
+
         return new self(
             $this->isFile,
             $this->path,
@@ -133,8 +136,7 @@ class FilesystemItem implements \Stringable
     /**
      * @internal
      *
-     * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7;
-     *             pass the virtual filesystem explicitly to consumers instead.
+     * @todo Remove in Contao 7 along with FigureBuilder::fromFilesystemItem().
      */
     public function getStorage(): VirtualFilesystemInterface
     {
