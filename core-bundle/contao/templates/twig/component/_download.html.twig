@@ -49,7 +49,7 @@
         </a>
     {% endblock %}
 
-    {% if download.show_file_previews is defined and download.show_file_previews %}
+    {% if download.show_file_previews|default %}
         {% block file_previews %}
             {% for image in download.file_previews %}
                 {% block file_preview %}

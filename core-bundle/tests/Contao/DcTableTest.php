@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Contao;
 
+use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Exception\ResponseException;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\Database;
@@ -255,6 +256,85 @@ class DcTableTest extends TestCase
         $expectedOperations[] = null === $failure ? 'commitTransaction' : 'rollbackTransaction';
         $this->assertSame($expectedOperations, $operations);
         $this->assertSame(null === $failure ? [] : ['Restore failed.'], $session->getFlashBag()->get('contao.BE.error'));
+    }
+
+    /**
+     * @dataProvider provideClipboardActions
+     */
+    public function testEmptiesTheClipboardUnlessItIsKept(string $action, bool $keep): void
+    {
+        $database = $this->createMock(Database::class);
+        $database
+            ->method('getFieldNames')
+            ->willReturn(['id', 'pid'])
+        ;
+
+        $database
+            ->method('fieldExists')
+            ->willReturn(false)
+        ;
+
+        $property = new \ReflectionProperty(Database::class, 'objInstance');
+        $property->setValue(null, $database);
+
+        $clipboard = ['tl_clipboard_test' => ['id' => [2, 3], 'mode' => 'copyAll', 'keep' => $keep]];
+
+        $session = $this->mockSession();
+        $session->set('CLIPBOARD', $clipboard);
+
+        $request = new Request(['pid' => '1', 'mode' => '1']);
+        $request->setSession($session);
+
+        $requestStack = new RequestStack();
+        $requestStack->push($request);
+
+        $security = $this->createMock(Security::class);
+        $security
+            ->expects($this->once())
+            ->method('isGranted')
+            ->willReturn(false)
+        ;
+
+        $container = $this->getContainerWithContaoConfiguration();
+        $container->set('request_stack', $requestStack);
+        $container->set('security.helper', $security);
+        System::setContainer($container);
+
+        $GLOBALS['TL_DCA']['tl_clipboard_test'] = ['config' => [], 'fields' => []];
+
+        $driver = new class() extends DC_Table {
+            public function __construct()
+            {
+                $this->strTable = 'tl_clipboard_test';
+                $this->intId = 1;
+            }
+
+            public function getCurrentRecord(int|string|null $id = null, string|null $table = null): array
+            {
+                return ['id' => 1, 'pid' => 1];
+            }
+
+            protected function getNewPosition($mode, $pid = null, $insertInto = false): void
+            {
+                $this->set['pid'] = (int) $pid;
+            }
+        };
+
+        try {
+            $driver->{$action}();
+            $this->fail('The denied access must stop the action before the record is written.');
+        } catch (AccessDeniedException) {
+        }
+
+        $this->assertSame($keep ? $clipboard : ['tl_clipboard_test' => []], $session->get('CLIPBOARD'));
+    }
+
+    public static function provideClipboardActions(): iterable
+    {
+        yield 'create with the clipboard of "copy multiple"' => ['create', true];
+        yield 'create with a regular clipboard' => ['create', false];
+        yield 'cut with the clipboard of "copy multiple"' => ['cut', true];
+        yield 'cut with a regular clipboard' => ['cut', false];
     }
 
     public static function provideUndoFailures(): iterable
