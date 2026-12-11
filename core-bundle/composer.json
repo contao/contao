@@ -162,7 +162,6 @@
         "twig/twig": "^3.21",
         "ua-parser/uap-php": "^3.9",
         "web-auth/webauthn-lib": "^5.3",
-        "web-auth/webauthn-symfony-bundle": "^5.3",
         "webignition/robots-txt-file": "^3.0",
         "wikimedia/less.php": "^1.7"
     },
@@ -177,6 +176,7 @@
         "league/flysystem-memory": "^3.0",
         "phpunit/phpunit": "^12.4",
         "sebastian/diff": "^7.0",
+        "spomky-labs/cbor-php": "^3.0",
         "symfony/browser-kit": "^7.4",
         "symfony/cache": "^7.4",
         "symfony/monolog-bundle": "^3.1",
