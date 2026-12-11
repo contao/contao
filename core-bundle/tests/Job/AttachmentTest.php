@@ -19,7 +19,6 @@ use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Job\Attachment;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Translation\TranslatableMessage;
 
@@ -45,7 +44,7 @@ class AttachmentTest extends TestCase
         $label = new TranslatableMessage('file_label.debug.csv', [], 'contao_jobs');
         $downloadUrl = 'https://foobar.com/uuid/file';
 
-        $attachment = new Attachment($filesystemItem, $label, $downloadUrl, $this->vfs);
+        $attachment = new Attachment($filesystemItem, $this->vfs, $label, $downloadUrl);
 
         $this->assertSame($filesystemItem, $attachment->getFilesystemItem());
         $this->assertSame('debug.csv', $attachment->getFileName());
@@ -68,9 +67,9 @@ class AttachmentTest extends TestCase
 
         $attachment = new Attachment(
             $filesystemItem,
+            $storage,
             new TranslatableMessage('file_label.debug.csv', [], 'contao_jobs'),
             'https://foobar.com/uuid/file',
-            $storage,
         );
 
         $response = $attachment->toStreamedResponse();
@@ -85,30 +84,5 @@ class AttachmentTest extends TestCase
         $this->expectOutputString('foobar');
 
         $response->sendContent();
-    }
-
-    #[DataProvider('provideLegacyStorageArguments')]
-    public function testFallsBackToTheItemStorage(array $storageArguments): void
-    {
-        $this->vfs->write('debug.csv', 'foobar');
-
-        $this->expectUserDeprecationMessage('Since contao/core-bundle 6.1: Not passing a virtual filesystem to "Contao\CoreBundle\Job\Attachment::__construct()" is deprecated and will no longer work in Contao 7.');
-
-        $attachment = new Attachment(
-            $this->vfs->get('debug.csv'),
-            new TranslatableMessage('file_label.debug.csv', [], 'contao_jobs'),
-            'https://foobar.com/uuid/file',
-            ...$storageArguments,
-        );
-
-        $this->expectOutputString('foobar');
-
-        $attachment->toStreamedResponse()->sendContent();
-    }
-
-    public static function provideLegacyStorageArguments(): iterable
-    {
-        yield 'omitted storage' => [[]];
-        yield 'explicit null' => [[null]];
     }
 }

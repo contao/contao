@@ -21,19 +21,14 @@ use Symfony\Component\Translation\TranslatableMessage;
 class Attachment
 {
     /**
-     * @todo Reordered arguments in Contao 7 when the storage becomes required
-     *
      * @internal
      */
     public function __construct(
         private readonly FilesystemItem $filesystemItem,
+        private readonly VirtualFilesystemInterface $storage,
         private readonly TranslatableMessage $fileLabel,
         private readonly string $downloadUrl,
-        private readonly VirtualFilesystemInterface|null $storage = null,
     ) {
-        if (!$this->storage) {
-            trigger_deprecation('contao/core-bundle', '6.1', 'Not passing a virtual filesystem to "%s()" is deprecated and will no longer work in Contao 7.', __METHOD__);
-        }
     }
 
     public function getFilesystemItem(): FilesystemItem
@@ -58,8 +53,7 @@ class Attachment
 
     public function toStreamedResponse(): StreamedResponse
     {
-        $storage = $this->storage ?? $this->filesystemItem->getStorage();
-        $stream = $storage->readStream($this->filesystemItem->getPath());
+        $stream = $this->storage->readStream($this->filesystemItem->getPath());
 
         $response = new StreamedResponse(
             static function () use ($stream): void {
