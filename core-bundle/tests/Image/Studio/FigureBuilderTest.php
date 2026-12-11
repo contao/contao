@@ -389,6 +389,8 @@ class FigureBuilderTest extends TestCase
 
     public function testFromFilesystemItem(): void
     {
+        $this->expectUserDeprecationMessageMatches('/Using ".*FigureBuilder::fromFilesystemItem\(\)" is deprecated/');
+
         $basePath = Path::canonicalize(__DIR__.'/../../Fixtures/files');
         $absoluteFilePath = Path::join($basePath, 'public/foo.jpg');
 
