@@ -14,6 +14,7 @@ namespace Contao\ApiBundle\Tests\DataContainer;
 
 use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInterface;
+use ApiPlatform\State\Pagination\PaginatorInterface;
 use ApiPlatform\Validator\Exception\ValidationException;
 use Contao\ApiBundle\DataContainer\DataContainerContext;
 use Contao\ApiBundle\DataContainer\DataContainerRecordMapper;
@@ -27,12 +28,14 @@ use Contao\ApiBundle\Exception\InvalidInputException;
 use Contao\ApiBundle\Exception\ResourceNotFoundException;
 use Contao\ApiBundle\Schema\DataContainerSchemaFactory;
 use Contao\ApiBundle\Widget\WidgetConverterRegistry;
+use Contao\CheckBox;
 use Contao\Controller;
 use Contao\CoreBundle\Api\Widget\CoreWidgetConverter;
 use Contao\CoreBundle\DataContainer\DcaHierarchy;
 use Contao\CoreBundle\DataContainer\DcaRequestSwitcher;
 use Contao\CoreBundle\DataContainer\DcaUrlAnalyzer;
 use Contao\CoreBundle\DataContainer\ForeignKeyParser;
+use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Exception\ResponseException;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Widget\DateValueFormatter;
@@ -650,6 +653,131 @@ final class TableDataContainerRecordsTest extends ContaoTestCase
 
         $records = $this->createRecords($dc);
         $records->list('tl_content', sort: ['title']);
+    }
+
+    public function testPassesTheFilterAndSearchToTheDataContainer(): void
+    {
+        $dc = $this->createMock(DC_Table::class);
+        $dc
+            ->expects($this->once())
+            ->method('showAll')
+            ->willReturnCallback(
+                function (): array {
+                    $bag = $this->requestStack->getCurrentRequest()->getSession()->getBag('contao_backend');
+                    $this->assertInstanceOf(AttributeBagInterface::class, $bag);
+                    $this->assertSame(['tl_content' => ['type' => 'text', 'invisible' => '1']], $bag->get('filter'));
+                    $this->assertSame(['tl_content' => ['field' => 'title', 'value' => 'contao']], $bag->get('search'));
+
+                    return [];
+                },
+            )
+        ;
+
+        $records = $this->createRecords($dc);
+        $records->list('tl_content', filter: ['type' => 'text', 'invisible' => 1], search: ['title' => '*contao']);
+    }
+
+    public function testConvertsTheFilterValuesToTheStoredValues(): void
+    {
+        $dc = $this->createMock(DC_Table::class);
+        $dc
+            ->expects($this->once())
+            ->method('showAll')
+            ->willReturnCallback(
+                function (): array {
+                    $bag = $this->requestStack->getCurrentRequest()->getSession()->getBag('contao_backend');
+                    $this->assertInstanceOf(AttributeBagInterface::class, $bag);
+                    $this->assertSame(['tl_content' => ['published' => '1']], $bag->get('filter'));
+
+                    return [];
+                },
+            )
+        ;
+
+        $records = $this->createRecords($dc);
+        $GLOBALS['BE_FFL']['checkbox'] = CheckBox::class;
+        $GLOBALS['TL_DCA']['tl_content']['fields']['published'] = ['inputType' => 'checkbox', 'filter' => true, 'sql' => ['type' => 'string', 'default' => '']];
+
+        $records->list('tl_content', filter: ['published' => 'true']);
+    }
+
+    public function testReportsTheReadableRecordsOfATreeAsItsTotal(): void
+    {
+        $dc = $this->createMock(DC_Table::class);
+        $dc
+            ->expects($this->once())
+            ->method('setLimit')
+            ->with(2, 2)
+        ;
+        $dc
+            ->method('showAll')
+            ->willReturn([1, 2, 3, 4, 5])
+        ;
+        $dc
+            ->method('getCurrentRecord')
+            ->willReturnCallback(static fn (int $id): array => 3 === $id ? throw new AccessDeniedException() : ['id' => $id, 'title' => 'Record '.$id])
+        ;
+
+        $records = $this->createRecords($dc);
+        $GLOBALS['TL_DCA']['tl_content']['list']['sorting']['mode'] = DataContainer::MODE_TREE;
+
+        $page = $records->list('tl_content', 2, itemsPerPage: 2);
+
+        $this->assertInstanceOf(PaginatorInterface::class, $page);
+        $this->assertSame([4, 5], array_map(static fn ($record) => $record->id, iterator_to_array($page)));
+        $this->assertSame(4.0, $page->getTotalItems());
+        $this->assertSame(2.0, $page->getLastPage());
+    }
+
+    public function testStoresTheFilterOfAParentViewPerParent(): void
+    {
+        $dc = $this->createMock(DC_Table::class);
+        $dc
+            ->method('__get')
+            ->willReturnMap([['currentPid', 7]])
+        ;
+        $dc
+            ->expects($this->once())
+            ->method('showAll')
+            ->willReturnCallback(
+                function (): array {
+                    $bag = $this->requestStack->getCurrentRequest()->getSession()->getBag('contao_backend');
+                    $this->assertInstanceOf(AttributeBagInterface::class, $bag);
+                    $this->assertSame(['tl_content_7' => ['type' => 'text']], $bag->get('filter'));
+
+                    return [];
+                },
+            )
+        ;
+
+        $records = $this->createRecords($dc);
+        $GLOBALS['TL_DCA']['tl_content']['list']['sorting']['mode'] = DataContainer::MODE_PARENT;
+
+        $records->list('tl_content', filter: ['type' => 'text']);
+    }
+
+    #[DataProvider('provideInvalidFilterAndSearch')]
+    public function testRejectsAnInvalidFilterOrSearchBeforeListing(array $filter, array $search, string $message): void
+    {
+        $dc = $this->createMock(DC_Table::class);
+        $dc
+            ->expects($this->never())
+            ->method('showAll')
+        ;
+
+        $this->expectException(InvalidInputException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->createRecords($dc)->list('tl_content', filter: $filter, search: $search);
+    }
+
+    public static function provideInvalidFilterAndSearch(): iterable
+    {
+        yield 'filter without field' => [['text'], [], 'The filter must map each field name to a single value.'];
+        yield 'several filter values' => [['type' => ['text', 'image']], [], 'The filter must map each field name to a single value.'];
+        yield 'several search fields' => [[], ['title' => 'a', 'text' => 'b'], 'Exactly one search field is supported.'];
+        yield 'search without field' => [[], ['contao'], 'The search must map a field name to a value.'];
+        yield 'search value list' => [[], ['title' => ['contao']], 'The search must map a field name to a value.'];
     }
 
     public function testListingDoesNotInheritTheBackendSession(): void

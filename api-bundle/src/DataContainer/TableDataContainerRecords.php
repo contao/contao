@@ -69,7 +69,12 @@ class TableDataContainerRecords
         );
     }
 
-    public function list(string $table, int $page = 1, DataContainerContext|null $context = null, int $itemsPerPage = DataContainerPage::DEFAULT_ITEMS_PER_PAGE, array $sort = []): DataContainerPage
+    /**
+     * @param list<string>              $sort
+     * @param array<string, string|int> $filter
+     * @param array<string, string>     $search
+     */
+    public function list(string $table, int $page = 1, DataContainerContext|null $context = null, int $itemsPerPage = DataContainerPage::DEFAULT_ITEMS_PER_PAGE, array $sort = [], array $filter = [], array $search = []): DataContainerPage
     {
         if ($page < 1 || $itemsPerPage < 1) {
             throw new InvalidInputException('The page and itemsPerPage must be positive integers.');
@@ -83,6 +88,20 @@ class TableDataContainerRecords
             throw new InvalidInputException('Exactly one sorting choice is currently supported.');
         }
 
+        foreach ($filter as $field => $value) {
+            if (!\is_string($field) || '' === $field || (!\is_string($value) && !\is_int($value))) {
+                throw new InvalidInputException('The filter must map each field name to a single value.');
+            }
+        }
+
+        if (\count($search) > 1) {
+            throw new InvalidInputException('Exactly one search field is supported.');
+        }
+
+        if ($search && (!\is_string(array_key_first($search)) || '' === array_key_first($search) || !\is_string(reset($search)))) {
+            throw new InvalidInputException('The search must map a field name to a value.');
+        }
+
         $this->validateContext($context);
 
         $offset = ($page - 1) * $itemsPerPage;
@@ -90,18 +109,29 @@ class TableDataContainerRecords
         return $this->run(
             $table,
             ['act' => 'select'] + $this->getParentParameters($context),
-            function (DC_Table $dc, Request $request, ArrayAttributeBag $bag) use ($table, $page, $offset, $itemsPerPage, $sort): DataContainerPage {
+            function (DC_Table $dc, Request $request, ArrayAttributeBag $bag) use ($table, $page, $offset, $itemsPerPage, $sort, $filter, $search): DataContainerPage {
                 if (isset($sort[0])) {
-                    $sorting = $bag->get('sorting');
-                    $sorting = \is_array($sorting) ? $sorting : [];
-                    $sorting[$table] = $sort[0];
-
-                    $bag->set('sorting', $sorting);
+                    $this->setPanelValue($bag, 'sorting', $table, $sort[0]);
                 }
 
-                $result = array_map(fn ($row) => $this->mapper->fromRow($table, $row), $this->getListingRecords($dc, $offset, $itemsPerPage));
+                if ($filter) {
+                    $key = DataContainer::MODE_PARENT === (int) ($GLOBALS['TL_DCA'][$table]['list']['sorting']['mode'] ?? 0) ? $table.'_'.$dc->currentPid : $table;
+                    $this->setPanelValue($bag, 'filter', $key, $this->mapper->toFilterValues($table, array_map(strval(...), $filter)));
+                }
 
-                return new DataContainerPage($result, $page, $itemsPerPage);
+                if ($search) {
+                    $this->setPanelValue($bag, 'search', $table, ['field' => array_key_first($search), 'value' => ltrim(reset($search), '*')]);
+                }
+
+                $tree = \in_array((int) ($GLOBALS['TL_DCA'][$table]['list']['sorting']['mode'] ?? 0), [DataContainer::MODE_TREE, DataContainer::MODE_TREE_EXTENDED], true);
+                $rows = $this->getListingRecords($dc, $offset, $itemsPerPage, $tree);
+                $records = array_map(fn ($row) => $this->mapper->fromRow($table, $row), \array_slice($rows, $offset, $itemsPerPage));
+
+                if ($tree) {
+                    return new DataContainerTreePage($records, $page, $itemsPerPage, \count($rows));
+                }
+
+                return new DataContainerPage($records, $page, $itemsPerPage);
             },
         );
     }
@@ -226,15 +256,27 @@ class TableDataContainerRecords
         );
     }
 
-    private function getListingRecords(DC_Table $dc, int $offset, int $itemsPerPage): array
+    private function setPanelValue(ArrayAttributeBag $bag, string $name, string $key, mixed $value): void
     {
-        // Stop after the requested page without overflowing at the largest valid offset
-        $dc->setLimit($offset > PHP_INT_MAX - $itemsPerPage ? PHP_INT_MAX : $offset + $itemsPerPage);
+        $values = $bag->get($name);
+        $values = \is_array($values) ? $values : [];
+        $values[$key] = $value;
 
-        $ids = $dc->showAll();
+        $bag->set($name, $values);
+    }
+
+    private function getListingRecords(DC_Table $dc, int $offset, int $itemsPerPage, bool $tree): array
+    {
+        if ($tree) {
+            $dc->setLimit($itemsPerPage, $offset);
+        } else {
+            // Stop after the requested page without overflowing at the largest valid offset
+            $dc->setLimit($offset > PHP_INT_MAX - $itemsPerPage ? PHP_INT_MAX : $offset + $itemsPerPage);
+        }
+
         $records = [];
 
-        foreach ($ids as $id) {
+        foreach ($dc->showAll() as $id) {
             try {
                 $row = $dc->getCurrentRecord($id);
             } catch (AccessDeniedException) {
@@ -242,14 +284,8 @@ class TableDataContainerRecords
                 continue;
             }
 
-            if (null === $row || $offset-- > 0) {
-                continue;
-            }
-
-            $records[] = $row;
-
-            if ($itemsPerPage === \count($records)) {
-                break;
+            if (null !== $row) {
+                $records[] = $row;
             }
         }
 

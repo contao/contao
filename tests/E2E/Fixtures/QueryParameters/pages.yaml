@@ -1,0 +1,35 @@
+tl_page:
+    page_deep_one:
+        pid: '@page_main_home'
+        sorting: 128
+        tstamp: 1704067200
+        title: Deep one
+        alias: deep-one
+        type: regular
+        published: 1
+    page_deep_two:
+        pid: '@page_deep_one'
+        sorting: 128
+        tstamp: 1704067200
+        title: Deep two
+        alias: deep-two
+        type: regular
+        published: 1
+    page_deep_target:
+        pid: '@page_deep_two'
+        sorting: 128
+        tstamp: 1704067200
+        title: Deep target
+        alias: deep-target
+        type: regular
+        published: 1
+
+tl_article:
+    article_deep_target:
+        pid: '@page_deep_target'
+        sorting: 128
+        tstamp: 1704067200
+        title: Deep article
+        alias: deep-article
+        inColumn: main
+        published: 1

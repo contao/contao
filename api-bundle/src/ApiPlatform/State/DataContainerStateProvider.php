@@ -67,7 +67,7 @@ final class DataContainerStateProvider implements ProviderInterface
             throw new InvalidArgumentException('The itemsPerPage must be a positive integer.');
         }
 
-        return $this->records->list($table, $page, $dataContainerContext, $itemsPerPage, $this->getSort($context['filters']));
+        return $this->records->list($table, $page, $dataContainerContext, $itemsPerPage, $this->getSort($context['filters']), $this->getFilter($context['filters']), $this->getSearch($context['filters']));
     }
 
     /**
@@ -92,6 +92,57 @@ final class DataContainerStateProvider implements ProviderInterface
         }
 
         return $choices;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function getFilter(array $filters): array
+    {
+        $filter = $filters['filter'] ?? null;
+
+        if (null === $filter) {
+            return [];
+        }
+
+        if (!\is_array($filter) || !$this->isFieldValueMap($filter)) {
+            throw new InvalidArgumentException('The filter must map each field name to a single value, e.g. filter[published]=1.');
+        }
+
+        return $filter;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function getSearch(array $filters): array
+    {
+        $search = $filters['search'] ?? null;
+
+        if (null === $search) {
+            return [];
+        }
+
+        if (!\is_array($search) || !$this->isFieldValueMap($search)) {
+            throw new InvalidArgumentException('The search must map a field name to a value, e.g. search[headline]=contao.');
+        }
+
+        if (1 !== \count($search)) {
+            throw new InvalidArgumentException('Exactly one search field is supported.');
+        }
+
+        return $search;
+    }
+
+    private function isFieldValueMap(array $values): bool
+    {
+        foreach ($values as $field => $value) {
+            if (!\is_string($field) || '' === $field || !\is_string($value)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function getTable(Operation $operation): string|null
