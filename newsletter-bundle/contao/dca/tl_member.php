@@ -26,6 +26,10 @@ $GLOBALS['TL_DCA']['tl_member']['fields']['newsletter'] = array
 	'foreignKey'              => 'tl_newsletter_channel.title',
 	'options_callback'        => array(Newsletter::class, 'getNewsletters'),
 	'eval'                    => array('multiple'=>true, 'feEditable'=>true, 'feGroup'=>'newsletter'),
+	'load_callback' => array
+	(
+		array(Newsletter::class, 'loadSubscriptions')
+	),
 	'save_callback' => array
 	(
 		array(Newsletter::class, 'synchronize')
