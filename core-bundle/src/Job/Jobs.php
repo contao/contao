@@ -331,6 +331,7 @@ class Jobs
                     UrlGeneratorInterface::ABSOLUTE_URL,
                 ),
             ),
+            $this->jobAttachmentsStorage,
         );
     }
 

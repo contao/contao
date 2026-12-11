@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Job;
 
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\Translation\TranslatableMessage;
@@ -23,7 +24,11 @@ class Attachment
         private readonly FilesystemItem $filesystemItem,
         private readonly TranslatableMessage $fileLabel,
         private readonly string $downloadUrl,
+        private readonly VirtualFilesystemInterface|null $storage = null,
     ) {
+        if (!$this->storage) {
+            trigger_deprecation('contao/core-bundle', '6.1', 'Not passing a virtual filesystem to "%s()" is deprecated and will no longer work in Contao 7.', __METHOD__);
+        }
     }
 
     public function getFilesystemItem(): FilesystemItem
@@ -48,7 +53,8 @@ class Attachment
 
     public function toStreamedResponse(): StreamedResponse
     {
-        $stream = $this->filesystemItem->getStorage()->readStream($this->filesystemItem->getPath());
+        $storage = $this->storage ?? $this->filesystemItem->getStorage();
+        $stream = $storage->readStream($this->filesystemItem->getPath());
 
         $response = new StreamedResponse(
             static function () use ($stream): void {
