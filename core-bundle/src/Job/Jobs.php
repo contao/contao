@@ -323,6 +323,7 @@ class Jobs
     {
         return new Attachment(
             $filesystemItem,
+            $this->jobAttachmentsStorage,
             new TranslatableMessage('MSC.downloadAttachment', [$filesystemItem->getName()], 'contao_default'),
             $this->uriSigner->sign(
                 $this->router->generate(

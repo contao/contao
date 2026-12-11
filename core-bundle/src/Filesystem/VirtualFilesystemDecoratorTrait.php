@@ -94,12 +94,24 @@ trait VirtualFilesystemDecoratorTrait
 
     public function get(Uuid|string $location, int $accessFlags = VirtualFilesystemInterface::NONE): FilesystemItem|null
     {
-        return $this->inner->get($location, $accessFlags);
+        return $this->inner->get($location, $accessFlags)?->withStorage($this);
     }
 
     public function listContents(Uuid|string $location, bool $deep = false, int $accessFlags = VirtualFilesystemInterface::NONE): FilesystemItemIterator
     {
-        return $this->inner->listContents($location, $deep, $accessFlags);
+        $items = $this->inner->listContents($location, $deep, $accessFlags);
+
+        return new FilesystemItemIterator($this->withDecoratedStorage($items));
+    }
+
+    /**
+     * @return \Generator<FilesystemItem>
+     */
+    private function withDecoratedStorage(FilesystemItemIterator $items): \Generator
+    {
+        foreach ($items as $item) {
+            yield $item->withStorage($this);
+        }
     }
 
     public function getLastModified(Uuid|string $location, int $accessFlags = VirtualFilesystemInterface::NONE): int

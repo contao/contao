@@ -45,6 +45,7 @@ use League\Flysystem\Config as FlysystemConfig;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
@@ -389,6 +390,8 @@ class FigureBuilderTest extends TestCase
 
     public function testFromFilesystemItem(): void
     {
+        $this->expectUserDeprecationMessageMatches('/FigureBuilder::fromFilesystemItem\(\)" is deprecated/');
+
         $basePath = Path::canonicalize(__DIR__.'/../../Fixtures/files');
         $absoluteFilePath = Path::join($basePath, 'public/foo.jpg');
 

@@ -53,6 +53,19 @@ class FilesystemItemTest extends TestCase
         $this->assertSame('bar', $fileItem->getExtraMetadata()['foo']);
         $this->assertSame('2fcae369-c955-4b43-bcf9-d069f9d25542', $fileItem->getUuid()->toRfc4122());
         $this->assertSame($storage, $fileItem->getStorage());
+        $this->assertSame($storage, $fileItem->withExtraMetadata(new ExtraMetadata())->getStorage());
+    }
+
+    public function testDeprecatesExternalStorageAssignment(): void
+    {
+        $storage = $this->createStub(VirtualFilesystemInterface::class);
+        $item = new FilesystemItem(true, 'example.jpg');
+
+        $this->expectUserDeprecationMessageMatches('/FilesystemItem::withStorage\(\).*is deprecated/');
+
+        $readStorage = \Closure::bind(static fn () => $item->withStorage($storage)->getStorage(), null, null);
+
+        $this->assertSame($storage, $readStorage());
     }
 
     public function testTypeHelperShortcuts(): void

@@ -15,7 +15,7 @@ namespace Contao\CoreBundle\Util;
 class DeprecationHelper
 {
     /**
-     * Triggers a deprecation if called from outside the Contao namespace.
+     * Triggers a deprecation for calls outside Contao classes and Core source files.
      *
      * @param string $package The name of the Composer package that triggers the deprecation
      * @param string $version The version of the package that introduced the deprecation
@@ -26,7 +26,8 @@ class DeprecationHelper
     {
         $backtrace = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 3);
 
-        if (str_starts_with($backtrace[2]['class'] ?? '', 'Contao\\')) {
+        // A core trait can also be used by a class outside the Contao namespace.
+        if (str_starts_with($backtrace[2]['class'] ?? '', 'Contao\\') || str_starts_with($backtrace[1]['file'] ?? '', \dirname(__DIR__).\DIRECTORY_SEPARATOR)) {
             return;
         }
 
