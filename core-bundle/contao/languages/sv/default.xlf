@@ -2906,44 +2906,34 @@
         <target>Redigera favoriter</target>
       </trans-unit>
       <trans-unit id="MSC.userTemplateEditor">
-        <source>There is at least one regular user with access to the template editor. Since templates are PHP files, these users implicitly have full control over the system!</source>
-        <target>Det finns minst en vanlig användare med åtkomst till mallredigeraren. Eftersom mallar är PHP-filer har dessa användare implicit full kontroll över systemet!</target>
+        <source>There is at least one regular user with access to the template editor. Since templates are PHP files, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
       </trans-unit>
       <trans-unit id="MSC.groupTemplateEditor">
-        <source>There is at least one user group granting access to the template editor. Since templates are PHP files, users of these groups implicitly have full control over the system!</source>
-        <target>Det finns minst en användargrupp som ger åtkomst till mallredigeraren. Eftersom mallar är PHP-filer har användare av dessa grupper implicit full kontroll över systemet!</target>
+        <source>There is at least one user group granting access to the template editor. Since templates are PHP files, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
       </trans-unit>
       <trans-unit id="MSC.userThemeImport">
-        <source>There is at least one regular user with permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, these users implicitly have full control over the system!</source>
-        <target>Det finns minst en vanlig användare med behörighet att importera teman. Eftersom teman kan innehålla godtyckliga mallar och mallar är PHP-filer har dessa användare implicit full kontroll över systemet!</target>
+        <source>There is at least one regular user with permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
       </trans-unit>
       <trans-unit id="MSC.groupThemeImport">
-        <source>There is at least one user group granting permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, users of these groups implicitly have full control over the system!</source>
-        <target>Det finns minst en användargrupp som ger behörighet att importera teman. Eftersom teman kan innehålla godtyckliga mallar och mallar är PHP-filer, har användare av dessa grupper implicit kontroll över systemet!</target>
+        <source>There is at least one user group granting permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
       </trans-unit>
       <trans-unit id="MSC.userThemeLayout">
-        <source>There is at least one regular user with permission to edit page layouts. Since layouts can contain arbitrary scripts, these users implicitly have full control over the system!</source>
-        <target>Det finns minst en vanlig användare som har behörighet att redigera sidlayouter. Eftersom layouterna kan innehålla godtyckliga skript har dessa användare i praktiken full kontroll över systemet!</target>
+        <source>There is at least one regular user with permission to edit page layouts. Since layouts can contain arbitrary scripts, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
       </trans-unit>
       <trans-unit id="MSC.groupThemeLayout">
-        <source>There is at least one user group granting permission to edit page layouts. Since layouts can contain arbitrary scripts, users of these groups implicitly have full control over the system!</source>
-        <target>Det finns minst en användargrupp som har behörighet att redigera sidlayouter. Eftersom layouterna kan innehålla godtyckliga skript har användare i dessa grupper implicit full kontroll över systemet!</target>
+        <source>There is at least one user group granting permission to edit page layouts. Since layouts can contain arbitrary scripts, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
       </trans-unit>
       <trans-unit id="MSC.userListingModule">
-        <source>There is at least one regular user with access to the listing module. Since the module can contain arbitrary SQL queries, these users implicitly have full control over the system!</source>
-        <target>Det finns minst en vanlig användare som har åtkomst till listningsmodulen. Eftersom modulen kan innehålla godtyckliga SQL-frågor har dessa användare implicit full kontroll över systemet!</target>
+        <source>There is at least one regular user with access to the listing module. Since the module can contain arbitrary SQL queries, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
       </trans-unit>
       <trans-unit id="MSC.groupListingModule">
-        <source>There is at least one user group granting access to the listing module. Since the module can contain arbitrary SQL queries, users of these groups implicitly have full control over the system!</source>
-        <target>Det finns minst en användargrupp som har åtkomst till listningsmodulen. Eftersom modulen kan innehålla godtyckliga SQL-frågor har användare i dessa grupper implicit full kontroll över systemet!</target>
+        <source>There is at least one user group granting access to the listing module. Since the module can contain arbitrary SQL queries, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
       </trans-unit>
       <trans-unit id="MSC.groupUnfilteredHtml">
-        <source>There is at least one user group that grants access to the unfiltered HTML element. Since the HTML code of this element is not filtered, the users of these groups implicitly have full control over the system!</source>
-        <target>Det finns minst en användargrupp som ger åtkomst till det ofiltrerade HTML-elementet. Eftersom HTML-koden för detta element inte filtreras, har användarna av dessa grupper implicit full kontroll över systemet!</target>
+        <source>There is at least one user group that grants access to the unfiltered HTML element. Since the HTML code of this element is not filtered, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
       </trans-unit>
       <trans-unit id="MSC.userUnfilteredHtml">
-        <source>There is at least one regular user with access to the unfiltered HTML element. Since the HTML code of that element is not filtered, these users implicitly have full control over the system!</source>
-        <target>Det finns minst en vanlig användare med åtkomst till det ofiltrerade HTML-elementet. Eftersom HTML-koden för det elementet inte filtreras har dessa användare implicit full kontroll över systemet!</target>
+        <source>There is at least one regular user with access to the unfiltered HTML element. Since the HTML code of that element is not filtered, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
       </trans-unit>
       <trans-unit id="MSC.enable">
         <source>Enable</source>
@@ -3188,6 +3178,9 @@
       <trans-unit id="MSC.ariaMenuCollapse">
         <source>Collapse menu: </source>
         <target>Kollapsa menyn:</target>
+      </trans-unit>
+      <trans-unit id="MSC.ariaMenuToggle">
+        <source>Toggle menu</source>
       </trans-unit>
       <trans-unit id="MSC.skipToContent">
         <source>Skip to content</source>

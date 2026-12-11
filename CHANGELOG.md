@@ -2,6 +2,12 @@
 
 This project adheres to [Semantic Versioning].
 
+## [6.0.8] (2026-12-11)
+
+**Fixed issues:**
+
+- [#10674] Make the ALTCHA challenge consumption atomic ([lukasbableck])
+
 ## [6.0.7] (2026-12-01)
 
 **Fixed issues:**
@@ -207,6 +213,7 @@ This project adheres to [Semantic Versioning].
 - [#9497] Increase the minimum Doctrine ORM version ([fritzmg])
 
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
+[6.0.8]: https://github.com/contao/contao/releases/tag/6.0.8
 [6.0.7]: https://github.com/contao/contao/releases/tag/6.0.7
 [6.0.6]: https://github.com/contao/contao/releases/tag/6.0.6
 [6.0.5]: https://github.com/contao/contao/releases/tag/6.0.5
@@ -385,3 +392,4 @@ This project adheres to [Semantic Versioning].
 [#10595]: https://github.com/contao/contao/pull/10595
 [#10596]: https://github.com/contao/contao/pull/10596
 [#10646]: https://github.com/contao/contao/pull/10646
+[#10674]: https://github.com/contao/contao/pull/10674

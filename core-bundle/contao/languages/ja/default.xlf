@@ -2906,44 +2906,44 @@
         <target>お気に入りを編集</target>
       </trans-unit>
       <trans-unit id="MSC.userTemplateEditor">
-        <source>There is at least one regular user with access to the template editor. Since templates are PHP files, these users implicitly have full control over the system!</source>
-        <target>テンプレートエディターにアクセス権のある通常ユーザーが存在します。テンプレートはPHPファイルですので、これらのユーザーは暗黙の内にシステム全体に渡る制御権を持っています!</target>
+        <source>There is at least one regular user with access to the template editor. Since templates are PHP files, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <target>テンプレートエディターにアクセス権のある通常ユーザーが存在します。テンプレートはPHPファイルですので、これらのユーザーは暗黙の内にシステム全体に渡る制御ができることになります。同じことはユーザーを編集や成り済ましたりできる人も該当します。</target>
       </trans-unit>
       <trans-unit id="MSC.groupTemplateEditor">
-        <source>There is at least one user group granting access to the template editor. Since templates are PHP files, users of these groups implicitly have full control over the system!</source>
-        <target>テンプレートエディターにアクセス権のあるユーザーグループが存在します。テンプレートはPHPファイルですので、これらのグループのユーザーは暗黙の内にシステム全体に渡る制御権を持っています!</target>
+        <source>There is at least one user group granting access to the template editor. Since templates are PHP files, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <target>テンプレートエディターにアクセス権を与えるユーザーグループが存在します。テンプレートはPHPファイルですので、これらのグループのメンバーはは暗黙の内にシステム全体に渡る制御ができることになります。同じことはグループを編集やメンバーを追加できる人も該当します。</target>
       </trans-unit>
       <trans-unit id="MSC.userThemeImport">
-        <source>There is at least one regular user with permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, these users implicitly have full control over the system!</source>
-        <target>テーマをインポートする権限を持った通常ユーザーがいます。テーマには任意のテンプレートを含めることができ、テンプレートはPHPファイルなので、これらのユーザーは暗黙の内にシステム全体を制御できます!</target>
+        <source>There is at least one regular user with permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <target>テーマをインポートする権限を持った通常ユーザーがいます。テーマには任意のテンプレートを含めることができ、テンプレートはPHPファイルなので、これらのユーザーは暗黙の内にシステム全体を制御できます。同じことはユーザーを編集や成り済ましたりできる人にも当てはまります。</target>
       </trans-unit>
       <trans-unit id="MSC.groupThemeImport">
-        <source>There is at least one user group granting permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, users of these groups implicitly have full control over the system!</source>
-        <target>テーマをインポートする権限を持ったユーザーグループがあります。テーマには任意のテンプレートを含めることができ、テンプレートはPHPファイルなので、これらのグループのユーザーには暗黙の内にシステムの完全な制御権があります!</target>
+        <source>There is at least one user group granting permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <target>テーマをインポートする権限を持ったユーザーグループがあります。テーマには任意のテンプレートを含めることができ、テンプレートはPHPファイルなので、これらのグループのメンバーはは暗黙の内にシステム全体に渡る制御ができることになります。同じことはグループを編集やメンバーを追加できる人にも当てはまります。</target>
       </trans-unit>
       <trans-unit id="MSC.userThemeLayout">
-        <source>There is at least one regular user with permission to edit page layouts. Since layouts can contain arbitrary scripts, these users implicitly have full control over the system!</source>
-        <target>ページレイアウトを編集する権限を持った通常ユーザーが少なくとも1名います。ページレイアウトには任意のスクリプトを含めることができるので、それらのユーザーは暗黙の内にシステム全体を制御できることになります!</target>
+        <source>There is at least one regular user with permission to edit page layouts. Since layouts can contain arbitrary scripts, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <target>ページレイアウトを編集できる権限を持った通常ユーザーが存在します。レイアウトには任意のスクリプトを含めることができるので、これらのユーザーは事実上システム全体に渡る制御ができることになります。同じことはユーザーを編集や成り済ましたりできる人にも当てはまります。</target>
       </trans-unit>
       <trans-unit id="MSC.groupThemeLayout">
-        <source>There is at least one user group granting permission to edit page layouts. Since layouts can contain arbitrary scripts, users of these groups implicitly have full control over the system!</source>
-        <target>ページレイアウトを編集する権限を持ったユーザーグループが少なくとも1つあります。ページレイアウトには任意のスクリプトを含めることができるので、それらのグループのユーザーは暗黙の内にシステム全体を制御できることになります!</target>
+        <source>There is at least one user group granting permission to edit page layouts. Since layouts can contain arbitrary scripts, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <target>ページレイアウトを編集できる権限を持ったユーザーグループが存在します。レイアウトには任意のスクリプトを含めることができるので、これらのグループのメンバーは事実上システム全体に渡る制御ができることになります。同じことはユーザーを編集や成り済ましたりできる人にも当てはまります。</target>
       </trans-unit>
       <trans-unit id="MSC.userListingModule">
-        <source>There is at least one regular user with access to the listing module. Since the module can contain arbitrary SQL queries, these users implicitly have full control over the system!</source>
-        <target>リスティングモジュールを編集する権限を持った通常ユーザーが少なくとも1名います。このモジュールには任意のSQLの問い合わせを含めることができるので、それらのユーザーは暗黙の内にシステム全体を制御できることになります!</target>
+        <source>There is at least one regular user with access to the listing module. Since the module can contain arbitrary SQL queries, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <target>リスティングモジュールにアクセスできる通常ユーザーが存在します。このモジュールには任意のSQLの問い合わせを含めることができるので、これらのユーザーは事実上システム全体に渡る制御ができることになります。同じことはユーザーを編集や成り済ましたりできる人にも当てはまります。</target>
       </trans-unit>
       <trans-unit id="MSC.groupListingModule">
-        <source>There is at least one user group granting access to the listing module. Since the module can contain arbitrary SQL queries, users of these groups implicitly have full control over the system!</source>
-        <target>リスティングモジュールを編集する権限を持ったユーザーグループが少なくとも1つあります。ページレイアウトには任意のSQLの問い合わせを含めることができるので、それらのグループのユーザーは暗黙の内にシステム全体を制御できることになります!</target>
+        <source>There is at least one user group granting access to the listing module. Since the module can contain arbitrary SQL queries, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <target>リスティングモジュールにアクセスできる権限を持ったユーザーグループが存在します。このモジュールには任意のSQLの問い合わせを含めることができるので、これらのユーザーは事実上システム全体に渡る制御ができることになります。同じことはグループを編集やメンバーを追加できる人にも当てはまります。</target>
       </trans-unit>
       <trans-unit id="MSC.groupUnfilteredHtml">
-        <source>There is at least one user group that grants access to the unfiltered HTML element. Since the HTML code of this element is not filtered, the users of these groups implicitly have full control over the system!</source>
-        <target>フィルターしないHTMLコンテント要素にアクセスを許可したユーザーグループが存在します。このコンテント要素のHTMLコードはフィルターされないので、これらのグループのユーザーには暗黙の内にシステムの完全な制御権があります!</target>
+        <source>There is at least one user group that grants access to the unfiltered HTML element. Since the HTML code of this element is not filtered, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <target>フィルターしないHTML要素にアクセスできる権限を持ったユーザーグループが存在します。この要素のHTMLのコードはフィルターされないため、これらのグループのメンバーは事実上システム全体に渡る制御ができることになります。同じことはグループを編集やメンバーを追加できる人にも当てはまります。</target>
       </trans-unit>
       <trans-unit id="MSC.userUnfilteredHtml">
-        <source>There is at least one regular user with access to the unfiltered HTML element. Since the HTML code of that element is not filtered, these users implicitly have full control over the system!</source>
-        <target>フィルターしないHTMLコンテント要素にアクセスできる通常ユーザーが存在します。このコンテント要素のHTMLコードはフィルターされないので、これらのユーザーには暗黙の内にシステムの完全な制御権があります!</target>
+        <source>There is at least one regular user with access to the unfiltered HTML element. Since the HTML code of that element is not filtered, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <target>フィルターしないHTML要素にアクセスできる通常ユーザーが存在します。この要素のHTMLのコードはフィルターされないため、このユーザーは事実上システム全体に渡る制御ができることになります。同じことはユーザーを編集や成り済ましたりできる人にも当てはまります。</target>
       </trans-unit>
       <trans-unit id="MSC.enable">
         <source>Enable</source>
@@ -3188,6 +3188,10 @@
       <trans-unit id="MSC.ariaMenuCollapse">
         <source>Collapse menu: </source>
         <target>メニューを折り畳む</target>
+      </trans-unit>
+      <trans-unit id="MSC.ariaMenuToggle">
+        <source>Toggle menu</source>
+        <target>メニューを切り替え</target>
       </trans-unit>
       <trans-unit id="MSC.skipToContent">
         <source>Skip to content</source>
