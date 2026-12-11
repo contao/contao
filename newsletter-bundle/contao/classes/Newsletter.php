@@ -790,14 +790,24 @@ class Newsletter extends Backend
 			return $blnDisabled;
 		}
 
-		// Use the submitted values, as the record is only saved after all fields have been processed
-		$arrUser = $dc instanceof DC_Table ? $dc->getActiveRecord() : $dc->getCurrentRecord();
+		$db = Database::getInstance();
 
-		if (!empty($arrUser['email']))
+		$objUser = $db
+			->prepare("SELECT email FROM tl_member WHERE id=?")
+			->limit(1)
+			->execute($dc->id);
+
+		if ($objUser->numRows)
 		{
-			Database::getInstance()
+			// Use the submitted e-mail address, as the record is only saved after all fields have been processed
+			if ($dc instanceof DC_Table)
+			{
+				$objUser->email = $dc->getActiveRecord()['email'];
+			}
+
+			$db
 				->prepare("UPDATE tl_newsletter_recipients SET tstamp=?, active=? WHERE email=?")
-				->execute(time(), $blnDisabled ? 0 : 1, $arrUser['email']);
+				->execute(time(), $blnDisabled ? 0 : 1, $objUser->email);
 		}
 
 		return $blnDisabled;
@@ -826,15 +836,24 @@ class Newsletter extends Backend
 		// If called from the back end, the second argument is a DataContainer object
 		if ($objUser instanceof DataContainer)
 		{
-			// Use the submitted values, as the record is only saved after all fields have been processed
-			$arrUser = $objUser instanceof DC_Table ? $objUser->getActiveRecord() : $objUser->getCurrentRecord();
+			$dc = $objUser;
 
-			if (!$arrUser)
+			$objUser = $db
+				->prepare("SELECT * FROM tl_member WHERE id=?")
+				->limit(1)
+				->execute($dc->id);
+
+			if ($objUser->numRows < 1)
 			{
 				return $varValue;
 			}
 
-			$objUser = (object) $arrUser;
+			// Use the submitted e-mail address, as the record is only saved after all fields have been processed
+			if ($dc instanceof DC_Table)
+			{
+				$objUser->email = $dc->getActiveRecord()['email'];
+			}
+
 			$blnIsFrontend = false;
 		}
 
