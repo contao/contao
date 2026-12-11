@@ -190,7 +190,7 @@ class DcaHierarchyTest extends ContaoTestCase
         } finally {
             if ($hadDca) {
                 $GLOBALS['TL_DCA'] = $previousDca;
-            } else {
+            } elseif (isset($GLOBALS['TL_DCA'])) {
                 unset($GLOBALS['TL_DCA']);
             }
         }

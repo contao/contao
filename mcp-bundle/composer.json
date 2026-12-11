@@ -27,7 +27,7 @@
         }
     ],
     "require": {
-        "php": "^8.4",
+        "php": "^8.4.1",
         "composer-runtime-api": "^2.0.14",
         "api-platform/core": "^5.0",
         "contao/api-bundle": "self.version",

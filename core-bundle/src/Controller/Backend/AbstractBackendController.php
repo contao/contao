@@ -72,7 +72,7 @@ abstract class AbstractBackendController extends AbstractController
                     // Make sure the compile function is executed that adds additional context (see #4224)
                     $this->Template->getResponse();
 
-                    return $this->Template;
+                    return $this->Template; // @phpstan-ignore return.type
                 }
             };
 

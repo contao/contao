@@ -583,10 +583,10 @@ class ContaoFilesystemLoaderTest extends TestCase
             '/',
         );
 
-        $this->assertEmpty(array_filter($cacheAdapter->getValues()), 'cache is empty at initial state');
+        $this->assertCount(0, array_filter($cacheAdapter->getValues()), 'cache is empty at initial state');
 
         $loader1->warmUp();
-        $this->assertNotEmpty(array_filter($cacheAdapter->getValues()), 'cache is written after hierarchy was built');
+        $this->assertCount(1, array_filter($cacheAdapter->getValues()), 'cache is written after hierarchy was built');
 
         // Recall
         $templateLocator2 = $this->createMock(TemplateLocator::class);

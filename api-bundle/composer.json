@@ -27,7 +27,7 @@
         }
     ],
     "require": {
-        "php": "^8.4",
+        "php": "^8.4.1",
         "api-platform/core": "^5.0.5",
         "contao/core-bundle": "self.version",
         "doctrine/dbal": "^4.4",
