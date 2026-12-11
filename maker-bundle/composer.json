@@ -27,7 +27,7 @@
         }
     ],
     "require": {
-        "php": "^8.4",
+        "php": "^8.4.1",
         "contao/core-bundle": "self.version",
         "symfony/filesystem": "^7.4 || ^8.0",
         "symfony/maker-bundle": "^1.1",
