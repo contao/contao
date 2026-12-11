@@ -3556,6 +3556,6 @@ class DC_Folder extends DataContainer implements ListableDataContainerInterface,
 			return;
 		}
 
-		FilesModel::findMultipleByPaths($locations);
+		FilesModel::findMultipleByPaths($locations, array('order' => 'path'));
 	}
 }
