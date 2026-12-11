@@ -211,7 +211,7 @@ class Dbafs implements DbafsInterface, ResetInterface
         $filesystemIterator = $this->getFilesystemPaths($searchPaths, $parentPaths);
 
         $changeSet = $this->doComputeChangeSet($dbPaths, $allDbHashesByPath, $allLastModifiedByPath, $filesystemIterator, $searchPaths);
-        $this->applyChangeSet($changeSet, $allUuidsByPath);
+        $this->applyChangeSet($changeSet, $this->getUuidsByPathAfterMoves($changeSet, $allUuidsByPath));
 
         // Update previously cached items
         foreach ($changeSet->getItemsToCreate() as $itemToCreate) {
@@ -527,6 +527,25 @@ class Dbafs implements DbafsInterface, ResetInterface
     }
 
     /**
+     * @param array<string|int, string> $uuidsByPath
+     *
+     * @return array<string|int, string>
+     */
+    private function getUuidsByPathAfterMoves(ChangeSet $changeSet, array $uuidsByPath): array
+    {
+        $updatedUuidsByPath = $uuidsByPath;
+
+        // Child entries need the parent's UUID at its new path before any writes
+        foreach ($changeSet->getItemsToUpdate() as $itemToUpdate) {
+            if ($itemToUpdate->updatesPath()) {
+                $updatedUuidsByPath[$itemToUpdate->getNewPath()] = $uuidsByPath[$itemToUpdate->getExistingPath()];
+            }
+        }
+
+        return $updatedUuidsByPath;
+    }
+
+    /**
      * Updates the database from a given change set. We're using chunked inserts for
      * better performance.
      *
@@ -671,14 +690,14 @@ class Dbafs implements DbafsInterface, ResetInterface
      * resources that reside in it.
      *
      * This method also builds lookup tables for hashes, "last modified" timestamps
-     * and UUIDs of the entire table.
+     * and UUIDs needed to compute and apply the change set.
      *
      * @param array<string> $searchPaths       non-empty list of search paths
      * @param array<string> $parentDirectories parent directories to consider
      *
      * @return array<array<string|int, string|int|null>>
      *
-     * @phpstan-return array{0: DatabasePaths, 1: array<string|int, string>, 2: array<string|int, int|null>, 3: array<string|int, string|int>}
+     * @phpstan-return array{0: DatabasePaths, 1: array<string|int, string>, 2: array<string|int, int|null>, 3: array<string|int, string>}
      */
     private function getDatabaseEntries(array $searchPaths, array $parentDirectories): array
     {
@@ -687,13 +706,7 @@ class Dbafs implements DbafsInterface, ResetInterface
         $allLastModifiedByPath = [];
         $allUuidsByPath = [];
 
-        $items = $this->connection->fetchAllNumeric(
-            \sprintf(
-                "SELECT path, uuid, hash, IF(type = 'folder', 1, 0), %s FROM %s",
-                $this->useLastModified ? 'lastModified' : 'NULL',
-                $this->connection->quoteIdentifier($this->table),
-            ),
-        );
+        $items = $this->fetchSyncRows($searchPaths, $parentDirectories);
 
         $fullScope = '' === $searchPaths[0];
 
@@ -712,6 +725,46 @@ class Dbafs implements DbafsInterface, ResetInterface
         }
 
         return [$dbPaths, $allHashesByPath, $allLastModifiedByPath, $allUuidsByPath];
+    }
+
+    /**
+     * @param array<string> $searchPaths
+     * @param array<string> $parentDirectories
+     *
+     * @return list<list<mixed>>
+     */
+    private function fetchSyncRows(array $searchPaths, array $parentDirectories): array
+    {
+        $sql = \sprintf(
+            "SELECT path, uuid, hash, IF(type = 'folder', 1, 0), %s FROM %s",
+            $this->useLastModified ? 'lastModified' : 'NULL',
+            $this->connection->quoteIdentifier($this->table),
+        );
+
+        // In case we cannot optimize the conditions, return all results
+        if (1 !== \count($searchPaths) || '' === $searchPaths[0] || str_ends_with($searchPaths[0], self::PATH_SUFFIX_SHALLOW_DIRECTORY)) {
+            return $this->connection->fetchAllNumeric($sql);
+        }
+
+        // Include descendants even when a file has replaced a directory
+        $path = $this->convertToDatabasePath($searchPaths[0]);
+        $platform = $this->connection->getDatabasePlatform();
+        $conditions = ['path = ? OR path LIKE ?'];
+
+        // Every lower entry is already a direct child of one of the ancestors
+        $root = $this->convertToDatabasePath(explode('/', $searchPaths[0], 2)[0]);
+        $parameters = [$root, $platform->escapeStringForLike($path, '\\').'/%'];
+
+        // Recomputing an ancestor's hash needs its direct children, including
+        // untouched siblings
+        foreach ($parentDirectories as $directory) {
+            $directory = $this->convertToDatabasePath($directory);
+            $prefix = $platform->escapeStringForLike($directory, '\\').'/';
+            $conditions[] = '(path LIKE ? AND path NOT LIKE ?)';
+            array_push($parameters, $prefix.'%', $prefix.'%/%');
+        }
+
+        return $this->connection->fetchAllNumeric($sql.' WHERE '.implode(' OR ', $conditions), $parameters);
     }
 
     /**
@@ -791,6 +844,13 @@ class Dbafs implements DbafsInterface, ResetInterface
                 $shallow = true;
             }
 
+            if (!$shallow && $this->filesystem->fileExists($searchPath, VirtualFilesystemInterface::BYPASS_DBAFS)) {
+                // Yield existing file
+                yield $searchPath => self::RESOURCE_FILE;
+
+                continue;
+            }
+
             if (null === ($isDir = $analyzedPaths[$searchPath] ?? null)) {
                 // Analyze parent path. Do not use array_merge or array unpacking here, because
                 // there could be integer keys!
@@ -800,13 +860,6 @@ class Dbafs implements DbafsInterface, ResetInterface
 
             if ($isDir) {
                 yield from $traverseRecursively($searchPath, $shallow);
-
-                continue;
-            }
-
-            if (!$shallow && $this->filesystem->fileExists($searchPath, VirtualFilesystemInterface::BYPASS_DBAFS)) {
-                // Yield existing file
-                yield $searchPath => self::RESOURCE_FILE;
 
                 continue;
             }

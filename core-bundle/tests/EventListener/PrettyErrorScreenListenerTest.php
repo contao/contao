@@ -57,8 +57,14 @@ class PrettyErrorScreenListenerTest extends TestCase
         $loader->addPath(__DIR__.'/../../templates', 'ContaoCore');
         $loader->addPath(__DIR__.'/../../contao/templates/twig', 'Contao');
 
-        $twig = new Environment($loader);
+        $twig = new Environment($loader, ['strict_variables' => true]);
         $twig->addExtension(new TranslationExtension(new Translator('en')));
+
+        // Define all required global variables in "strict_variables" mode
+        $twig->addGlobal('language', 'en');
+        $twig->addGlobal('statusCode', 500);
+        $twig->addGlobal('template', 'error');
+        $twig->addGlobal('defaultLabels', []);
 
         $headerName = isset($headers['Content-Security-Policy-Report-Only']) ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy';
         $policy = $headers[$headerName] ?? "default-src 'self'";

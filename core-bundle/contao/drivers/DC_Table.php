@@ -835,7 +835,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 		$objSession = $container->get('request_stack')->getSession();
 
 		// Empty the clipboard
-		$container->get('contao.data_container.clipboard_manager')->clear($this->strTable);
+		$container->get('contao.data_container.clipboard_manager')->clearIfNotKeep($this->strTable);
 
 		$this->set['tstamp'] = 0;
 
@@ -944,7 +944,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 		}
 
 		// Empty clipboard
-		System::getContainer()->get('contao.data_container.clipboard_manager')->clear($this->strTable);
+		System::getContainer()->get('contao.data_container.clipboard_manager')->clearIfNotKeep($this->strTable);
 
 		// Check for circular references
 		if (\in_array($this->set['pid'], $cr))
