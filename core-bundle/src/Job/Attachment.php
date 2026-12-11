@@ -20,6 +20,11 @@ use Symfony\Component\Translation\TranslatableMessage;
 
 class Attachment
 {
+    /**
+     * @todo Reordered arguments in Contao 7 when the storage becomes required
+     *
+     * @internal
+     */
     public function __construct(
         private readonly FilesystemItem $filesystemItem,
         private readonly TranslatableMessage $fileLabel,
