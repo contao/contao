@@ -189,7 +189,7 @@ class ListWizardTest extends AbstractContaoMonorepoE2ETestCase
         $backend->page()->keyboard()->type('X');
 
         // Submit the form while the item is still being edited
-        $backend->waitForNavigation(static fn () => $backend->page()->evaluate('document.getElementById("save").form.requestSubmit(document.getElementById("save"))'));
+        $backend->waitForNavigation(static fn () => $backend->page()->evaluate('() => document.getElementById("save").form.requestSubmit(document.getElementById("save"))'));
         $this->assertSame(['Foo', '-<p>BarX</p>', '-Baz', 'Qux', 'Quux'], $this->tree($backend));
     }
 
