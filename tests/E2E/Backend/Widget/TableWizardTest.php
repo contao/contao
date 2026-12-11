@@ -534,7 +534,7 @@ class TableWizardTest extends AbstractContaoMonorepoE2ETestCase
         $this->edit($backend, 1, 1, 'Dolor');
 
         // Submit the form while the cell is still being edited
-        $backend->waitForNavigation(static fn () => $backend->page()->evaluate('document.getElementById("save").form.requestSubmit(document.getElementById("save"))'));
+        $backend->waitForNavigation(static fn () => $backend->page()->evaluate('() => document.getElementById("save").form.requestSubmit(document.getElementById("save"))'));
 
         $this->assertSame('IpsumDolor', $this->grid($backend)[1][1]);
     }
