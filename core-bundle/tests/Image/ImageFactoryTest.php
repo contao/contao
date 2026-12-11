@@ -35,6 +35,7 @@ use Imagine\Image\Box;
 use Imagine\Image\ImageInterface as ImagineImageInterface;
 use Imagine\Image\ImagineInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
 
@@ -627,7 +628,27 @@ class ImageFactoryTest extends TestCase
         $this->assertSame($path, $image->getPath());
     }
 
-    private function getImageFactory(ResizerInterface|null $resizer = null, ImagineInterface|null $imagine = null, ImagineInterface|null $imagineSvg = null, Filesystem|null $filesystem = null, ContaoFramework|null $framework = null): ImageFactory
+    public function testLogsTheImageCreation(): void
+    {
+        $path = Path::join($this->getTempDir(), 'images/dummy.jpg');
+        $targetPath = Path::join($this->getTempDir(), 'assets/images/dummy.jpg');
+        $size = [100, 200, 'crop'];
+
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger
+            ->expects($this->once())
+            ->method('debug')
+            ->with('Create image.', ['path' => $path, 'size' => $size, 'targetPath' => $targetPath])
+        ;
+
+        $adapter = $this->createConfiguredAdapterStub(['findByPath' => null]);
+        $framework = $this->createContaoFrameworkStub([FilesModel::class => $adapter]);
+
+        $imageFactory = $this->getImageFactory(null, null, null, null, $framework, $logger);
+        $imageFactory->create($path, $size, $targetPath);
+    }
+
+    private function getImageFactory(ResizerInterface|null $resizer = null, ImagineInterface|null $imagine = null, ImagineInterface|null $imagineSvg = null, Filesystem|null $filesystem = null, ContaoFramework|null $framework = null, LoggerInterface|null $logger = null): ImageFactory
     {
         $resizer ??= $this->createStub(ResizerInterface::class);
         $imagine ??= $this->createStub(ImagineInterface::class);
@@ -653,6 +674,7 @@ class ImageFactoryTest extends TestCase
             $imagineOptions,
             ['jpg', 'svg'],
             $uploadDir,
+            $logger,
         );
     }
 
