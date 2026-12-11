@@ -2,6 +2,37 @@
 
 This project adheres to [Semantic Versioning].
 
+## [5.7.18] (2026-12-11)
+
+**Fixed issues:**
+
+- [#10589] Fix the version conflict not being shown ([zoglo])
+- [#10694] Avoid `FIND_IN_SET` when preloading file models ([Toflar])
+- [#10689] Add more layout blocks ([fritzmg])
+- [#10685] Respect document IDs when reindexing backend search tables ([Toflar])
+- [#10657] Make the field IDs of the Twig login templates unique ([tonsinn])
+- [#10670] Make the ALTCHA challenge consumption atomic ([lukasbableck])
+- [#10673] Do not add the filter toggle if a DCA does not have `panelLayout` set ([lukasbableck])
+- [#10661] Add an autowiring alias for `contao.twig.studio.cache_invalidator` ([fritzmg])
+- [#10645] Fix a type error in the content element list for very large HTML comments ([MikeFTV])
+- [#10655] Add a default ARIA label to the burger button of the accessible navigation ([tonsinn])
+- [#10628] Do not render `login_menu` twice ([fritzmg])
+- [#10609] Remove expanded subpalettes in `Palette::removeField()` ([Toflar])
+- [#10584] Fix several Turbo issues in the back end ([zoglo])
+- [#10585] Fix an undefined array key warning when editing records without a PID ([zoglo])
+- [#10588] Do not fire the domready event if a frame is rendered ([zoglo])
+- [#10583] Fix the checked state of unknown options in the check box wizard ([patrickjDE])
+- [#10576] Backport the E2E test foundation to Contao 5.7 ([zoglo])
+- [#10578] Do not submit the newsletter send form with Turbo ([zoglo])
+- [#10572] Remove table locking from cron ([ausi])
+- [#10563] Do not validate the fields of a hidden row in the row wizard ([zoglo])
+- [#10496] Prevent backup codes to be stored in Turbo's cache ([fritzmg])
+- [#10475] Fix the `Save and new` and `Save and duplicate` permission checks for pages ([zoglo])
+- [#10564] Fix nested row wizards after copying or moving a row ([zoglo])
+- [#10560] Fix the checkbox `id` and `for` attributes in the module wizard template ([isihussain])
+- [#10549] Keep adopted Turbo prefetch requests alive ([zoglo])
+- [#10556] Add support for a save and load callback on individual row wizard fields ([aschempp])
+
 ## [5.7.17] (2026-11-11)
 
 **Security fixes:**
@@ -148,7 +179,7 @@ This project adheres to [Semantic Versioning].
 - [#10050] Resolve insert tags in the ARIA labels of the navigation ([zoglo])
 - [#10051] Use `element.id` as a fallback to disconnect the TinyMCE instance ([zoglo])
 - [#10054] Fix the profile button styles for the `hover` and `active` state ([zoglo])
-- [#10053] Use the dedicated Webauthn Stimulus controllers ([zoglo])
+- [#10053] Use the dedicated WebAuthn Stimulus controllers ([zoglo])
 - [#9116] Stop using `$request->get()` ([leofeyer])
 - [#10047] Add the new element CSS classes in addition to the old ones ([leofeyer])
 - [#9912] Check for copy and delete actions in the row wizard ([aschempp])
@@ -692,6 +723,7 @@ This project adheres to [Semantic Versioning].
 - [#8896] Remove a superfluous `"` in the data-action attribute of the `be_main` template ([zoglo])
 
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
+[5.7.18]: https://github.com/contao/contao/releases/tag/5.7.18
 [5.7.17]: https://github.com/contao/contao/releases/tag/5.7.17
 [5.7.16]: https://github.com/contao/contao/releases/tag/5.7.16
 [5.7.15]: https://github.com/contao/contao/releases/tag/5.7.15
@@ -750,11 +782,14 @@ This project adheres to [Semantic Versioning].
 [diekatrin]: https://github.com/diekatrin
 [fiedsch]: https://github.com/fiedsch
 [fritzmg]: https://github.com/fritzmg
+[isihussain]: https://github.com/isihussain
 [leofeyer]: https://github.com/leofeyer
 [lukasbableck]: https://github.com/lukasbableck
 [m-vo]: https://github.com/m-vo
 [MarkejN]: https://github.com/MarkejN
 [michb]: https://github.com/michb
+[MikeFTV]: https://github.com/MikeFTV
+[patrickjDE]: https://github.com/patrickjDE
 [pressi]: https://github.com/pressi
 [qzminski]: https://github.com/qzminski
 [ReneLuecking]: https://github.com/ReneLuecking
@@ -762,6 +797,7 @@ This project adheres to [Semantic Versioning].
 [stefansl]: https://github.com/stefansl
 [Tastaturberuf]: https://github.com/Tastaturberuf
 [Toflar]: https://github.com/Toflar
+[tonsinn]: https://github.com/tonsinn
 [XananasX7]: https://github.com/XananasX7
 [xchs]: https://github.com/xchs
 [zoglo]: https://github.com/zoglo
@@ -1293,13 +1329,39 @@ This project adheres to [Semantic Versioning].
 [#10403]: https://github.com/contao/contao/pull/10403
 [#10430]: https://github.com/contao/contao/pull/10430
 [#10432]: https://github.com/contao/contao/pull/10432
+[#10475]: https://github.com/contao/contao/pull/10475
 [#10476]: https://github.com/contao/contao/pull/10476
 [#10485]: https://github.com/contao/contao/pull/10485
 [#10486]: https://github.com/contao/contao/pull/10486
 [#10487]: https://github.com/contao/contao/pull/10487
+[#10496]: https://github.com/contao/contao/pull/10496
 [#10501]: https://github.com/contao/contao/pull/10501
 [#10508]: https://github.com/contao/contao/pull/10508
 [#10509]: https://github.com/contao/contao/pull/10509
 [#10510]: https://github.com/contao/contao/pull/10510
 [#10529]: https://github.com/contao/contao/pull/10529
 [#10546]: https://github.com/contao/contao/pull/10546
+[#10549]: https://github.com/contao/contao/pull/10549
+[#10556]: https://github.com/contao/contao/pull/10556
+[#10560]: https://github.com/contao/contao/pull/10560
+[#10563]: https://github.com/contao/contao/pull/10563
+[#10564]: https://github.com/contao/contao/pull/10564
+[#10572]: https://github.com/contao/contao/pull/10572
+[#10576]: https://github.com/contao/contao/pull/10576
+[#10578]: https://github.com/contao/contao/pull/10578
+[#10583]: https://github.com/contao/contao/pull/10583
+[#10584]: https://github.com/contao/contao/pull/10584
+[#10585]: https://github.com/contao/contao/pull/10585
+[#10588]: https://github.com/contao/contao/pull/10588
+[#10589]: https://github.com/contao/contao/pull/10589
+[#10609]: https://github.com/contao/contao/pull/10609
+[#10628]: https://github.com/contao/contao/pull/10628
+[#10645]: https://github.com/contao/contao/pull/10645
+[#10655]: https://github.com/contao/contao/pull/10655
+[#10657]: https://github.com/contao/contao/pull/10657
+[#10661]: https://github.com/contao/contao/pull/10661
+[#10670]: https://github.com/contao/contao/pull/10670
+[#10673]: https://github.com/contao/contao/pull/10673
+[#10685]: https://github.com/contao/contao/pull/10685
+[#10689]: https://github.com/contao/contao/pull/10689
+[#10694]: https://github.com/contao/contao/pull/10694
