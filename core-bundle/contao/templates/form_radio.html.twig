@@ -1,7 +1,12 @@
 {% extends '@Contao/form_row.html.twig' %}
 
 {% block field %}
-    <fieldset id="ctrl_{{ this.id }}" class="radio_container"{% if this.help|default %} aria-describedby="help_ctrl_{{ this.id }}"{% endif %}>
+    <fieldset{{ attrs()
+        .set('id', "ctrl_#{this.id}")
+        .addClass('radio_container')
+        .set('aria-describedby', "help_ctrl_#{this.id}", this.help|default)
+        .add('aria-describedby', fieldErrorId)
+    }}>
 
         {% if this.label %}
             <legend>
@@ -13,8 +18,8 @@
             </legend>
         {% endif %}
 
-        {% if hasErrors.invoke() %}
-            <p class="error">{{ getErrorAsString.invoke() }}</p>
+        {% if fieldErrorId %}
+            <p class="error" id="{{ fieldErrorId }}">{{ getErrorAsString.invoke() }}</p>
         {% endif %}
 
         {% for option in getOptions.invoke() %}

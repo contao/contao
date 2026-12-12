@@ -7,6 +7,7 @@
     {% block label %}
     {% endblock %}
 
+    {% set fieldErrorId = (hasErrors is defined and hasErrors.invoke()) ? "error_ctrl_#{this.id}" : null %}
     {% block field %}
     {% endblock %}
 </div>

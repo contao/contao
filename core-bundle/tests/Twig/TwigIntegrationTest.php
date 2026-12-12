@@ -27,17 +27,21 @@ use Contao\CoreBundle\Twig\Loader\ContaoFilesystemLoader;
 use Contao\CoreBundle\Twig\Runtime\AutolinkRuntime;
 use Contao\CoreBundle\Twig\Runtime\HighlighterRuntime;
 use Contao\CoreBundle\Twig\Runtime\InsertTagRuntime;
+use Contao\FormRadio;
 use Contao\FormText;
 use Contao\System;
 use Highlight\Highlighter;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
+use Twig\Loader\FilesystemLoader;
 use Twig\RuntimeLoader\FactoryRuntimeLoader;
+use Twig\TwigFilter;
 
 class TwigIntegrationTest extends TestCase
 {
@@ -99,6 +103,73 @@ class TwigIntegrationTest extends TestCase
         $this->assertSame("my_class error\nfoo foo\n bar", $textField->parse(), 'HTML is built correctly');
         $this->assertCount(1, $request->attributes->get('_contao_widget_errors'));
         $this->assertSame('bar', $request->attributes->get('_contao_widget_errors')[0]->getMessage());
+    }
+
+    public function testLinksFormValidationErrorsToTheirControls(): void
+    {
+        $loader = new FilesystemLoader();
+        $loader->addPath(__DIR__.'/../../contao/templates', 'Contao');
+        $environment = new Environment($loader);
+        $filesystemLoader = $this->createStub(ContaoFilesystemLoader::class);
+        $filesystemLoader->method('getAllDynamicParentsByThemeSlug')->willReturn(['' => '@Contao/form_row.html.twig']);
+        $environment->addExtension(
+            new ContaoExtension(
+                $environment,
+                $filesystemLoader,
+                $this->createStub(ContaoVariable::class),
+                new InspectorNodeVisitor($this->createStub(Storage::class), $environment),
+            ),
+        );
+
+        $parser = $this->createStub(InsertTagParser::class);
+        $parser->method('replace')->willReturnCallback(static fn (string $text): string => $text);
+        $environment->addRuntimeLoader(new FactoryRuntimeLoader([InsertTagRuntime::class => static fn () => new InsertTagRuntime($parser)]));
+        $environment->addFilter(new TwigFilter('sanitize_html', static fn (string $text): string => $text));
+
+        $requestStack = new RequestStack([$request = new Request()]);
+        $container = $this->getContainerWithContaoConfiguration($this->getTempDir());
+        $container->set('twig', $environment);
+        $container->set(ContextFactory::class, new ContextFactory($this->createStub(ScopeMatcher::class)));
+        $container->set('request_stack', $requestStack);
+
+        System::setContainer($container);
+
+        $GLOBALS['TL_LANG']['ERR'] = [
+            'digit' => '%s must contain digits.',
+            'invalid' => 'Choose a listed option.',
+        ];
+
+        $render = static function (array|null $submission = null) use ($request): Crawler {
+            $quantity = new FormText(['id' => 'quantity', 'name' => 'quantity', 'label' => 'Quantity', 'rgxp' => 'digit', 'help' => 'Enter whole units.']);
+            $delivery = new FormRadio(['id' => 'delivery', 'name' => 'delivery', 'label' => 'Delivery', 'options' => [['value' => 'pickup', 'label' => 'Pickup']]]);
+
+            if (null !== $submission) {
+                $request->request->replace($submission);
+                $quantity->validate();
+                $delivery->validate();
+            }
+
+            return new Crawler($quantity->parse().$delivery->parse());
+        };
+
+        $initial = $render();
+        $this->assertSame('help_ctrl_quantity', $initial->filter('input#ctrl_quantity')->attr('aria-describedby'));
+        $this->assertNull($initial->filter('fieldset#ctrl_delivery')->attr('aria-describedby'));
+        $this->assertCount(0, $initial->filter('p.error'));
+
+        $invalid = $render(['quantity' => 'two', 'delivery' => 'unknown']);
+        $this->assertSame('help_ctrl_quantity error_ctrl_quantity', $invalid->filter('input#ctrl_quantity')->attr('aria-describedby'));
+        $this->assertSame('error_ctrl_delivery', $invalid->filter('fieldset#ctrl_delivery')->attr('aria-describedby'));
+        $this->assertSame('Enter whole units.', $invalid->filter('#help_ctrl_quantity')->text());
+        $this->assertCount(1, $invalid->filter('#error_ctrl_quantity'));
+        $this->assertSame('Quantity must contain digits.', $invalid->filter('#error_ctrl_quantity')->text());
+        $this->assertCount(1, $invalid->filter('#error_ctrl_delivery'));
+        $this->assertSame('Choose a listed option.', $invalid->filter('#error_ctrl_delivery')->text());
+
+        $corrected = $render(['quantity' => '2', 'delivery' => 'pickup']);
+        $this->assertSame('help_ctrl_quantity', $corrected->filter('input#ctrl_quantity')->attr('aria-describedby'));
+        $this->assertNull($corrected->filter('fieldset#ctrl_delivery')->attr('aria-describedby'));
+        $this->assertCount(0, $corrected->filter('p.error'));
     }
 
     public function testReplaysAttributesAcrossTemplateInheritance(): void

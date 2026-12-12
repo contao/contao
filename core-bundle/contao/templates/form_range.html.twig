@@ -13,8 +13,8 @@
 {% endblock %}
 
 {% block field %}
-    {% if hasErrors.invoke() %}
-        <p class="error">{{ getErrorAsString.invoke() }}</p>
+    {% if fieldErrorId %}
+        <p class="error" id="{{ fieldErrorId }}">{{ getErrorAsString.invoke() }}</p>
     {% endif %}
 
     <input{{ attrs()
@@ -25,6 +25,7 @@
         .set('value', this.value, this.value != '')
         .set('aria-describedby', "help_ctrl_#{this.id}", this.help|default)
         .mergeWith(getAttributes.invoke())
+        .add('aria-describedby', fieldErrorId)
     }}>
 
     {% if this.help|default %}

@@ -13,8 +13,8 @@
 {% endblock %}
 
 {% block field %}
-    {% if hasErrors.invoke() %}
-        <p class="error">{{ getErrorAsString.invoke() }}</p>
+    {% if fieldErrorId %}
+        <p class="error" id="{{ fieldErrorId }}">{{ getErrorAsString.invoke() }}</p>
     {% endif %}
 
     {% if this.multiple|default %}
@@ -27,6 +27,7 @@
         .addClass(this.multiple|default ? 'multiselect' : 'select')
         .set('aria-describedby', "help_ctrl_#{this.id}", this.help|default)
         .mergeWith(getAttributes.invoke())
+        .add('aria-describedby', fieldErrorId)
     }}>
         {% for option in getOptions.invoke() %}
             {% if option.type == 'group_start' %}

@@ -9,8 +9,8 @@
 {% endblock %}
 
 {% block field %}
-    {% if hasErrors.invoke() %}
-        <p class="error">{{ getErrorAsString.invoke() }}</p>
+    {% if fieldErrorId %}
+        <p class="error" id="{{ fieldErrorId }}">{{ getErrorAsString.invoke() }}</p>
     {% endif %}
 
     {% set input_attributes = attrs(getAttributes.invoke()) %}
@@ -23,6 +23,7 @@
         .set('aria-describedby', "captcha_text_#{this.id}")
         .set('value', '')
         .mergeWith(input_attributes)
+        .add('aria-describedby', fieldErrorId)
         .setIfExists('placeholder', input_attributes.placeholder|default|insert_tag)
     }}>
     <span id="captcha_text_{{ this.id }}" class="captcha_text">{{ getQuestion.invoke()|raw }}</span>

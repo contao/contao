@@ -13,8 +13,8 @@
 {% endblock %}
 
 {% block field %}
-    {% if hasErrors.invoke() %}
-        <p class="error">{{ getErrorAsString.invoke() }}</p>
+    {% if fieldErrorId %}
+        <p class="error" id="{{ fieldErrorId }}">{{ getErrorAsString.invoke() }}</p>
     {% endif %}
 
     {% set input_attributes = attrs(getAttributes.invoke()) %}
@@ -28,6 +28,7 @@
         .set('value', convertDate.invoke(this.value|default))
         .set('aria-describedby', "help_ctrl_#{this.id}", this.help|default)
         .mergeWith(input_attributes)
+        .add('aria-describedby', fieldErrorId)
         .setIfExists('placeholder', input_attributes.placeholder|default|insert_tag)
     }}>
     {% if this.help|default %}
