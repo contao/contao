@@ -1,6 +1,8 @@
 {% extends '@Contao/form_row.html.twig' %}
 
 {% block field %}
+    {% set fieldErrorId = hasErrors.invoke() ? "error_ctrl_#{this.id}" : null %}
+
     <fieldset{{ attrs()
         .set('id', "ctrl_#{this.id}")
         .addClass('checkbox_container')

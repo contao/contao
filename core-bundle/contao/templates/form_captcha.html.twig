@@ -9,6 +9,8 @@
 {% endblock %}
 
 {% block field %}
+    {% set fieldErrorId = hasErrors.invoke() ? "error_ctrl_#{this.id}" : null %}
+
     {% if fieldErrorId %}
         <p class="error" id="{{ fieldErrorId }}">{{ getErrorAsString.invoke() }}</p>
     {% endif %}

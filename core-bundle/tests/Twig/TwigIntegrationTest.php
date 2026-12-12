@@ -39,6 +39,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
+use Twig\Loader\ChainLoader;
 use Twig\Loader\FilesystemLoader;
 use Twig\RuntimeLoader\FactoryRuntimeLoader;
 use Twig\TwigFilter;
@@ -105,11 +106,17 @@ class TwigIntegrationTest extends TestCase
         $this->assertSame('bar', $request->attributes->get('_contao_widget_errors')[0]->getMessage());
     }
 
-    public function testLinksFormValidationErrorsToTheirControls(): void
+    #[DataProvider('provideFormRowTemplates')]
+    public function testLinksFormValidationErrorsToTheirControls(string|null $wrapper, bool $strict): void
     {
         $loader = new FilesystemLoader();
         $loader->addPath(__DIR__.'/../../contao/templates', 'Contao');
-        $environment = new Environment($loader);
+
+        if (null !== $wrapper) {
+            $loader = new ChainLoader([new ArrayLoader(['@Contao/form_row.html.twig' => $wrapper]), $loader]);
+        }
+
+        $environment = new Environment($loader, ['strict_variables' => $strict]);
         $filesystemLoader = $this->createStub(ContaoFilesystemLoader::class);
         $filesystemLoader->method('getAllDynamicParentsByThemeSlug')->willReturn(['' => '@Contao/form_row.html.twig']);
         $environment->addExtension(
@@ -170,6 +177,20 @@ class TwigIntegrationTest extends TestCase
         $this->assertSame('help_ctrl_quantity', $corrected->filter('input#ctrl_quantity')->attr('aria-describedby'));
         $this->assertNull($corrected->filter('fieldset#ctrl_delivery')->attr('aria-describedby'));
         $this->assertCount(0, $corrected->filter('p.error'));
+    }
+
+    public static function provideFormRowTemplates(): iterable
+    {
+        $legacyWrapper = <<<'TWIG'
+            <div class="custom-form-row">
+                {% block label %}{% endblock %}
+                {% block field %}{% endblock %}
+            </div>
+            TWIG;
+
+        yield 'default wrapper' => [null, false];
+        yield 'legacy theme override' => [$legacyWrapper, false];
+        yield 'strict legacy theme override' => [$legacyWrapper, true];
     }
 
     public function testReplaysAttributesAcrossTemplateInheritance(): void
