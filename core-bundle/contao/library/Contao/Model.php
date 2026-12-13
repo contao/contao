@@ -686,6 +686,11 @@ abstract class Model
 		return $this;
 	}
 
+	/**
+	 * Save the current record and create a new version
+	 *
+	 * @return static The model object
+	 */
 	public function saveWithVersion(string $username, string $editUrl)
 	{
 		$exists = null !== $this->id;
@@ -715,6 +720,8 @@ abstract class Model
 
 		// Create the new version
 		$versions->create();
+
+		return $this;
 	}
 
 	/**
