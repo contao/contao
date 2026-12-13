@@ -15,6 +15,7 @@ use Contao\Database\Statement;
 use Contao\Model\Collection;
 use Contao\Model\QueryBuilder;
 use Contao\Model\Registry;
+use Contao\Versions;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Types\Type;
 use Doctrine\DBAL\Types\Types;
@@ -683,6 +684,37 @@ abstract class Model
 		}
 
 		return $this;
+	}
+
+	public function saveWithVersion(string $username, string $editUrl)
+	{
+		$exists = null !== $this->id;
+
+		// Nothing to do if an existing model has not been changed
+		if ($exists && !$this->isModified())
+		{
+			return;
+		}
+
+		// Save a new model so it has an ID
+		if (!$exists)
+		{
+			$this->save();
+		}
+
+		$versions = new Versions(static::getTable(), $this->id);
+		$versions->setUsername($username);
+		$versions->setEditUrl($editUrl);
+
+		// If the model existed, initialize the versioning and save it
+		if ($exists)
+		{
+			$versions->initialize();
+			$this->save();
+		}
+
+		// Create the new version
+		$versions->create();
 	}
 
 	/**
