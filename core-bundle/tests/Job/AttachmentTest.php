@@ -44,7 +44,7 @@ class AttachmentTest extends TestCase
         $label = new TranslatableMessage('file_label.debug.csv', [], 'contao_jobs');
         $downloadUrl = 'https://foobar.com/uuid/file';
 
-        $attachment = new Attachment($filesystemItem, $label, $downloadUrl);
+        $attachment = new Attachment($filesystemItem, $this->vfs, $label, $downloadUrl);
 
         $this->assertSame($filesystemItem, $attachment->getFilesystemItem());
         $this->assertSame('debug.csv', $attachment->getFileName());
@@ -57,8 +57,17 @@ class AttachmentTest extends TestCase
         $this->vfs->write('debug.csv', 'foobar');
         $filesystemItem = $this->vfs->get('debug.csv');
 
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
+        $storage
+            ->expects($this->once())
+            ->method('readStream')
+            ->with('debug.csv')
+            ->willReturnCallback($this->vfs->readStream(...))
+        ;
+
         $attachment = new Attachment(
             $filesystemItem,
+            $storage,
             new TranslatableMessage('file_label.debug.csv', [], 'contao_jobs'),
             'https://foobar.com/uuid/file',
         );
@@ -71,5 +80,9 @@ class AttachmentTest extends TestCase
         $this->assertNotNull($disposition);
         $this->assertStringContainsString('attachment', $disposition);
         $this->assertStringContainsString('debug.csv', $disposition);
+
+        $this->expectOutputString('foobar');
+
+        $response->sendContent();
     }
 }

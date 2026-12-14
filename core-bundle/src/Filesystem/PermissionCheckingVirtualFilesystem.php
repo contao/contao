@@ -32,7 +32,10 @@ class PermissionCheckingVirtualFilesystem implements VirtualFilesystemInterface
     /**
      * @phpstan-use VirtualFilesystemDecoratorTrait<VirtualFilesystemInterface>
      */
-    use VirtualFilesystemDecoratorTrait;
+    use VirtualFilesystemDecoratorTrait {
+        get as private getWithStorage;
+        listContents as private listContentsWithStorage;
+    }
 
     public function __construct(
         VirtualFilesystemInterface $virtualFilesystem,
@@ -139,14 +142,14 @@ class PermissionCheckingVirtualFilesystem implements VirtualFilesystemInterface
     {
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $location);
 
-        return $this->inner->get($location, $accessFlags);
+        return $this->getWithStorage($location, $accessFlags);
     }
 
     public function listContents(Uuid|string $location, bool $deep = false, int $accessFlags = VirtualFilesystemInterface::NONE): FilesystemItemIterator
     {
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $location);
 
-        return $this->inner->listContents($location, $deep, $accessFlags);
+        return $this->listContentsWithStorage($location, $deep, $accessFlags);
     }
 
     public function getLastModified(Uuid|string $location, int $accessFlags = VirtualFilesystemInterface::NONE): int
