@@ -16,6 +16,7 @@ use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
+use Contao\CoreBundle\Filesystem\MetadataUpdate;
 use Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemDecoratorTrait;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
@@ -26,6 +27,7 @@ use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
+use Symfony\Component\Uid\Uuid;
 
 class PermissionCheckingVirtualFilesystemTest extends TestCase
 {
@@ -103,6 +105,64 @@ class PermissionCheckingVirtualFilesystemTest extends TestCase
         $this->expectExceptionMessage($exception);
 
         $permissionCheckingVirtualFilesystem->$operation(...$arguments);
+    }
+
+    #[DataProvider('provideMetadataLocations')]
+    public function testChecksMetadataUpdateForSpecificUser(Uuid|string $location): void
+    {
+        $current = new ExtraMetadata(['custom' => 'previous']);
+        $metadata = new ExtraMetadata(['custom' => 'value']);
+        $user = $this->createStub(UserInterface::class);
+
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
+        $storage
+            ->method('resolveUuid')
+            ->willReturn('folder/../image.jpg')
+        ;
+        $storage
+            ->expects($this->once())
+            ->method('getExtraMetadata')
+            ->willReturn($current)
+        ;
+        $storage
+            ->expects($this->never())
+            ->method('setExtraMetadata')
+        ;
+
+        $security = $this->createMock(Security::class);
+        $security
+            ->expects($this->exactly(2))
+            ->method('isGrantedForUser')
+            ->willReturnCallback(
+                function (UserInterface $subjectUser, string $attribute, mixed $subject) use ($user, $current, $metadata): bool {
+                    $this->assertSame($user, $subjectUser);
+
+                    if (ContaoCorePermissions::USER_CAN_ACCESS_PATH === $attribute) {
+                        $this->assertSame('custom/root/image.jpg', $subject);
+
+                        return true;
+                    }
+
+                    $this->assertSame(ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA, $attribute);
+                    $this->assertInstanceOf(MetadataUpdate::class, $subject);
+                    $this->assertSame('custom/root/image.jpg', $subject->path);
+                    $this->assertSame($current, $subject->current);
+                    $this->assertSame($metadata, $subject->proposed);
+
+                    return false;
+                },
+            )
+        ;
+
+        $this->expectException(AccessDeniedException::class);
+
+        new PermissionCheckingVirtualFilesystem($storage, $security, 'custom/root', $user)->setExtraMetadata($location, $metadata);
+    }
+
+    public static function provideMetadataLocations(): iterable
+    {
+        yield 'path' => ['folder/../image.jpg'];
+        yield 'UUID' => [Uuid::fromString('171bb68d-0094-4f6c-88f5-9b83c0d01521')];
     }
 
     public static function provideOperationsThatShouldBeDenied(): iterable

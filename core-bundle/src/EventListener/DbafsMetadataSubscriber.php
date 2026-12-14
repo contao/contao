@@ -19,6 +19,7 @@ use Contao\CoreBundle\File\TextTrackType;
 use Contao\CoreBundle\Filesystem\Dbafs\AbstractDbafsMetadataEvent;
 use Contao\CoreBundle\Filesystem\Dbafs\RetrieveDbafsMetadataEvent;
 use Contao\CoreBundle\Filesystem\Dbafs\StoreDbafsMetadataEvent;
+use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Util\LocaleUtil;
 use Contao\Image\ImportantPart;
 use Contao\PageModel;
@@ -27,6 +28,8 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
+ * Maps file metadata to and from the columns of tl_files.
+ *
  * @internal
  */
 class DbafsMetadataSubscriber implements EventSubscriberInterface
@@ -62,8 +65,8 @@ class DbafsMetadataSubscriber implements EventSubscriberInterface
         $language = $row['textTrackLanguage'] ?? null;
 
         // Add text track information
-        if ($language) {
-            $textTrack = new TextTrack($language, TextTrackType::tryFrom($row['textTrackType'] ?? ''));
+        if ($language || !empty($row['textTrackType'])) {
+            $textTrack = new TextTrack($language ?? '', TextTrackType::tryFrom($row['textTrackType'] ?? ''));
             $event->set('textTrack', $textTrack);
         }
 
@@ -82,37 +85,53 @@ class DbafsMetadataSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $extraMetadata = $event->getExtraMetadata();
-        $importantPart = $extraMetadata['importantPart'] ?? null;
-        $textTrack = $extraMetadata['textTrack'] ?? null;
-        $localizedMetadata = $extraMetadata['localized'] ?? null;
+        $metadata = $event->getExtraMetadata();
+        $localized = $metadata['localized'] ?? null;
 
-        if ($importantPart instanceof ImportantPart) {
-            $event->set('importantPartX', $importantPart->getX());
-            $event->set('importantPartY', $importantPart->getY());
-            $event->set('importantPartWidth', $importantPart->getWidth());
-            $event->set('importantPartHeight', $importantPart->getHeight());
+        if ($localized instanceof MetadataBag) {
+            $recordUuid = $event->getUuid()->toRfc4122();
+
+            foreach ($localized->all() as $value) {
+                if (null !== ($uuid = $value->getUuid()) && $uuid !== $recordUuid) {
+                    throw new \LogicException(\sprintf('The UUID stored in the file metadata (%s) does not match the one of the record (%s).', $uuid, $recordUuid));
+                }
+            }
         }
 
-        if ($textTrack instanceof TextTrack) {
-            $event->set('textTrackLanguage', $textTrack->getSourceLanguage());
-            $event->set('textTrackType', $textTrack->getType()->value);
+        $changes = self::getChangedFields($event->currentMetadata, $metadata);
+
+        if (isset($changes['meta'])) {
+            $changes['meta'] = serialize($changes['meta']);
         }
 
-        if ($localizedMetadata instanceof MetadataBag) {
-            $metadata = array_map(
-                static function (Metadata $metadata) use ($event): array {
-                    if (null !== ($uuid = $metadata->getUuid()) && $uuid !== ($recordUuid = $event->getUuid()->toRfc4122())) {
-                        throw new \LogicException(\sprintf('The UUID stored in the file metadata (%s) does not match the one of the record (%s).', $uuid, $recordUuid));
-                    }
-
-                    return array_diff_key($metadata->all(), [Metadata::VALUE_UUID => null]);
-                },
-                $localizedMetadata->all(),
-            );
-
-            $event->set('meta', serialize($metadata));
+        foreach ($changes as $field => $value) {
+            $event->set($field, $value);
         }
+    }
+
+    /**
+     * Authorization and persistence must agree on which tl_files fields change. Only
+     * compare fields included in the update.
+     *
+     * @return array<string, mixed>
+     */
+    public static function getChangedFields(ExtraMetadata|null $current, ExtraMetadata $proposed): array
+    {
+        $changes = self::getFields($proposed);
+        $previous = $current ? self::getFields($current) : [];
+
+        // An absent track has no language or type
+        if ($current) {
+            $previous += ['textTrackLanguage' => '', 'textTrackType' => null];
+        }
+
+        foreach ($changes as $field => $value) {
+            if (\array_key_exists($field, $previous) && $previous[$field] === $value) {
+                unset($changes[$field]);
+            }
+        }
+
+        return $changes;
     }
 
     public static function getSubscribedEvents(): array
@@ -126,6 +145,32 @@ class DbafsMetadataSubscriber implements EventSubscriberInterface
     private function supports(AbstractDbafsMetadataEvent $event): bool
     {
         return 'tl_files' === $event->getTable();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function getFields(ExtraMetadata $metadata): array
+    {
+        $row = [];
+
+        if (($importantPart = $metadata->get('importantPart')) instanceof ImportantPart) {
+            $row['importantPartX'] = $importantPart->getX();
+            $row['importantPartY'] = $importantPart->getY();
+            $row['importantPartWidth'] = $importantPart->getWidth();
+            $row['importantPartHeight'] = $importantPart->getHeight();
+        }
+
+        if (($textTrack = $metadata->get('textTrack')) instanceof TextTrack) {
+            $row['textTrackLanguage'] = $textTrack->getSourceLanguage();
+            $row['textTrackType'] = $textTrack->getType()?->value;
+        }
+
+        if (null !== ($localized = $metadata->getLocalizedValues())) {
+            $row['meta'] = $localized;
+        }
+
+        return $row;
     }
 
     private function getDefaultLocales(): array

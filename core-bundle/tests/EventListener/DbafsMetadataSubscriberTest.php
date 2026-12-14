@@ -112,6 +112,47 @@ class DbafsMetadataSubscriberTest extends TestCase
         );
     }
 
+    public function testOnlyWritesChangedFields(): void
+    {
+        $row = array_intersect_key($this->getDemoRowData(), array_flip(['uuid', 'path']));
+
+        $metadata = $this->getDemoMetadata();
+        $metadata->set('importantPart', new ImportantPart(0.2, 0.2, 0.3, 0.4));
+
+        $event = new StoreDbafsMetadataEvent('tl_files', $row, $metadata);
+        $event->currentMetadata = $this->getDemoMetadata();
+
+        $this->getDbafsMetadataSubscriber()->normalizeMetadata($event);
+
+        $this->assertSame($row + ['importantPartX' => 0.2], $event->getRow());
+    }
+
+    public function testClearingAnExistingTypeWithoutALanguageStillChangesTheType(): void
+    {
+        $row = $this->getDemoRowData();
+        $row['textTrackLanguage'] = '';
+
+        $event = new RetrieveDbafsMetadataEvent('tl_files', $row);
+        $this->getDbafsMetadataSubscriber()->enhanceMetadata($event);
+
+        $proposed = new ExtraMetadata(['textTrack' => new TextTrack('de', null)]);
+
+        $this->assertSame(
+            ['textTrackLanguage' => 'de', 'textTrackType' => null],
+            DbafsMetadataSubscriber::getChangedFields($event->getExtraMetadata(), $proposed),
+        );
+    }
+
+    public function testIgnoresTheRecordUuidWhenComparingLocalizedMetadata(): void
+    {
+        $event = $this->createEvent('tl_files', ['de' => [Metadata::VALUE_TITLE => 'my title']]);
+        $event->currentMetadata = $this->getDemoMetadata();
+
+        $this->getDbafsMetadataSubscriber()->normalizeMetadata($event);
+
+        $this->assertArrayNotHasKey('meta', $event->getRow());
+    }
+
     public function testNormalizesMetadata(): void
     {
         $rowData = [
@@ -166,11 +207,16 @@ class DbafsMetadataSubscriberTest extends TestCase
         $this->getDbafsMetadataSubscriber()->normalizeMetadata($event);
     }
 
+    private function createEvent(string $table, array $metadata): StoreDbafsMetadataEvent
+    {
+        $localized = new MetadataBag(array_map(static fn (array $values) => new Metadata($values), $metadata));
+
+        return new StoreDbafsMetadataEvent($table, ['uuid' => Uuid::v4()->toBinary(), 'path' => 'image.jpg'], new ExtraMetadata(['localized' => $localized]));
+    }
+
     private function getDbafsMetadataSubscriber(RequestStack|null $requestStack = null): DbafsMetadataSubscriber
     {
-        return new DbafsMetadataSubscriber(
-            $requestStack ?? $this->createStub(RequestStack::class),
-        );
+        return new DbafsMetadataSubscriber($requestStack ?? $this->createStub(RequestStack::class));
     }
 
     private function getDemoRowData(): array

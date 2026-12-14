@@ -14,6 +14,7 @@ namespace Contao\ApiBundle\ApiPlatform\State;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use ApiPlatform\Validator\Exception\ValidationException;
 use Contao\ApiBundle\Dto\VirtualFilesystemItem;
 use Contao\ApiBundle\Dto\VirtualFilesystemItemFactory;
 use Contao\ApiBundle\Dto\VirtualFilesystemLocation;
@@ -23,6 +24,7 @@ use Contao\ApiBundle\Serializer\SchemaAwareObjectNormalizer;
 use Contao\CoreBundle\File\UploadSizeProvider;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
+use Contao\CoreBundle\Filesystem\InvalidMetadataException;
 use Contao\CoreBundle\Filesystem\MaximumStreamSizeExceededException;
 use Contao\CoreBundle\Filesystem\SizeLimitingVirtualFilesystemWriter;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
@@ -66,6 +68,11 @@ final class VirtualFilesystemStateProcessor implements ProcessorInterface
             $location = VirtualFilesystemLocation::fromArray($uriVariables)->toLocation();
 
             return $this->upload($location, $request, $filesystem);
+        } catch (InvalidMetadataException $exception) {
+            $error = new ValidationException($exception->getViolations(), previous: $exception);
+            $error->setStatus(400);
+
+            throw $error;
         } catch (UnableToResolveUuidException $exception) {
             throw new ResourceNotFoundException('The requested file or directory does not exist.', previous: $exception);
         }
@@ -91,7 +98,8 @@ final class VirtualFilesystemStateProcessor implements ProcessorInterface
             throw new ResourceNotFoundException('The requested file does not exist.');
         }
 
-        $metadata = $item->getExtraMetadata();
+        // Keep the stored values intact for the metadata permission check
+        $metadata = clone $item->getExtraMetadata();
 
         foreach ($update->all() as $key => $value) {
             $metadata->set($key, $value);

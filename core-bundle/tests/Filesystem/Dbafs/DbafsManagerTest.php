@@ -316,6 +316,33 @@ class DbafsManagerTest extends TestCase
         $manager->getExtraMetadata('assets/images/a.jpg');
     }
 
+    public function testRecordsForPathSkipMissingRecordsAndUseRelativePaths(): void
+    {
+        $nested = $this->createMock(DbafsInterface::class);
+        $nested
+            ->expects($this->once())
+            ->method('getRecord')
+            ->with('image.jpg')
+            ->willReturn(null)
+        ;
+
+        $record = new FilesystemItem(true, 'sub/image.jpg');
+
+        $parent = $this->createMock(DbafsInterface::class);
+        $parent
+            ->expects($this->once())
+            ->method('getRecord')
+            ->with('sub/image.jpg')
+            ->willReturn($record)
+        ;
+
+        $manager = $this->getDbafsManager();
+        $manager->register($parent, 'files');
+        $manager->register($nested, 'files/sub');
+
+        $this->assertSame([[$parent, $record]], iterator_to_array($manager->getRecordsForPath('files/sub/image.jpg')));
+    }
+
     public function testSetExtraMetadata(): void
     {
         $extraMetadata = new ExtraMetadata(['some' => 'value']);

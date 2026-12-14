@@ -83,45 +83,24 @@ class MetaWizard extends Widget
 
 		foreach ($varInput as $k=>$v)
 		{
+			if ($this->strTable === 'tl_files' && ($k === 'language' ? !\is_string($v) : !\is_array($v)))
+			{
+				$this->addError($GLOBALS['TL_LANG']['ERR']['invalid']);
+				unset($varInput[$k]);
+
+				continue;
+			}
+
 			if ($k != 'language')
 			{
-				if (!empty($v['link']))
-				{
-					$v['link'] = StringUtil::specialcharsUrl($v['link']);
-				}
-
-				foreach ($v as $kk => $vv)
-				{
-					$rgxp = $this->metaFields[$kk]['rgxp'] ?? null;
-
-					if ($rgxp && !preg_match($rgxp, $vv))
-					{
-						$lang = LocaleUtil::formatAsLocale($k);
-						$langTrans = System::getContainer()->get('contao.intl.locales')->getDisplayNames(array($lang))[$lang];
-						$fieldLabel = $GLOBALS['TL_LANG']['MSC']['aw_' . $kk];
-
-						$errorMsg = isset($this->metaFields[$kk]['rgxpErrMsg'])
-							? \sprintf($this->metaFields[$kk]['rgxpErrMsg'], $fieldLabel, $langTrans, $rgxp)
-							: \sprintf($GLOBALS['TL_LANG']['tl_files']['metaRgxpError'], $fieldLabel, $langTrans, $rgxp);
-
-						$this->addError($errorMsg);
-						$this->arrFieldErrors[$lang][$kk] = true;
-					}
-
-					if ($this->metaFields[$kk]['basicEntities'] ?? false)
-					{
-						$v[$kk] = StringUtil::restoreBasicEntities($vv, $this->metaFields[$kk]['allowHtml'] ?? $this->allowHtml);
-					}
-				}
-
-				$varInput[$k] = array_map('trim', $v);
+				$varInput[$k] = $this->normalizeFields($k, $v);
 			}
 			else
 			{
 				if ($v)
 				{
 					// Take the fields from the DCA (see #4327)
-					$varInput[$v] = array_combine(array_keys($this->metaFields), array_fill(0, \count($this->metaFields), ''));
+					$varInput[$v] ??= array_fill_keys(array_keys($this->metaFields), '');
 				}
 
 				unset($varInput[$k]);
@@ -135,6 +114,11 @@ class MetaWizard extends Widget
 
 		// Sort the metadata by key (see #3818)
 		ksort($varInput);
+
+		if ($this->strTable === 'tl_files')
+		{
+			$this->validateFields($varInput);
+		}
 
 		return $varInput;
 	}
@@ -261,5 +245,70 @@ class MetaWizard extends Widget
 		}
 
 		return $varValue;
+	}
+
+	private function normalizeFields(string $locale, array $fields): array
+	{
+		if (!empty($fields['link']) && \is_string($fields['link']))
+		{
+			$fields['link'] = StringUtil::specialcharsUrl($fields['link']);
+		}
+
+		foreach ($fields as $field => $value)
+		{
+			if ($this->strTable === 'tl_files' && !\is_string($value))
+			{
+				$this->addError($GLOBALS['TL_LANG']['ERR']['invalid']);
+				unset($fields[$field]);
+
+				continue;
+			}
+
+			$rgxp = $this->metaFields[$field]['rgxp'] ?? null;
+
+			if ($this->strTable !== 'tl_files' && $rgxp && !preg_match($rgxp, $value))
+			{
+				$lang = LocaleUtil::formatAsLocale($locale);
+				$langTrans = System::getContainer()->get('contao.intl.locales')->getDisplayNames(array($lang))[$lang];
+				$fieldLabel = $GLOBALS['TL_LANG']['MSC']['aw_' . $field] ?? $field;
+
+				$errorMsg = isset($this->metaFields[$field]['rgxpErrMsg'])
+					? \sprintf($this->metaFields[$field]['rgxpErrMsg'], $fieldLabel, $langTrans, $rgxp)
+					: \sprintf($GLOBALS['TL_LANG']['tl_files']['metaRgxpError'], $fieldLabel, $langTrans, $rgxp);
+
+				$this->addError($errorMsg);
+				$this->arrFieldErrors[$lang][$field] = true;
+			}
+
+			if ($this->metaFields[$field]['basicEntities'] ?? false)
+			{
+				$fields[$field] = StringUtil::restoreBasicEntities($value, $this->metaFields[$field]['allowHtml'] ?? $this->allowHtml);
+			}
+		}
+
+		return array_map('trim', $fields);
+	}
+
+	private function validateFields(array $localized): void
+	{
+		$violations = System::getContainer()->get('contao.filesystem.meta_wizard_validator')->validate(
+			$this->objDca->activeRecord->path ?? '',
+			\is_array($this->varValue) ? $this->varValue : array(),
+			$localized
+		);
+
+		foreach ($violations as $violation)
+		{
+			$this->addError((string) $violation->getMessage());
+
+			// Extension validators can report errors for the whole update
+			if (!preg_match('/^\[([^\]]+)\]\[([^\]]+)\]$/D', $violation->getPropertyPath(), $matches))
+			{
+				continue;
+			}
+
+			list(, $locale, $field) = $matches;
+			$this->arrFieldErrors[LocaleUtil::formatAsLocale($locale)][$field] = true;
+		}
 	}
 }

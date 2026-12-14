@@ -19,6 +19,8 @@ use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\MetadataUpdate;
+use Contao\CoreBundle\Filesystem\MetadataValidatorInterface;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemException;
@@ -29,6 +31,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Validator\ConstraintViolationList;
 
 class VirtualFilesystemTest extends TestCase
 {
@@ -46,6 +49,7 @@ class VirtualFilesystemTest extends TestCase
         $virtualFilesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $this->createStub(DbafsManager::class),
+            $this->createStub(MetadataValidatorInterface::class),
             'some/prefix',
         );
 
@@ -64,6 +68,7 @@ class VirtualFilesystemTest extends TestCase
         $virtualFilesystem = new VirtualFilesystem(
             $mountManager,
             $this->createStub(DbafsManager::class),
+            $this->createStub(MetadataValidatorInterface::class),
         );
 
         $this->assertSame('', $virtualFilesystem->getPrefix());
@@ -76,6 +81,7 @@ class VirtualFilesystemTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $this->createStub(DbafsManager::class),
+            $this->createStub(MetadataValidatorInterface::class),
             '',
             false,
         );
@@ -83,6 +89,7 @@ class VirtualFilesystemTest extends TestCase
         $readOnlyFilesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $this->createStub(DbafsManager::class),
+            $this->createStub(MetadataValidatorInterface::class),
             '',
             true,
         );
@@ -97,6 +104,7 @@ class VirtualFilesystemTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $this->createStub(DbafsManager::class),
+            $this->createStub(MetadataValidatorInterface::class),
             'prefix',
         );
 
@@ -118,6 +126,7 @@ class VirtualFilesystemTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $dbafsManager,
+            $this->createStub(MetadataValidatorInterface::class),
             'prefix',
         );
 
@@ -165,6 +174,7 @@ class VirtualFilesystemTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $dbafsManager,
+            $this->createStub(MetadataValidatorInterface::class),
             'prefix',
         );
 
@@ -185,6 +195,7 @@ class VirtualFilesystemTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $this->createStub(DbafsManager::class),
+            $this->createStub(MetadataValidatorInterface::class),
         );
 
         $this->expectException(\LogicException::class);
@@ -199,6 +210,7 @@ class VirtualFilesystemTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $this->createStub(DbafsManager::class),
+            $this->createStub(MetadataValidatorInterface::class),
         );
 
         $this->expectException(\LogicException::class);
@@ -213,6 +225,7 @@ class VirtualFilesystemTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $this->createStub(DbafsManager::class),
+            $this->createStub(MetadataValidatorInterface::class),
         );
 
         $this->expectException(\LogicException::class);
@@ -261,7 +274,7 @@ class VirtualFilesystemTest extends TestCase
             ->willReturn(false)
         ;
 
-        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
+        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, $this->createStub(MetadataValidatorInterface::class), 'prefix');
 
         foreach (['has', 'fileExists', 'directoryExists'] as $method) {
             $this->assertSame(
@@ -307,7 +320,7 @@ class VirtualFilesystemTest extends TestCase
             ->willReturnMap([['prefix/path', $resourceExists]])
         ;
 
-        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
+        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, $this->createStub(MetadataValidatorInterface::class), 'prefix');
 
         $this->assertSame($resourceExists, $filesystem->fileExists('path'));
         $this->assertSame($resourceExists, $filesystem->directoryExists('path'));
@@ -497,7 +510,7 @@ class VirtualFilesystemTest extends TestCase
         $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
         $dbafsManager->register($dbafs, 'foo');
 
-        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'foo');
+        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, $this->createStub(MetadataValidatorInterface::class), 'foo');
 
         // Read from the MountManager
         $this->assertNull($filesystem->get('non-existing', VirtualFilesystemInterface::BYPASS_DBAFS));
@@ -567,7 +580,7 @@ class VirtualFilesystemTest extends TestCase
             ->willReturn(new ExtraMetadata(['extra' => 'data']))
         ;
 
-        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
+        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, $this->createStub(MetadataValidatorInterface::class), 'prefix');
         $listedContents = $filesystem->listContents('foo/bar', $deep, VirtualFilesystemInterface::BYPASS_DBAFS)->toArray();
 
         $this->assertSame(['extra' => 'data'], $listedContents[0]->getExtraMetadata()->all());
@@ -645,7 +658,7 @@ class VirtualFilesystemTest extends TestCase
             ->willReturn($this->getGenerator($listing))
         ;
 
-        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
+        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, $this->createStub(MetadataValidatorInterface::class), 'prefix');
         $listedContents = $filesystem->listContents('foo/bar', $deep)->toArray();
 
         $this->assertSame(['extra' => 'data'], $listedContents[0]->getExtraMetadata()->all());
@@ -732,7 +745,7 @@ class VirtualFilesystemTest extends TestCase
             ->willReturn($this->getGenerator([]))
         ;
 
-        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
+        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, $this->createStub(MetadataValidatorInterface::class), 'prefix');
         $filesystem->listContents('foo/bar', false, VirtualFilesystemInterface::FORCE_SYNC)->toArray();
     }
 
@@ -779,6 +792,7 @@ class VirtualFilesystemTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $dbafsManager,
+            $this->createStub(MetadataValidatorInterface::class),
             'prefix',
         );
 
@@ -832,9 +846,27 @@ class VirtualFilesystemTest extends TestCase
             ->with('prefix/path', $extraMetadata)
         ;
 
+        $current = new ExtraMetadata(['extra' => 'old']);
+
+        $dbafsManager
+            ->expects($this->exactly(2))
+            ->method('getExtraMetadata')
+            ->with('prefix/path')
+            ->willReturn($current)
+        ;
+
+        $validator = $this->createMock(MetadataValidatorInterface::class);
+        $validator
+            ->expects($this->exactly(2))
+            ->method('validate')
+            ->with(new MetadataUpdate('prefix/path', $current, $extraMetadata))
+            ->willReturn(new ConstraintViolationList())
+        ;
+
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $dbafsManager,
+            $validator,
             'prefix',
         );
 
@@ -850,6 +882,7 @@ class VirtualFilesystemTest extends TestCase
         $readOnlyFilesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $this->createStub(DbafsManager::class),
+            $this->createStub(MetadataValidatorInterface::class),
             '',
             true,
         );
@@ -919,6 +952,7 @@ class VirtualFilesystemTest extends TestCase
         $filesystem = new VirtualFilesystem(
             new MountManager($this->createStub(FileDownloadHelper::class))->mount(new InMemoryFilesystemAdapter()),
             $this->createStub(DbafsManager::class),
+            $this->createStub(MetadataValidatorInterface::class),
         );
 
         $filesystem->createDirectory("b\xE4r");
@@ -962,7 +996,7 @@ class VirtualFilesystemTest extends TestCase
             ])
         ;
 
-        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
+        $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, $this->createStub(MetadataValidatorInterface::class), 'prefix');
 
         $this->assertSame($value, $filesystem->$method($this->defaultUuid, $accessFlags));
         $this->assertSame($value, $filesystem->$method('path1', $accessFlags));
@@ -1001,7 +1035,7 @@ class VirtualFilesystemTest extends TestCase
             ->with(...($sync ?? []))
         ;
 
-        return new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
+        return new VirtualFilesystem($mountManager, $dbafsManager, $this->createStub(MetadataValidatorInterface::class), 'prefix');
     }
 
     /**

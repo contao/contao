@@ -86,6 +86,11 @@ class Dbafs implements DbafsInterface, ResetInterface
     ) {
     }
 
+    public function getTable(): string
+    {
+        return $this->table;
+    }
+
     public function setDatabasePathPrefix(string $prefix): void
     {
         $this->dbPathPrefix = Path::canonicalize($prefix);
@@ -169,27 +174,31 @@ class Dbafs implements DbafsInterface, ResetInterface
 
     public function setExtraMetadata(string $path, ExtraMetadata $metadata): void
     {
-        if (!$this->getRecord($path)) {
+        $record = $this->getRecord($path);
+
+        if (!$record || !$uuid = $record->getUuid()) {
             throw new \InvalidArgumentException(\sprintf('Record for path "%s" does not exist.', $path));
         }
 
         $row = [
-            'uuid' => $uuid = array_flip($this->pathByUuid)[$path],
+            'uuid' => $uuid->toBinary(),
             'path' => $path,
         ];
 
         $columnFilter = array_flip($this->getExtraMetadataColumns());
+
         $event = new StoreDbafsMetadataEvent($this->table, $row, $metadata);
+        $event->currentMetadata = $record->getExtraMetadata();
 
         $this->eventDispatcher->dispatch($event);
 
         // Filter columns again before performing the query
         if ($data = array_intersect_key($event->getRow(), $columnFilter)) {
-            $this->connection->update($this->table, $data, ['uuid' => $uuid]);
-        }
+            $this->connection->update($this->table, $data, ['uuid' => $row['uuid']]);
 
-        // Update the cache
-        $this->records[$path]['extra'] = $event->getExtraMetadata();
+            // Reload the persisted values, including any transformations and omitted fields
+            unset($this->records[$path]);
+        }
     }
 
     /**

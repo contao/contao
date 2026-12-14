@@ -65,6 +65,18 @@ class DbafsManager
     }
 
     /**
+     * @return \Generator<int, array{DbafsInterface, FilesystemItem}>
+     */
+    public function getRecordsForPath(string $path): \Generator
+    {
+        foreach ($this->getDbafsForPath($path) as $prefix => $dbafs) {
+            if ($record = $dbafs->getRecord(Path::makeRelative($path, $prefix))) {
+                yield [$dbafs, $record];
+            }
+        }
+    }
+
+    /**
      * Returns true if a resource exists under this path.
      */
     public function has(string $path): bool
@@ -178,18 +190,16 @@ class DbafsManager
         $metadataChunks = [];
         $metadataKeys = [];
 
-        foreach ($this->getDbafsForPath($path) as $prefix => $dbafs) {
-            if ($record = $dbafs->getRecord(Path::makeRelative($path, $prefix))) {
-                $chunk = $record->getExtraMetadata()->all();
-                $keys = array_keys($chunk);
+        foreach ($this->getRecordsForPath($path) as [, $record]) {
+            $chunk = $record->getExtraMetadata()->all();
+            $keys = array_keys($chunk);
 
-                if ($duplicates = array_intersect($metadataKeys, $keys)) {
-                    throw new \LogicException(\sprintf('The metadata key(s) "%s" appeared in more than one matching DBAFS for path "%s".', implode('", "', $duplicates), $path));
-                }
-
-                $metadataChunks[] = $chunk;
-                $metadataKeys = [...$metadataKeys, ...$keys];
+            if ($duplicates = array_intersect($metadataKeys, $keys)) {
+                throw new \LogicException(\sprintf('The metadata key(s) "%s" appeared in more than one matching DBAFS for path "%s".', implode('", "', $duplicates), $path));
             }
+
+            $metadataChunks[] = $chunk;
+            $metadataKeys = [...$metadataKeys, ...$keys];
         }
 
         return new ExtraMetadata(array_merge(...array_reverse($metadataChunks)));
@@ -379,7 +389,7 @@ class DbafsManager
     }
 
     /**
-     * @return \Generator<string, DbafsInterface|null>
+     * @return \Generator<string, DbafsInterface>
      */
     private function getDbafsForPath(string $path): \Generator
     {
