@@ -78,6 +78,7 @@ services:
         class: Contao\CoreBundle\Migration\Version503\CronJobMigration
         arguments:
             - '@database_connection'
+            - '@doctrine.orm.entity_manager'
 
     contao.migration.version_503.file_extension:
         class: Contao\CoreBundle\Migration\Version503\FileExtensionMigration
