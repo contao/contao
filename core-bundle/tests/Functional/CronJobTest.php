@@ -94,6 +94,32 @@ class CronJobTest extends FunctionalTestCase
         }
     }
 
+    public function testRepositorySupportsTheUnderscoreNamingStrategy(): void
+    {
+        $manager = $this->createUnderscoreTable();
+        $registry = $this->createMock(ManagerRegistry::class);
+        $registry
+            ->method('getConnection')
+            ->willReturn($this->connection)
+        ;
+        $registry
+            ->method('getManagerForClass')
+            ->with(CronJob::class)
+            ->willReturn($manager)
+        ;
+        $repository = new CronJobRepository($registry);
+        $previous = new \DateTimeImmutable('2026-01-01 12:00:00');
+        $now = $previous->modify('+1 minute');
+
+        $id = $repository->createJob('job', $previous);
+        $this->assertNotNull($id);
+        $this->assertNull($repository->createJob('job', $previous));
+        $this->assertTrue($repository->updateLastRun($id, $now, $previous));
+        $this->assertFalse($repository->updateLastRun($id, $now, $previous));
+        $this->assertSame($now->format('Y-m-d H:i:s'), $this->connection->fetchOne('SELECT last_run FROM tl_cron_job WHERE id = ?', [$id]));
+        $this->assertSame($now->format('Y-m-d H:i:s'), $repository->findOneByName('job')->getLastRun()->format('Y-m-d H:i:s'));
+    }
+
     public function testMigrationNormalizesNamesAndKeepsTheNewestDuplicate(): void
     {
         $this->createLegacyTable();
@@ -128,15 +154,7 @@ class CronJobTest extends FunctionalTestCase
 
     public function testMigrationSupportsTheUnderscoreNamingStrategy(): void
     {
-        $config = clone self::getContainer()->get('doctrine')->getManager()->getConfiguration();
-        $config->setNamingStrategy(new UnderscoreNamingStrategy(CASE_LOWER, true));
-        $config->setMetadataCache(new ArrayAdapter());
-
-        $manager = new EntityManager($this->connection, $config);
-        $table = (new SchemaTool($manager))->getSchemaFromMetadata([$manager->getClassMetadata(CronJob::class)])->getTable('tl_cron_job');
-
-        $this->connection->executeStatement('DROP TABLE tl_cron_job');
-        $this->connection->createSchemaManager()->createTable($table);
+        $manager = $this->createUnderscoreTable();
         $this->createLegacyTable();
 
         foreach ([
@@ -188,6 +206,21 @@ class CronJobTest extends FunctionalTestCase
         $this->assertFalse($migration->shouldRun());
 
         $this->connection->executeStatement('CREATE TABLE tl_cron_job (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, lastRun DATETIME NOT NULL, UNIQUE INDEX name (name))');
+    }
+
+    private function createUnderscoreTable(): EntityManager
+    {
+        $config = clone self::getContainer()->get('doctrine')->getManager()->getConfiguration();
+        $config->setNamingStrategy(new UnderscoreNamingStrategy(CASE_LOWER, true));
+        $config->setMetadataCache(new ArrayAdapter());
+
+        $manager = new EntityManager($this->connection, $config);
+        $table = (new SchemaTool($manager))->getSchemaFromMetadata([$manager->getClassMetadata(CronJob::class)])->getTable('tl_cron_job');
+
+        $this->connection->executeStatement('DROP TABLE tl_cron_job');
+        $this->connection->createSchemaManager()->createTable($table);
+
+        return $manager;
     }
 
     private function createLegacyTable(): void

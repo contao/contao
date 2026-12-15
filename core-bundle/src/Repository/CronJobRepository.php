@@ -57,7 +57,9 @@ class CronJobRepository extends ServiceEntityRepository
     public function createJob(string $name, \DateTimeInterface $lastRun): int|null
     {
         try {
-            $this->connection->insert('tl_cron_job', ['name' => $name, 'lastRun' => \DateTimeImmutable::createFromInterface($lastRun)], ['name' => Types::STRING, 'lastRun' => Types::DATETIME_IMMUTABLE]);
+            $column = $this->getLastRunColumn();
+
+            $this->connection->insert('tl_cron_job', ['name' => $name, $column => \DateTimeImmutable::createFromInterface($lastRun)], ['name' => Types::STRING, $column => Types::DATETIME_IMMUTABLE]);
         } catch (UniqueConstraintViolationException) {
             return null;
         }
@@ -67,12 +69,13 @@ class CronJobRepository extends ServiceEntityRepository
 
     public function updateLastRun(int $id, \DateTimeInterface $lastRun, \DateTimeInterface|null $previous = null): bool
     {
-        $sql = 'UPDATE tl_cron_job SET lastRun = :lastRun WHERE id = :id';
+        $column = $this->getLastRunColumn();
+        $sql = "UPDATE tl_cron_job SET $column = :lastRun WHERE id = :id";
         $parameters = ['id' => $id, 'lastRun' => \DateTimeImmutable::createFromInterface($lastRun)];
         $types = ['id' => Types::INTEGER, 'lastRun' => Types::DATETIME_IMMUTABLE];
 
         if ($previous) {
-            $sql .= ' AND lastRun = :previous';
+            $sql .= " AND $column = :previous";
             $parameters['previous'] = \DateTimeImmutable::createFromInterface($previous);
             $types['previous'] = Types::DATETIME_IMMUTABLE;
         }
@@ -103,5 +106,13 @@ class CronJobRepository extends ServiceEntityRepository
         }
 
         $qb->getQuery()->execute();
+    }
+
+    /**
+     * Respect the configured Doctrine naming strategy
+     */
+    private function getLastRunColumn(): string
+    {
+        return $this->connection->quoteIdentifier($this->getClassMetadata()->getColumnName('lastRun'));
     }
 }
