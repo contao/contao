@@ -1042,6 +1042,27 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			throw new NotFoundException('Cannot load record "' . $this->strTable . '.id=' . $this->intId . '".');
 		}
 
+		$this->denyAccessUnlessGranted(...$this->getClipboardPermission(ClipboardManager::MODE_COPY, (int) $this->intId));
+
+		// Check source tree child records before copying any records
+		if (
+			self::MODE_TREE === ($GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['mode'] ?? null)
+			&& !($GLOBALS['TL_DCA'][$this->strTable]['config']['ptable'] ?? null)
+			&& !($GLOBALS['TL_DCA'][$this->strTable]['config']['dynamicPtable'] ?? null)
+			&& !($GLOBALS['TL_DCA'][$this->strTable]['config']['doNotCopyRecords'] ?? null)
+			&& (Input::get('childs') ?? Input::get('children'))
+			&& Database::getInstance()->fieldExists('pid', $this->strTable)
+		) {
+			$childIds = Database::getInstance()->getChildRecords($this->intId, $this->strTable);
+			static::preloadCurrentRecords($childIds, $this->strTable);
+
+			foreach ($childIds as $childId)
+			{
+				// Loading the original record checks its ReadAction permission.
+				$this->getCurrentRecord($childId, $this->strTable);
+			}
+		}
+
 		$objSession = System::getContainer()->get('request_stack')->getSession();
 		$objSessionBag = $objSession->getBag('contao_backend');
 
