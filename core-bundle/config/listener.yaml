@@ -69,6 +69,7 @@ services:
     contao.listener.data_container.check_implicit_admin_save:
         class: Contao\CoreBundle\EventListener\DataContainer\CheckImplicitAdminSaveListener
         arguments:
+            - '@contao.security.implicit_admin_users'
             - '@security.helper'
             - '@translator'
 

@@ -1028,6 +1028,12 @@ services:
             - '@security.access.decision_manager'
             - '@database_connection'
 
+    contao.security.data_container.user_implicit_admin_voter:
+        class: Contao\CoreBundle\Security\Voter\DataContainer\UserImplicitAdminVoter
+        arguments:
+            - '@security.access.decision_manager'
+            - '@contao.security.implicit_admin_users'
+
     contao.security.default_data_container_voter:
         class: Contao\CoreBundle\Security\Voter\DataContainer\DefaultDataContainerVoter
         tags:
@@ -1049,6 +1055,12 @@ services:
         arguments:
             - '@contao.framework'
             - Contao\FrontendUser
+
+    contao.security.implicit_admin_users:
+        class: Contao\CoreBundle\Security\User\ImplicitAdminUsers
+        public: true
+        arguments:
+            - '@database_connection'
 
     contao.security.login_authenticator:
         class: Contao\CoreBundle\Security\Authenticator\ContaoLoginAuthenticator
