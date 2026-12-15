@@ -19,11 +19,11 @@
       </trans-unit>
       <trans-unit id="tl_page.alias.0">
         <source>Page alias</source>
-        <target>Sayfa kısaltması</target>
+        <target>Sayfa adres son eki</target>
       </trans-unit>
       <trans-unit id="tl_page.alias.1">
         <source>The page alias is a unique reference to the page which can be called instead of its numeric ID.</source>
-        <target>Sayfa kısaltması sayfanın sayısal kimliği olarak kullanılacak benzersiz bir belirteçtir.</target>
+        <target>Sayfa adres son eki sayfanın sayısal kimliği olarak kullanılacak benzersiz bir belirteçtir.</target>
       </trans-unit>
       <trans-unit id="tl_page.requireItem.0">
         <source>Require an item</source>
@@ -31,7 +31,7 @@
       </trans-unit>
       <trans-unit id="tl_page.requireItem.1">
         <source>Trigger a 404 error if the page URL does not contain an item alias.</source>
-        <target>Etkinleştirildiğinde, sayfa adresinde bir öge kısaltması yoksa bir 404 hatası görüntülenir.</target>
+        <target>Etkinleştirildiğinde, sayfa adresinde bir öge adres son eki yoksa bir 404 hatası görüntülenir.</target>
       </trans-unit>
       <trans-unit id="tl_page.routePath.0">
         <source>Route path</source>
@@ -243,11 +243,11 @@
       </trans-unit>
       <trans-unit id="tl_page.validAliasCharacters.0">
         <source>Valid alias characters</source>
-        <target>Geçerli kısaltma karakterleri</target>
+        <target>Geçerli adres son eki karakterleri</target>
       </trans-unit>
       <trans-unit id="tl_page.validAliasCharacters.1">
         <source>Here you can select a custom character set for auto-generated aliases.</source>
-        <target>Buradan otomatik olarak oluşturulan kısaltmalarda kullanılacak özel karakter kümesini seçebilirsiniz.</target>
+        <target>Buradan otomatik olarak oluşturulan adres son eklerinde kullanılacak özel karakter kümesini seçebilirsiniz.</target>
       </trans-unit>
       <trans-unit id="tl_page.useFolderUrl.0">
         <source>Enable folder URLs</source>
@@ -255,7 +255,7 @@
       </trans-unit>
       <trans-unit id="tl_page.useFolderUrl.1">
         <source>Generate folder-style page aliases like &lt;em&gt;docs/install/download.html&lt;/em&gt; instead of &lt;em&gt;docs-install-download.html&lt;/em&gt;.</source>
-        <target>Etkinleştirildiğinde, &lt;em&gt;docs-install-download.html&lt;/em&gt; yerine &lt;em&gt;docs/install/download.html&lt;/em&gt; gibi klasör yolu biçiminde sayfa kısaltmaları oluşturulur.</target>
+        <target>Etkinleştirildiğinde, &lt;em&gt;docs-install-download.html&lt;/em&gt; yerine &lt;em&gt;docs/install/download.html&lt;/em&gt; gibi klasör yolu biçiminde sayfa adres son ekleri oluşturulur.</target>
       </trans-unit>
       <trans-unit id="tl_page.urlPrefix.0">
         <source>URL prefix</source>
@@ -263,7 +263,7 @@
       </trans-unit>
       <trans-unit id="tl_page.urlPrefix.1">
         <source>Enter a URL prefix (e.g. the language) that will be prepended to all page aliases below this website root page.</source>
-        <target>Bu sitenin kök sayfası altındaki tüm sayfa kısaltmalarının başına eklenecek adres ön ekini (dil gibi) yazın.</target>
+        <target>Bu sitenin kök sayfası altındaki tüm sayfa adres son eklerinin başına eklenecek adres ön ekini (dil gibi) yazın.</target>
       </trans-unit>
       <trans-unit id="tl_page.urlSuffix.0">
         <source>URL suffix</source>
@@ -687,7 +687,7 @@
       </trans-unit>
       <trans-unit id="tl_page.routeConflicts.1">
         <source>The following pages have a similar alias that may conflict with this page. If the URL is not resolved correctly, try changing the priority of the routes.</source>
-        <target>Aşağıdaki sayfaların, bu sayfayla çakışabilecek benzer bir kısaltması var. Adres doğru şekilde çözümlenmezse yolların önceliğini değiştirmeyi deneyin.</target>
+        <target>Aşağıdaki sayfaların, bu sayfayla çakışabilecek benzer bir adres son eki var. Adres doğru şekilde çözümlenmezse yolların önceliğini değiştirmeyi deneyin.</target>
       </trans-unit>
       <trans-unit id="tl_page.relCanonical">
         <source>Enable canonical URLs in the website root page to enable this configuration.</source>

@@ -11,11 +11,11 @@
       </trans-unit>
       <trans-unit id="tl_news.alias.0">
         <source>News alias</source>
-        <target>Haber kısaltması</target>
+        <target>Haber adres son eki</target>
       </trans-unit>
       <trans-unit id="tl_news.alias.1">
         <source>The news alias is a unique reference to the news item which can be called instead of its numeric ID.</source>
-        <target>Haber kısaltması haberin sayısal kimliği olarak kullanılacak eşsiz bir belirteçtir.</target>
+        <target>Haber adres son eki haberin sayısal kimliği olarak kullanılacak eşsiz bir belirteçtir.</target>
       </trans-unit>
       <trans-unit id="tl_news.author.0">
         <source>Author</source>

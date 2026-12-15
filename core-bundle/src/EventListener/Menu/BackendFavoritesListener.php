@@ -15,6 +15,7 @@ namespace Contao\CoreBundle\EventListener\Menu;
 use Contao\BackendUser;
 use Contao\CoreBundle\Csrf\ContaoCsrfTokenManager;
 use Contao\CoreBundle\Event\MenuEvent;
+use Contao\CoreBundle\Util\UrlUtil;
 use Contao\StringUtil;
 use Doctrine\DBAL\Connection;
 use Knp\Menu\FactoryInterface;
@@ -231,17 +232,11 @@ class BackendFavoritesListener
 
     private function getRequestUri(Request $request): string
     {
-        if (null !== $qs = $request->getQueryString()) {
-            parse_str($qs, $pairs);
-            ksort($pairs);
+        $pairs = $request->query->all();
+        ksort($pairs);
 
-            unset($pairs['rt'], $pairs['ref'], $pairs['revise']);
+        unset($pairs['rt'], $pairs['ref'], $pairs['revise']);
 
-            if ([] !== $pairs) {
-                $qs = '?'.http_build_query($pairs, '', '&', PHP_QUERY_RFC3986);
-            }
-        }
-
-        return $request->getBaseUrl().$request->getPathInfo().$qs;
+        return UrlUtil::makeAbsolutePath($request, query: $pairs);
     }
 }

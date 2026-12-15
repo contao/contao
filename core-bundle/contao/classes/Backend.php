@@ -820,7 +820,7 @@ abstract class Backend extends Controller
       Backend.openModalSelector({
         "id": "tl_listing",
         "title": ' . json_encode($GLOBALS['TL_DCA'][$table]['fields'][$field]['label'][0] ?? '') . ',
-        "url": this.href + "&value=" + $("ctrl_' . $inputName . '").value,
+        "url": this.href + "&value=" + encodeURIComponent($("ctrl_' . $inputName . '").value),
         "callback": function(picker, value) {
           $("ctrl_' . $inputName . '").value = value.join(",");
           $("ctrl_' . $inputName . '").fireEvent("change");

@@ -11,7 +11,7 @@
       </trans-unit>
       <trans-unit id="tl_calendar_feed.alias.0">
         <source>Feed alias</source>
-        <target>Akış kısaltması</target>
+        <target>Akış adres son eki</target>
       </trans-unit>
       <trans-unit id="tl_calendar_feed.alias.1">
         <source>Here you can enter a unique filename (without extension). The XML feed file will be auto-generated in the &lt;em&gt;share&lt;/em&gt; directory of your Contao installation, e.g. as &lt;em&gt;share/name.xml&lt;/em&gt;.</source>

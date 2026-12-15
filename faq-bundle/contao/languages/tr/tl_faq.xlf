@@ -11,11 +11,11 @@
       </trans-unit>
       <trans-unit id="tl_faq.alias.0">
         <source>FAQ alias</source>
-        <target>SSS kısaltması</target>
+        <target>SSS adres son eki</target>
       </trans-unit>
       <trans-unit id="tl_faq.alias.1">
         <source>The FAQ alias is a unique reference to the FAQ which can be called instead of its numeric ID.</source>
-        <target>Sık sorulan soru kısaltması SSS sayısal kimliği olarak kullanılacak eşsiz bir belirteçtir.</target>
+        <target>Sık sorulan soru adres son eki SSS sayısal kimliği olarak kullanılacak eşsiz bir belirteçtir.</target>
       </trans-unit>
       <trans-unit id="tl_faq.author.0">
         <source>Author</source>

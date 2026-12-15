@@ -86,6 +86,40 @@ class PaginationTest extends TestCase
         }
     }
 
+    /**
+     * @dataProvider unsafeRequestTargets
+     */
+    public function testGeneratesSafePageLinks(string $target, string $expected): void
+    {
+        $request = new Request(server: ['HTTP_HOST' => 'localhost', 'REQUEST_URI' => $target, 'QUERY_STRING' => '']);
+        System::getContainer()->get('request_stack')->push($request);
+        Environment::reset();
+
+        $environment = $this->mockAdapter(['get']);
+        $environment
+            ->method('get')
+            ->willReturnMap([['requestUri', Environment::get('requestUri')], ['queryString', '']])
+        ;
+        System::getContainer()->set('contao.framework', $this->mockContaoFramework([
+            Environment::class => $environment,
+            Input::class => $this->mockAdapter(['get']),
+        ]));
+
+        $GLOBALS['TL_LANG']['MSC']['pagination'] = 'Pagination';
+        $pagination = new Pagination(20, 10, 7, 'page', $this->createMock(FrontendTemplate::class));
+        $pagination->generate();
+
+        $this->assertSame($expected.'?page=2', $pagination->getItemsAsArray()[1]['href']);
+
+        Environment::reset();
+    }
+
+    public static function unsafeRequestTargets(): iterable
+    {
+        yield ['//example.com/path', '/.//example.com/path'];
+        yield ['foo:javascript:x', '/javascript%3Ax'];
+    }
+
     public static function paginationDataProvider(): iterable
     {
         yield 'lower than limit' => [[

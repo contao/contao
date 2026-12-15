@@ -1083,7 +1083,7 @@ abstract class Controller extends System
 			$uri = '?' . http_build_query($pairs, '', '&amp;', PHP_QUERY_RFC3986);
 		}
 
-		return $request->getBaseUrl() . $request->getPathInfo() . $uri;
+		return UrlUtil::makeAbsolutePath($request, query: ltrim($uri, '?'));
 	}
 
 	/**
