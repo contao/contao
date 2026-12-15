@@ -57,9 +57,13 @@ class CronJobRepository extends ServiceEntityRepository
     public function createJob(string $name, \DateTimeInterface $lastRun): int|null
     {
         try {
-            $column = $this->getLastRunColumn();
-
-            $this->connection->insert('tl_cron_job', ['name' => $name, $column => \DateTimeImmutable::createFromInterface($lastRun)], ['name' => Types::STRING, $column => Types::DATETIME_IMMUTABLE]);
+            $this->connection->createQueryBuilder()
+                ->insert('tl_cron_job')
+                ->values(['name' => ':name', $this->getLastRunColumn() => ':lastRun'])
+                ->setParameter('name', $name, Types::STRING)
+                ->setParameter('lastRun', \DateTimeImmutable::createFromInterface($lastRun), Types::DATETIME_IMMUTABLE)
+                ->executeStatement()
+            ;
         } catch (UniqueConstraintViolationException) {
             return null;
         }
