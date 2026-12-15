@@ -446,12 +446,12 @@ abstract class User extends System implements UserInterface, EquatableInterface,
 			return false;
 		}
 
-		if ($this->start !== '' && $this->start > time())
+		if (($this->start !== '' && $this->start > time()) || ($user->start !== '' && $user->start > time()))
 		{
 			return false;
 		}
 
-		if ($this->stop !== '' && $this->stop <= time())
+		if (($this->stop !== '' && $this->stop <= time()) || ($user->stop !== '' && $user->stop <= time()))
 		{
 			return false;
 		}
