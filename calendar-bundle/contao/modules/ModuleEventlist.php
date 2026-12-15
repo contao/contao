@@ -446,7 +446,16 @@ class ModuleEventlist extends Events
 		}
 		else
 		{
-			$strEvents = implode('', array_map(static fn (FrontendTemplate $template): string => $template->parse(), $templates));
+			$strEvents = implode('', array_map(static function (FrontendTemplate $template): string {
+				$strBuffer = $template->parse();
+
+				if ($template->calendar?->protected)
+				{
+					$strBuffer = "\n<!-- indexer::stop --><!-- indexer::protected -->" . $strBuffer . "<!-- indexer::continue -->\n";
+				}
+
+				return $strBuffer;
+			}, $templates));
 		}
 
 		// See #3672

@@ -99,6 +99,8 @@ class ModuleEventReader extends Events
 			throw new PageNotFoundException('Page not found: ' . Environment::get('uri'));
 		}
 
+		$objCalendar = CalendarModel::findById($objEvent->pid);
+
 		// Redirect if the event has a target URL (see #1498)
 		switch ($objEvent->source)
 		{
@@ -167,12 +169,21 @@ class ModuleEventReader extends Events
 			}
 		}
 
-		// Update the JSON+LD "searchIndexer" setting
-		$pageSchema = $responseContext->get(JsonLdManager::class)->getGraphForSchema(JsonLdManager::SCHEMA_CONTAO)->get(ContaoPageSchema::class);
-
-		if ($objEvent->searchIndexer)
+		if ($responseContext?->has(JsonLdManager::class))
 		{
-			$pageSchema['searchIndexer'] = $objEvent->searchIndexer;
+			$pageSchema = $responseContext->get(JsonLdManager::class)->getGraphForSchema(JsonLdManager::SCHEMA_CONTAO)->get(ContaoPageSchema::class);
+
+			// Update the JSON+LD "searchIndexer" setting
+			if ($objEvent->searchIndexer)
+			{
+				$pageSchema['searchIndexer'] = $objEvent->searchIndexer;
+			}
+
+			if ($objCalendar?->protected)
+			{
+				$pageSchema->setProtected(true);
+				$pageSchema->setGroups(StringUtil::deserialize($objCalendar->groups, true));
+			}
 		}
 
 		$intStartTime = $objEvent->startTime;
@@ -262,7 +273,7 @@ class ModuleEventReader extends Events
 		$objTemplate->recurring = $recurring;
 		$objTemplate->until = $until;
 		$objTemplate->locationLabel = $GLOBALS['TL_LANG']['MSC']['location'];
-		$objTemplate->calendar = CalendarModel::findById($objEvent->pid);
+		$objTemplate->calendar = $objCalendar;
 		$objTemplate->count = 0; // see #74
 		$objTemplate->details = Template::once(static fn (): string => '');
 		$objTemplate->hasTeaser = false;
@@ -434,6 +445,11 @@ class ModuleEventReader extends Events
 
 		$this->Template->event = $objTemplate->parse();
 
+		if ($objCalendar?->protected)
+		{
+			$this->Template->event = "\n<!-- indexer::stop --><!-- indexer::protected -->" . $this->Template->event . "<!-- indexer::continue -->\n";
+		}
+
 		// Tag the event (see #2137)
 		if (System::getContainer()->has('fos_http_cache.http.symfony_response_tagger'))
 		{
@@ -451,7 +467,7 @@ class ModuleEventReader extends Events
 			return;
 		}
 
-		if (!$objCalendar = CalendarModel::findById($objEvent->pid))
+		if (!$objCalendar)
 		{
 			return;
 		}
