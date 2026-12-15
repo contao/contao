@@ -495,7 +495,7 @@ abstract class User extends System implements UserInterface, EquatableInterface,
 		throw new \BadMethodCallException(\sprintf('%s not implemented in %s.', __FUNCTION__, self::class));
 	}
 
-	private function getTwoFactorFingerprint(): false|string
+	public function getTwoFactorFingerprint(): false|string
 	{
 		if (null !== $this->twoFactorFingerprint)
 		{
