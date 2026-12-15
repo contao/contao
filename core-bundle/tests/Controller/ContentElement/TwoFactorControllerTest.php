@@ -314,6 +314,7 @@ class TwoFactorControllerTest extends ContentElementTestCase
 
     public function testRedirectsIfTheTwoFactorCodeIsValid(): void
     {
+        $trustedDeviceManager = $this->createMock(TrustedDeviceManager::class);
         $user = $this->createClassWithPropertiesMock(FrontendUser::class);
         $user->secret = '';
         $user->useTwoFactor = false;
@@ -328,10 +329,16 @@ class TwoFactorControllerTest extends ContentElementTestCase
         $controller = new TwoFactorController(
             $this->getDefaultFramework(),
             $this->createStub(BackupCodeManager::class),
-            $this->createStub(TrustedDeviceManager::class),
+            $trustedDeviceManager,
             $this->mockAuthenticator($user, true),
             $this->mockAuthenticationUtils(new InvalidTwoFactorCodeException()),
         );
+
+        $trustedDeviceManager
+            ->expects($this->once())
+            ->method('clearTrustedDevices')
+            ->with($user)
+        ;
 
         $controller->setContainer($container);
 
