@@ -12,6 +12,7 @@ namespace Contao;
 
 use Contao\CoreBundle\Image\Preview\MissingPreviewProviderException;
 use Contao\CoreBundle\Image\Preview\UnableToGeneratePreviewException;
+use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\Image\PictureConfiguration;
 use Contao\Image\PictureConfigurationItem;
@@ -134,6 +135,12 @@ class FileTree extends Widget
 
 		foreach ($objFiles as $objFile)
 		{
+			if (!System::getContainer()->get('security.helper')->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $objFile->path) && !\in_array($objFile->uuid, (array) $this->varValue, true) && !\in_array(StringUtil::binToUuid($objFile->uuid), (array) $this->varValue, true))
+			{
+				$this->addError($GLOBALS['TL_LANG']['ERR']['fileNotMounted']);
+				break;
+			}
+
 			// Only files can be selected
 			if ($this->filesOnly && is_dir($projectDir . '/' . $objFile->path))
 			{
