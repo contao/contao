@@ -12,12 +12,15 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Pagination;
 
+use Contao\CoreBundle\Routing\ResponseContext\HtmlHeadBag\HtmlHeadBag;
+use Contao\CoreBundle\Routing\ResponseContext\ResponseContextAccessor;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 class PaginationFactory implements PaginationFactoryInterface
 {
     public function __construct(
         private readonly RequestStack $requestStack,
+        private readonly ResponseContextAccessor $responseContextAccessor,
         private readonly int|null $defaultRange = 7,
     ) {
     }
@@ -34,6 +37,13 @@ class PaginationFactory implements PaginationFactoryInterface
             $config = $config->withPageRange($this->defaultRange);
         }
 
-        return new Pagination($config);
+        $pagination = new Pagination($config);
+        $responseContext = $this->responseContextAccessor->getResponseContext();
+
+        if ($responseContext?->has(HtmlHeadBag::class)) {
+            $responseContext->get(HtmlHeadBag::class)->addKeepParamsForCanonical($config->getQueryParameterName());
+        }
+
+        return $pagination;
     }
 }
