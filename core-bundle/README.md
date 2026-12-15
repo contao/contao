@@ -112,6 +112,7 @@ security:
 
             remember_me:
                 secret: '%kernel.secret%'
+                signature_properties: [password, twoFactorFingerprint, trustedTokenVersion]
                 remember_me_parameter: autologin
                 token_provider:
                     doctrine: true
