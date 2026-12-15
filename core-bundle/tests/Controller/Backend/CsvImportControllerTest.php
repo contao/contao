@@ -35,6 +35,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Twig\Environment;
 
@@ -79,6 +80,42 @@ class CsvImportControllerTest extends TestCase
         ;
 
         $this->assertSame('<content>', $html);
+    }
+
+    public function testDeniesAccessToAnExcludedField(): void
+    {
+        $GLOBALS['TL_DCA']['tl_content']['fields']['listitems']['exclude'] = true;
+
+        $authorizationChecker = $this->createMock(AuthorizationCheckerInterface::class);
+        $authorizationChecker
+            ->expects($this->once())
+            ->method('isGranted')
+            ->with('contao_user.alexf', 'tl_content::listitems')
+            ->willReturn(false)
+        ;
+
+        $controller = $this->getController(authorizationChecker: $authorizationChecker);
+
+        $this->expectException(AccessDeniedException::class);
+
+        $controller->importListWizardAction($this->mockDataContainer());
+    }
+
+    public function testAllowsAccessToAnExcludedFieldWithPermission(): void
+    {
+        $GLOBALS['TL_DCA']['tl_content']['fields']['listitems']['exclude'] = true;
+
+        $authorizationChecker = $this->createMock(AuthorizationCheckerInterface::class);
+        $authorizationChecker
+            ->expects($this->once())
+            ->method('isGranted')
+            ->with('contao_user.alexf', 'tl_content::listitems')
+            ->willReturn(true)
+        ;
+
+        $controller = $this->getController(authorizationChecker: $authorizationChecker);
+
+        $this->assertSame(200, $controller->importListWizardAction($this->mockDataContainer())->getStatusCode());
     }
 
     public function testImportsTheListWizardData(): void
@@ -354,7 +391,7 @@ class CsvImportControllerTest extends TestCase
         return $framework;
     }
 
-    private function getController(Request|null $request = null, Connection|null $connection = null, ContaoFramework|null $framework = null): CsvImportController
+    private function getController(Request|null $request = null, Connection|null $connection = null, ContaoFramework|null $framework = null, AuthorizationCheckerInterface|null $authorizationChecker = null): CsvImportController
     {
         $request ??= new Request();
         $request->setSession($this->mockSession());
@@ -367,11 +404,13 @@ class CsvImportControllerTest extends TestCase
             ->willReturn('<content>')
         ;
 
-        $authorizationChecker = $this->createStub(AuthorizationCheckerInterface::class);
-        $authorizationChecker
-            ->method('isGranted')
-            ->willReturn(true)
-        ;
+        if (!$authorizationChecker) {
+            $authorizationChecker = $this->createStub(AuthorizationCheckerInterface::class);
+            $authorizationChecker
+                ->method('isGranted')
+                ->willReturn(true)
+            ;
+        }
 
         $container = $this->getContainerWithFixtures();
         $container->set('twig', $twig);

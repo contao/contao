@@ -126,6 +126,10 @@ class CsvImportController extends AbstractController
 
         $this->framework->initialize();
 
+        if (DataContainer::isFieldExcluded($table, $field)) {
+            $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_EDIT_FIELD_OF_TABLE, $table.'::'.$field);
+        }
+
         $uploader = $this->framework->createInstance(FileUpload::class);
         $template = $this->prepareTemplate($request, $uploader, $allowLinebreak);
 
