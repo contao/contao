@@ -464,7 +464,7 @@ abstract class User extends System implements UserInterface, EquatableInterface,
 		return true;
 	}
 
-	private function getTwoFactorFingerprint(): string|false
+	public function getTwoFactorFingerprint(): string|false
 	{
 		if (null !== $this->twoFactorFingerprint)
 		{
