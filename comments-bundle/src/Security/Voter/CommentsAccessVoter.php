@@ -41,10 +41,6 @@ class CommentsAccessVoter implements VoterInterface, CacheableVoterInterface
 
     public function vote(TokenInterface $token, $subject, array $attributes, Vote|null $vote = null): int
     {
-        if (!array_filter($attributes, $this->supportsAttribute(...))) {
-            return self::ACCESS_ABSTAIN;
-        }
-
         foreach ($attributes as $attribute) {
             if (!$this->supportsAttribute($attribute)) {
                 continue;
@@ -57,12 +53,11 @@ class CommentsAccessVoter implements VoterInterface, CacheableVoterInterface
                 default => null,
             };
 
-            if (true === $isGranted) {
-                return self::ACCESS_GRANTED;
+            if (false === $isGranted) {
+                return self::ACCESS_DENIED;
             }
         }
 
-        // TODO: in Contao 6, this should default to ACCESS_ABSTAIN if no voter denied
-        return self::ACCESS_DENIED;
+        return self::ACCESS_ABSTAIN;
     }
 }

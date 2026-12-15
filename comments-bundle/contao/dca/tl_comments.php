@@ -38,6 +38,7 @@ $GLOBALS['TL_DCA']['tl_comments'] = array
 		'enableVersioning'            => true,
 		'closed'                      => true,
 		'notCopyable'                 => true,
+		'permissions'                 => array('update', 'delete'),
 		'onsubmit_callback' => array
 		(
 			array('tl_comments', 'notifyOfReply')
