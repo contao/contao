@@ -173,6 +173,9 @@
       <trans-unit id="ERR.invalidFile">
         <source>The file or folder "%s" is invalid!</source>
       </trans-unit>
+      <trans-unit id="ERR.fileNotMounted">
+        <source>You can only select files or folders within your filemounts!</source>
+      </trans-unit>
       <trans-unit id="ERR.fileExists">
         <source>The file "%s" already exists!</source>
       </trans-unit>
