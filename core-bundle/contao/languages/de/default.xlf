@@ -225,6 +225,10 @@
         <source>The file or folder &quot;%s&quot; is invalid!</source>
         <target>Die Datei bzw. das Verzeichnis &quot;%s&quot; ist ungültig!</target>
       </trans-unit>
+      <trans-unit id="ERR.fileNotMounted">
+        <source>You can only select files or folders within your filemounts!</source>
+        <target>Sie können nur Dateien oder Ordner innerhalb Ihrer Filemounts auswählen!</target>
+      </trans-unit>
       <trans-unit id="ERR.fileExists">
         <source>The file &quot;%s&quot; already exists!</source>
         <target>Die Datei &quot;%s&quot; existiert bereits!</target>
@@ -2768,6 +2772,14 @@
       <trans-unit id="MSC.groupTemplateEditor">
         <source>There is at least one user group granting access to the template editor. Since templates are PHP files, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
         <target>Es gibt mindestens eine Benutzergruppe, die Zugriff auf den Template-Editor gewährt. Da Templates PHP-Dateien sind, haben Mitglieder dieser Gruppe faktisch die volle Kontrolle über das System. Dasselbe gilt für alle, die die Gruppe bearbeiten oder sich selbst zu ihr hinzufügen können.</target>
+      </trans-unit>
+      <trans-unit id="MSC.userSettingsModule">
+        <source>There is at least one regular user with access to the settings module. Since settings include security-related settings, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <target>Mindestens ein regulärer Benutzer hat Zugriff auf das Einstellungsmodul. Da die Einstellungen sicherheitsrelevante Optionen enthalten, hat dieser Benutzer faktisch die volle Kontrolle über das System. Dasselbe gilt für alle, die diesen Benutzer bearbeiten oder sich als dieser Benutzer anmelden können.</target>
+      </trans-unit>
+      <trans-unit id="MSC.groupSettingsModule">
+        <source>There is at least one user group granting access to the settings module. Since settings include security-related settings, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <target>Es gibt mindestens eine Benutzergruppe, die Zugriff auf das Einstellungsmodul gewährt. Da die Einstellungen sicherheitsrelevante Optionen enthalten, haben Mitglieder dieser Gruppe faktisch die volle Kontrolle über das System. Dasselbe gilt für alle, die die Gruppe bearbeiten oder sich selbst zu ihr hinzufügen können.</target>
       </trans-unit>
       <trans-unit id="MSC.userThemeImport">
         <source>There is at least one regular user with permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
