@@ -153,7 +153,7 @@ class CsvImportControllerTest extends TestCase
     {
         $this->projectDir = $this->getTempDir();
 
-        new Filesystem()->dumpFile($this->getTempDir().'/unsafe.csv', <<<'CSV'
+        (new Filesystem())->dumpFile($this->getTempDir().'/unsafe.csv', <<<'CSV'
             <b>safe</b><script>alert(1)</script>,"<a href=""javascript:alert(1)"" onclick=""alert(2)"">link</a>"
             CSV);
 
