@@ -49,6 +49,7 @@ class BackendPassword extends Backend
 		$widget->dataContainer = $dc;
 		$widget->label = null;
 		$widget->prependLabel = true;
+		$widget->autofocus = true;
 		$widget->password = $GLOBALS['TL_LANG']['MSC']['password'][0];
 		$widget->confirm = $GLOBALS['TL_LANG']['MSC']['confirm'][0];
 		$widget->currentRecord = $user->id;
@@ -117,10 +118,12 @@ class BackendPassword extends Backend
 		}
 
 		$objTemplate->messages = Message::generate();
-		$objTemplate->language = $GLOBALS['TL_LANGUAGE'];
-		$objTemplate->title = $GLOBALS['TL_LANG']['MSC']['pw_new'];
 		$objTemplate->host = Backend::getDecodedHostname();
 		$objTemplate->charset = System::getContainer()->getParameter('kernel.charset');
+
+		// Backwards compatibility
+		$objTemplate->language = $GLOBALS['TL_LANGUAGE'];
+		$objTemplate->title = $GLOBALS['TL_LANG']['MSC']['pw_new'];
 		$objTemplate->headline = $GLOBALS['TL_LANG']['MSC']['pw_new'];
 		$objTemplate->explain = $GLOBALS['TL_LANG']['MSC']['pw_change'];
 		$objTemplate->submitButton = $GLOBALS['TL_LANG']['MSC']['continue'];

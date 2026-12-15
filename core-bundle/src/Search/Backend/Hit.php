@@ -31,6 +31,8 @@ final class Hit
 
     private array $metadata = [];
 
+    private array $publicData = [];
+
     public function __construct(
         private readonly Document $document,
         private string $title,
@@ -83,7 +85,12 @@ final class Hit
         return $this->metadata;
     }
 
-    public function toArray(): array
+    public function getPublicData(): array
+    {
+        return $this->publicData;
+    }
+
+    public function toPublicArray(): array
     {
         return [
             'id' => $this->getDocument()->getId(),
@@ -94,8 +101,13 @@ final class Hit
             'editUrl' => $this->getEditUrl(),
             'breadcrumbs' => $this->getBreadcrumbs(),
             'context' => $this->getContext(),
-            'metadata' => $this->getMetadata(),
+            'publicData' => $this->getPublicData(),
         ];
+    }
+
+    public function toArray(): array
+    {
+        return [...$this->toPublicArray(), 'metadata' => $this->getMetadata()];
     }
 
     public function withTitle(string $title): self
@@ -150,6 +162,14 @@ final class Hit
     {
         $clone = clone $this;
         $clone->metadata = $metadata;
+
+        return $clone;
+    }
+
+    public function withPublicData(array $publicData): self
+    {
+        $clone = clone $this;
+        $clone->publicData = $publicData;
 
         return $clone;
     }

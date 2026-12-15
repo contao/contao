@@ -25,6 +25,9 @@ use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInter
 use ApiPlatform\Metadata\Resource\Factory\ResourceNameCollectionFactoryInterface;
 use ApiPlatform\Metadata\Resource\ResourceMetadataCollection;
 use ApiPlatform\Metadata\Resource\ResourceNameCollection;
+use ApiPlatform\State\Exception\ParameterNotSupportedException;
+use ApiPlatform\State\Pagination\PaginationOptions;
+use ApiPlatform\State\Provider\ParameterProvider;
 use ApiPlatform\Symfony\Routing\ApiLoader;
 use Contao\ApiBundle\ApiPlatform\Metadata\DataContainerResourceMetadataCollectionFactory;
 use Contao\ApiBundle\ApiPlatform\OpenApi\DataContainerOpenApiFactory;
@@ -42,6 +45,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\Finder\SplFileInfo;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\Routing\Generator\UrlGenerator;
 use Symfony\Component\Routing\Matcher\UrlMatcher;
@@ -61,7 +65,7 @@ final class DataContainerResourceMetadataCollectionFactoryTest extends ContaoTes
     {
         $decorated = $this->createStub(ResourceMetadataCollectionFactoryInterface::class);
 
-        $extendedDcTableClass = new class() extends DC_Table {
+        $extendedDcTableClass = new class extends DC_Table {
             public function __construct()
             {
             }
@@ -209,6 +213,7 @@ final class DataContainerResourceMetadataCollectionFactoryTest extends ContaoTes
         );
 
         $loader = $this->createApiLoader($factory);
+
         $routes = $loader->load(null);
         $routes->addPrefix('/custom_api');
 
@@ -262,6 +267,170 @@ final class DataContainerResourceMetadataCollectionFactoryTest extends ContaoTes
         $this->assertSame('4/content/5', $match['nested']);
     }
 
+    public function testRejectsQueryParametersTheOperationsDoNotDeclare(): void
+    {
+        $adapter = $this->createAdapterStub(['loadDataContainer']);
+        $adapter
+            ->method('loadDataContainer')
+            ->willReturnCallback(
+                static function (string $table): void {
+                    $GLOBALS['TL_DCA'][$table] = [
+                        'config' => ['dataContainer' => DC_Table::class, 'ctable' => ['tl_content']],
+                        'fields' => ['id' => [], 'pid' => []],
+                    ];
+                },
+            )
+        ;
+
+        $factory = new DataContainerResourceMetadataCollectionFactory(
+            $this->createStub(ResourceMetadataCollectionFactoryInterface::class),
+            $this->createContaoFrameworkStub([Controller::class => $adapter, Config::class => $this->createConfigAdapter()]),
+            $this->createResourceFinder(['tl_article', 'tl_content']),
+        );
+
+        $operations = [];
+
+        foreach ($factory->create(DataContainerRecord::class) as $resource) {
+            $operations += iterator_to_array($resource->getOperations());
+        }
+
+        $this->assertArrayHasKey('contao_api_dc_article_content_nested_move', $operations);
+
+        foreach ($operations as $name => $operation) {
+            $parameters = array_keys(iterator_to_array($operation->getParameters() ?? []));
+
+            $this->assertTrue($operation->getStrictQueryParameterValidation(), $name);
+            $this->assertSame($operation instanceof GetCollection ? ['sort'] : [], $parameters, $name);
+        }
+    }
+
+    public function testPassesTheParameterProviderWithoutQueryParameters(): void
+    {
+        $adapter = $this->createAdapterStub(['loadDataContainer']);
+        $adapter
+            ->method('loadDataContainer')
+            ->willReturnCallback(
+                static function (string $table): void {
+                    $GLOBALS['TL_DCA'][$table] = [
+                        'config' => ['dataContainer' => DC_Table::class],
+                        'fields' => ['id' => [], 'pid' => []],
+                    ];
+                },
+            )
+        ;
+
+        $factory = new DataContainerResourceMetadataCollectionFactory(
+            $this->createStub(ResourceMetadataCollectionFactoryInterface::class),
+            $this->createContaoFrameworkStub([Controller::class => $adapter, Config::class => $this->createConfigAdapter()]),
+            $this->createResourceFinder(['tl_content']),
+        );
+
+        $provider = new ParameterProvider(paginationOptions: new PaginationOptions(clientItemsPerPage: true));
+        $operations = iterator_to_array($factory->create(DataContainerRecord::class)[0]->getOperations());
+
+        set_error_handler(static fn (int $severity, string $message): never => throw new \ErrorException($message, 0, $severity));
+
+        try {
+            foreach ($operations as $name => $operation) {
+                $this->assertNull($provider->provide($operation, [], ['request' => Request::create('/')]), $name);
+
+                try {
+                    $provider->provide($operation, [], ['request' => Request::create('/?pid=1')]);
+
+                    $this->fail($name.' accepted an unknown query parameter.');
+                } catch (ParameterNotSupportedException) {
+                }
+            }
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertArrayHasKey('contao_api_dc_content_patch', $operations);
+    }
+
+    #[DataProvider('provideCreationConfigurations')]
+    public function testOnlyExposesPostForCreatableTables(bool|null $notCreatable, bool $creatable): void
+    {
+        $adapter = $this->createAdapterStub(['loadDataContainer']);
+        $adapter
+            ->method('loadDataContainer')
+            ->willReturnCallback(
+                static function (string $table) use ($notCreatable): void {
+                    $config = ['dataContainer' => DC_Table::class];
+
+                    if (null !== $notCreatable) {
+                        $config['notCreatable'] = $notCreatable;
+                    }
+
+                    $GLOBALS['TL_DCA'][$table] = ['config' => $config, 'fields' => ['id' => []]];
+                },
+            )
+        ;
+
+        $factory = new DataContainerResourceMetadataCollectionFactory(
+            $this->createStub(ResourceMetadataCollectionFactoryInterface::class),
+            $this->createContaoFrameworkStub([Controller::class => $adapter, Config::class => $this->createConfigAdapter()]),
+            $this->createResourceFinder(['tl_preview_link']),
+        );
+
+        $routes = $this->createApiLoader($factory)->load(null);
+
+        $this->assertSame($creatable, \array_key_exists('contao_api_dc_preview_link_post', $routes->all()));
+        $this->assertNotNull($routes->get('contao_api_dc_preview_link_get_collection'));
+        $this->assertNotNull($routes->get('contao_api_dc_preview_link_get'));
+        $this->assertNotNull($routes->get('contao_api_dc_preview_link_patch'));
+        $this->assertNotNull($routes->get('contao_api_dc_preview_link_delete'));
+    }
+
+    public static function provideCreationConfigurations(): iterable
+    {
+        yield 'unset' => [null, true];
+        yield 'explicitly creatable' => [false, true];
+        yield 'not creatable' => [true, false];
+    }
+
+    #[DataProvider('provideEditingConfigurations')]
+    public function testOnlyExposesWriteOperationsForEditableTables(bool|null $notEditable, bool $editable): void
+    {
+        $adapter = $this->createAdapterStub(['loadDataContainer']);
+        $adapter
+            ->method('loadDataContainer')
+            ->willReturnCallback(
+                static function (string $table) use ($notEditable): void {
+                    $config = ['dataContainer' => DC_Table::class];
+
+                    if (null !== $notEditable) {
+                        $config['notEditable'] = $notEditable;
+                    }
+
+                    $GLOBALS['TL_DCA'][$table] = ['config' => $config, 'fields' => ['id' => [], 'sorting' => []]];
+                },
+            )
+        ;
+
+        $factory = new DataContainerResourceMetadataCollectionFactory(
+            $this->createStub(ResourceMetadataCollectionFactoryInterface::class),
+            $this->createContaoFrameworkStub([Controller::class => $adapter, Config::class => $this->createConfigAdapter()]),
+            $this->createResourceFinder(['tl_preview_link']),
+        );
+
+        $routes = $this->createApiLoader($factory)->load(null);
+
+        $this->assertSame($editable, \array_key_exists('contao_api_dc_preview_link_post', $routes->all()));
+        $this->assertSame($editable, \array_key_exists('contao_api_dc_preview_link_patch', $routes->all()));
+        $this->assertSame($editable, \array_key_exists('contao_api_dc_preview_link_move', $routes->all()));
+        $this->assertNotNull($routes->get('contao_api_dc_preview_link_get_collection'));
+        $this->assertNotNull($routes->get('contao_api_dc_preview_link_get'));
+        $this->assertNotNull($routes->get('contao_api_dc_preview_link_delete'));
+    }
+
+    public static function provideEditingConfigurations(): iterable
+    {
+        yield 'unset' => [null, true];
+        yield 'explicitly editable' => [false, true];
+        yield 'not editable' => [true, false];
+    }
+
     private function createApiLoader(ResourceMetadataCollectionFactoryInterface $factory): ApiLoader
     {
         $names = $this->createStub(ResourceNameCollectionFactoryInterface::class);
@@ -296,6 +465,7 @@ final class DataContainerResourceMetadataCollectionFactoryTest extends ContaoTes
         $this->assertTrue($resource->getStateless());
         $this->assertSame("is_granted('ROLE_USER')", $resource->getSecurity());
         $this->assertSame($expectedTable, $resource->getExtraProperties()['contao']['table']);
+
         $expectedResource = str_starts_with($expectedTable, 'tl_') ? substr($expectedTable, 3) : $expectedTable;
 
         $this->assertSame(DataContainerOpenApiFactory::getSchemaPath($expectedResource), $resource->getExtraProperties()['contao']['schema_path']);

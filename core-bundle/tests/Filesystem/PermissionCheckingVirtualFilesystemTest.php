@@ -14,8 +14,11 @@ namespace Contao\CoreBundle\Tests\Filesystem;
 
 use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
+use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
 use Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystem;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemDecoratorTrait;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -26,14 +29,50 @@ use Symfony\Component\Security\Core\User\UserInterface;
 
 class PermissionCheckingVirtualFilesystemTest extends TestCase
 {
+    public function testDecoratorsBindReturnedItemsToThemselves(): void
+    {
+        $storage = $this->createStub(VirtualFilesystemInterface::class);
+        $item = new FilesystemItem(true, 'example.jpg', storage: $storage);
+
+        $storage
+            ->method('get')
+            ->willReturn($item)
+        ;
+        $storage
+            ->method('listContents')
+            ->willReturn(new FilesystemItemIterator([$item]))
+        ;
+
+        $decorator = new class($storage) implements VirtualFilesystemInterface {
+            /** @phpstan-use VirtualFilesystemDecoratorTrait<VirtualFilesystemInterface> */
+            use VirtualFilesystemDecoratorTrait;
+
+            public function __construct(VirtualFilesystemInterface $storage)
+            {
+                $this->inner = $storage;
+            }
+        };
+
+        $security = $this->createStub(Security::class);
+        $security
+            ->method('isGranted')
+            ->willReturn(true)
+        ;
+
+        $permissionCheckingStorage = new PermissionCheckingVirtualFilesystem($decorator, $security, 'files');
+
+        foreach ([$decorator, $permissionCheckingStorage] as $decoratedStorage) {
+            $this->assertSame($decoratedStorage, $decoratedStorage->get('example.jpg')->getStorage());
+            $this->assertSame($decoratedStorage, $decoratedStorage->listContents('')->toArray()[0]->getStorage());
+        }
+
+        $this->assertSame($storage, $item->getStorage());
+    }
+
     #[DataProvider('provideOperationsThatShouldBeDenied')]
     public function testDeniesAccess(string $operation, array $arguments, array|string $permissionToDeny, string $exception): void
     {
-        $filesStorage = $this->createStub(VirtualFilesystem::class);
-        $filesStorage
-            ->method('getPrefix')
-            ->willReturn('files')
-        ;
+        $filesStorage = $this->createStub(VirtualFilesystemInterface::class);
 
         $authorizationChecker = $this->createStub(AuthorizationCheckerInterface::class);
         $authorizationChecker
@@ -57,6 +96,7 @@ class PermissionCheckingVirtualFilesystemTest extends TestCase
         $permissionCheckingVirtualFilesystem = new PermissionCheckingVirtualFilesystem(
             $filesStorage,
             new Security($container),
+            'files',
         );
 
         $this->expectException(AccessDeniedException::class);
@@ -278,8 +318,9 @@ class PermissionCheckingVirtualFilesystemTest extends TestCase
     public function testDisallowsAccessForInvalidPaths(string $invalidPath, string $expectedMessage): void
     {
         $permissionCheckingVirtualFilesystem = new PermissionCheckingVirtualFilesystem(
-            $this->createStub(VirtualFilesystem::class),
+            $this->createStub(VirtualFilesystemInterface::class),
             $this->createStub(Security::class),
+            'files',
         );
 
         $this->assertFalse($permissionCheckingVirtualFilesystem->canAccessLocation($invalidPath));
@@ -312,11 +353,7 @@ class PermissionCheckingVirtualFilesystemTest extends TestCase
     {
         $user = $this->createStub(UserInterface::class);
 
-        $filesStorage = $this->createStub(VirtualFilesystem::class);
-        $filesStorage
-            ->method('getPrefix')
-            ->willReturn('files')
-        ;
+        $filesStorage = $this->createStub(VirtualFilesystemInterface::class);
 
         $security = $this->createMock(Security::class);
         $security
@@ -329,6 +366,7 @@ class PermissionCheckingVirtualFilesystemTest extends TestCase
         $permissionCheckingVirtualFilesystem = new PermissionCheckingVirtualFilesystem(
             $filesStorage,
             $security,
+            'files',
             $user,
         );
 

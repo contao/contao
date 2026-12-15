@@ -40,6 +40,13 @@ services:
         arguments:
             - '@contao_oauth_server.resource_context'
 
+    contao_oauth_server.backend.oauth_token_manager:
+        class: Contao\OAuthServerBundle\Backend\OAuthTokenManager
+        public: true
+        arguments:
+            - '@contao_oauth_server.repository.oauth_server_token'
+            - '@twig'
+
     contao_oauth_server.cimd.client_id_metadata_resolver:
         class: Contao\OAuthServerBundle\Cimd\ClientIdMetadataResolver
         arguments:

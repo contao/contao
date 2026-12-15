@@ -29,7 +29,7 @@ class TemplateLocatorTest extends TestCase
 {
     public function testFindsThemeDirectories(): void
     {
-        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance');
+        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance');
 
         $locator = $this->getTemplateLocator($projectDir, [
             'templates/my/theme',
@@ -45,7 +45,7 @@ class TemplateLocatorTest extends TestCase
 
     public function testFindsThemeDirectoriesOutsideTemplatesDirectory(): void
     {
-        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance');
+        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance');
 
         $locator = $this->getTemplateLocator($projectDir, [
             'themes/foo',
@@ -60,7 +60,7 @@ class TemplateLocatorTest extends TestCase
 
     public function testTriggersDeprecationIfThemeDirectoryContainsInvalidCharacters(): void
     {
-        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance/themes');
+        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance/themes');
         $locator = $this->getTemplateLocator($projectDir, ['templates/invalid.theme']);
 
         $this->expectException(InvalidThemePathException::class);
@@ -134,7 +134,7 @@ class TemplateLocatorTest extends TestCase
 
     public function testFindsResourcesPaths(): void
     {
-        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance');
+        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance');
 
         $paths = [
             'foo' => Path::join($projectDir, 'system/modules/foo/templates'),
@@ -173,7 +173,7 @@ class TemplateLocatorTest extends TestCase
 
     public function testFindsResourcesPathsIgnoresSubdirectoriesInNamespaceRoots(): void
     {
-        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/explicit-roots');
+        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/explicit-roots');
         $locator = $this->getTemplateLocator($projectDir, [], ['App' => Path::join($projectDir, 'contao/templates')]);
 
         $this->assertSame(
@@ -185,7 +185,7 @@ class TemplateLocatorTest extends TestCase
 
     public function testFindsTemplates(): void
     {
-        $path = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance/vendor-bundles/InvalidBundle1/templates');
+        $path = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance/vendor-bundles/InvalidBundle1/templates');
         $locator = $this->getTemplateLocator('/project/dir');
 
         $expectedTemplates = [
@@ -197,7 +197,7 @@ class TemplateLocatorTest extends TestCase
 
     public function testFindsTemplatesWithDirectoryStructure(): void
     {
-        $path = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/nested');
+        $path = Path::canonicalize(__DIR__.'/../../Fixtures/twig/nested');
         $locator = $this->getTemplateLocator('/project/dir');
 
         $expectedTemplates = [
@@ -210,7 +210,7 @@ class TemplateLocatorTest extends TestCase
 
     public function testFindsTemplatesWithImplicitNamespaceRoots(): void
     {
-        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/implicit-roots');
+        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/implicit-roots');
         $locator = $this->getTemplateLocator($projectDir, ['templates/my/theme']);
 
         $expectedTemplates = [

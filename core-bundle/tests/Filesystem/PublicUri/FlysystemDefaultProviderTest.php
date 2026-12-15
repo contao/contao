@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Filesystem\PublicUri;
 
 use Contao\CoreBundle\Filesystem\PublicUri\FlysystemDefaultProvider;
-use Contao\CoreBundle\Tests\Fixtures\FilesystemAdapterAndPublicUrlGeneratorInterface;
+use Contao\CoreBundle\Fixtures\FilesystemAdapterAndPublicUrlGeneratorInterface;
 use Contao\CoreBundle\Tests\TestCase;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 

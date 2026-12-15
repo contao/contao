@@ -20,7 +20,7 @@ use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
- * @extends AbstractContaoType<ChangePasswordType>
+ * @extends AbstractContaoType<array<string, mixed>>
  */
 class ChangePasswordType extends AbstractContaoType
 {

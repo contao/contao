@@ -311,7 +311,6 @@ class AuthenticationSuccessHandlerTest extends TestCase
             ->method('getUser')
             ->willReturn($user)
         ;
-
         $twoFactorToken
             ->expects($this->once())
             ->method('getAuthenticatedToken')
@@ -338,22 +337,18 @@ class AuthenticationSuccessHandlerTest extends TestCase
             ->method('getUri')
             ->willReturn('http://localhost/failure')
         ;
-
         $request
             ->method('getSession')
             ->willReturn($session)
         ;
-
         $request
             ->method('hasSession')
             ->willReturn(true)
         ;
-
         $request
             ->method('isMethodSafe')
             ->willReturn(true)
         ;
-
         $request
             ->method('isXmlHttpRequest')
             ->willReturn(false)
@@ -365,7 +360,6 @@ class AuthenticationSuccessHandlerTest extends TestCase
             ->method('getUser')
             ->willReturn($this->createStub(FrontendUser::class))
         ;
-
         $token
             ->expects($this->once())
             ->method('getFirewallName')
@@ -397,7 +391,6 @@ class AuthenticationSuccessHandlerTest extends TestCase
             ->method('getUser')
             ->willReturn($user)
         ;
-
         $token
             ->expects($this->once())
             ->method('getFirewallName')

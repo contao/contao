@@ -144,7 +144,7 @@ class TableDataContainerProvider implements ProviderInterface
 
         return $this->security->isGrantedForUser(
             $user,
-            [ContaoCorePermissions::DC_PREFIX.$table],
+            ContaoCorePermissions::DC_PREFIX.$table,
             new ReadAction($table, $row),
         );
     }
@@ -230,7 +230,7 @@ class TableDataContainerProvider implements ProviderInterface
         }
 
         if ($documentIds = $reindexConfig->getLimitedDocumentIds()->getDocumentIdsForType($this->getTypeFromTable($table))) {
-            $qb->expr()->in('id', $qb->createNamedParameter($documentIds, ArrayParameterType::STRING));
+            $qb->andWhere($qb->expr()->in('id', $qb->createNamedParameter($documentIds, ArrayParameterType::STRING)));
         }
 
         foreach ($qb->executeQuery()->iterateAssociative() as $row) {

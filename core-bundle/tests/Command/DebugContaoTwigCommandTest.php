@@ -310,7 +310,7 @@ class DebugContaoTwigCommandTest extends TestCase
         return new DebugContaoTwigCommand(
             $filesystemLoader ?? $this->createStub(ContaoFilesystemLoader::class),
             new ThemeNamespace(),
-            Path::canonicalize(__DIR__.'/../Fixtures/Twig/inheritance'),
+            Path::canonicalize(__DIR__.'/../Fixtures/twig/inheritance'),
             $inspector,
         );
     }

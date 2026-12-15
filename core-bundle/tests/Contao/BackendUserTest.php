@@ -14,6 +14,7 @@ namespace Contao\CoreBundle\Tests\Contao;
 
 use Contao\Config;
 use Contao\CoreBundle\Security\User\BackendUser;
+use Contao\CoreBundle\Security\Authentication\Token\TokenChecker;
 use Contao\Database;
 use Contao\Environment;
 use Contao\System;
@@ -39,6 +40,7 @@ class BackendUserTest extends ContaoTestCase
     public function testCreatesUserFromData(): void
     {
         $container = $this->getContainerWithContaoConfiguration();
+        $container->set('contao.security.token_checker', $this->createStub(TokenChecker::class));
 
         System::setContainer($container);
 

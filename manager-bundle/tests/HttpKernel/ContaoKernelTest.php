@@ -22,6 +22,8 @@ use AppBundle\AppBundle;
 use Contao\ManagerBundle\Api\ManagerConfig;
 use Contao\ManagerBundle\ContaoManager\Plugin as ManagerPlugin;
 use Contao\ManagerBundle\ContaoManagerBundle;
+use Contao\ManagerBundle\Fixtures\HttpKernel\BuildDirKernel;
+use Contao\ManagerBundle\Fixtures\HttpKernel\CacheWarmerBundle;
 use Contao\ManagerBundle\HttpKernel\ContaoCache;
 use Contao\ManagerBundle\HttpKernel\ContaoKernel;
 use Contao\ManagerPlugin\Bundle\BundleLoader;
@@ -64,9 +66,9 @@ class ContaoKernelTest extends ContaoTestCase
     protected function tearDown(): void
     {
         $filesystem = new Filesystem();
-        $filesystem->remove(__DIR__.'/../Fixtures/HttpKernel/WithAppNamespace/var');
-        $filesystem->remove(__DIR__.'/../Fixtures/HttpKernel/WithInvalidNamespace/var');
-        $filesystem->remove(__DIR__.'/../Fixtures/HttpKernel/WithMixedNamespace/var');
+        $filesystem->remove(__DIR__.'/../Fixtures/src/HttpKernel/WithAppNamespace/var');
+        $filesystem->remove(__DIR__.'/../Fixtures/src/HttpKernel/WithInvalidNamespace/var');
+        $filesystem->remove(__DIR__.'/../Fixtures/src/HttpKernel/WithMixedNamespace/var');
 
         putenv('SHELL_VERBOSITY'.(false === $this->shellVerbosityBackup ? '' : '='.$this->shellVerbosityBackup));
 
@@ -136,7 +138,7 @@ class ContaoKernelTest extends ContaoTestCase
         $kernel = $this->getKernel($this->getTempDir());
         $kernel->setBundleLoader($bundleLoader);
 
-        include __DIR__.'/../Fixtures/HttpKernel/AppBundle.php';
+        include __DIR__.'/../Fixtures/src/HttpKernel/AppBundle.php';
 
         $bundles = $kernel->registerBundles();
 
@@ -161,6 +163,65 @@ class ContaoKernelTest extends ContaoTestCase
             Path::normalize($kernel->getProjectDir()).'/var/cache/prod',
             Path::normalize($kernel->getCacheDir()),
         );
+    }
+
+    public function testGetBuildDirDefaultsToTheCacheDir(): void
+    {
+        $kernel = $this->getKernel($this->getTempDir());
+
+        $this->assertSame($kernel->getCacheDir(), $kernel->getBuildDir());
+    }
+
+    #[PreserveGlobalState(false)]
+    #[RunInSeparateProcess]
+    public function testGetBuildDirFromRelativeEnvVar(): void
+    {
+        $_SERVER['APP_BUILD_DIR'] = 'var/build';
+
+        $kernel = $this->getKernel($this->getTempDir());
+
+        $this->assertSame(
+            Path::normalize($kernel->getProjectDir()).'/var/build/prod',
+            Path::normalize($kernel->getBuildDir()),
+        );
+    }
+
+    #[PreserveGlobalState(false)]
+    #[RunInSeparateProcess]
+    public function testGetBuildDirFromAbsoluteEnvVar(): void
+    {
+        $_SERVER['APP_BUILD_DIR'] = '/custom/build';
+
+        $kernel = $this->getKernel($this->getTempDir());
+
+        $this->assertSame('/custom/build/prod', Path::normalize($kernel->getBuildDir()));
+    }
+
+    public function testBootsWithACustomBuildDir(): void
+    {
+        $bundleLoader = $this->createStub(BundleLoader::class);
+        $bundleLoader
+            ->method('getBundleConfigs')
+            ->willReturn([new BundleConfig(CacheWarmerBundle::class)])
+        ;
+
+        $pluginLoader = $this->createStub(PluginLoader::class);
+
+        ContaoKernel::setProjectDir($this->getTempDir());
+
+        $kernel = new BuildDirKernel('prod', true);
+        $kernel->setPluginLoader($pluginLoader);
+        $kernel->setBundleLoader($bundleLoader);
+        $kernel->boot();
+
+        // The optional cache warmer must have been able to use the synthetic plugin
+        // loader service while the container was being initialized
+        $this->assertSame($pluginLoader, $kernel->getContainer()->get('contao_manager.plugin_loader'));
+
+        $warmerFile = Path::join($kernel->getCacheDir(), 'plugin-loader-warmer');
+
+        $this->assertFileExists($warmerFile);
+        $this->assertSame($pluginLoader::class, file_get_contents($warmerFile));
     }
 
     public function testGetLogDir(): void
@@ -232,43 +293,43 @@ class ContaoKernelTest extends ContaoTestCase
     public static function containerConfigurationProvider(): iterable
     {
         yield [
-            __DIR__.'/../Fixtures/HttpKernel/WithParametersYml',
+            __DIR__.'/../Fixtures/src/HttpKernel/WithParametersYml',
             'prod',
             ['parameters.yaml', 'parameters.yaml'],
         ];
 
         yield [
-            __DIR__.'/../Fixtures/HttpKernel/WithConfigDevYml',
+            __DIR__.'/../Fixtures/src/HttpKernel/WithConfigDevYml',
             'dev',
             ['config_dev.yaml'],
         ];
 
         yield [
-            __DIR__.'/../Fixtures/HttpKernel/WithConfigYml',
+            __DIR__.'/../Fixtures/src/HttpKernel/WithConfigYml',
             'prod',
             ['config.yaml'],
         ];
 
         yield [
-            __DIR__.'/../Fixtures/HttpKernel/WithConfigsYml',
+            __DIR__.'/../Fixtures/src/HttpKernel/WithConfigsYml',
             'prod',
             ['config_prod.yaml', 'services.yaml'],
         ];
 
         yield [
-            __DIR__.'/../Fixtures/HttpKernel/WithConfigsPhp',
+            __DIR__.'/../Fixtures/src/HttpKernel/WithConfigsPhp',
             'prod',
             ['services.php'],
         ];
 
         yield [
-            __DIR__.'/../Fixtures/HttpKernel/WithConfigsXml',
+            __DIR__.'/../Fixtures/src/HttpKernel/WithConfigsXml',
             'prod',
             ['services.xml'],
         ];
 
         yield [
-            __DIR__.'/../Fixtures/HttpKernel/WithAppNamespace',
+            __DIR__.'/../Fixtures/src/HttpKernel/WithAppNamespace',
             'prod',
             ['services.php'],
         ];
@@ -282,14 +343,14 @@ class ContaoKernelTest extends ContaoTestCase
 
     public function testAutowiresSrcFiles(): void
     {
-        include_once __DIR__.'/../Fixtures/HttpKernel/AutowireSrc/src/Entity/FooEntity.php';
-        include_once __DIR__.'/../Fixtures/HttpKernel/AutowireSrc/src/EventListener/InvalidListener.php';
-        include_once __DIR__.'/../Fixtures/HttpKernel/AutowireSrc/src/EventListener/ValidListener.php';
-        include_once __DIR__.'/../Fixtures/HttpKernel/AutowireSrc/src/FrontendModule/LegacyModule.php';
-        include_once __DIR__.'/../Fixtures/HttpKernel/AutowireSrc/src/Messenger/UnionTypeMessage.php';
-        include_once __DIR__.'/../Fixtures/HttpKernel/AutowireSrc/src/Model/FooModel.php';
+        include_once __DIR__.'/../Fixtures/src/HttpKernel/AutowireSrc/src/Entity/FooEntity.php';
+        include_once __DIR__.'/../Fixtures/src/HttpKernel/AutowireSrc/src/EventListener/InvalidListener.php';
+        include_once __DIR__.'/../Fixtures/src/HttpKernel/AutowireSrc/src/EventListener/ValidListener.php';
+        include_once __DIR__.'/../Fixtures/src/HttpKernel/AutowireSrc/src/FrontendModule/LegacyModule.php';
+        include_once __DIR__.'/../Fixtures/src/HttpKernel/AutowireSrc/src/Messenger/UnionTypeMessage.php';
+        include_once __DIR__.'/../Fixtures/src/HttpKernel/AutowireSrc/src/Model/FooModel.php';
 
-        $projectDir = __DIR__.'/../Fixtures/HttpKernel/AutowireSrc';
+        $projectDir = __DIR__.'/../Fixtures/src/HttpKernel/AutowireSrc';
         $container = new ContainerBuilder(new ParameterBag(['kernel.project_dir' => $projectDir]));
 
         $locator = $this->createStub(FileLocatorInterface::class);
@@ -330,14 +391,14 @@ class ContaoKernelTest extends ContaoTestCase
 
     public function testDoesNotAutowireSrcFilesIfAppNamespaceIsRegistered(): void
     {
-        include_once __DIR__.'/../Fixtures/HttpKernel/AutowireSrc/src/Entity/FooEntity.php';
-        include_once __DIR__.'/../Fixtures/HttpKernel/AutowireSrc/src/EventListener/InvalidListener.php';
-        include_once __DIR__.'/../Fixtures/HttpKernel/AutowireSrc/src/EventListener/ValidListener.php';
-        include_once __DIR__.'/../Fixtures/HttpKernel/AutowireSrc/src/FrontendModule/LegacyModule.php';
-        include_once __DIR__.'/../Fixtures/HttpKernel/AutowireSrc/src/Messenger/UnionTypeMessage.php';
-        include_once __DIR__.'/../Fixtures/HttpKernel/AutowireSrc/src/Model/FooModel.php';
+        include_once __DIR__.'/../Fixtures/src/HttpKernel/AutowireSrc/src/Entity/FooEntity.php';
+        include_once __DIR__.'/../Fixtures/src/HttpKernel/AutowireSrc/src/EventListener/InvalidListener.php';
+        include_once __DIR__.'/../Fixtures/src/HttpKernel/AutowireSrc/src/EventListener/ValidListener.php';
+        include_once __DIR__.'/../Fixtures/src/HttpKernel/AutowireSrc/src/FrontendModule/LegacyModule.php';
+        include_once __DIR__.'/../Fixtures/src/HttpKernel/AutowireSrc/src/Messenger/UnionTypeMessage.php';
+        include_once __DIR__.'/../Fixtures/src/HttpKernel/AutowireSrc/src/Model/FooModel.php';
 
-        $projectDir = __DIR__.'/../Fixtures/HttpKernel/AutowireSrc';
+        $projectDir = __DIR__.'/../Fixtures/src/HttpKernel/AutowireSrc';
         $container = new ContainerBuilder(new ParameterBag(['kernel.project_dir' => $projectDir]));
 
         // Create a fake definition to stop services.php from loading anything
@@ -536,6 +597,26 @@ class ContaoKernelTest extends ContaoTestCase
 
         $this->assertSame('prod', $kernel->getEnvironment());
         $this->assertFalse($kernel->isDebug());
+    }
+
+    public function testCreatesTheCalledKernelClassFromInput(): void
+    {
+        $kernel = BuildDirKernel::fromInput($this->getTempDir(), new ArgvInput(['help']));
+
+        $this->assertInstanceOf(BuildDirKernel::class, $kernel);
+        $this->assertSame(Path::join($kernel->getProjectDir(), 'var/build', 'prod'), $kernel->getBuildDir());
+    }
+
+    #[PreserveGlobalState(false)]
+    #[RunInSeparateProcess]
+    public function testCreatesTheCalledKernelClassFromRequest(): void
+    {
+        $_SERVER['APP_ENV'] = 'dev';
+
+        $kernel = BuildDirKernel::fromRequest($this->getTempDir(), Request::create('/'));
+
+        $this->assertInstanceOf(BuildDirKernel::class, $kernel);
+        $this->assertSame(Path::join($kernel->getProjectDir(), 'var/build', 'dev'), $kernel->getBuildDir());
     }
 
     /**

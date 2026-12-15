@@ -127,6 +127,59 @@ class DbafsTest extends FunctionalTestCase
         $this->assertSame('foo', $contents[0]->getPath());
     }
 
+    public function testSingleFileSyncPreservesParentHashesAndRecordIdentity(): void
+    {
+        $this->dbafs->setDatabasePathPrefix('files');
+        $this->dbafs->useLastModified(false);
+
+        $file = 'parent_%!/nested/image.jpg';
+
+        foreach ([$file, 'parent_%!/nested/sibling', 'parent_%!/other/child', 'unrelated/file'] as $path) {
+            $this->filesystem->write($path, $path);
+        }
+
+        $db = self::getContainer()->get('database_connection');
+        $uuid = $db->fetchOne('SELECT uuid FROM tl_files WHERE path = ?', ['files/'.$file]);
+
+        $this->assertIsString($uuid);
+
+        $db->update('tl_files', ['meta' => 'preserve-me'], ['uuid' => $uuid]);
+
+        $this->filesystem->write($file, 'updated');
+        $this->assertTrue($this->dbafs->computeChangeSet()->isEmpty());
+
+        $this->filesystem->move($file, 'unrelated/moved.jpg');
+        $this->assertSame(['path' => 'files/unrelated/moved.jpg', 'meta' => 'preserve-me'], $db->fetchAssociative('SELECT path, meta FROM tl_files WHERE uuid = ?', [$uuid]));
+        $this->assertTrue($this->dbafs->computeChangeSet()->isEmpty());
+
+        $this->filesystem->delete('unrelated/moved.jpg');
+        $this->assertFalse($db->fetchOne('SELECT path FROM tl_files WHERE uuid = ?', [$uuid]));
+        $this->assertTrue($this->dbafs->computeChangeSet()->isEmpty());
+    }
+
+    public function testScopedSyncDetectsMovesAndRemovesFormerDescendants(): void
+    {
+        $this->dbafs->useLastModified(false);
+
+        $this->filesystem->write('parent/branch/old', 'content');
+        $this->filesystem->write('parent/sibling', 'content');
+
+        $uuid = $this->dbafs->getRecord('parent/branch/old')?->getUuid();
+        $this->assertNotNull($uuid);
+
+        $this->adapter->move('parent/branch/old', 'parent/branch/new', new Config());
+        $this->dbafs->sync('parent/branch');
+        $this->assertSame('parent/branch/new', $this->dbafs->getPathFromUuid($uuid));
+        $this->assertTrue($this->dbafs->computeChangeSet()->isEmpty());
+
+        $this->adapter->deleteDirectory('parent/branch');
+        $this->adapter->write('parent/branch', 'replacement', new Config());
+
+        $this->dbafs->sync('parent/branch');
+        $this->assertNull($this->dbafs->getPathFromUuid($uuid));
+        $this->assertTrue($this->dbafs->computeChangeSet()->isEmpty());
+    }
+
     private function assertFile1MovedAndFile3Created(ChangeSet $changeSet): void
     {
         // Items to create

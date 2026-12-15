@@ -18,7 +18,7 @@ use Scheb\TwoFactorBundle\Security\TwoFactor\Backup\BackupCodeManagerInterface;
 
 class BackupCodeManager implements BackupCodeManagerInterface
 {
-    public function __construct(private readonly Connection $connection)
+    public function __construct(private readonly Connection $connection, private readonly array $hashOptions = [])
     {
     }
 
@@ -94,7 +94,7 @@ class BackupCodeManager implements BackupCodeManagerInterface
         // Only run password_hash when saving to the database, the method needs to return
         // the raw values.
         $this->saveUser($user, array_map(
-            static fn ($backupCode) => password_hash($backupCode, PASSWORD_DEFAULT),
+             fn ($backupCode) => password_hash($backupCode, PASSWORD_DEFAULT, $this->hashOptions),
             $backupCodes,
         ));
 

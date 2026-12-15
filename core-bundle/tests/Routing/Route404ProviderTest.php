@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Routing;
 
+use Contao\CoreBundle\Controller\RedirectController as ContaoRedirectController;
 use Contao\CoreBundle\Exception\NoRootPageFoundException;
 use Contao\CoreBundle\Routing\Page\PageRegistry;
 use Contao\CoreBundle\Routing\Route404Provider;
@@ -21,7 +22,6 @@ use Contao\PageModel;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
-use Symfony\Bundle\FrameworkBundle\Controller\RedirectController;
 use Symfony\Cmf\Component\Routing\Candidates\Candidates;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
@@ -118,7 +118,7 @@ class Route404ProviderTest extends TestCase
         $route = $routes['tl_page.3.locale'];
 
         $this->assertInstanceOf(Route::class, $route);
-        $this->assertSame(RedirectController::class, $route->getDefault('_controller'));
+        $this->assertSame(ContaoRedirectController::class.'::urlRedirectAction', $route->getDefault('_controller'));
         $this->assertSame('/en/foo{!parameters}.html', $route->getDefault('path'));
         $this->assertFalse($route->getDefault('permanent'));
     }
@@ -433,7 +433,6 @@ class Route404ProviderTest extends TestCase
             ->method('getPathInfo')
             ->willReturn($path)
         ;
-
         $request
             ->method('getLanguages')
             ->willReturn($languages)

@@ -19,7 +19,7 @@ use Contao\CoreBundle\Exception\PageOutOfRangeException;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\FilesystemUtil;
 use Contao\CoreBundle\Filesystem\SortMode;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Image\Studio\Figure;
 use Contao\CoreBundle\Image\Studio\Studio;
 use Contao\CoreBundle\Pagination\PaginationConfig;
@@ -36,7 +36,7 @@ class ImagesController extends AbstractContentElementController
 {
     public function __construct(
         private readonly Security $security,
-        private readonly VirtualFilesystem $filesStorage,
+        private readonly VirtualFilesystemInterface $filesStorage,
         private readonly Studio $studio,
         private readonly PaginationFactoryInterface $paginationFactory,
         private readonly array $validExtensions,

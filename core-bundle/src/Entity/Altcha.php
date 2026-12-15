@@ -19,10 +19,11 @@ use Doctrine\ORM\Mapping\GeneratedValue;
 use Doctrine\ORM\Mapping\Id;
 use Doctrine\ORM\Mapping\Index;
 use Doctrine\ORM\Mapping\Table;
+use Doctrine\ORM\Mapping\UniqueConstraint;
 
 #[Table(name: 'altcha_challenges')]
 #[Entity(repositoryClass: AltchaRepository::class)]
-#[Index(name: 'challenge', columns: ['challenge'])]
+#[UniqueConstraint(name: 'challenge', columns: ['challenge'])]
 #[Index(name: 'expires', columns: ['expires'])]
 class Altcha
 {
@@ -103,7 +104,7 @@ class Altcha
             $expires = \DateTimeImmutable::createFromInterface($expires);
         }
 
-        $this->created = $expires;
+        $this->expires = $expires;
 
         return $this;
     }

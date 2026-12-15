@@ -44,7 +44,6 @@ final class BackendSearchToolsTest extends TestCase
             ->method('isAvailable')
             ->willReturn(true)
         ;
-
         $backendSearch
             ->expects($this->once())
             ->method('search')
@@ -60,6 +59,34 @@ final class BackendSearchToolsTest extends TestCase
         $this->assertSame([['label' => 'Website']], $result['hits'][0]['breadcrumbs']);
         $this->assertSame(['key' => 'tl_page', 'label' => 'Pages', 'count' => 1], $result['typeFacets'][0]);
         $this->assertSame(['key' => 'published', 'label' => 'Published', 'count' => 1], $result['tagFacets'][0]);
+    }
+
+    public function testDoesNotReturnTheHitMetadata(): void
+    {
+        $document = new Document('1', 'contao.db.tl_user', 'admin');
+
+        $hit = new Hit($document, 'admin', '/contao?do=user&id=1')
+            ->withMetadata(['row' => ['id' => 1, 'password' => '$2y$13$hash', 'session' => 'secret']])
+            ->withPublicData(['username' => 'admin'])
+        ;
+
+        $backendSearch = $this->createMock(BackendSearch::class);
+        $backendSearch
+            ->method('isAvailable')
+            ->willReturn(true)
+        ;
+        $backendSearch
+            ->expects($this->once())
+            ->method('search')
+            ->willReturn(new Result([$hit], [], []))
+        ;
+
+        $result = new BackendSearchTools($backendSearch)->search('admin');
+
+        $this->assertSame('1', $result['hits'][0]['id']);
+        $this->assertArrayNotHasKey('metadata', $result['hits'][0]);
+        $this->assertSame(['username' => 'admin'], $result['hits'][0]['publicData']);
+        $this->assertStringNotContainsString('$2y$13$hash', json_encode($result, JSON_THROW_ON_ERROR));
     }
 
     public function testRejectsUnavailableBackendSearch(): void
@@ -94,6 +121,7 @@ final class BackendSearchToolsTest extends TestCase
     {
         $method = new \ReflectionMethod(BackendSearchTools::class, 'search');
         $attribute = $method->getAttributes(McpTool::class)[0]->newInstance();
+
         $schema = new SchemaGenerator(new DocBlockParser())->generate($method);
 
         $this->assertSame('contao_backend_search', $attribute->name);

@@ -13,14 +13,19 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Job;
 
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\Translation\TranslatableMessage;
 
 class Attachment
 {
+    /**
+     * @internal
+     */
     public function __construct(
         private readonly FilesystemItem $filesystemItem,
+        private readonly VirtualFilesystemInterface $storage,
         private readonly TranslatableMessage $fileLabel,
         private readonly string $downloadUrl,
     ) {
@@ -48,7 +53,7 @@ class Attachment
 
     public function toStreamedResponse(): StreamedResponse
     {
-        $stream = $this->filesystemItem->getStorage()->readStream($this->filesystemItem->getPath());
+        $stream = $this->storage->readStream($this->filesystemItem->getPath());
 
         $response = new StreamedResponse(
             static function () use ($stream): void {

@@ -14,9 +14,10 @@ namespace Contao\CalendarBundle;
 
 use Contao\CoreBundle\Security\User\BackendUserFactory;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
-use Symfony\Component\HttpKernel\Bundle\Bundle;
+use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 
-class ContaoCalendarBundle extends Bundle
+class ContaoCalendarBundle extends AbstractBundle
 {
     public function build(ContainerBuilder $container): void
     {
@@ -25,8 +26,8 @@ class ContaoCalendarBundle extends Bundle
         BackendUserFactory::registerPermissionFields($container, 'calendars');
     }
 
-    public function getPath(): string
+    public function loadExtension(array $config, ContainerConfigurator $configurator, ContainerBuilder $container): void
     {
-        return \dirname(__DIR__);
+        $configurator->import('../config/services.yaml');
     }
 }

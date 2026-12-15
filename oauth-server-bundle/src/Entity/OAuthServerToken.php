@@ -48,6 +48,9 @@ class OAuthServerToken
     #[Column(name: 'client_id', type: 'string', length: 255, nullable: true)]
     protected string|null $clientId = null;
 
+    #[Column(name: 'client_name', type: 'string', length: 255, nullable: true)]
+    protected string|null $clientName = null;
+
     #[Column(name: 'user_identifier', type: 'string', nullable: true)]
     protected string|null $userIdentifier = null;
 
@@ -57,13 +60,39 @@ class OAuthServerToken
     #[Column(type: 'boolean')]
     protected bool $revoked = false;
 
-    public function __construct(string $type, string $identifier, \DateTimeImmutable $expires, string|null $clientId = null, string|null $userIdentifier = null)
+    public function __construct(string $type, string $identifier, \DateTimeImmutable $expires, string|null $clientId = null, string|null $userIdentifier = null, string|null $clientName = null)
     {
         $this->type = $type;
         $this->identifier = $identifier;
         $this->expires = $expires;
         $this->clientId = $clientId;
         $this->userIdentifier = $userIdentifier;
+        $this->clientName = '' === trim((string) $clientName) ? null : mb_substr(trim($clientName), 0, 255);
+    }
+
+    public function getType(): string
+    {
+        return $this->type;
+    }
+
+    public function getClientId(): string|null
+    {
+        return $this->clientId;
+    }
+
+    public function getClientName(): string|null
+    {
+        return $this->clientName;
+    }
+
+    public function getUserIdentifier(): string|null
+    {
+        return $this->userIdentifier;
+    }
+
+    public function getExpires(): \DateTimeImmutable
+    {
+        return $this->expires;
     }
 
     public function isRevoked(): bool

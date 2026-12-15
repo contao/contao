@@ -14,7 +14,7 @@ namespace Contao\CoreBundle\Tests\EventListener\DataContainer;
 
 use Contao\CoreBundle\Event\DataContainerRecordLabelEvent;
 use Contao\CoreBundle\EventListener\DataContainer\ContentRecordLabelListener;
-use Contao\CoreBundle\Tests\Fixtures\TranslatorStub;
+use Contao\CoreBundle\Fixtures\TranslatorStub;
 use Contao\CoreBundle\Tests\TestCase;
 use Symfony\Component\Translation\MessageCatalogueInterface;
 
@@ -58,7 +58,6 @@ class ContentRecordLabelListenerTest extends TestCase
             ->method('getCatalogue')
             ->willReturn($catalogue)
         ;
-
         $translator
             ->expects($this->once())
             ->method('trans')

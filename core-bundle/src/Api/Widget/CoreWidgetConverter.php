@@ -12,7 +12,8 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Api\Widget;
 
-use Contao\ApiBundle\Widget\WidgetConverterInterface;
+use Contao\ApiBundle\Relation\VirtualFilesystemRelationDefinition;
+use Contao\ApiBundle\Widget\RelationAwareWidgetConverterInterface;
 use Contao\CheckBox;
 use Contao\CheckBoxWizard;
 use Contao\ChmodTable;
@@ -40,7 +41,7 @@ use Contao\TextArea;
 use Contao\TextField;
 use Contao\TimePeriod;
 
-final class CoreWidgetConverter implements WidgetConverterInterface
+final class CoreWidgetConverter implements RelationAwareWidgetConverterInterface
 {
     // Match RootPageDependentSelect before SelectMenu because its value is a map.
     // RowWizard has its own converter for delegating to child widgets. Uploads need
@@ -81,6 +82,11 @@ final class CoreWidgetConverter implements WidgetConverterInterface
         return null !== $this->getWidgetType($config);
     }
 
+    public function getRelation(array $config): VirtualFilesystemRelationDefinition|null
+    {
+        return FileTree::class === $this->getWidgetType($config) ? VirtualFilesystemRelationDefinition::forUuid('files') : null;
+    }
+
     public function getSchema(array $config, array $schema): array
     {
         if (null !== ($structured = $this->getStructuredSchema($config))) {
@@ -102,6 +108,10 @@ final class CoreWidgetConverter implements WidgetConverterInterface
 
     public function convertToApiValue(mixed $value, array $config, array $schema): mixed
     {
+        if ($this->isNestedList($config)) {
+            return $this->convertListRows($this->decodeArray($value, $config));
+        }
+
         if (null !== $this->getStructuredSchema($config)) {
             return $this->convertStructure($this->decodeArray($value, $config), $schema, false);
         }
@@ -116,13 +126,23 @@ final class CoreWidgetConverter implements WidgetConverterInterface
             return $value ? date(\DateTimeInterface::ATOM, (int) $value) : null;
         }
 
-        $value = match ($schema['type'] ?? null) {
+        $types = (array) ($schema['type'] ?? null);
+
+        if (null === $value && \in_array('null', $types, true)) {
+            return null;
+        }
+
+        $value = match ($types[0] ?? null) {
             'boolean' => (bool) $value,
             'integer' => (int) $value,
             'number' => (float) $value,
             'string' => (string) $value,
             default => $value,
         };
+
+        if ('url' === ($config['eval']['rgxp'] ?? null) && \is_string($value)) {
+            $value = str_replace('|urlattr}}', '}}', $value);
+        }
 
         return match ($this->getWidgetType($config)) {
             FileTree::class => $this->convertFileReference($value, false !== ($config['eval']['binary'] ?? true)),
@@ -132,6 +152,10 @@ final class CoreWidgetConverter implements WidgetConverterInterface
 
     public function convertToFormValue(mixed $value, array $config, array $schema): mixed
     {
+        if ($this->isNestedList($config)) {
+            return $this->convertListRows($value);
+        }
+
         if (null !== $this->getStructuredSchema($config)) {
             return $this->convertStructure($value, $schema, true);
         }
@@ -162,7 +186,8 @@ final class CoreWidgetConverter implements WidgetConverterInterface
         $strings = ['type' => 'array', 'items' => $string];
 
         return match ($this->getWidgetType($config)) {
-            ListWizard::class, ChmodTable::class, CudTable::class => $strings,
+            ListWizard::class => $this->isNestedList($config) ? ['type' => 'array', 'items' => $this->getListRowSchema()] : $strings,
+            ChmodTable::class, CudTable::class => $strings,
             TableWizard::class => ['type' => 'array', 'items' => $strings],
             InputUnit::class, TimePeriod::class => $this->getObjectSchema(['value' => 'string', 'unit' => 'string']),
             KeyValueWizard::class => ['type' => 'array', 'items' => $this->getObjectSchema(['key' => 'string', 'value' => 'string'])],
@@ -207,6 +232,45 @@ final class CoreWidgetConverter implements WidgetConverterInterface
             'minItems' => 3,
             'maxItems' => 3,
         ];
+    }
+
+    private function getListRowSchema(): array
+    {
+        return [
+            'anyOf' => [
+                ['type' => 'string'],
+                [
+                    'type' => 'object',
+                    'properties' => [
+                        'item' => ['type' => 'string'],
+                        'list' => ['type' => 'array', 'description' => 'Nested rows with the same structure as the outer list.'],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ];
+    }
+
+    private function convertListRows(mixed $rows): array
+    {
+        $converted = [];
+
+        foreach ((array) $rows as $row) {
+            if (!\is_array($row) && !\is_object($row)) {
+                $converted[] = (string) $row;
+                continue;
+            }
+
+            $row = (array) $row;
+            $converted[] = ['item' => (string) ($row['item'] ?? ''), 'list' => $this->convertListRows($row['list'] ?? [])];
+        }
+
+        return $converted;
+    }
+
+    private function isNestedList(array $config): bool
+    {
+        return ListWizard::class === $this->getWidgetType($config) && ($config['eval']['nesting'] ?? false);
     }
 
     private function getObjectSchema(array $types): array
@@ -270,15 +334,18 @@ final class CoreWidgetConverter implements WidgetConverterInterface
         // The storage length describes binary UUIDs, not their API string representation
         unset($schema['maxLength']);
 
-        return array_replace($schema, $multiple
-            ? ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid']]
-            : ['type' => ['string', 'null'], 'format' => 'uuid'],
+        return array_replace(
+            $schema,
+            $multiple
+                ? ['type' => 'array', 'items' => ['type' => 'string', 'format' => 'uuid']]
+                : ['type' => ['string', 'null'], 'format' => 'uuid'],
         );
     }
 
     private function getBooleanSchema(array $schema): array
     {
         unset($schema['maxLength'], $schema['minLength']);
+
         $schema['type'] = 'boolean';
 
         return $schema;

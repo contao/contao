@@ -89,11 +89,15 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
         $dbafs = $this->createStub(DbafsInterface::class);
         $dbafs
             ->method('getRecords')
-            ->willReturnMap([['', true, new \ArrayIterator([
-                new FilesystemItem(true, 'foo', 3600),
-                new FilesystemItem(true, 'bar', 3601),
-                new FilesystemItem(true, 'baz', 0),
-            ])]])
+            ->willReturnMap([[
+                '',
+                true,
+                new \ArrayIterator([
+                    new FilesystemItem(true, 'foo', 3600),
+                    new FilesystemItem(true, 'bar', 3601),
+                    new FilesystemItem(true, 'baz', 0),
+                ]),
+            ]])
         ;
 
         $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
@@ -129,11 +133,15 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
         $dbafs = $this->createStub(DbafsInterface::class);
         $dbafs
             ->method('getRecords')
-            ->willReturnMap([['', true, new \ArrayIterator([
-                new FilesystemItem(true, 'foo', 3600),
-                new FilesystemItem(true, 'bar', 3601),
-                new FilesystemItem(true, 'baz', 0),
-            ])]])
+            ->willReturnMap([[
+                '',
+                true,
+                new \ArrayIterator([
+                    new FilesystemItem(true, 'foo', 3600),
+                    new FilesystemItem(true, 'bar', 3601),
+                    new FilesystemItem(true, 'baz', 0),
+                ]),
+            ]])
         ;
 
         $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
@@ -171,13 +179,13 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
         // Backwards compatibility with symfony/security-core <7.3
         if (2 === $method->getNumberOfParameters()) {
             $returnMap = [
-                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'foo', true],
-                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'bar', false],
+                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'files/foo', true],
+                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'files/bar', false],
             ];
         } else {
             $returnMap = [
-                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'foo', null, true],
-                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'bar', null, false],
+                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'files/foo', null, true],
+                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'files/bar', null, false],
             ];
         }
 
