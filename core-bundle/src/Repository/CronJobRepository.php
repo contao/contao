@@ -69,18 +69,22 @@ class CronJobRepository extends ServiceEntityRepository
 
     public function updateLastRun(int $id, \DateTimeInterface $lastRun, \DateTimeInterface|null $previous = null): bool
     {
-        $column = $this->getLastRunColumn();
-        $sql = "UPDATE tl_cron_job SET $column = :lastRun WHERE id = :id";
-        $parameters = ['id' => $id, 'lastRun' => \DateTimeImmutable::createFromInterface($lastRun)];
-        $types = ['id' => Types::INTEGER, 'lastRun' => Types::DATETIME_IMMUTABLE];
+        $qb = $this->createQueryBuilder('c')
+            ->update()
+            ->set('c.lastRun', ':lastRun')
+            ->where('c.id = :id')
+            ->setParameter('id', $id, Types::INTEGER)
+            ->setParameter('lastRun', \DateTimeImmutable::createFromInterface($lastRun), Types::DATETIME_IMMUTABLE)
+        ;
 
         if ($previous) {
-            $sql .= " AND $column = :previous";
-            $parameters['previous'] = \DateTimeImmutable::createFromInterface($previous);
-            $types['previous'] = Types::DATETIME_IMMUTABLE;
+            $qb
+                ->andWhere('c.lastRun = :previous')
+                ->setParameter('previous', \DateTimeImmutable::createFromInterface($previous), Types::DATETIME_IMMUTABLE)
+            ;
         }
 
-        return 1 === $this->connection->executeStatement($sql, $parameters, $types);
+        return 1 === $qb->getQuery()->execute();
     }
 
     /**
