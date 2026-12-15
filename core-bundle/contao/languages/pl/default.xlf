@@ -229,6 +229,9 @@
         <source>The file or folder &quot;%s&quot; is invalid!</source>
         <target>Plik lub folder jest nieprawidłowy!</target>
       </trans-unit>
+      <trans-unit id="ERR.fileNotMounted">
+        <source>You can only select files or folders within your filemounts!</source>
+      </trans-unit>
       <trans-unit id="ERR.fileExists">
         <source>The file &quot;%s&quot; already exists!</source>
         <target>Plik &quot;%s&quot; już istnieje!</target>
@@ -2906,6 +2909,12 @@
       </trans-unit>
       <trans-unit id="MSC.groupTemplateEditor">
         <source>There is at least one user group granting access to the template editor. Since templates are PHP files, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+      </trans-unit>
+      <trans-unit id="MSC.userSettingsModule">
+        <source>There is at least one regular user with access to the settings module. Since settings include security-related settings, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+      </trans-unit>
+      <trans-unit id="MSC.groupSettingsModule">
+        <source>There is at least one user group granting access to the settings module. Since settings include security-related settings, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
       </trans-unit>
       <trans-unit id="MSC.userThemeImport">
         <source>There is at least one regular user with permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>

@@ -2,6 +2,26 @@
 
 This project adheres to [Semantic Versioning].
 
+## [5.7.19] (2026-12-15)
+
+**Security fixes:**
+
+- [GHSA-v3pq-98cc-pwcr]: Remember-me tokens are not revoked when enabling two-factor authentication
+- [GHSA-98hm-58c9-9jx6]: Login link disclosure in the back end preview
+- [GHSA-488c-h59c-mrf9]: Improper session invalidation when the activation period of a user expires
+- [GHSA-4jw6-456m-3gw3]: Trusted devices are not revoked when enabling two-factor authentication
+- [GHSA-wrj2-r6hc-wp9j]: Insufficient permission check in the comments backend module
+- [GHSA-qh4m-xxcv-qmc4]: Stored cross-site scripting in the backend picker
+- [GHSA-g7g5-3m7j-hqh3]: Comment subscription tokens can be leaked via 404 pages
+- [GHSA-qrwc-52hv-rq7c]: Filemount access-control bypass in DC_Folder::overrideAll
+- [GHSA-wm32-jj66-325j]: Filemount restrictions not enforced in the FileTree widget
+- [GHSA-rq8m-jwpr-x4mr]: Improper access control in the file editor
+- [GHSA-4q9r-hfqg-jm43]: Information disclosure in the frontend search index
+- [GHSA-fjx8-48jf-r2vp]: Insufficient permission check in the CSV import
+- [GHSA-mrxc-hhfq-r2qm]: Stored cross-site scripting via the CSV import
+- [GHSA-fj86-px8h-j53h]: Insufficient permission checks when copying pages in the backend
+- [GHSA-h847-8r25-q6xj]: Insufficient permission checks when restoring previous versions
+
 ## [5.7.18] (2026-12-11)
 
 **Fixed issues:**
@@ -21,7 +41,7 @@ This project adheres to [Semantic Versioning].
 - [#10584] Fix several Turbo issues in the back end ([zoglo])
 - [#10585] Fix an undefined array key warning when editing records without a PID ([zoglo])
 - [#10588] Do not fire the domready event if a frame is rendered ([zoglo])
-- [#10583] Fix the checked state of unknown options in the check box wizard ([patrickjDE])
+- [#10583] Fix the checked state of unknown options in the checkbox wizard ([patrickjDE])
 - [#10576] Backport the E2E test foundation to Contao 5.7 ([zoglo])
 - [#10578] Do not submit the newsletter send form with Turbo ([zoglo])
 - [#10572] Remove table locking from cron ([ausi])
@@ -44,10 +64,10 @@ This project adheres to [Semantic Versioning].
 - [GHSA-pc2r-hvrc-f4v6]: Cross-site scripting in the figure insert tag
 - [GHSA-rgq4-cg48-xjxj]: Insufficient CSRF protection for backend login
 - [GHSA-5mw8-wv8h-h6hx]: Insufficient scope validation for passkey authentication
-- [GHSA-26h3-f97j-vj85]: Contao crawler leaks confidental headers
+- [GHSA-26h3-f97j-vj85]: Contao crawler leaks confidential headers
 - [GHSA-9jfh-v443-w3fj]: Filemount access-control bypass in DC_Folder::editAll
 - [GHSA-r7cf-mfp4-r23h]: Path traversal via decode-after-check in the image insert tag
-- [GHSA-4mx5-xq7q-77cm]: Server-side request forgery via unvalidated feed URL in the legacy RSS reader module
+- [GHSA-4mx5-xq7q-77cm]: Server-side request forgery via unvalidated RSS feed URLs in the legacy module
 - [GHSA-58r4-2p86-jp4x]: HTML sanitizer is vulnerable to DOM clobbering
 
 ## [5.7.16] (2026-11-06)
@@ -723,6 +743,7 @@ This project adheres to [Semantic Versioning].
 - [#8896] Remove a superfluous `"` in the data-action attribute of the `be_main` template ([zoglo])
 
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
+[5.7.19]: https://github.com/contao/contao/releases/tag/5.7.19
 [5.7.18]: https://github.com/contao/contao/releases/tag/5.7.18
 [5.7.17]: https://github.com/contao/contao/releases/tag/5.7.17
 [5.7.16]: https://github.com/contao/contao/releases/tag/5.7.16
@@ -746,6 +767,21 @@ This project adheres to [Semantic Versioning].
 [5.7.0-RC3]: https://github.com/contao/contao/releases/tag/5.7.0-RC3
 [5.7.0-RC2]: https://github.com/contao/contao/releases/tag/5.7.0-RC2
 [5.7.0-RC1]: https://github.com/contao/contao/releases/tag/5.7.0-RC1
+[GHSA-v3pq-98cc-pwcr]: https://github.com/contao/contao/security/advisories/GHSA-v3pq-98cc-pwcr
+[GHSA-98hm-58c9-9jx6]: https://github.com/contao/contao/security/advisories/GHSA-98hm-58c9-9jx6
+[GHSA-488c-h59c-mrf9]: https://github.com/contao/contao/security/advisories/GHSA-488c-h59c-mrf9
+[GHSA-4jw6-456m-3gw3]: https://github.com/contao/contao/security/advisories/GHSA-4jw6-456m-3gw3
+[GHSA-wrj2-r6hc-wp9j]: https://github.com/contao/contao/security/advisories/GHSA-wrj2-r6hc-wp9j
+[GHSA-qh4m-xxcv-qmc4]: https://github.com/contao/contao/security/advisories/GHSA-qh4m-xxcv-qmc4
+[GHSA-g7g5-3m7j-hqh3]: https://github.com/contao/contao/security/advisories/GHSA-g7g5-3m7j-hqh3
+[GHSA-qrwc-52hv-rq7c]: https://github.com/contao/contao/security/advisories/GHSA-qrwc-52hv-rq7c
+[GHSA-wm32-jj66-325j]: https://github.com/contao/contao/security/advisories/GHSA-wm32-jj66-325j
+[GHSA-rq8m-jwpr-x4mr]: https://github.com/contao/contao/security/advisories/GHSA-rq8m-jwpr-x4mr
+[GHSA-4q9r-hfqg-jm43]: https://github.com/contao/contao/security/advisories/GHSA-4q9r-hfqg-jm43
+[GHSA-fjx8-48jf-r2vp]: https://github.com/contao/contao/security/advisories/GHSA-fjx8-48jf-r2vp
+[GHSA-mrxc-hhfq-r2qm]: https://github.com/contao/contao/security/advisories/GHSA-mrxc-hhfq-r2qm
+[GHSA-fj86-px8h-j53h]: https://github.com/contao/contao/security/advisories/GHSA-fj86-px8h-j53h
+[GHSA-h847-8r25-q6xj]: https://github.com/contao/contao/security/advisories/GHSA-h847-8r25-q6xj
 [GHSA-xh3r-77ch-frm3]: https://github.com/contao/contao/security/advisories/GHSA-xh3r-77ch-frm3
 [GHSA-wvj5-rchg-986m]: https://github.com/contao/contao/security/advisories/GHSA-wvj5-rchg-986m
 [GHSA-6m74-9w88-r3fh]: https://github.com/contao/contao/security/advisories/GHSA-6m74-9w88-r3fh
