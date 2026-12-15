@@ -212,7 +212,7 @@ class CronJobTest extends FunctionalTestCase
     private function createUnderscoreTable(): EntityManager
     {
         $config = clone self::getContainer()->get('doctrine')->getManager()->getConfiguration();
-        $config->setNamingStrategy(new UnderscoreNamingStrategy(CASE_LOWER, true));
+        $config->setNamingStrategy(new UnderscoreNamingStrategy(CASE_LOWER));
         $config->setMetadataCache(new ArrayAdapter());
 
         $manager = new EntityManager($this->connection, $config);
