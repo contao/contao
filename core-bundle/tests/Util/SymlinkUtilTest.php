@@ -42,6 +42,6 @@ class SymlinkUtilTest extends TestCase
     {
         $this->expectException('LogicException');
 
-        SymlinkUtil::symlink('source', 'app', $this->getFixturesDir());
+        SymlinkUtil::symlink('source', 'files', $this->getFixturesDir());
     }
 }

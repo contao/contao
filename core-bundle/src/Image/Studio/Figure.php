@@ -139,6 +139,7 @@ final class Figure
     public function getLinkAttributes(bool $includeHref = false): HtmlAttributes
     {
         $this->resolveIfClosure($this->linkAttributes);
+
         $this->linkAttributes ??= [];
 
         // Generate the href attribute
@@ -236,6 +237,7 @@ final class Figure
 
         $image = $this->getImage();
         $originalSize = $image->getOriginalDimensions()->getSize();
+
         $fileInfoImageSize = new File($image->getImageSrc(true))->imageSize;
 
         $linkAttributes = iterator_to_array($this->getLinkAttributes());
@@ -265,8 +267,7 @@ final class Figure
             $templateData['href'] = $href;
             $templateData['attributes'] = ''; // always define the "attributes" key if href is set
 
-            // Use link "title" attribute for "linkTitle" as it is already output explicitly
-            // in image.html5 (see #3385)
+            // Use a link "title" attribute for "linkTitle" (see #3385)
             if (\array_key_exists('title', $linkAttributes)) {
                 $templateData['linkTitle'] = $linkAttributes['title'];
                 unset($linkAttributes['title']);

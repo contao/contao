@@ -81,7 +81,9 @@ class ModuleArticle extends Module
 
 	protected function isHidden()
 	{
-		$isUnpublished = !$this->published || ($this->start && $this->start > time()) || ($this->stop && $this->stop <= time());
+		// Same time as in the Model (see #10108)
+		$time = Date::floorToMinute();
+		$isUnpublished = !$this->published || ($this->start && $this->start > $time) || ($this->stop && $this->stop <= $time);
 
 		// The article is published, so show it
 		if (!$isUnpublished)
@@ -151,8 +153,10 @@ class ModuleArticle extends Module
 			$this->Template->headline = $this->headline;
 			$this->Template->href = $objPage->getFrontendUrl('/articles/' . ($this->alias ?: $this->id));
 			$this->Template->teaser = $this->teaser ?? '';
-			$this->Template->readMore = StringUtil::stripInsertTags(\sprintf($GLOBALS['TL_LANG']['MSC']['readMore'], $this->headline));
+
+			// Backwards compatibility
 			$this->Template->more = $GLOBALS['TL_LANG']['MSC']['more'];
+			$this->Template->readMore = StringUtil::stripInsertTags(\sprintf($GLOBALS['TL_LANG']['MSC']['readMore'], $this->headline));
 
 			return;
 		}
@@ -185,6 +189,8 @@ class ModuleArticle extends Module
 		if (!$this->multiMode && $strArticle && ($strArticle == $this->id || $strArticle == $this->alias))
 		{
 			$this->Template->backlink = $objPage->getFrontendUrl();
+
+			// Backwards compatibility
 			$this->Template->back = $GLOBALS['TL_LANG']['MSC']['goBack'];
 		}
 
@@ -230,6 +236,7 @@ class ModuleArticle extends Module
 			$this->Template->encUrl = Environment::get('uri');
 			$this->Template->encTitle = $objPage->pageTitle;
 
+			// Backwards compatibility
 			$this->Template->printTitle = $GLOBALS['TL_LANG']['MSC']['printPage'];
 			$this->Template->facebookTitle = $GLOBALS['TL_LANG']['MSC']['facebookShare'];
 			$this->Template->twitterTitle = $GLOBALS['TL_LANG']['MSC']['twitterShare'];

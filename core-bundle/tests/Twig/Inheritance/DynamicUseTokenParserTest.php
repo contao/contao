@@ -74,7 +74,7 @@ class DynamicUseTokenParserTest extends TestCase
                         <li>ice</li>
 
                         <!-- only in the recipe -->
-                        <li>secret sauce (don't tell anyone)</li>
+                        <li>secret sauce (don’t tell anyone)</li>
                     </ul>
 
                 <p>Put everything in a blender and mix for 30 seconds.</p>
@@ -114,7 +114,7 @@ class DynamicUseTokenParserTest extends TestCase
 
     private function getDemoEnvironment(PageFinder|null $pageFinder = null): Environment
     {
-        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/use');
+        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/use');
 
         $resourceFinder = $this->createStub(ResourceFinder::class);
         $resourceFinder

@@ -34,7 +34,7 @@ class RouteLoaderTest extends ContaoTestCase
         $loader
             ->expects($this->once())
             ->method('load')
-            ->with(Path::join(__DIR__, '../Fixtures/Routing/WithRoutingYaml/config/routes.yaml'))
+            ->with(Path::join(__DIR__, '../Fixtures/src/Routing/WithRoutingYaml/config/routes.yaml'))
         ;
 
         $loaderResolver = $this->createMock(LoaderResolverInterface::class);
@@ -63,7 +63,7 @@ class RouteLoaderTest extends ContaoTestCase
             $loader,
             $pluginLoader,
             $this->createStub(ContaoKernel::class),
-            __DIR__.'/../Fixtures/Routing/WithRoutingYaml',
+            __DIR__.'/../Fixtures/src/Routing/WithRoutingYaml',
         );
 
         $routeLoader->loadFromPlugins();
@@ -75,7 +75,7 @@ class RouteLoaderTest extends ContaoTestCase
         $loader
             ->expects($this->once())
             ->method('load')
-            ->with(Path::join(__DIR__, '../Fixtures/Routing/WithAppController/src/Controller'))
+            ->with(Path::join(__DIR__, '../Fixtures/src/Routing/WithAppController/src/Controller'))
         ;
 
         $loaderResolver = $this->createMock(LoaderResolverInterface::class);
@@ -104,7 +104,7 @@ class RouteLoaderTest extends ContaoTestCase
             $loader,
             $pluginLoader,
             $this->createStub(ContaoKernel::class),
-            __DIR__.'/../Fixtures/Routing/WithAppController',
+            __DIR__.'/../Fixtures/src/Routing/WithAppController',
         );
 
         $routeLoader->loadFromPlugins();

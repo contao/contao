@@ -1,4 +1,22 @@
 {
+    "private": true,
+    "scripts": {
+        "build": "encore production --progress",
+        "dev": "encore dev",
+        "dev-server": "encore dev-server",
+        "postinstall": "patch-package",
+        "lint": "run-s lint:js lint:css",
+        "lint:css": "stylelint --fix lax core-bundle/assets/styles",
+        "lint:js": "biome check --write --unsafe core-bundle/assets",
+        "watch": "encore dev --watch"
+    },
+    "allowScripts": {
+        "core-js": true,
+        "fsevents": true
+    },
+    "browserslist": [
+        "defaults"
+    ],
     "devDependencies": {
         "@biomejs/biome": "^2.3",
         "@floating-ui/dom": "^1.7.5",
@@ -28,19 +46,5 @@
         "svgo": "^4.0",
         "webpack-dev-server": "^5.2"
     },
-    "browserslist": [
-        "defaults"
-    ],
-    "scripts": {
-        "postinstall": "patch-package",
-        "dev-server": "encore dev-server",
-        "dev": "encore dev",
-        "watch": "encore dev --watch",
-        "build": "encore production --progress",
-        "lint:js": "biome check --write --unsafe core-bundle/assets",
-        "lint:css": "stylelint --fix lax core-bundle/assets/styles",
-        "lint": "run-s lint:js lint:css"
-    },
-    "private": true,
     "packageManager": "npm@11.6.0"
 }

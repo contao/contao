@@ -30,13 +30,17 @@ use Symfony\Component\Uid\Uuid;
 class PermissionCheckingVirtualFilesystem implements VirtualFilesystemInterface
 {
     /**
-     * @phpstan-use VirtualFilesystemDecoratorTrait<VirtualFilesystem>
+     * @phpstan-use VirtualFilesystemDecoratorTrait<VirtualFilesystemInterface>
      */
-    use VirtualFilesystemDecoratorTrait;
+    use VirtualFilesystemDecoratorTrait {
+        get as private getWithStorage;
+        listContents as private listContentsWithStorage;
+    }
 
     public function __construct(
-        VirtualFilesystem $virtualFilesystem,
+        VirtualFilesystemInterface $virtualFilesystem,
         private readonly Security $security,
+        private readonly string $voterPathPrefix,
         private readonly UserInterface|null $user = null,
     ) {
         $this->inner = $virtualFilesystem;
@@ -138,14 +142,14 @@ class PermissionCheckingVirtualFilesystem implements VirtualFilesystemInterface
     {
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $location);
 
-        return $this->inner->get($location, $accessFlags);
+        return $this->getWithStorage($location, $accessFlags);
     }
 
     public function listContents(Uuid|string $location, bool $deep = false, int $accessFlags = VirtualFilesystemInterface::NONE): FilesystemItemIterator
     {
         $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $location);
 
-        return $this->inner->listContents($location, $deep, $accessFlags);
+        return $this->listContentsWithStorage($location, $deep, $accessFlags);
     }
 
     public function getLastModified(Uuid|string $location, int $accessFlags = VirtualFilesystemInterface::NONE): int
@@ -231,9 +235,10 @@ class PermissionCheckingVirtualFilesystem implements VirtualFilesystemInterface
             return false;
         }
 
-        $rootStorageRelativePath = Path::join($this->inner->getPrefix(), $path);
+        // Translate storage path into voter path
+        $voterPath = Path::join($this->voterPathPrefix, $path);
 
-        return $this->isGranted($attribute, $rootStorageRelativePath);
+        return $this->isGranted($attribute, $voterPath);
     }
 
     private function isGranted(string $attribute, mixed $subject = null): bool

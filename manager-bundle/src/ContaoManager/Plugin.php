@@ -224,8 +224,16 @@ class Plugin implements BundlePluginInterface, ConfigPluginInterface, RoutingPlu
 
             case 'framework':
                 $extensionConfigs = $this->checkMailerTransport($extensionConfigs, $container);
-                $extensionConfigs = $this->addDefaultMailer($extensionConfigs);
-                $extensionConfigs = $this->addDefaultVersionStrategy($extensionConfigs);
+
+                // As of Symfony 8.2, the "framework.mailer" and "framework.assets" configs are
+                // forwarded to the "mailer" and "asset" extensions
+                if (!$container->hasExtension('mailer')) {
+                    $extensionConfigs = $this->addDefaultMailer($extensionConfigs, 'mailer');
+                }
+
+                if (!$container->hasExtension('asset')) {
+                    $extensionConfigs = $this->addDefaultVersionStrategy($extensionConfigs, 'assets');
+                }
 
                 if (!isset($_SERVER['APP_SECRET'])) {
                     if ($container->hasParameter('secret')) {
@@ -251,6 +259,12 @@ class Plugin implements BundlePluginInterface, ConfigPluginInterface, RoutingPlu
                 $extensionConfigs = $this->enableStrictMode($extensionConfigs, $container);
 
                 return $this->setDefaultCollation($extensionConfigs);
+
+            case 'mailer':
+                return $this->addDefaultMailer($extensionConfigs);
+
+            case 'asset':
+                return $this->addDefaultVersionStrategy($extensionConfigs);
 
             case 'nelmio_security':
                 return $this->checkClickjackingPaths($extensionConfigs);
@@ -500,19 +514,18 @@ class Plugin implements BundlePluginInterface, ConfigPluginInterface, RoutingPlu
      *
      * @return list<array<string, mixed>>
      */
-    private function addDefaultMailer(array $extensionConfigs): array
+    private function addDefaultMailer(array $extensionConfigs, string|null $key = null): array
     {
         foreach ($extensionConfigs as $config) {
-            if (isset($config['mailer']) && (isset($config['mailer']['transports']) || isset($config['mailer']['dsn']))) {
+            $config = null === $key ? $config : $config[$key] ?? null;
+
+            if (isset($config['transports']) || isset($config['dsn'])) {
                 return $extensionConfigs;
             }
         }
 
-        $extensionConfigs[] = [
-            'mailer' => [
-                'dsn' => '%env(MAILER_DSN)%',
-            ],
-        ];
+        $config = ['dsn' => '%env(MAILER_DSN)%'];
+        $extensionConfigs[] = null === $key ? $config : [$key => $config];
 
         return $extensionConfigs;
     }
@@ -658,19 +671,18 @@ class Plugin implements BundlePluginInterface, ConfigPluginInterface, RoutingPlu
         return str_replace('%', '%%', rawurlencode($parameter));
     }
 
-    private function addDefaultVersionStrategy(array $extensionConfigs): array
+    private function addDefaultVersionStrategy(array $extensionConfigs, string|null $key = null): array
     {
         foreach ($extensionConfigs as $config) {
-            if (isset($config['assets']['version_strategy']) || isset($config['assets']['json_manifest_path'])) {
+            $config = null === $key ? $config : $config[$key] ?? null;
+
+            if (isset($config['version_strategy']) || isset($config['json_manifest_path'])) {
                 return $extensionConfigs;
             }
         }
 
-        $extensionConfigs[] = [
-            'assets' => [
-                'version_strategy' => 'contao.asset.mtime_version_strategy',
-            ],
-        ];
+        $config = ['version_strategy' => 'contao.asset.mtime_version_strategy'];
+        $extensionConfigs[] = null === $key ? $config : [$key => $config];
 
         return $extensionConfigs;
     }

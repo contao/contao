@@ -29,11 +29,13 @@ use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Tests\TestCase;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Types\Type;
 use Doctrine\DBAL\Types\Types;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
+use League\Flysystem\Local\LocalFilesystemAdapter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -73,11 +75,15 @@ class DbafsTest extends TestCase
             ->method('fetchAssociative')
             ->willReturnMap([
                 [
-                    'SELECT * FROM tl_files WHERE id = ?', [1], [],
+                    'SELECT * FROM tl_files WHERE id = ?',
+                    [1],
+                    [],
                     ['id' => 1, 'uuid' => $uuid1->toBinary(), 'path' => 'foo/bar1', 'type' => 'file'],
                 ],
                 [
-                    'SELECT * FROM tl_files WHERE uuid = ?', [$uuid2->toBinary()], [],
+                    'SELECT * FROM tl_files WHERE uuid = ?',
+                    [$uuid2->toBinary()],
+                    [],
                     ['id' => 2, 'uuid' => $uuid2->toBinary(), 'path' => 'foo/bar2', 'type' => 'file'],
                 ],
             ])
@@ -264,7 +270,6 @@ class DbafsTest extends TestCase
             ->method('createSchemaManager')
             ->willReturn($schemaManager)
         ;
-
         $connection
             ->expects($this->once())
             ->method('update')
@@ -315,11 +320,14 @@ class DbafsTest extends TestCase
 
         $dbafs = $this->getDbafs($connection, null, $eventDispatcher);
 
-        $dbafs->setExtraMetadata('some/path', new ExtraMetadata([
-            'foo' => 'complex a',
-            'bar' => 'complex b',
-            'baz' => 'complex c',
-        ]));
+        $dbafs->setExtraMetadata(
+            'some/path',
+            new ExtraMetadata([
+                'foo' => 'complex a',
+                'bar' => 'complex b',
+                'baz' => 'complex c',
+            ]),
+        );
 
         // Assert internal cache is cleared and file item correctly contains new metadata
         $item = $dbafs->getRecord('some/path');
@@ -536,12 +544,15 @@ class DbafsTest extends TestCase
          *
          * File 5a and 5b have the same hash (e.g. both empty files).
          */
-
         $connection = $this->createMock(Connection::class);
+        $connection
+            ->method('getDatabasePlatform')
+            ->willReturn(new MySQLPlatform())
+        ;
         $connection
             ->expects($this->once())
             ->method('fetchAllNumeric')
-            ->with("SELECT path, uuid, hash, IF(type = 'folder', 1, 0), NULL FROM tl_files", [], [])
+            ->with($this->stringStartsWith("SELECT path, uuid, hash, IF(type = 'folder', 1, 0), NULL FROM tl_files"))
             ->willReturn([
                 ['file1', $this->generateUuid(1)->toBinary(), 'af17bc3b4a86a96a0f053a7e5f7c18ba', 0, null],
                 ['file2', $this->generateUuid(2)->toBinary(), 'ab86a1e1ef70dff97959067b723c5c24', 0, null],
@@ -596,12 +607,8 @@ class DbafsTest extends TestCase
         $filesystem2->write('bar/new-file', 'new');
 
         $changeSet2 = new ChangeSet(
-            [
-                ['hash' => '22af645d1859cb5ca6da0c484f1f37ea', 'path' => 'bar/new-file', 'type' => ChangeSet::TYPE_FILE],
-            ],
-            [
-                'bar' => ['hash' => 'c9baa6dc5b9218fb7bb83349ace1517b'],
-            ],
+            [['hash' => '22af645d1859cb5ca6da0c484f1f37ea', 'path' => 'bar/new-file', 'type' => ChangeSet::TYPE_FILE]],
+            ['bar' => ['hash' => 'c9baa6dc5b9218fb7bb83349ace1517b']],
             [],
         );
 
@@ -638,9 +645,7 @@ class DbafsTest extends TestCase
                     'foo' => ['hash' => '9579cd3e9ff37b98c0bc5c702e4e5beb'],
                     'foo/baz' => ['hash' => 'd41d8cd98f00b204e9800998ecf8427e'],
                 ],
-                [
-                    'foo/baz/file4' => ChangeSet::TYPE_FILE,
-                ],
+                ['foo/baz/file4' => ChangeSet::TYPE_FILE],
             ),
         ];
 
@@ -650,9 +655,7 @@ class DbafsTest extends TestCase
             new ChangeSet(
                 [],
                 [],
-                [
-                    'file1' => ChangeSet::TYPE_FILE,
-                ],
+                ['file1' => ChangeSet::TYPE_FILE],
             ),
         ];
 
@@ -677,12 +680,8 @@ class DbafsTest extends TestCase
             'foo/**',
             new ChangeSet(
                 [],
-                [
-                    'foo' => ['hash' => '0a12dc23f78b213ee41428f3c1090724'],
-                ],
-                [
-                    'foo/file3' => ChangeSet::TYPE_FILE,
-                ],
+                ['foo' => ['hash' => '0a12dc23f78b213ee41428f3c1090724']],
+                ['foo/file3' => ChangeSet::TYPE_FILE],
             ),
         ];
 
@@ -800,15 +799,9 @@ class DbafsTest extends TestCase
             $filesystem10,
             '',
             new ChangeSet(
-                [
-                    ['hash' => 'd41d8cd98f00b204e9800998ecf8427e', 'path' => 'foo/file3', 'type' => ChangeSet::TYPE_DIRECTORY],
-                ],
-                [
-                    'foo' => ['hash' => '5d93d7dddf717617c820c623e9b3168c'],
-                ],
-                [
-                    'foo/file3' => ChangeSet::TYPE_FILE,
-                ],
+                [['hash' => 'd41d8cd98f00b204e9800998ecf8427e', 'path' => 'foo/file3', 'type' => ChangeSet::TYPE_DIRECTORY]],
+                ['foo' => ['hash' => '5d93d7dddf717617c820c623e9b3168c']],
+                ['foo/file3' => ChangeSet::TYPE_FILE],
             ),
         ];
 
@@ -839,9 +832,7 @@ class DbafsTest extends TestCase
                     'foo' => ['hash' => '9158456b71197cf99a5b59fba00f77f1'],
                     'foo/file3' => ['hash' => 'e92c4f27d783ac09065352d0e0f7cb8b'],
                 ],
-                [
-                    'bar/file5a' => ChangeSet::TYPE_FILE,
-                ],
+                ['bar/file5a' => ChangeSet::TYPE_FILE],
             ),
         ];
 
@@ -880,6 +871,7 @@ class DbafsTest extends TestCase
                     if ('old' === $path) {
                         $this->assertSame(99, $hashContext->getLastModified());
                         $this->assertTrue($hashContext->canSkipHashing());
+
                         $hashContext->skipHashing();
 
                         return;
@@ -888,6 +880,7 @@ class DbafsTest extends TestCase
                     if ('file2.txt' === $path) {
                         $this->assertNull($hashContext->getLastModified());
                         $this->assertFalse($hashContext->canSkipHashing());
+
                         $hashContext->updateLastModified(200);
                         $hashContext->setHash('8446b');
 
@@ -897,6 +890,7 @@ class DbafsTest extends TestCase
                     if ('new.txt' === $path) {
                         $this->assertNull($hashContext->getLastModified());
                         $this->assertFalse($hashContext->canSkipHashing());
+
                         $hashContext->updateLastModified(201);
                         $hashContext->setHash('cbab7');
                     }
@@ -911,7 +905,6 @@ class DbafsTest extends TestCase
             ->with('tl_files')
             ->willReturn('tl_files')
         ;
-
         $connection
             ->expects($this->once())
             ->method('fetchAllNumeric')
@@ -921,7 +914,6 @@ class DbafsTest extends TestCase
                 ['file1', $this->generateUuid(2)->toBinary(), '8446b', 0, 100],
             ])
         ;
-
         $connection
             ->expects($this->once())
             ->method('executeQuery')
@@ -939,7 +931,6 @@ class DbafsTest extends TestCase
                 ),
             )
         ;
-
         $connection
             ->expects($this->exactly(3))
             ->method('update')
@@ -1151,7 +1142,6 @@ class DbafsTest extends TestCase
                 },
             )
         ;
-
         $connection
             ->expects($this->once())
             ->method('delete')
@@ -1253,6 +1243,115 @@ class DbafsTest extends TestCase
 
         $dbafs = $this->getDbafs($connection, $filesystem);
         $dbafs->sync();
+    }
+
+    public function testSingleFileSyncSkipsDirectoryListing(): void
+    {
+        $adapter = $this->getMockBuilder(InMemoryFilesystemAdapter::class)->onlyMethods(['listContents'])->getMock();
+        $adapter
+            ->expects($this->never())
+            ->method('listContents')
+        ;
+
+        $filesystem = new VirtualFilesystem(new MountManager($this->createStub(FileDownloadHelper::class))->mount($adapter), new DbafsManager(new EventDispatcher()));
+        $filesystem->write('file', 'content');
+
+        $changes = $this->getDbafs(null, $filesystem)->computeChangeSet('file');
+
+        $this->assertCount(1, $changes->getItemsToCreate());
+        $this->assertTrue($changes->getItemsToCreate()[0]->isFile());
+    }
+
+    #[DataProvider('provideAdapterTypes')]
+    public function testScopedDirectoryAndDeletedFileSync(bool $local): void
+    {
+        $adapter = $local ? new LocalFilesystemAdapter(self::getTempDir().'/local') : new InMemoryFilesystemAdapter();
+
+        $filesystem = new VirtualFilesystem(new MountManager($this->createStub(FileDownloadHelper::class))->mount($adapter), new DbafsManager(new EventDispatcher()));
+        $filesystem->write('dir/direct', 'direct');
+        $filesystem->write('dir/nested/child', 'child');
+        $filesystem->write('removed', 'old');
+        $filesystem->delete('removed');
+
+        $connection = $this->createStub(Connection::class);
+        $connection
+            ->method('fetchAllNumeric')
+            ->willReturn([['removed', $this->generateUuid(1)->toBinary(), md5('old'), 0, null]])
+        ;
+
+        $dbafs = $this->getDbafs($connection, $filesystem);
+        $deleted = $dbafs->computeChangeSet('removed')->getItemsToDelete();
+
+        $this->assertCount(1, $deleted);
+        $this->assertSame('removed', $deleted[0]->getPath());
+        $this->assertTrue($deleted[0]->isFile());
+
+        foreach (['dir/*' => ['dir', 'dir/direct'], 'dir' => ['dir', 'dir/direct', 'dir/nested', 'dir/nested/child']] as $scope => $expected) {
+            $paths = [];
+
+            foreach ($dbafs->computeChangeSet($scope)->getItemsToCreate() as $item) {
+                $paths[] = $item->getPath();
+            }
+
+            $this->assertEqualsCanonicalizing($expected, $paths);
+        }
+    }
+
+    public static function provideAdapterTypes(): iterable
+    {
+        yield 'local' => [true];
+        yield 'in-memory' => [false];
+    }
+
+    public function testSyncUpdatesParentUuidWhenMovingADirectory(): void
+    {
+        $fileHash = md5('content');
+        $directoryHash = md5($fileHash.'file.txt');
+        $parentHash = md5($directoryHash.'bar');
+
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('fetchAllNumeric')
+            ->willReturn([
+                ['foo', 'foo-uuid', md5($parentHash.'moo'), 1, null],
+                ['foo/moo', 'moo-uuid', $parentHash, 1, null],
+                ['foo/moo/bar', 'bar-uuid', $directoryHash, 1, null],
+                ['foo/moo/bar/file.txt', 'file-uuid', $fileHash, 0, null],
+            ])
+        ;
+
+        $parentsByMovedPath = [];
+
+        $connection
+            ->method('update')
+            ->willReturnCallback(
+                static function (string $table, array $updates) use (&$parentsByMovedPath): int {
+                    if (isset($updates['path'])) {
+                        $parentsByMovedPath[$updates['path']] = $updates['pid'];
+                    }
+
+                    return 1;
+                },
+            )
+        ;
+
+        $filesystem = new VirtualFilesystem(
+            $this->getMountManagerWithRootAdapter(),
+            new DbafsManager(new EventDispatcher()),
+        );
+        $filesystem->createDirectory('foo/moo');
+        $filesystem->write('foo/bar/file.txt', 'content');
+
+        $this->getDbafs($connection, $filesystem)->sync('foo/moo/bar', 'foo/bar');
+
+        $this->assertSame(
+            [
+                'foo/bar' => 'foo-uuid',
+                'foo/bar/file.txt' => 'bar-uuid',
+            ],
+            $parentsByMovedPath,
+        );
     }
 
     public function testSyncWithoutChanges(): void
@@ -1393,6 +1492,10 @@ class DbafsTest extends TestCase
             $connection
                 ->method('quoteSingleIdentifier')
                 ->willReturnArgument(0)
+            ;
+            $connection
+                ->method('getDatabasePlatform')
+                ->willReturn(new MySQLPlatform())
             ;
         }
 

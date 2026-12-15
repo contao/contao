@@ -111,7 +111,6 @@ class Document
         // Try re-using an already parsed document if possible for performance reasons
         if (!$this->originalDocument) {
             $crawler = new Crawler($this->body);
-
             $originalDocument = $crawler->getNode(0)?->ownerDocument;
 
             if ($originalDocument instanceof \DOMDocument) {
@@ -338,6 +337,7 @@ class Document
 
                 if ('@' !== $key[0]) {
                     unset($data[$key]);
+
                     $data[$data['@context'].$key] = $value;
                 }
             }
@@ -351,21 +351,24 @@ class Document
                     continue;
                 }
 
+                $prefixLength = \strlen($prefix) + 1;
+
                 if (isset($data['@type']) && \is_array($data['@type'])) {
                     $data['@type'] = array_map(
-                        static fn (string $type): string => 0 === strncmp($type, $prefix.':', \strlen((string) $prefix) + 1)
-                            ? $context.substr($type, \strlen((string) $prefix) + 1)
+                        static fn (string $type): string => 0 === strncmp($type, $prefix.':', $prefixLength)
+                            ? $context.substr($type, $prefixLength)
                             : $type,
                         $data['@type'],
                     );
-                } elseif (isset($data['@type']) && 0 === strncmp($data['@type'], $prefix.':', \strlen((string) $prefix) + 1)) {
-                    $data['@type'] = $context.substr($data['@type'], \strlen((string) $prefix) + 1);
+                } elseif (isset($data['@type']) && 0 === strncmp($data['@type'], $prefix.':', $prefixLength)) {
+                    $data['@type'] = $context.substr($data['@type'], $prefixLength);
                 }
 
                 foreach ($data as $key => $value) {
-                    if (0 === strncmp($prefix.':', $key, \strlen((string) $prefix) + 1)) {
+                    if (0 === strncmp($prefix.':', $key, $prefixLength)) {
                         unset($data[$key]);
-                        $data[$context.substr($key, \strlen((string) $prefix) + 1)] = $value;
+
+                        $data[$context.substr($key, $prefixLength)] = $value;
                     }
                 }
             }
@@ -384,8 +387,6 @@ class Document
         foreach ($data as $key => $value) {
             foreach ($contexts as $context) {
                 if ('@type' === $key) {
-                    $newData[$key] = $value;
-
                     $newData[$key] = array_map(
                         static fn (string $type): string => str_starts_with($type, $context)
                             ? substr($type, \strlen((string) $context))

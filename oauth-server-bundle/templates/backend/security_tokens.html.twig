@@ -1,0 +1,42 @@
+{% trans_default_domain 'ContaoOAuthServerBundle' %}
+
+<div class="two-factor oauth-server-tokens">
+    <h2 class="sub_headline">{{ 'oauth_server_tokens_headline'|trans }}</h2>
+    <p>{{ 'oauth_server_tokens_description'|trans }}</p>
+    <turbo-frame id="oauth-server-tokens" data-turbo-action="advance">
+        {% if clients %}
+            <table class="tl_listing showColumns with-border with-padding ost-table">
+                <thead>
+                    <tr>
+                        <th class="client">{{ 'oauth_server_tokens_client'|trans }}</th>
+                        <th class="expires">{{ 'oauth_server_tokens_expires'|trans }}</th>
+                        <th class="actions"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for client in clients %}
+                        <tr class="hover-row">
+                            <td class="client" title="{{ client.client_id }}">
+                                {% if client.name %}
+                                    {{ client.name }} <span class="tl_gray">({{ client.host }})</span>
+                                {% else %}
+                                    {{ client.host }}
+                                {% endif %}
+                            </td>
+                            <td class="expires">{{ client.expires.format(contao.datim_format) }}</td>
+                            <td class="actions">
+                                <form method="post">
+                                    <input type="hidden" name="FORM_SUBMIT" value="{{ form_submit }}">
+                                    <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
+                                    <button type="submit" name="revoke_oauth_client" value="{{ client.client_id }}" onclick="if(!confirm('{{ 'oauth_server_tokens_revoke_confirm'|trans({'%client%': client.name ?: client.host})|e('js')|e('html') }}'))return false">{{ backend_icon('delete.svg', 'oauth_server_tokens_revoke'|trans) }}</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="tl_empty">{{ 'oauth_server_tokens_empty'|trans }}</p>
+        {% endif %}
+    </turbo-frame>
+</div>

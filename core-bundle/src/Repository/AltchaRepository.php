@@ -15,6 +15,7 @@ namespace Contao\CoreBundle\Repository;
 use Contao\CoreBundle\Entity\Altcha;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Types\Types;
 use Symfony\Bridge\Doctrine\ManagerRegistry;
 
@@ -48,14 +49,20 @@ class AltchaRepository extends ServiceEntityRepository
         );
     }
 
-    public function isReplay(string $challenge): bool
+    public function consume(string $challenge, \DateTimeImmutable $expires): bool
     {
         $table = $this->getClassMetadata()->getTableName();
 
-        return false !== $this->connection->fetchOne(
-            "SELECT id FROM $table WHERE challenge = :challenge",
-            ['challenge' => $challenge],
-            ['challenge' => Types::STRING],
-        );
+        try {
+            $this->connection->insert(
+                $table,
+                ['challenge' => $challenge, 'created' => new \DateTimeImmutable(), 'expires' => $expires],
+                ['challenge' => Types::STRING, 'created' => Types::DATETIME_IMMUTABLE, 'expires' => Types::DATETIME_IMMUTABLE],
+            );
+        } catch (UniqueConstraintViolationException) {
+            return false;
+        }
+
+        return true;
     }
 }

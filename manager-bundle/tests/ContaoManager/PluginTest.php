@@ -38,6 +38,7 @@ use Symfony\Bundle\WebProfilerBundle\WebProfilerBundle;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\Config\Loader\LoaderResolverInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\HttpKernel\KernelInterface;
@@ -254,6 +255,7 @@ class PluginTest extends ContaoTestCase
 
         $plugin = new Plugin();
         $collection = $plugin->getRouteCollection($resolver, $kernel);
+
         $routes = array_values($collection->all());
 
         $this->assertCount(1, $routes);
@@ -292,6 +294,7 @@ class PluginTest extends ContaoTestCase
 
         $plugin = new Plugin();
         $collection = $plugin->getRouteCollection($resolver, $kernel);
+
         $routes = array_values($collection->all());
 
         $this->assertCount(3, $routes);
@@ -841,6 +844,48 @@ class PluginTest extends ContaoTestCase
         $this->assertSame($expect, $extensionConfig);
     }
 
+    public function testDoesNotAddDefaultMailerOrMtimeVersionStrategyToFrameworkIfTheExtensionsExist(): void
+    {
+        $container = $this->getContainer();
+        $container->registerExtension($this->mockExtension('mailer'));
+        $container->registerExtension($this->mockExtension('asset'));
+
+        $extensionConfig = new Plugin()->getExtensionConfig('framework', [], $container);
+
+        $this->assertSame([], $extensionConfig);
+    }
+
+    public function testAddsDefaultMailerToTheMailerExtension(): void
+    {
+        $container = $this->getContainer();
+        $extensionConfig = new Plugin()->getExtensionConfig('mailer', [], $container);
+
+        $this->assertSame([['dsn' => '%env(MAILER_DSN)%']], $extensionConfig);
+
+        $extensionConfigs = [['dsn' => 'null://null']];
+        $extensionConfig = new Plugin()->getExtensionConfig('mailer', $extensionConfigs, $container);
+
+        $this->assertSame($extensionConfigs, $extensionConfig);
+
+        $extensionConfigs = [['transports' => ['default' => 'smtp://localhost']]];
+        $extensionConfig = new Plugin()->getExtensionConfig('mailer', $extensionConfigs, $container);
+
+        $this->assertSame($extensionConfigs, $extensionConfig);
+    }
+
+    public function testAddsMtimeVersionStrategyToTheAssetExtension(): void
+    {
+        $container = $this->getContainer();
+        $extensionConfig = new Plugin()->getExtensionConfig('asset', [], $container);
+
+        $this->assertSame([['version_strategy' => 'contao.asset.mtime_version_strategy']], $extensionConfig);
+
+        $extensionConfigs = [['json_manifest_path' => '/foo/manifest.json']];
+        $extensionConfig = new Plugin()->getExtensionConfig('asset', $extensionConfigs, $container);
+
+        $this->assertSame($extensionConfigs, $extensionConfig);
+    }
+
     #[DataProvider('getMailerParameters')]
     public function testSetsTheMailerDsn(string $transport, string|null $host, string|null $user, string|null $password, int|null $port, string|null $encryption, string $expected): void
     {
@@ -1285,5 +1330,16 @@ class PluginTest extends ContaoTestCase
         $container->setParameter('kernel.project_dir', __DIR__.'/../Fixtures/app');
 
         return $container;
+    }
+
+    private function mockExtension(string $alias): ExtensionInterface
+    {
+        $extension = $this->createStub(ExtensionInterface::class);
+        $extension
+            ->method('getAlias')
+            ->willReturn($alias)
+        ;
+
+        return $extension;
     }
 }

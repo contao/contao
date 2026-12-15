@@ -12,7 +12,9 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Contao;
 
+use Contao\Config;
 use Contao\CoreBundle\DataContainer\VirtualFieldsHandler;
+use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Exception\ResponseException;
 use Contao\CoreBundle\Session\Attribute\ArrayAttributeBag;
 use Contao\CoreBundle\Tests\TestCase;
@@ -20,6 +22,8 @@ use Contao\Database;
 use Contao\Database\Statement;
 use Contao\DataContainer;
 use Contao\DC_Table;
+use Contao\DcaExtractor;
+use Contao\DcaLoader;
 use Contao\Input;
 use Contao\System;
 use Doctrine\DBAL\Connection;
@@ -40,9 +44,9 @@ class DcTableTest extends TestCase
 {
     protected function tearDown(): void
     {
-        unset($GLOBALS['TL_DCA'], $GLOBALS['TL_LANG']);
+        unset($GLOBALS['TL_DCA'], $GLOBALS['TL_LANG'], $GLOBALS['TL_MIME']);
 
-        $this->resetStaticProperties([System::class, DataContainer::class, Database::class, Input::class]);
+        $this->resetStaticProperties([System::class, Config::class, DataContainer::class, Database::class, Input::class, DcaExtractor::class, DcaLoader::class]);
 
         parent::tearDown();
     }
@@ -55,6 +59,7 @@ class DcTableTest extends TestCase
 
         $container = $this->getContainerWithContaoConfiguration();
         $container->set('request_stack', $stack);
+
         System::setContainer($container);
 
         $dc = $this->getMockBuilder(DC_Table::class)
@@ -62,7 +67,6 @@ class DcTableTest extends TestCase
             ->onlyMethods(['getCurrentRecord'])
             ->getMock()
         ;
-
         $dc
             ->expects(DataContainer::PASTE_AFTER === $mode ? $this->once() : $this->never())
             ->method('getCurrentRecord')
@@ -150,13 +154,11 @@ class DcTableTest extends TestCase
             ->method('set')
             ->willReturnSelf()
         ;
-
         $statement
             ->expects($this->exactly(null === $failure || 'delete' === $failure ? 1 : 0))
             ->method('limit')
             ->willReturnSelf()
         ;
-
         $statement
             ->expects($this->exactly('insert' === $failure ? 1 : 2))
             ->method('__get')
@@ -199,7 +201,6 @@ class DcTableTest extends TestCase
             ->method('getFieldNames')
             ->willReturn(['id'])
         ;
-
         $database
             ->method('prepare')
             ->willReturnCallback(
@@ -229,7 +230,6 @@ class DcTableTest extends TestCase
             ->expects(null === $failure ? $this->once() : $this->never())
             ->method('info')
         ;
-
         $logger
             ->expects(null === $failure ? $this->never() : $this->once())
             ->method('error')
@@ -240,17 +240,20 @@ class DcTableTest extends TestCase
         $container->set('contao.routing.scope_matcher', $this->mockScopeMatcher());
         $container->set('monolog.logger.contao.general', $logger);
         $container->set('monolog.logger.contao.error', $logger);
+
         System::setContainer($container);
 
         $GLOBALS['TL_LANG']['ERR']['undoNotRestored'] = 'Restore failed.';
 
-        $GLOBALS['TL_DCA']['tl_undo_test']['config']['onundo_callback'] = [static function (string $table, array $row) use ($failure): void {
-            if ('callback' === $failure && 2 === $row['id']) {
-                throw new \Error('Callback failed.');
-            }
-        }];
+        $GLOBALS['TL_DCA']['tl_undo_test']['config']['onundo_callback'] = [
+            static function (string $table, array $row) use ($failure): void {
+                if ('callback' === $failure && 2 === $row['id']) {
+                    throw new \Error('Callback failed.');
+                }
+            },
+        ];
 
-        $driver = new class() extends DC_Table {
+        $driver = new class extends DC_Table {
             public function __construct()
             {
                 $this->strTable = 'tl_undo';
@@ -269,7 +272,7 @@ class DcTableTest extends TestCase
             {
             }
 
-            public static function getReferer($blnEncodeAmpersands = false, $strTable = null, $intLevel = 1)
+            public static function getReferer($blnEncodeAmpersands = false, $strTable = null, $intLevel = 1): string
             {
                 return '/contao?do=undo';
             }
@@ -286,6 +289,7 @@ class DcTableTest extends TestCase
 
         try {
             $driver->undo();
+
             $this->fail('Undo must redirect back to the list.');
         } catch (ResponseException $exception) {
             $this->assertSame('/contao?do=undo', $exception->getResponse()->headers->get('Location'));
@@ -300,6 +304,86 @@ class DcTableTest extends TestCase
         $expectedOperations[] = null === $failure ? 'commitTransaction' : 'rollbackTransaction';
         $this->assertSame($expectedOperations, $operations);
         $this->assertSame(null === $failure ? [] : ['Restore failed.'], $session->getFlashBag()->get('contao.BE.error'));
+    }
+
+    #[DataProvider('provideClipboardActions')]
+    public function testEmptiesTheClipboardUnlessItIsKept(string $action, bool $keep): void
+    {
+        $database = $this->createStub(Database::class);
+        $database
+            ->method('getFieldNames')
+            ->willReturn(['id', 'pid'])
+        ;
+        $database
+            ->method('fieldExists')
+            ->willReturn(false)
+        ;
+
+        $property = new \ReflectionProperty(Database::class, 'objInstance');
+        $property->setValue(null, $database);
+
+        $clipboard = ['tl_clipboard_test' => ['id' => [2, 3], 'mode' => 'copyAll', 'keep' => $keep]];
+
+        $session = $this->mockSession();
+        $session->set('CLIPBOARD', $clipboard);
+
+        $request = new Request(['pid' => '1', 'mode' => '1']);
+        $request->setSession($session);
+
+        $requestStack = new RequestStack();
+        $requestStack->push($request);
+
+        $security = $this->createMock(Security::class);
+        $security
+            ->expects($this->once())
+            ->method('isGranted')
+            ->willReturn(false)
+        ;
+
+        $container = $this->getContainerWithContaoConfiguration();
+        $container->set('database_connection', $this->createStub(Connection::class));
+        $container->set('request_stack', $requestStack);
+        $container->set('security.helper', $security);
+
+        System::setContainer($container);
+
+        $GLOBALS['TL_DCA']['tl_clipboard_test'] = ['config' => [], 'fields' => []];
+        $GLOBALS['TL_LANG']['MSC'] = ['foo' => 'bar'];
+
+        $driver = new class extends DC_Table {
+            public function __construct()
+            {
+                $this->strTable = 'tl_clipboard_test';
+                $this->intId = 1;
+            }
+
+            public function getCurrentRecord(int|string|null $id = null, string|null $table = null): array
+            {
+                return ['id' => 1, 'pid' => 1];
+            }
+
+            protected function getNewPosition($mode, $pid = null, $insertMode = self::PASTE_AFTER): void
+            {
+                $this->set['pid'] = (int) $pid;
+            }
+        };
+
+        try {
+            $driver->{$action}();
+
+            $this->fail('The denied access must stop the action before the record is written.');
+        } catch (AccessDeniedException) {
+        }
+
+        $this->assertSame($keep ? $clipboard : ['tl_clipboard_test' => []], $session->get('CLIPBOARD'));
+    }
+
+    public static function provideClipboardActions(): iterable
+    {
+        yield 'create with the clipboard of "copy multiple"' => ['create', true];
+        yield 'create with a regular clipboard' => ['create', false];
+        yield 'cut with the clipboard of "copy multiple"' => ['cut', true];
+        yield 'cut with a regular clipboard' => ['cut', false];
     }
 
     public static function provideUndoFailures(): iterable
@@ -347,6 +431,7 @@ class DcTableTest extends TestCase
 
         $container = new ContainerBuilder();
         $container->set('request_stack', new RequestStack([$request]));
+
         System::setContainer($container);
 
         $GLOBALS['TL_CONFIG']['maxResultsPerPage'] = 2;
@@ -356,6 +441,7 @@ class DcTableTest extends TestCase
             public function __construct(bool $api)
             {
                 $this->strTable = 'tl_test';
+
                 $this->setApiMode($api);
             }
 
@@ -418,8 +504,10 @@ class DcTableTest extends TestCase
     public function testApiRejectsUnavailableSorting(string $sort, array $sorting, int $flag): void
     {
         $dc = $this->createSortingDataContainer($sort);
+
         $GLOBALS['TL_DCA']['tl_test']['list']['sorting'] = $sorting;
         $GLOBALS['TL_DCA']['tl_test']['fields']['title']['flag'] = $flag;
+
         $this->expectException(UnprocessableEntityHttpException::class);
 
         $dc->showAll();
@@ -478,6 +566,7 @@ class DcTableTest extends TestCase
 
         $container = $this->getContainerWithContaoConfiguration();
         $container->set('request_stack', $stack);
+
         System::setContainer($container);
 
         $GLOBALS['TL_DCA']['tl_test'] = [
@@ -485,11 +574,12 @@ class DcTableTest extends TestCase
             'fields' => ['title' => ['sorting' => true, 'flag' => DataContainer::SORT_BOTH]],
         ];
 
-        return new class() extends DC_Table {
+        return new class extends DC_Table {
             public function __construct()
             {
                 $this->strTable = 'tl_test';
                 $this->orderBy = ['callback DESC'];
+
                 $this->setApiMode();
             }
 

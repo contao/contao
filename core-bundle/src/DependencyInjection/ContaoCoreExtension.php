@@ -54,6 +54,7 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\RateLimiter\Storage\CacheStorage;
+use Symfony\Component\Routing\Controller\RedirectController;
 use Toflar\CronjobSupervisor\Supervisor;
 
 class ContaoCoreExtension extends Extension implements PrependExtensionInterface, ConfigureFilesystemInterface
@@ -114,6 +115,7 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
         $loader->load('form.yaml');
         $loader->load('listener.yaml');
         $loader->load('migrations.yaml');
+        $loader->load('repositories.yaml');
         $loader->load('services.yaml');
 
         $bundles = $container->hasParameter('kernel.bundles') ? $container->getParameter('kernel.bundles') : [];
@@ -127,6 +129,9 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
         $container->setParameter('contao.upload_path', $config['upload_path']);
         $container->setParameter('contao.editable_files', $config['editable_files']);
         $container->setParameter('contao.max_file_upload_size', $config['max_file_upload_size']);
+        $container->setParameter('contao.retention.undo', $config['retention']['undo']);
+        $container->setParameter('contao.retention.versions', $config['retention']['versions']);
+        $container->setParameter('contao.retention.logs', $config['retention']['logs']);
         $container->setParameter('contao.preview_script', $config['preview_script']);
         $container->setParameter('contao.csrf_cookie_prefix', $config['csrf_cookie_prefix']);
         $container->setParameter('contao.csrf_token_name', $config['csrf_token_name']);
@@ -156,6 +161,7 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
         $container->setParameter('contao.sanitizer.allowed_url_protocols', $config['sanitizer']['allowed_url_protocols']);
         $container->setParameter('contao.registration.expiration', $config['registration']['expiration']);
 
+        $this->handleRedirectController($container);
         $this->handleMessengerConfig($config, $container);
         $this->handleSearchConfig($config, $container);
         $this->handleBackendSearchConfig($config, $container, $loader);
@@ -178,12 +184,10 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
             ->registerForAutoconfiguration(PickerProviderInterface::class)
             ->addTag('contao.picker_provider')
         ;
-
         $container
             ->registerForAutoconfiguration(MigrationInterface::class)
             ->addTag('contao.migration')
         ;
-
         $container
             ->registerForAutoconfiguration(ContentUrlResolverInterface::class)
             ->addTag('contao.content_url_resolver')
@@ -251,7 +255,6 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
             ->addVirtualFilesystem($filesStorageName = 'files', $uploadPath)
             ->setPublic(true)
         ;
-
         $config
             ->addDefaultDbafs($filesStorageName, 'tl_files')
             ->addMethodCall('setDatabasePathPrefix', [$uploadPath]) // Backwards compatibility
@@ -276,6 +279,23 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
         $config
             ->mountLocalAdapter('templates', 'user_templates', 'user_templates')
             ->addVirtualFilesystem('user_templates', 'user_templates')
+        ;
+    }
+
+    /**
+     * Backwards compatibility with symfony/routing <8.2: remove this method and
+     * configure the argument in the controller.yaml file once Symfony 8.2 is the
+     * minimum version.
+     */
+    private function handleRedirectController(ContainerBuilder $container): void
+    {
+        $controller = class_exists(RedirectController::class)
+            ? RedirectController::class
+            : \Symfony\Bundle\FrameworkBundle\Controller\RedirectController::class;
+
+        $container
+            ->getDefinition(\Contao\CoreBundle\Controller\RedirectController::class)
+            ->setArgument(0, new Reference($controller))
         ;
     }
 
@@ -412,9 +432,11 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
 
         $engine = $container->getDefinition('contao.search_backend.engine');
         $engine
-            ->setArgument(1, new Definition(BackendSearch::class)
-                ->setFactory([null, 'getSearchEngineSchema'])
-                ->setArgument('$indexName', $indexName),
+            ->setArgument(
+                1,
+                new Definition(BackendSearch::class)
+                    ->setFactory([null, 'getSearchEngineSchema'])
+                    ->setArgument('$indexName', $indexName),
             )
         ;
 
@@ -615,10 +637,10 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
         }
 
         $scheduler = $container->getDefinition('contao.listener.command_scheduler');
-        $scheduler->setArgument(3, false);
+        $scheduler->setArgument('$autoMode', false);
 
         if ('auto' === $config['cron']['web_listener']) {
-            $scheduler->setArgument(3, true);
+            $scheduler->setArgument('$autoMode', true);
 
             $container->getDefinition('contao.cron')->addMethodCall('addCronJob', [
                 new Definition(CronJob::class, [new Reference('contao.cron'), '* * * * *', 'updateMinutelyCliCron']),
@@ -645,16 +667,20 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
 
     private function getBackendIcons(): array
     {
-        $basePath = Path::canonicalize(__DIR__.'/../../public/icons');
+        $basePath = Path::canonicalize(__DIR__.'/../../public');
         $manifest = json_decode(file_get_contents(Path::join($basePath, 'manifest.json')), true, 2, JSON_THROW_ON_ERROR);
 
         $icons = [];
 
         foreach ($manifest as $name => $publicPath) {
-            $svg = new \DOMDocument();
-            $svg->loadXML(file_get_contents(Path::join($basePath, basename($publicPath))));
+            if (!str_starts_with($name, 'icons/')) {
+                continue;
+            }
 
-            $icons[$name] = [
+            $svg = new \DOMDocument();
+            $svg->loadXML(file_get_contents(Path::join($basePath, 'icons', basename($publicPath))));
+
+            $icons[substr($name, 6)] = [
                 'path' => $publicPath,
                 'width' => $svg->documentElement->getAttribute('width'),
                 'height' => $svg->documentElement->getAttribute('height'),
@@ -686,7 +712,7 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
     {
         if ($container->hasDefinition('contao.routing.response_context.csp_handler_factory')) {
             $factory = $container->getDefinition('contao.routing.response_context.csp_handler_factory');
-            $factory->setArgument(1, $config['csp']['max_header_size']);
+            $factory->setArgument('$maxHeaderLength', $config['csp']['max_header_size']);
         }
 
         if ($container->hasDefinition('contao.csp.wysiwyg_style_processor')) {
@@ -702,9 +728,9 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
         }
 
         $altcha = $container->getDefinition('contao.altcha');
-        $altcha->setArgument(3, $config['altcha']['algorithm']);
-        $altcha->setArgument(4, $config['altcha']['range_max']);
-        $altcha->setArgument(5, $config['altcha']['challenge_expiry']);
+        $altcha->replaceArgument(2, $config['altcha']['algorithm']);
+        $altcha->replaceArgument(3, $config['altcha']['range_max']);
+        $altcha->replaceArgument(4, $config['altcha']['challenge_expiry']);
     }
 
     private function handleTemplateStudioConfig(array $config, ContainerBuilder $container, LoaderInterface $loader): void

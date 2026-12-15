@@ -14,7 +14,7 @@ namespace Contao\CoreBundle\Search\Backend\Provider;
 
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystem;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Image\Studio\Studio;
 use Contao\CoreBundle\Search\Backend\Document;
 use Contao\CoreBundle\Search\Backend\Hit;
@@ -32,7 +32,7 @@ class FilesStorageProvider implements ProviderInterface, TagProvidingProviderInt
     public const TYPE = 'contao.vfs.files';
 
     public function __construct(
-        private readonly VirtualFilesystem $filesStorage,
+        private readonly VirtualFilesystemInterface $filesStorage,
         private readonly Security $security,
         private readonly Studio $studio,
         private readonly RouterInterface $router,
@@ -133,6 +133,7 @@ class FilesStorageProvider implements ProviderInterface, TagProvidingProviderInt
         $permissionCheckingFilesStorage = new PermissionCheckingVirtualFilesystem(
             $this->filesStorage,
             $this->security,
+            $this->uploadPath,
             $user,
         );
 

@@ -304,9 +304,14 @@ class FigureBuilder
 
     /**
      * Sets the image resource from a virtual filesystem item.
+     *
+     * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7;
+     *             use fromStorage() with the VFS storage and the item's path instead.
      */
     public function fromFilesystemItem(FilesystemItem $item): self
     {
+        trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "fromStorage()" with the VFS storage and the item\'s path instead.', __METHOD__);
+
         return $this->fromStorage($item->getStorage(), $item->getPath());
     }
 

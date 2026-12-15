@@ -80,6 +80,7 @@ class BackendCacheResponseListenerTest extends TestCase
         $request->setMethod(Request::METHOD_GET);
 
         $request->headers->set('x-turbo-request-id', 'foobar');
+        $request->headers->set('X-Sec-Purpose', 'prefetch');
 
         $event = new ResponseEvent(
             $this->createStub(KernelInterface::class),
@@ -91,6 +92,26 @@ class BackendCacheResponseListenerTest extends TestCase
         new BackendCacheResponseListener($this->createScopeMatcher(true))($event);
 
         $this->assertTrue($response->headers->hasCacheControlDirective('max-age'));
+    }
+
+    public function testMakesResponseNotCacheableForTurboGetRequestWithoutPrefetchHeader(): void
+    {
+        $response = new Response();
+
+        $request = new Request();
+        $request->setMethod(Request::METHOD_GET);
+        $request->headers->set('x-turbo-request-id', 'foobar');
+
+        $event = new ResponseEvent(
+            $this->createStub(KernelInterface::class),
+            $request,
+            HttpKernelInterface::MAIN_REQUEST,
+            $response,
+        );
+
+        (new BackendCacheResponseListener($this->createScopeMatcher(true)))($event);
+
+        $this->assertTrue($response->headers->hasCacheControlDirective('no-store'));
     }
 
     public function testIgnoresNonHttp200OKRequestsForTurboGetRequest(): void

@@ -13,8 +13,8 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Contao;
 
 use Contao\Config;
-use Contao\CoreBundle\Tests\Fixtures\Enum\IntBackedEnum;
-use Contao\CoreBundle\Tests\Fixtures\Enum\StringBackedEnum;
+use Contao\CoreBundle\Fixtures\Enum\IntBackedEnum;
+use Contao\CoreBundle\Fixtures\Enum\StringBackedEnum;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\DcaExtractor;
 use Contao\DcaLoader;
