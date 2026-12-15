@@ -56,6 +56,30 @@ class RoutingTest extends FunctionalTestCase
         $this->assertStringContainsString($pageTitle, $title);
     }
 
+    /**
+     * @dataProvider getAmbiguousRequests
+     */
+    public function testRejectsRequestsWithLeadingDoubleSlashes(string $path, string $method, string $accept): void
+    {
+        $client = $this->createClient();
+        System::setContainer($client->getContainer());
+        $this->loadFixtureFiles(['theme', 'root-with-home']);
+
+        // The Contao catch-all 404 route must still be subject to validation.
+        $client->request($method, 'https://root-with-home.local'.$path, server: ['HTTP_ACCEPT' => $accept]);
+
+        $this->assertSame(400, $client->getResponse()->getStatusCode());
+        $this->assertFalse($client->getResponse()->headers->has('Location'));
+    }
+
+    public static function getAmbiguousRequests(): iterable
+    {
+        yield ['//', 'GET', 'text/html'];
+        yield ['//evil.example.com/?token=secret', 'GET', 'text/html'];
+        yield ['//evil.example.com/', 'POST', 'text/html'];
+        yield ['//evil.example.com/', 'GET', 'application/json'];
+    }
+
     public static function getAliases(): iterable
     {
         yield 'Renders the page if the alias is "index" and the request is empty' => [
@@ -81,15 +105,6 @@ class RoutingTest extends FunctionalTestCase
             '/home.html',
             200,
             'Home - Root with home page',
-            [],
-            'root-with-home.local',
-        ];
-
-        yield 'Renders the 404 page if the request string is a double-slash' => [
-            ['theme', 'root-with-home'],
-            '//',
-            404,
-            'Error 404 Page',
             [],
             'root-with-home.local',
         ];

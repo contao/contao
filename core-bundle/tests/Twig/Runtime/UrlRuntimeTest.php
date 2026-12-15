@@ -22,7 +22,7 @@ class UrlRuntimeTest extends TestCase
     public function testPrefixesRelativeUrls(): void
     {
         $requestStack = new RequestStack();
-        $requestStack->push(new Request());
+        $requestStack->push(Request::create('http://localhost/'));
 
         $runtime = new UrlRuntime($requestStack);
 
@@ -52,7 +52,7 @@ class UrlRuntimeTest extends TestCase
 
     public function testDoesNotPrefixNonRelativeUrls(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
 
         $requestStack = new RequestStack();
         $requestStack->push($request);

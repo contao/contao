@@ -823,7 +823,7 @@ class Versions extends Controller
 			}
 		}
 
-		return ltrim($request->getPathInfo(), '/') . '?' . http_build_query($pairs, '', '&', PHP_QUERY_RFC3986);
+		return UrlUtil::makeAbsolutePath($request, query: $pairs);
 	}
 
 	/**

@@ -34,7 +34,7 @@ class PreviewUrlConverterListenerTest extends TestCase
 {
     public function testConvertsThePreviewUrlWithUrl(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('url', 'en/content-elements.html');
 
         $event = new PreviewUrlConvertEvent($request);
@@ -59,7 +59,7 @@ class PreviewUrlConverterListenerTest extends TestCase
             ->willReturn(false)
         ;
 
-        $event = new PreviewUrlConvertEvent(new Request());
+        $event = new PreviewUrlConvertEvent(Request::create('http://localhost/'));
 
         $listener = new PreviewUrlConvertListener(
             $framework,
@@ -75,7 +75,7 @@ class PreviewUrlConverterListenerTest extends TestCase
 
     public function testDoesNotConvertThePreviewUrlWithoutParameter(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $event = new PreviewUrlConvertEvent($request);
 
         $listener = new PreviewUrlConvertListener(
@@ -92,7 +92,7 @@ class PreviewUrlConverterListenerTest extends TestCase
 
     public function testConvertsThePreviewUrlWithPage(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('page', '9');
 
         $pageModel = $this->mockClassWithProperties(PageModel::class);
@@ -127,7 +127,7 @@ class PreviewUrlConverterListenerTest extends TestCase
 
     public function testDoesNotConvertThePreviewUrlIfThereIsNoPage(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $event = new PreviewUrlConvertEvent($request);
 
         $adapters = [
@@ -156,7 +156,7 @@ class PreviewUrlConverterListenerTest extends TestCase
 
     public function testConvertsThePreviewUrlWithArticle(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('page', '9');
         $request->query->set('article', 'foobar');
 

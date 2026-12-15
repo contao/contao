@@ -584,6 +584,11 @@ services:
             - '@contao.routing.scope_matcher'
             - '@event_dispatcher'
 
+    contao.listener.validate_request:
+        class: Contao\CoreBundle\EventListener\ValidateRequestListener
+        arguments:
+            - '@contao.routing.scope_matcher'
+
     contao.listener.widget.custom_rgxp:
         class: Contao\CoreBundle\EventListener\Widget\CustomRgxpListener
         arguments:

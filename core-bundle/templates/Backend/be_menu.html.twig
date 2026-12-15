@@ -9,7 +9,7 @@
     data-contao--toggle-navigation-collapse-title-value="{{ 'MSC.collapseNode'|trans }}"
     aria-label="{{ 'MSC.mainNavigation'|trans }}"
 >
-    <a href="{{ app.request.requestUri }}#skipMainNav" class="invisible">{{ 'MSC.skipNavigation'|trans }}</a>
+    <a href="{{ app.request|absolute_path_url }}#skipMainNav" class="invisible">{{ 'MSC.skipNavigation'|trans }}</a>
     {{ knp_menu_render('be_menu') }}
     <span id="skipMainNav" class="invisible"></span>
 </nav>

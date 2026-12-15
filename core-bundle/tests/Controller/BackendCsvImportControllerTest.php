@@ -96,7 +96,7 @@ class BackendCsvImportControllerTest extends TestCase
 
     public function testRendersTheListWizardMarkup(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'lw');
 
         $html = $this
@@ -166,7 +166,7 @@ class BackendCsvImportControllerTest extends TestCase
             ->with('tl_content', ['listitems' => serialize(['foo', 'bar'])], ['id' => 1])
         ;
 
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'lw');
 
         $request->request->set('FORM_SUBMIT', 'tl_csv_import_lw');
@@ -287,7 +287,7 @@ class BackendCsvImportControllerTest extends TestCase
 
     public function testRendersTheTableWizardMarkup(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'tw');
 
         $html = $this
@@ -315,7 +315,7 @@ class BackendCsvImportControllerTest extends TestCase
             ->with('tl_content', ['tableitems' => serialize([['foo', 'bar']])], ['id' => 1])
         ;
 
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'tw');
 
         $request->request->set('FORM_SUBMIT', 'tl_csv_import_tw');
@@ -345,7 +345,7 @@ class BackendCsvImportControllerTest extends TestCase
 
     public function testRendersTheOptionWizardMarkup(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'ow');
 
         $html = $this
@@ -377,7 +377,7 @@ class BackendCsvImportControllerTest extends TestCase
             )
         ;
 
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'ow');
 
         $request->request->set('FORM_SUBMIT', 'tl_csv_import_ow');
@@ -409,7 +409,7 @@ class BackendCsvImportControllerTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
 
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'lw');
         $request->request->set('FORM_SUBMIT', 'tl_csv_import_lw');
 
@@ -458,7 +458,7 @@ class BackendCsvImportControllerTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
 
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'lw');
         $request->request->set('FORM_SUBMIT', 'tl_csv_import_lw');
 
@@ -490,7 +490,7 @@ class BackendCsvImportControllerTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
 
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'lw');
         $request->request->set('FORM_SUBMIT', 'tl_csv_import_lw');
 
@@ -544,7 +544,7 @@ class BackendCsvImportControllerTest extends TestCase
     private function getController(Request|null $request = null): BackendCsvImportController
     {
         $requestStack = new RequestStack();
-        $requestStack->push($request ?: new Request());
+        $requestStack->push($request ?: Request::create('http://localhost/'));
 
         $translator = $this->createMock(TranslatorInterface::class);
         $translator

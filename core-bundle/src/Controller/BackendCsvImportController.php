@@ -19,6 +19,7 @@ use Contao\CoreBundle\Exception\NotFoundException;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\DataContainer\UpdateAction;
+use Contao\CoreBundle\Util\UrlUtil;
 use Contao\DataContainer;
 use Contao\FileUpload;
 use Contao\Input;
@@ -241,7 +242,7 @@ class BackendCsvImportController extends AbstractController
 
     private function getBackUrl(Request $request): string
     {
-        return str_replace('&key='.$request->query->get('key'), '', $request->getRequestUri());
+        return UrlUtil::makeAbsolutePath($request, query: array_diff_key($request->query->all(), ['key' => true]));
     }
 
     /**
