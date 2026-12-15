@@ -35,6 +35,7 @@ services:
             - '@request_stack'
             - '@translator'
             - '%kernel.project_dir%'
+            - '@contao.html_sanitizer'
 
     Contao\CoreBundle\Controller\BackendCsvImportController:
         public: true
