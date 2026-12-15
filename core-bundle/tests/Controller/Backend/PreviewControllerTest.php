@@ -27,10 +27,9 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\UriSigner;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\User\UserInterface;
-use Symfony\Component\Security\Http\LoginLink\LoginLinkDetails;
-use Symfony\Component\Security\Http\LoginLink\LoginLinkHandlerInterface;
 
 class PreviewControllerTest extends TestCase
 {
@@ -41,7 +40,7 @@ class PreviewControllerTest extends TestCase
             $this->createStub(FrontendPreviewAuthenticator::class),
             new EventDispatcher(),
             $this->mockSecurityHelper(),
-            $this->createStub(LoginLinkHandlerInterface::class),
+            $this->createStub(UrlGeneratorInterface::class),
             $this->createStub(UriSigner::class),
         );
 
@@ -58,7 +57,7 @@ class PreviewControllerTest extends TestCase
             $this->createStub(FrontendPreviewAuthenticator::class),
             new EventDispatcher(),
             $this->mockSecurityHelper(),
-            $this->createStub(LoginLinkHandlerInterface::class),
+            $this->createStub(UrlGeneratorInterface::class),
             $this->createStub(UriSigner::class),
         );
 
@@ -79,7 +78,7 @@ class PreviewControllerTest extends TestCase
             $this->createStub(FrontendPreviewAuthenticator::class),
             new EventDispatcher(),
             $this->mockSecurityHelper(false),
-            $this->createStub(LoginLinkHandlerInterface::class),
+            $this->createStub(UrlGeneratorInterface::class),
             $this->createStub(UriSigner::class),
         );
 
@@ -112,7 +111,7 @@ class PreviewControllerTest extends TestCase
             $previewAuthenticator,
             new EventDispatcher(),
             $this->mockSecurityHelper(),
-            $this->createStub(LoginLinkHandlerInterface::class),
+            $this->createStub(UrlGeneratorInterface::class),
             $this->createStub(UriSigner::class),
         );
 
@@ -135,7 +134,7 @@ class PreviewControllerTest extends TestCase
             $this->createStub(FrontendPreviewAuthenticator::class),
             $dispatcher,
             $this->mockSecurityHelper(),
-            $this->createStub(LoginLinkHandlerInterface::class),
+            $this->createStub(UrlGeneratorInterface::class),
             $this->createStub(UriSigner::class),
         );
 
@@ -149,7 +148,7 @@ class PreviewControllerTest extends TestCase
     }
 
     #[DataProvider('redirectsFromPreviewUrlConvertEventListener')]
-    public function testRedirectsFromPreviewUrlConvertEvent(string $requestUrl, string $targetUrl, string $expectedLocation, string|null $loginUrl = null, bool $twoFactorComplete = false): void
+    public function testRedirectsFromPreviewUrlConvertEvent(string $requestUrl, string $targetUrl, string $expectedLocation): void
     {
         $dispatcher = new EventDispatcher();
         $dispatcher->addListener(
@@ -159,26 +158,19 @@ class PreviewControllerTest extends TestCase
             },
         );
 
-        $loginLinkHandler = $this->createMock(LoginLinkHandlerInterface::class);
-        $loginLinkHandler
-            ->expects($loginUrl ? $this->once() : $this->never())
-            ->method('createLoginLink')
-            ->willReturn(new LoginLinkDetails($loginUrl ?? '', new \DateTimeImmutable()))
-        ;
-
-        $uriSigner = $this->createStub(UriSigner::class);
-        $uriSigner
-            ->method('sign')
-            ->willReturnArgument(0)
+        $urlGenerator = $this->createMock(UrlGeneratorInterface::class);
+        $urlGenerator
+            ->expects($this->never())
+            ->method('generate')
         ;
 
         $controller = new PreviewController(
             '/preview.php',
             $this->createStub(FrontendPreviewAuthenticator::class),
             $dispatcher,
-            $this->mockSecurityHelper(true, $this->createClassWithPropertiesStub(BackendUser::class), $twoFactorComplete),
-            $loginLinkHandler,
-            $uriSigner,
+            $this->mockSecurityHelper(true, $this->createClassWithPropertiesStub(BackendUser::class)),
+            $urlGenerator,
+            $this->createStub(UriSigner::class),
         );
 
         $request = Request::create($requestUrl);
@@ -188,7 +180,9 @@ class PreviewControllerTest extends TestCase
         $response = $controller($request);
 
         $this->assertTrue($response->isRedirection());
-        $this->assertSame($expectedLocation, $response->headers->get('Location'));
+        $location = $response->headers->get('Location');
+
+        $this->assertSame($expectedLocation, $location);
     }
 
     public static function redirectsFromPreviewUrlConvertEventListener(): iterable
@@ -204,19 +198,84 @@ class PreviewControllerTest extends TestCase
             '/en/foo.html',
             '/en/foo.html',
         ];
+    }
 
-        yield 'Redirects to login link URL for cross-domain previews' => [
+    #[DataProvider('provideCrossDomainPreviews')]
+    public function testRedirectsToSignedLoginForCrossDomainPreview(string $requestUrl, string $targetUrl, string $expectedTargetPath, string $expectedLoginUrl, bool $twoFactorComplete = false): void
+    {
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(
+            ContaoCoreEvents::PREVIEW_URL_CONVERT,
+            static function (PreviewUrlConvertEvent $event) use ($targetUrl): void {
+                $event->setUrl($targetUrl);
+            },
+        );
+
+        $urlGenerator = $this->createMock(UrlGeneratorInterface::class);
+        $urlGenerator
+            ->expects($this->once())
+            ->method('generate')
+            ->with('contao_backend_preview_login', $this->isArray(), UrlGeneratorInterface::ABSOLUTE_URL)
+            ->willReturnCallback(static fn (string $route, array $parameters): string => 'https://www.example.com/contao/preview-login?'.http_build_query($parameters))
+        ;
+
+        $uriSigner = new UriSigner('secret');
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['lastLogin' => 123]);
+        $user
+            ->method('getUserIdentifier')
+            ->willReturn('admin')
+        ;
+
+        $controller = new PreviewController(
+            '/preview.php',
+            $this->createStub(FrontendPreviewAuthenticator::class),
+            $dispatcher,
+            $this->mockSecurityHelper(true, $user, $twoFactorComplete),
+            $urlGenerator,
+            $uriSigner,
+        );
+
+        $request = Request::create($requestUrl);
+        $request->server->set('SCRIPT_NAME', '/preview.php');
+        $request->server->set('SCRIPT_FILENAME', '/preview.php');
+
+        $response = $controller($request);
+
+        $this->assertTrue($response->isRedirection());
+        $location = $response->headers->get('Location');
+
+        $this->assertTrue($uriSigner->check($location));
+        $loginRequest = Request::create($location);
+        $this->assertSame('admin', $loginRequest->query->get('user'));
+        $this->assertSame('123', $loginRequest->query->get('lastLogin'));
+        $this->assertEqualsWithDelta(time() + 10, $loginRequest->query->getInt('expires'), 1);
+        $this->assertFalse($loginRequest->query->has('hash'));
+        $this->assertSame($expectedTargetPath, base64_decode($loginRequest->query->get('_target_path'), true));
+        $this->assertSame($twoFactorComplete, $loginRequest->query->getBoolean(TwoFactorAuthenticator::FLAG_2FA_COMPLETE));
+        $this->assertSame($expectedLoginUrl, strtok($location, '?'));
+    }
+
+    public static function provideCrossDomainPreviews(): iterable
+    {
+        yield 'Redirects to preview login URL for cross-domain previews' => [
             'https://www.example.com/preview.php/contao/preview?page=42',
             'https://www.example.org/en/foo.html',
-            'https://www.example.org/contao/login-link?_target_path='.urlencode(base64_encode('https://www.example.org/preview.php/contao/preview?page=42')).'&2fa_complete=0',
-            'https://www.example.org/contao/login-link',
+            'https://www.example.org/preview.php/contao/preview?page=42',
+            'https://www.example.org/contao/preview-login',
+        ];
+
+        yield 'Uses the destination scheme and port' => [
+            'https://www.example.com:8443/preview.php/contao/preview?page=42',
+            'http://www.example.org:8080/en/foo.html',
+            'http://www.example.org:8080/preview.php/contao/preview?page=42',
+            'http://www.example.org:8080/contao/preview-login',
         ];
 
         yield 'Keeps 2FA state for cross-domain previews' => [
             'https://www.example.com/preview.php/contao/preview?page=42',
             'https://www.example.org/en/foo.html',
-            'https://www.example.org/contao/login-link?_target_path='.urlencode(base64_encode('https://www.example.org/preview.php/contao/preview?page=42')).'&2fa_complete=1',
-            'https://www.example.org/contao/login-link',
+            'https://www.example.org/preview.php/contao/preview?page=42',
+            'https://www.example.org/contao/preview-login',
             true,
         ];
     }
@@ -228,7 +287,7 @@ class PreviewControllerTest extends TestCase
             $this->createStub(FrontendPreviewAuthenticator::class),
             new EventDispatcher(),
             $this->mockSecurityHelper(),
-            $this->createStub(LoginLinkHandlerInterface::class),
+            $this->createStub(UrlGeneratorInterface::class),
             $this->createStub(UriSigner::class),
         );
 
@@ -258,9 +317,7 @@ class PreviewControllerTest extends TestCase
         if ($user) {
             $token = new UsernamePasswordToken($user, 'contao_backend');
 
-            if ($twoFactorComplete) {
-                $token->setAttribute(TwoFactorAuthenticator::FLAG_2FA_COMPLETE, true);
-            }
+            $token->setAttribute(TwoFactorAuthenticator::FLAG_2FA_COMPLETE, $twoFactorComplete);
 
             $security
                 ->method('getToken')

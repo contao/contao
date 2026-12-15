@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Controller\Backend;
 
+use Contao\BackendUser;
 use Contao\CoreBundle\Event\ContaoCoreEvents;
 use Contao\CoreBundle\Event\PreviewUrlConvertEvent;
 use Contao\CoreBundle\Security\Authentication\FrontendPreviewAuthenticator;
@@ -24,7 +25,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Security\Http\LoginLink\LoginLinkHandlerInterface;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
  * This controller handles the back end preview call and redirects to the
@@ -39,7 +40,7 @@ class PreviewController
         private readonly FrontendPreviewAuthenticator $previewAuthenticator,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly Security $security,
-        private readonly LoginLinkHandlerInterface $loginLinkHandler,
+        private readonly UrlGeneratorInterface $urlGenerator,
         private readonly UriSigner $uriSigner,
     ) {
     }
@@ -79,25 +80,30 @@ class PreviewController
 
         $targetUri = new Uri($targetUrl);
 
-        if (!$targetUri->getHost() || $request->getHost() === $targetUri->getHost() || !($user = $this->security->getUser())) {
+        if (!$targetUri->getHost() || $request->getHost() === $targetUri->getHost() || !($user = $this->security->getUser()) instanceof BackendUser) {
             return new RedirectResponse($targetUrl);
         }
-
-        $loginLink = $this->loginLinkHandler->createLoginLink($user, Request::create($targetUrl));
-        $loginUri = new Uri($loginLink->getUrl());
-
-        parse_str($loginUri->getQuery(), $query);
 
         $previewUri = (new Uri($request->getUri()))
             ->withScheme($targetUri->getScheme())
             ->withHost($targetUri->getHost())
+            ->withPort($targetUri->getPort())
         ;
 
-        $query['_target_path'] = base64_encode((string) $previewUri);
-        $query[TwoFactorAuthenticator::FLAG_2FA_COMPLETE] = (bool) $this->security->getToken()?->hasAttribute(TwoFactorAuthenticator::FLAG_2FA_COMPLETE);
+        $token = $this->security->getToken();
 
-        $targetUrl = $this->uriSigner->sign((string) $loginUri->withQuery(http_build_query($query)));
+        $loginUri = (new Uri($this->urlGenerator->generate('contao_backend_preview_login', [
+            'user' => $user->getUserIdentifier(),
+            'lastLogin' => $user->lastLogin,
+            'expires' => time() + 10,
+            '_target_path' => base64_encode((string) $previewUri),
+            TwoFactorAuthenticator::FLAG_2FA_COMPLETE => $token?->hasAttribute(TwoFactorAuthenticator::FLAG_2FA_COMPLETE) && $token->getAttribute(TwoFactorAuthenticator::FLAG_2FA_COMPLETE),
+        ], UrlGeneratorInterface::ABSOLUTE_URL)))
+            ->withScheme($targetUri->getScheme())
+            ->withHost($targetUri->getHost())
+            ->withPort($targetUri->getPort())
+        ;
 
-        return new RedirectResponse($targetUrl);
+        return new RedirectResponse($this->uriSigner->sign((string) $loginUri));
     }
 }
