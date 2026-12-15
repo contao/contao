@@ -360,6 +360,15 @@ class TwoFactorControllerTest extends TestCase
 
         $container->set('contao.routing.content_url_generator', $urlGenerator);
 
+        $trustedDeviceManager = $this->createMock(TrustedDeviceManager::class);
+        $trustedDeviceManager
+            ->expects($this->once())
+            ->method('clearTrustedDevices')
+            ->with($user)
+        ;
+
+        $container->set('contao.security.two_factor.trusted_device_manager', $trustedDeviceManager);
+
         $controller = new TwoFactorController();
         $controller->setContainer($container);
 
