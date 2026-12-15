@@ -935,6 +935,15 @@ services:
         arguments:
             - '@contao.framework'
 
+    contao.security.backend_preview_authenticator:
+        class: Contao\CoreBundle\Security\Authenticator\BackendPreviewAuthenticator
+        arguments:
+            - '@contao.security.backend_user_provider'
+            - '@contao.security.authentication_success_handler'
+            - '@contao.security.authentication_failure_handler'
+            - '@router.default'
+            - '@uri_signer'
+
     contao.security.backend_user_provider:
         class: Contao\CoreBundle\Security\User\ContaoUserProvider
         arguments:
