@@ -90,10 +90,8 @@ security:
                         options_path: /_contao/login/webauthn/options
                         result_path: /_contao/login/webauthn/result
 
-            login_link:
-                check_route: contao_backend_login_link
-                signature_properties: [username, lastLogin]
-                success_handler: contao.security.authentication_success_handler
+            custom_authenticators:
+                - contao.security.backend_preview_authenticator
 
             contao_login:
                 remember_me: false
