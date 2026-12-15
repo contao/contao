@@ -113,7 +113,7 @@ class CronJobRepository extends ServiceEntityRepository
     }
 
     /**
-     * Respect the configured Doctrine naming strategy
+     * Respect the configured Doctrine naming strategy.
      */
     private function getLastRunColumn(): string
     {

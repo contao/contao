@@ -102,6 +102,7 @@ class CronJobTest extends FunctionalTestCase
             ->method('getConnection')
             ->willReturn($this->connection)
         ;
+
         $registry
             ->method('getManagerForClass')
             ->with(CronJob::class)
