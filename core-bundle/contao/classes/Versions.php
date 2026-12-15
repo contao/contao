@@ -11,9 +11,12 @@
 namespace Contao;
 
 use Contao\CoreBundle\Doctrine\DBAL\Types\BinaryStringType;
+use Contao\CoreBundle\Exception\AccessDeniedException;
+use Contao\CoreBundle\Exception\NotFoundException;
 use Contao\CoreBundle\Exception\ResponseException;
 use Contao\CoreBundle\Pagination\PaginationConfig;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
+use Contao\CoreBundle\Security\DataContainer\UpdateAction;
 use Contao\CoreBundle\String\HtmlAttributes;
 use Doctrine\DBAL\Types\BinaryType;
 use Doctrine\DBAL\Types\BlobType;
@@ -325,6 +328,32 @@ class Versions extends Controller
 
 		// Do not overwrite ID, PID, ptable and sorting (see #6426)
 		unset($data['id'], $data['pid'], $data['ptable'], $data['sorting']);
+
+		$currentRecord = (new \ReflectionClass(DC_Table::class))
+			->newInstanceWithoutConstructor()
+			->getCurrentRecord($this->intPid, $this->strTable);
+
+		if ($currentRecord === null)
+		{
+			throw new NotFoundException('Cannot load record "' . $this->strTable . '.id=' . $this->intPid . '".');
+		}
+
+		$newData = System::getContainer()->get('contao.data_container.virtual_fields_handler')->expandFields($data, $this->strTable);
+		$newData = array_filter($newData, static fn ($value, $field) => !\array_key_exists($field, $currentRecord) || $currentRecord[$field] !== $value, ARRAY_FILTER_USE_BOTH);
+		$security = System::getContainer()->get('security.helper');
+
+		foreach (array_keys($newData) as $field)
+		{
+			if (DataContainer::isFieldExcluded($this->strTable, $field) && !$security->isGranted(ContaoCorePermissions::USER_CAN_EDIT_FIELD_OF_TABLE, $this->strTable . '::' . $field))
+			{
+				throw new AccessDeniedException('Not enough permissions to restore field ' . $this->strTable . '.' . $field . ' of record ID ' . $this->intPid . '.');
+			}
+		}
+
+		if (!$security->isGranted(ContaoCorePermissions::DC_PREFIX . $this->strTable, new UpdateAction($this->strTable, $currentRecord, $newData)))
+		{
+			throw new AccessDeniedException('Not enough permissions to restore version ' . $intVersion . ' of record ' . $this->strTable . '.' . $this->intPid . '.');
+		}
 
 		try
 		{
