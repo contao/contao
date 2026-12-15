@@ -98,7 +98,7 @@ class BackendFavoritesListener
             $tree->setLinkAttribute('aria-expanded', 'true');
         }
 
-        $requestUri = UrlUtil::getNormalizePathAndQuery($request->getRequestUri());
+        $requestUri = UrlUtil::getNormalizePathAndQuery($request->getUri());
 
         $this->buildTree($tree, $factory, $requestUri, $user->id);
 

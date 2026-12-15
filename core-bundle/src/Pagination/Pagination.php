@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Pagination;
 
 use Contao\CoreBundle\Exception\PageOutOfRangeException;
-use Nyholm\Psr7\Uri;
+use Contao\CoreBundle\Util\UrlUtil;
 
 class Pagination implements PaginationInterface
 {
@@ -124,7 +124,7 @@ class Pagination implements PaginationInterface
         $params = $this->config->getRequest()?->query->all() ?? [];
         $params[$this->getQueryParameterName()] = $page;
 
-        return (string) new Uri($this->config->getRequest()?->getRequestUri() ?? '')->withQuery(http_build_query($params));
+        return UrlUtil::makeAbsolutePath($this->config->getRequest() ?? '', query: $params);
     }
 
     public function getQueryParameterName(): string

@@ -42,6 +42,7 @@ use Contao\CoreBundle\Twig\Runtime\StringRuntime;
 use Contao\CoreBundle\Twig\Runtime\UrlRuntime;
 use Contao\CoreBundle\Twig\Slots\SlotTokenParser;
 use Contao\CoreBundle\Util\LocaleUtil;
+use Contao\CoreBundle\Util\UrlUtil;
 use Contao\StringUtil;
 use Twig\DeprecatedCallableInfo;
 use Twig\Environment;
@@ -221,6 +222,10 @@ final class ContaoExtension extends AbstractExtension implements GlobalsInterfac
     public function getFilters(): array
     {
         return [
+            new TwigFilter(
+                'absolute_path_url',
+                UrlUtil::makeAbsolutePath(...),
+            ),
             new TwigFilter(
                 'insert_tag',
                 [InsertTagRuntime::class, 'replaceInsertTags'],
