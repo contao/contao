@@ -50,9 +50,31 @@ class ControllerTest extends TestCase
         parent::tearDown();
     }
 
+    /**
+     * @dataProvider unsafeRequestTargets
+     */
+    public function testEncodesUntrustedRequestPaths(string $target, string $expected, string $legacyExpected): void
+    {
+        $request = new Request(server: ['REQUEST_URI' => $target, 'HTTP_HOST' => 'localhost', 'SERVER_PORT' => 80]);
+        $container = $this->getContainerWithContaoConfiguration();
+        $container->get('request_stack')->push($request);
+        System::setContainer($container);
+
+        $this->assertSame($expected.'?page=2', Controller::addToUrl('page=2'));
+        $this->assertSame($legacyExpected, Environment::get('requestUri'));
+    }
+
+    public static function unsafeRequestTargets(): iterable
+    {
+        yield ['//example.com/path', '/.//example.com/path', '/.//example.com/path'];
+        yield ['foo:javascript:x', '/javascript:x', '/javascript%3Ax'];
+        yield ['foo:https://evil.example.com/', '/https://evil.example.com/', '/https%3A//evil.example.com/'];
+        yield ['example.com', '/example.com', '/example.com'];
+    }
+
     public function testAddToUrlWithoutQueryString(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->attributes->set('_contao_referer_id', 'cri');
 
         $container = $this->getContainerWithContaoConfiguration();
@@ -89,7 +111,7 @@ class ControllerTest extends TestCase
 
     public function testAddToUrlWithQueryString(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->attributes->set('_contao_referer_id', 'cri');
         $request->server->set('QUERY_STRING', 'do=page&id=4');
 

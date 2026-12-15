@@ -12,6 +12,7 @@ namespace Contao;
 
 use Contao\CoreBundle\Image\Preview\MissingPreviewProviderException;
 use Contao\CoreBundle\Image\Preview\UnableToGeneratePreviewException;
+use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\Image\PictureConfiguration;
 use Contao\Image\PictureConfigurationItem;
 use Contao\Image\ResizeConfiguration;
@@ -125,6 +126,12 @@ class FileTree extends Widget
 
 		foreach ($objFiles as $objFile)
 		{
+			if (!System::getContainer()->get('security.helper')->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $objFile->path) && !\in_array($objFile->uuid, (array) $this->varValue, true))
+			{
+				$this->addError($GLOBALS['TL_LANG']['ERR']['fileNotMounted']);
+				break;
+			}
+
 			// Only files can be selected
 			if ($this->filesOnly && is_dir($projectDir . '/' . $objFile->path))
 			{
@@ -318,7 +325,7 @@ class FileTree extends Widget
         Backend.openModalSelector({
           "id": "tl_listing",
           "title": ' . json_encode($GLOBALS['TL_DCA'][$this->strTable]['fields'][$this->strField]['label'][0] ?? '') . ',
-          "url": this.href + document.getElementById("ctrl_' . $this->strId . '").value,
+          "url": this.href + encodeURIComponent(document.getElementById("ctrl_' . $this->strId . '").value),
           "callback": function(table, value) {
             AjaxRequest.displayBox(Contao.lang.loading + \' …\');
             new Request.Contao({

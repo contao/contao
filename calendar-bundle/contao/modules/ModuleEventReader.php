@@ -14,6 +14,8 @@ use Contao\CoreBundle\Exception\InternalServerErrorException;
 use Contao\CoreBundle\Exception\PageNotFoundException;
 use Contao\CoreBundle\Exception\RedirectResponseException;
 use Contao\CoreBundle\Routing\ResponseContext\HtmlHeadBag\HtmlHeadBag;
+use Contao\CoreBundle\Routing\ResponseContext\JsonLd\ContaoPageSchema;
+use Contao\CoreBundle\Routing\ResponseContext\JsonLd\JsonLdManager;
 use Contao\CoreBundle\Util\UrlUtil;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -99,6 +101,8 @@ class ModuleEventReader extends Events
 			throw new PageNotFoundException('Page not found: ' . Environment::get('uri'));
 		}
 
+		$objCalendar = CalendarModel::findById($objEvent->pid);
+
 		// Redirect if the event has a target URL (see #1498)
 		switch ($objEvent->source)
 		{
@@ -160,6 +164,13 @@ class ModuleEventReader extends Events
 			{
 				$htmlHeadBag->setCanonicalUri($urlGenerator->generate($objEvent, array(), UrlGeneratorInterface::ABSOLUTE_URL));
 			}
+		}
+
+		if ($objCalendar?->protected && $responseContext?->has(JsonLdManager::class))
+		{
+			$pageSchema = $responseContext->get(JsonLdManager::class)->getGraphForSchema(JsonLdManager::SCHEMA_CONTAO)->get(ContaoPageSchema::class);
+			$pageSchema->setProtected(true);
+			$pageSchema->setGroups(StringUtil::deserialize($objCalendar->groups, true));
 		}
 
 		$intStartTime = $objEvent->startTime;
@@ -248,7 +259,7 @@ class ModuleEventReader extends Events
 		$objTemplate->recurring = $recurring;
 		$objTemplate->until = $until;
 		$objTemplate->locationLabel = $GLOBALS['TL_LANG']['MSC']['location'];
-		$objTemplate->calendar = CalendarModel::findById($objEvent->pid);
+		$objTemplate->calendar = $objCalendar;
 		$objTemplate->count = 0; // see #74
 		$objTemplate->details = '';
 		$objTemplate->hasTeaser = false;
@@ -420,6 +431,11 @@ class ModuleEventReader extends Events
 
 		$this->Template->event = $objTemplate->parse();
 
+		if ($objCalendar?->protected)
+		{
+			$this->Template->event = "\n<!-- indexer::stop -->" . $this->Template->event . "<!-- indexer::continue -->\n";
+		}
+
 		// Tag the event (see #2137)
 		if (System::getContainer()->has('fos_http_cache.http.symfony_response_tagger'))
 		{
@@ -437,7 +453,7 @@ class ModuleEventReader extends Events
 			return;
 		}
 
-		if (!$objCalendar = CalendarModel::findById($objEvent->pid))
+		if (!$objCalendar)
 		{
 			return;
 		}
