@@ -2,7 +2,7 @@
 {% extends '@Contao/backend/data_container/table/edit/_edit.html.twig' %}
 
 {% set form_attributes = attrs()
-    .set('action', "#{app.request.requestUri}&fields=1")
+    .set('action', app.request|absolute_path_url(query: app.request.query.all|merge({fields: 1})))
     .set('id', "#{table}_all")
     .set('data-turbo', 'false')
 %}

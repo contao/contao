@@ -67,7 +67,7 @@ class CsvImportControllerTest extends TestCase
 
     public function testRendersTheListWizardMarkup(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'lw');
 
         $html = $this
@@ -131,7 +131,7 @@ class CsvImportControllerTest extends TestCase
             ->with('tl_content', ['listitems' => serialize(['foo', 'bar'])], ['id' => 1])
         ;
 
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'lw');
 
         $request->request->set('FORM_SUBMIT', 'tl_csv_import_lw');
@@ -226,7 +226,7 @@ class CsvImportControllerTest extends TestCase
 
     public function testRendersTheTableWizardMarkup(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'tw');
 
         $html = $this
@@ -254,7 +254,7 @@ class CsvImportControllerTest extends TestCase
             ->with('tl_content', ['tableitems' => serialize([['foo', 'bar']])], ['id' => 1])
         ;
 
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'tw');
 
         $request->request->set('FORM_SUBMIT', 'tl_csv_import_tw');
@@ -273,7 +273,7 @@ class CsvImportControllerTest extends TestCase
 
     public function testRendersTheOptionWizardMarkup(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'ow');
 
         $html = $this
@@ -305,7 +305,7 @@ class CsvImportControllerTest extends TestCase
             )
         ;
 
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'ow');
 
         $request->request->set('FORM_SUBMIT', 'tl_csv_import_ow');
@@ -324,7 +324,7 @@ class CsvImportControllerTest extends TestCase
 
     public function testRedirectsIfThePostDataIsIncomplete(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'lw');
         $request->request->set('FORM_SUBMIT', 'tl_csv_import_lw');
 
@@ -356,7 +356,7 @@ class CsvImportControllerTest extends TestCase
 
     public function testFailsIfThereAreNoFiles(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'lw');
         $request->request->set('FORM_SUBMIT', 'tl_csv_import_lw');
 
@@ -371,7 +371,7 @@ class CsvImportControllerTest extends TestCase
 
     public function testFailsIfTheFileExtensionIsNotCsv(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'lw');
         $request->request->set('FORM_SUBMIT', 'tl_csv_import_lw');
 
@@ -409,7 +409,7 @@ class CsvImportControllerTest extends TestCase
 
     private function getController(Request|null $request = null, Connection|null $connection = null, ContaoFramework|null $framework = null, AuthorizationCheckerInterface|null $authorizationChecker = null): CsvImportController
     {
-        $request ??= new Request();
+        $request ??= Request::create('http://localhost/');
         $request->setSession($this->mockSession());
 
         $requestStack = new RequestStack([$request]);

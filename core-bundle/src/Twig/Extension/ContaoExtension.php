@@ -48,6 +48,7 @@ use Contao\CoreBundle\Twig\Runtime\SchemaOrgRuntime;
 use Contao\CoreBundle\Twig\Runtime\StringRuntime;
 use Contao\CoreBundle\Twig\Runtime\UrlRuntime;
 use Contao\CoreBundle\Twig\Slots\SlotTokenParser;
+use Contao\CoreBundle\Util\UrlUtil;
 use Contao\FrontendTemplate;
 use Contao\FrontendTemplateTrait;
 use Contao\StringUtil;
@@ -336,6 +337,10 @@ final class ContaoExtension extends AbstractExtension implements GlobalsInterfac
                 'e',
                 $escaperFilter,
                 ['needs_environment' => true, 'is_safe_callback' => $twigEscaperFilterIsSafe],
+            ),
+            new TwigFilter(
+                'absolute_path_url',
+                UrlUtil::makeAbsolutePath(...),
             ),
             new TwigFilter(
                 'insert_tag',

@@ -1,7 +1,7 @@
 {% trans_default_domain 'contao_default' %}
 
 <nav aria-label="{{ 'MSC.headerNavigation'|trans }}">
-    <a href="{{ app.request.requestUri }}#skipHeaderNav" class="invisible">{{ 'MSC.skipNavigation'|trans }}</a>
+    <a href="{{ app.request|absolute_path_url }}#skipHeaderNav" class="invisible">{{ 'MSC.skipNavigation'|trans }}</a>
     {% if searchEnabled %}
         {{ include('@Contao/backend/search/_container.html.twig') }}
     {% endif %}

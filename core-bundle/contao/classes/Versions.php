@@ -18,6 +18,7 @@ use Contao\CoreBundle\Pagination\PaginationConfig;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\DataContainer\UpdateAction;
 use Contao\CoreBundle\String\HtmlAttributes;
+use Contao\CoreBundle\Util\UrlUtil;
 use Doctrine\DBAL\Types\BinaryType;
 use Doctrine\DBAL\Types\BlobType;
 use Doctrine\DBAL\Types\Types;
@@ -867,7 +868,7 @@ class Versions extends Controller
 			}
 		}
 
-		return ltrim($request->getPathInfo(), '/') . '?' . http_build_query($pairs, '', '&', PHP_QUERY_RFC3986);
+		return UrlUtil::makeAbsolutePath($request, query: $pairs);
 	}
 
 	/**

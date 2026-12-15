@@ -14,6 +14,7 @@ namespace Contao\CoreBundle\Controller\Page;
 
 use Contao\CoreBundle\Controller\AbstractController;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsPage;
+use Contao\CoreBundle\Util\UrlUtil;
 use Contao\PageModel;
 use Contao\System;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -64,6 +65,6 @@ class LogoutPageController extends AbstractController
             return $this->generateContentUrl($jumpTo);
         }
 
-        return $request->getBaseUrl();
+        return UrlUtil::makeAbsolutePath($request->getBaseUrl());
     }
 }

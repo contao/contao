@@ -36,6 +36,31 @@ class RoutingTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertResponse($browser, $statusCode, $pageTitle);
     }
 
+    #[DataProvider('getAmbiguousRequests')]
+    public function testRejectsRequestsWithLeadingDoubleSlashes(string $path, string $method, string $accept): void
+    {
+        $this->prepareFixtures(['theme', 'root-with-home']);
+
+        $options = HttpBrowserOptions::create()->withSimulatedOrigin('https://root-with-home.local');
+        $browser = self::managedEdition()->createHttpBrowser($options);
+
+        // The Contao catch-all 404 route must still be subject to validation.
+        $browser->request($method, $path, server: ['HTTP_ACCEPT' => $accept]);
+
+        $response = $browser->getInternalResponse();
+
+        $this->assertSame(400, $response->getStatusCode());
+        $this->assertNull($response->getHeader('Location'));
+    }
+
+    public static function getAmbiguousRequests(): iterable
+    {
+        yield ['//', 'GET', 'text/html'];
+        yield ['//evil.example.com/?token=secret', 'GET', 'text/html'];
+        yield ['//evil.example.com/', 'POST', 'text/html'];
+        yield ['//evil.example.com/', 'GET', 'application/json'];
+    }
+
     public static function getAliases(): iterable
     {
         yield 'Renders the page if the alias is "index" and the request is empty' => [
@@ -61,15 +86,6 @@ class RoutingTest extends AbstractContaoMonorepoE2ETestCase
             '/home.html',
             200,
             'Home - Root with home page',
-            [],
-            'root-with-home.local',
-        ];
-
-        yield 'Renders the 404 page if the request string is a double-slash' => [
-            ['theme', 'root-with-home'],
-            '//',
-            404,
-            'Error 404 Page',
             [],
             'root-with-home.local',
         ];

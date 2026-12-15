@@ -16,10 +16,29 @@ use Contao\CoreBundle\Exception\PageOutOfRangeException;
 use Contao\CoreBundle\Pagination\Pagination;
 use Contao\CoreBundle\Pagination\PaginationConfig;
 use Contao\CoreBundle\Tests\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Request;
 
 class PaginationTest extends TestCase
 {
+    #[DataProvider('unsafeRequestTargets')]
+    public function testEncodesRequestPathsWithoutContaoScope(string $target, string $expected): void
+    {
+        $request = new Request(server: ['REQUEST_URI' => $target, 'HTTP_HOST' => 'localhost', 'SERVER_PORT' => 80]);
+        $pagination = new Pagination(new PaginationConfig('page', 100, 10)->withRequest($request));
+
+        $this->assertSame($expected.'?page=2', $pagination->getUrlForPage(2));
+    }
+
+    public static function unsafeRequestTargets(): iterable
+    {
+        yield ['//example.com/path', '/.//example.com/path'];
+        yield ['foo:javascript:x', '/javascript:x'];
+        yield ['foo:https://evil.example.com/', '/https://evil.example.com/'];
+        yield ['example.com', '/example.com'];
+        yield ['%2F', '/%2F'];
+    }
+
     public function testCreatesPagination(): void
     {
         $request = Request::create('/foobar?page=2&lorem=ipsum');
