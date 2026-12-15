@@ -39,6 +39,7 @@ use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\HttpKernel\Fragment\FragmentHandler;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class BackendCsvImportControllerTest extends TestCase
@@ -112,6 +113,48 @@ class BackendCsvImportControllerTest extends TestCase
             EOF;
 
         $this->assertSame($expect, $html);
+    }
+
+    public function testDeniesAccessToAnExcludedField(): void
+    {
+        $GLOBALS['TL_DCA']['tl_content']['fields']['listitems']['exclude'] = true;
+
+        $authorizationChecker = $this->createMock(AuthorizationCheckerInterface::class);
+        $authorizationChecker
+            ->expects($this->once())
+            ->method('isGranted')
+            ->with('contao_user.alexf', 'tl_content::listitems')
+            ->willReturn(false)
+        ;
+
+        System::getContainer()->set('security.authorization_checker', $authorizationChecker);
+
+        $controller = $this->getController();
+        $controller->setContainer(System::getContainer());
+
+        $this->expectException(AccessDeniedException::class);
+
+        $controller->importListWizardAction($this->mockDataContainer());
+    }
+
+    public function testAllowsAccessToAnExcludedFieldWithPermission(): void
+    {
+        $GLOBALS['TL_DCA']['tl_content']['fields']['listitems']['exclude'] = true;
+
+        $authorizationChecker = $this->createMock(AuthorizationCheckerInterface::class);
+        $authorizationChecker
+            ->expects($this->once())
+            ->method('isGranted')
+            ->with('contao_user.alexf', 'tl_content::listitems')
+            ->willReturn(true)
+        ;
+
+        System::getContainer()->set('security.authorization_checker', $authorizationChecker);
+
+        $controller = $this->getController();
+        $controller->setContainer(System::getContainer());
+
+        $this->assertSame(200, $controller->importListWizardAction($this->mockDataContainer())->getStatusCode());
     }
 
     public function testImportsTheListWizardData(): void
