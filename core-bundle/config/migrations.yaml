@@ -32,6 +32,7 @@ services:
         class: Contao\CoreBundle\Migration\Version600\CronJobMigration
         arguments:
             - '@database_connection'
+            - '@doctrine.orm.entity_manager'
 
     contao.migration.version_600.default_dbafs_hashing_algorithm:
         class: Contao\CoreBundle\Migration\Version600\DefaultDbafsHashingAlgorithmMigration

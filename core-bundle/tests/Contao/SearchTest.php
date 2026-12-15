@@ -51,6 +51,13 @@ class SearchTest extends TestCase
         $this->assertSame($expectedWords, $method->invokeArgs(null, [$source, '']));
     }
 
+    public function testSplitIntoWordsAcrossLocales(): void
+    {
+        $this->assertSame(['cafe', 'cafe'], Search::splitIntoWords('CAFÉ café', 'fr'));
+        $this->assertSame(['strasse', str_repeat('ж', 64)], Search::splitIntoWords('Straße '.str_repeat('Ж', 65), 'de'));
+        $this->assertSame(['ete'], Search::splitIntoWords('été', 'fr'));
+    }
+
     public static function splitIntoWordsProvider(): iterable
     {
         yield ['Lorem-Ipsum dolor,sit`amet/consectetur.', ['lorem', 'ipsum', 'dolor', 'sit', 'amet', 'consectetur']];
