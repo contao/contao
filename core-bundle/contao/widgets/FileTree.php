@@ -325,7 +325,7 @@ class FileTree extends Widget
         Backend.openModalSelector({
           "id": "tl_listing",
           "title": ' . json_encode($GLOBALS['TL_DCA'][$this->strTable]['fields'][$this->strField]['label'][0] ?? '') . ',
-          "url": this.href + document.getElementById("ctrl_' . $this->strId . '").value,
+          "url": this.href + encodeURIComponent(document.getElementById("ctrl_' . $this->strId . '").value),
           "callback": function(table, value) {
             AjaxRequest.displayBox(Contao.lang.loading + \' …\');
             new Request.Contao({
