@@ -86,6 +86,7 @@ services:
     contao.listener.data_container.check_implicit_admin_save:
         class: Contao\CoreBundle\EventListener\DataContainer\CheckImplicitAdminSaveListener
         arguments:
+            - '@contao.security.implicit_admin_users'
             - '@security.helper'
             - '@translator'
 
@@ -697,6 +698,11 @@ services:
             - '@contao.framework'
             - '@security.helper'
             - '@translation.locale_switcher'
+
+    contao.listener.validate_request:
+        class: Contao\CoreBundle\EventListener\ValidateRequestListener
+        arguments:
+            - '@contao.routing.scope_matcher'
 
     contao.listener.virtual_fields_mapping:
         class: Contao\CoreBundle\EventListener\VirtualFieldsMappingListener

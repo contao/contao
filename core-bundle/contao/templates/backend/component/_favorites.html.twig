@@ -1,1 +1,1 @@
-{{ render(path('contao_backend_favorites', {target_path: app.request.requestUri})) }}
+{{ render(path('contao_backend_favorites', {target_path: app.request|absolute_path_url})) }}

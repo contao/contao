@@ -13,8 +13,8 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\EventListener\DataContainer;
 
 use Contao\CoreBundle\DependencyInjection\Attribute\AsCallback;
+use Contao\CoreBundle\Security\User\ImplicitAdminUsers;
 use Contao\DataContainer;
-use Contao\StringUtil;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -34,25 +34,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 #[AsCallback('tl_user_group', 'fields.alexf.save')]
 class CheckImplicitAdminSaveListener
 {
-    private const IMPLICIT_ADMIN_VALUES = [
-        'modules' => ['tpl_editor'],
-        'themes' => ['theme_import', 'layout'],
-        'elements' => ['unfiltered_html'],
-        'frontendModules' => ['unfiltered_html', 'listing'],
-        'alexf' => [
-            'tl_module::list_table',
-            'tl_module::list_fields',
-            'tl_module::list_where',
-            'tl_module::list_search',
-            'tl_module::list_sort',
-            'tl_module::list_info',
-            'tl_module::list_info_where',
-            'tl_content::unfilteredHtml',
-            'tl_module::unfilteredHtml',
-        ],
-    ];
-
     public function __construct(
+        private readonly ImplicitAdminUsers $implicitAdminUsers,
         private readonly AuthorizationCheckerInterface $authorizationChecker,
         private readonly TranslatorInterface $translator,
     ) {
@@ -64,21 +47,11 @@ class CheckImplicitAdminSaveListener
             return $value;
         }
 
-        $newValue = StringUtil::deserialize($value);
-
-        // Do nothing if access is not tried to be granted
-        if (!\is_array($newValue) || !array_intersect(self::IMPLICIT_ADMIN_VALUES[$dc->field], $newValue)) {
+        if (!$this->implicitAdminUsers->getNewlyGrantedValues($dc->field, null, $value)) {
             return $value;
         }
 
-        $currentValue = StringUtil::deserialize($dc->getCurrentRecord()[$dc->field] ?? null);
-
-        foreach (array_intersect(self::IMPLICIT_ADMIN_VALUES[$dc->field], $newValue) as $newAdminValue) {
-            // Allow changing if access was already granted
-            if (\is_array($currentValue) && \in_array($newAdminValue, $currentValue, true)) {
-                continue;
-            }
-
+        foreach ($this->implicitAdminUsers->getNewlyGrantedValues($dc->field, $dc->getCurrentRecord()[$dc->field] ?? null, $value) as $newAdminValue) {
             if ('elements' === $dc->field) {
                 $label = $this->translator->trans("CTE.$newAdminValue.0", [], 'contao_default');
             } elseif ('frontendModules' === $dc->field) {

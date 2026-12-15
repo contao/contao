@@ -11,6 +11,7 @@
 namespace Contao;
 
 use Contao\CoreBundle\Routing\ResponseContext\HtmlHeadBag\HtmlHeadBag;
+use Contao\CoreBundle\Util\UrlUtil;
 use Symfony\Component\Routing\Exception\ExceptionInterface;
 
 /**
@@ -88,7 +89,7 @@ class ModuleBreadcrumb extends Module
 			(
 				'isRoot'   => true,
 				'isActive' => false,
-				'href'     => (($objFirstPage !== null) ? $this->generateContentUrl($objFirstPage) : $request?->getBasePath()),
+				'href'     => (($objFirstPage !== null) ? $this->generateContentUrl($objFirstPage) : UrlUtil::makeAbsolutePath($request?->getBasePath() . '/')),
 				'title'    => StringUtil::stripInsertTags($objPages->pageTitle ?: $objPages->title),
 				'link'     => $objPages->title,
 				'data'     => (($objFirstPage !== null) ? $objFirstPage->row() : array()),
@@ -199,7 +200,7 @@ class ModuleBreadcrumb extends Module
 				'isRoot'   => false,
 				'isActive' => true,
 				// Use the current request without query string for the current page (see #3450)
-				'href'     => $request?->getBaseUrl() . $request?->getPathInfo(),
+				'href'     => UrlUtil::makeAbsolutePath($request ?? '', query: ''),
 				'title'    => $pageTitle ?: $pages[0]->pageTitle ?: $pageName ?: $pages[0]->title,
 				'link'     => $pageName ?: $pages[0]->title,
 				'data'     => $pages[0]->row(),

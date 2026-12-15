@@ -558,7 +558,7 @@ window.Backend =
 		});
 		M.show({
 			'title': opt.title?.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;'),
-			'contents': '<img src="' + opt.url + '" alt="">'
+			'contents': '<img src="' + String(opt.url).replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '" alt="">'
 		});
 	},
 
@@ -583,7 +583,7 @@ window.Backend =
 		});
 		M.show({
 			'title': opt.title?.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;'),
-			'contents': '<iframe src="' + opt.url + '" width="100%" height="' + opt.height + '" frameborder="0"></iframe>',
+			'contents': '<iframe src="' + String(opt.url).replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '" width="100%" height="' + String(opt.height).replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '" frameborder="0"></iframe>',
 			'model': 'modal'
 		});
 	},
@@ -654,7 +654,7 @@ window.Backend =
 		});
 		M.show({
 			'title': opt.title?.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;'),
-			'contents': '<iframe src="' + opt.url + '" name="simple-modal-iframe" width="100%" height="' + opt.height + '" frameborder="0"></iframe>',
+			'contents': '<iframe src="' + String(opt.url).replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '" name="simple-modal-iframe" width="100%" height="' + String(opt.height).replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '" frameborder="0"></iframe>',
 			'model': 'modal'
 		});
 	},
@@ -672,7 +672,7 @@ window.Backend =
 		Backend.openModalSelector({
 			'id': 'tl_listing',
 			'title': win.document.getElement('div.mce-title').get('text'),
-			'url': Contao.routes.backend_picker + '?context=' + (type == 'file' ? 'link' : 'file') + '&amp;extras[fieldType]=radio&amp;extras[filesOnly]=true&amp;extras[source]=' + source + '&amp;value=' + url + '&amp;popup=1',
+			'url': Contao.routes.backend_picker + '?context=' + (type == 'file' ? 'link' : 'file') + '&extras[fieldType]=radio&extras[filesOnly]=true&extras[source]=' + encodeURIComponent(source) + '&value=' + encodeURIComponent(url) + '&popup=1',
 			'callback': function(table, value) {
 				win.document.getElementById(field_name).value = value.join(',');
 			}
