@@ -14,6 +14,8 @@ use Contao\CoreBundle\Exception\InternalServerErrorException;
 use Contao\CoreBundle\Exception\PageNotFoundException;
 use Contao\CoreBundle\Exception\RedirectResponseException;
 use Contao\CoreBundle\Routing\ResponseContext\HtmlHeadBag\HtmlHeadBag;
+use Contao\CoreBundle\Routing\ResponseContext\JsonLd\ContaoPageSchema;
+use Contao\CoreBundle\Routing\ResponseContext\JsonLd\JsonLdManager;
 use Contao\CoreBundle\Util\UrlUtil;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -96,6 +98,8 @@ class ModuleNewsReader extends ModuleNews
 			throw new PageNotFoundException('Page not found: ' . Environment::get('uri'));
 		}
 
+		$objArchive = NewsArchiveModel::findById($objArticle->pid);
+
 		// Redirect if the news item has a target URL (see #1498)
 		switch ($objArticle->source)
 		{
@@ -165,6 +169,13 @@ class ModuleNewsReader extends ModuleNews
 			}
 		}
 
+		if ($objArchive?->protected && $responseContext?->has(JsonLdManager::class))
+		{
+			$pageSchema = $responseContext->get(JsonLdManager::class)->getGraphForSchema(JsonLdManager::SCHEMA_CONTAO)->get(ContaoPageSchema::class);
+			$pageSchema->setProtected(true);
+			$pageSchema->setGroups(StringUtil::deserialize($objArchive->groups, true));
+		}
+
 		$arrArticle = $this->parseArticle($objArticle);
 		$this->Template->articles = $arrArticle;
 
@@ -178,7 +189,7 @@ class ModuleNewsReader extends ModuleNews
 			return;
 		}
 
-		if (!$objArchive = NewsArchiveModel::findById($objArticle->pid))
+		if (!$objArchive)
 		{
 			return;
 		}

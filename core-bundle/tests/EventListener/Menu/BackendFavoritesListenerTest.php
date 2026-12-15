@@ -302,7 +302,10 @@ class BackendFavoritesListenerTest extends TestCase
         $this->assertSame('content', $children[0]->getName());
     }
 
-    public function testAddsTheHeaderMenu(): void
+    /**
+     * @dataProvider favoriteRequestTargets
+     */
+    public function testAddsTheHeaderMenu(string $target, string $expected): void
     {
         $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 2]);
 
@@ -317,10 +320,22 @@ class BackendFavoritesListenerTest extends TestCase
         $router
             ->expects($this->once())
             ->method('generate')
+            ->with(
+                'contao_backend',
+                [
+                    'do' => 'favorites',
+                    'act' => 'paste',
+                    'mode' => 'create',
+                    'data' => base64_encode($expected),
+                    'rt' => 'foobar',
+                    'ref' => 'foobar',
+                ],
+            )
             ->willReturn('/contao?do=favorites&act=paste&mode=create&data=&rt=foo&ref=bar')
         ;
 
-        $request = Request::create('https://localhost/contao?do=pages&act=edit&id=3');
+        $request = new Request(server: ['HTTP_HOST' => 'localhost', 'REQUEST_URI' => $target]);
+        $request->query->replace(['do' => 'pages', 'act' => 'edit', 'id' => 3, 'rt' => 'token', 'ref' => 'old', 'revise' => 1]);
         $request->attributes->set('_contao_referer_id', 'foobar');
 
         $requestStack = new RequestStack();
@@ -382,6 +397,13 @@ class BackendFavoritesListenerTest extends TestCase
         ];
 
         $this->assertSame($linkAttributes, $children['favorite']->getLinkAttributes());
+    }
+
+    public static function favoriteRequestTargets(): iterable
+    {
+        yield ['/contao', '/contao?act=edit&do=pages&id=3'];
+        yield ['//example.com/contao', '/.//example.com/contao?act=edit&do=pages&id=3'];
+        yield ['foo:javascript:x', '/javascript:x?act=edit&do=pages&id=3'];
     }
 
     public function testAddsAnEditFavoritesLinkIfTheUrlIsAFavoriteAlready(): void

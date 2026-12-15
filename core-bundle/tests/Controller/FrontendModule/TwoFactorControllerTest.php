@@ -340,6 +340,13 @@ class TwoFactorControllerTest extends TestCase
             true,
         );
 
+        $trustedDeviceManager = $container->get('contao.security.two_factor.trusted_device_manager');
+        $trustedDeviceManager
+            ->expects($this->once())
+            ->method('clearTrustedDevices')
+            ->with($user)
+        ;
+
         $controller = new TwoFactorController();
         $controller->setContainer($container);
 

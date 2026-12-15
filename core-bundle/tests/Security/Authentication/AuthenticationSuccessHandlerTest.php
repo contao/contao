@@ -311,7 +311,7 @@ class AuthenticationSuccessHandlerTest extends TestCase
 
     public function testUnwrapsTwoFactorTokenIfSignedUrlParameterExists(): void
     {
-        $request = Request::create('http://localhost/contao/login-link');
+        $request = Request::create('http://localhost/contao/preview-login');
         $request->query->set(TwoFactorAuthenticator::FLAG_2FA_COMPLETE, '1');
         $request->query->set('_target_path', base64_encode('http://localhost/target/path'));
 

@@ -19,9 +19,14 @@ use Contao\CoreBundle\Exception\NotFoundException;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\DataContainer\UpdateAction;
+use Contao\CoreBundle\Util\UrlUtil;
 use Contao\DataContainer;
 use Contao\FileUpload;
+use Contao\Input;
+use Contao\InputEncodingMode;
 use Contao\Message;
+use Contao\TextField;
+use Contao\Widget;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Filesystem\Path;
@@ -61,7 +66,7 @@ class BackendCsvImportController extends AbstractController
 
         return $this->importFromTemplate(
             static fn (array $data, array $row): array => [...$data, ...$row],
-            $dc->table,
+            $dc,
             'listitems',
             $currentRecord,
             $this->translator->trans('MSC.lw_import.0', [], 'contao_default'),
@@ -81,7 +86,7 @@ class BackendCsvImportController extends AbstractController
 
                 return $data;
             },
-            $dc->table,
+            $dc,
             'tableitems',
             $currentRecord,
             $this->translator->trans('MSC.tw_import.0', [], 'contao_default'),
@@ -105,20 +110,26 @@ class BackendCsvImportController extends AbstractController
 
                 return $data;
             },
-            $dc->table,
+            $dc,
             'options',
             $currentRecord,
             $this->translator->trans('MSC.ow_import.0', [], 'contao_default'),
         );
     }
 
-    private function importFromTemplate(callable $callback, string $table, string $field, array $currentRecord, string|null $submitLabel = null, bool $allowLinebreak = false): Response
+    private function importFromTemplate(callable $callback, DataContainer $dc, string $field, array $currentRecord, string|null $submitLabel = null, bool $allowLinebreak = false): Response
     {
+        $table = $dc->table;
+
         if (!$request = $this->requestStack->getCurrentRequest()) {
             throw new InternalServerErrorException('No request object given.');
         }
 
         $this->framework->initialize();
+
+        if (DataContainer::isFieldExcluded($table, $field)) {
+            $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_EDIT_FIELD_OF_TABLE, $table.'::'.$field);
+        }
 
         $uploader = $this->framework->createInstance(FileUpload::class);
         $template = $this->prepareTemplate($request, $uploader, $allowLinebreak);
@@ -130,6 +141,7 @@ class BackendCsvImportController extends AbstractController
         if ($request->request->get('FORM_SUBMIT') === $this->getFormId($request)) {
             try {
                 $data = $this->fetchData($uploader, (string) $request->request->get('separator', ''), $callback);
+                $data = $this->validateData($data, $dc, $field);
             } catch (\RuntimeException $e) {
                 $message = $this->framework->getAdapter(Message::class);
                 $message->addError($e->getMessage());
@@ -144,6 +156,40 @@ class BackendCsvImportController extends AbstractController
         }
 
         return new Response($template->parse());
+    }
+
+    private function validateData(array $data, DataContainer $dc, string $field): mixed
+    {
+        $config = $GLOBALS['TL_DCA'][$dc->table]['fields'][$field];
+        $class = $GLOBALS['BE_FFL'][$config['inputType'] ?? 'text'] ?? TextField::class;
+
+        /** @var Widget $widget */
+        $widget = new $class($class::getAttributesFromDca($config, $field, null, $field, $dc->table, $dc));
+        $widget->currentRecord = $dc->id;
+
+        $widget->setInputCallback(
+            static function () use ($data, $widget): array {
+                if (true === $widget->useRawRequestData) {
+                    return $data;
+                }
+
+                $mode = match (true) {
+                    (bool) $widget->preserveTags => InputEncodingMode::encodeNone,
+                    (bool) $widget->allowHtml => InputEncodingMode::sanitizeHtml,
+                    (bool) $widget->decodeEntities => InputEncodingMode::encodeLessThanSign,
+                    default => InputEncodingMode::encodeAll,
+                };
+
+                return Input::encodeInputRecursive($data, $mode, false);
+            },
+        );
+        $widget->validate();
+
+        if ($widget->hasErrors()) {
+            throw new \RuntimeException(implode(' ', $widget->getErrors()));
+        }
+
+        return $widget->value;
     }
 
     private function prepareTemplate(Request $request, FileUpload $uploader, bool $allowLinebreak = false): BackendTemplate
@@ -196,7 +242,7 @@ class BackendCsvImportController extends AbstractController
 
     private function getBackUrl(Request $request): string
     {
-        return str_replace('&key='.$request->query->get('key'), '', $request->getRequestUri());
+        return UrlUtil::makeAbsolutePath($request, query: array_diff_key($request->query->all(), ['key' => true]));
     }
 
     /**

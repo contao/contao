@@ -45,7 +45,7 @@ class BackendController extends AbstractController
     }
 
     #[Route('/login', name: 'contao_backend_login', defaults: ['_store_referrer' => false])]
-    #[Route('/login-link', name: 'contao_backend_login_link', defaults: ['_store_referrer' => false])]
+    #[Route('/preview-login', name: 'contao_backend_preview_login', defaults: ['_store_referrer' => false])]
     public function loginAction(Request $request): Response
     {
         $this->initializeContaoFramework();
