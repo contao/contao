@@ -49,6 +49,7 @@ class DcaLoaderTest extends TestCase
 
         $loader = $this->createDebugLoader();
         $loader->load();
+
         $this->assertSame(['original'], $GLOBALS['TL_DCA']['tl_example']);
 
         $locator = $this->createMock(FileLocator::class);
@@ -67,11 +68,13 @@ class DcaLoaderTest extends TestCase
         $dir = $this->getTempDir().'/dca-test';
         $source = $dir.'/bundle/dca/tl_example.php';
         $cache = $dir.'/var/cache/contao/dca/tl_example.php';
+
         $filesystem = new Filesystem();
         $filesystem->dumpFile($source, '<?php $GLOBALS["TL_DCA"]["tl_example"] = ["original"];');
 
         $loader = $this->createDebugLoader();
         $loader->load();
+
         $this->assertSame(['original'], $GLOBALS['TL_DCA']['tl_example']);
 
         $filesystem->dumpFile($source, '<?php $GLOBALS["TL_DCA"]["tl_example"] = ["changed"];');
@@ -93,13 +96,16 @@ class DcaLoaderTest extends TestCase
 
         $loader = $this->createDebugLoader();
         $loader->load();
+
         $this->assertSame(['original'], $GLOBALS['TL_DCA']['tl_example']);
 
         $filesystem->dumpFile($override, '<?php $GLOBALS["TL_DCA"]["tl_example"][] = "added";');
+
         $this->reloadDca($loader);
         $this->assertSame(['original', 'added'], $GLOBALS['TL_DCA']['tl_example']);
 
         $filesystem->remove($override);
+
         $this->reloadDca($loader);
         $this->assertSame(['original'], $GLOBALS['TL_DCA']['tl_example']);
     }
@@ -109,6 +115,7 @@ class DcaLoaderTest extends TestCase
         $dir = $this->getTempDir().'/dca-test';
         $bundle = $dir.'/bundle';
         $app = $dir.'/app';
+
         $filesystem = new Filesystem();
         $filesystem->dumpFile($bundle.'/dca/tl_example.php', '<?php $GLOBALS["TL_DCA"]["tl_example"][] = "bundle";');
         $filesystem->dumpFile($app.'/dca/tl_example.php', '<?php $GLOBALS["TL_DCA"]["tl_example"][] = "app";');
@@ -162,6 +169,7 @@ class DcaLoaderTest extends TestCase
     private function createDebugLoader(array|null $paths = null): DcaLoader
     {
         $dir = $this->getTempDir().'/dca-test';
+
         $container = $this->getContainerWithContaoConfiguration($dir);
         $container->setParameter('kernel.debug', true);
         $container->setParameter('contao.resources_paths', $paths ?? [$dir.'/bundle', $dir.'/app']);
@@ -175,6 +183,7 @@ class DcaLoaderTest extends TestCase
     {
         // Simulate a new PHP request as Symfony does in KernelTestCase
         $this->resetStaticProperties([DcaLoader::class, SelfCheckingResourceChecker::class]);
+
         $loader->load();
     }
 }
