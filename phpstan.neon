@@ -60,6 +60,10 @@ parameters:
         - identifier: argument.named
           path: %currentWorkingDirectory%/*-bundle/tests/*
 
+        # Backwards compatibility
+        - identifier: trait.unused
+          path: %currentWorkingDirectory%/test-case/src/ContaoDatabaseTrait.php
+
     treatPhpDocTypesAsCertain: false
     rememberPossiblyImpureFunctionValues: false
 

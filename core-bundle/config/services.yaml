@@ -805,6 +805,7 @@ services:
         public: true
         arguments:
             - '@request_stack'
+            - '@contao.routing.response_context_accessor'
 
     contao.picker.article_provider:
         class: Contao\CoreBundle\Picker\ArticlePickerProvider
