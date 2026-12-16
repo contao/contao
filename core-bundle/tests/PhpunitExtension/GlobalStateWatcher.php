@@ -196,6 +196,7 @@ final class GlobalStateWatcher implements Extension
                 'Contao\CoreBundle\Tests\DependencyInjection\ContaoCoreExtensionTest',
                 'Contao\CoreBundle\Tests\Twig\Studio\TemplateSnapshotsTest',
                 'Contao\CoreBundle\Util\LocaleUtil',
+                'Contao\ImagineSvg\DriverInfo',
                 'Contao\TestCase\\',
                 'DASPRiD\Enum\AbstractEnum',
                 'Doctrine\Deprecations\Deprecation',
