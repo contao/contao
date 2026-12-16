@@ -10,8 +10,15 @@
 
 namespace Contao;
 
-use Contao\CoreBundle\Config\Dumper\CombinedFileDumper;
+use Contao\CoreBundle\Config\Dumper\FileCombiner;
 use Contao\CoreBundle\Config\Loader\PhpFileLoader;
+use Symfony\Component\Config\ConfigCacheInterface;
+use Symfony\Component\Config\Resource\FileExistenceResource;
+use Symfony\Component\Config\Resource\FileResource;
+use Symfony\Component\Config\Resource\SelfCheckingResourceChecker;
+use Symfony\Component\Config\ResourceCheckerConfigCache;
+use Symfony\Component\DependencyInjection\Config\ContainerParametersResource;
+use Symfony\Component\DependencyInjection\Config\ContainerParametersResourceChecker;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpFoundation\Request;
@@ -35,8 +42,6 @@ class DcaLoader extends Controller
 	protected static $arrLoaded = array();
 
 	/**
-	 * @todo Replace with a more performant implementation based on the Symfony ConfigCache
-	 *
 	 * @var array<string, true>
 	 */
 	protected static $freshPaths = array();
@@ -167,43 +172,36 @@ class DcaLoader extends Controller
 	 */
 	private function loadDcaFiles()
 	{
-		$filesystem = new Filesystem();
-		$strCacheDir = System::getContainer()->getParameter('kernel.build_dir');
-		$strCachePath = $strCacheDir . '/contao/dca/' . $this->strTable . '.php';
+		$container = System::getContainer();
+		$cachePath = Path::join($container->getParameter('kernel.build_dir'), 'contao/dca', $this->strTable . '.php');
+		$debug = $container->getParameter('kernel.debug');
+		$checkers = array();
+
+		if ($debug && !isset(self::$freshPaths[$cachePath]))
+		{
+			$checkers = array(new ContainerParametersResourceChecker($container), new SelfCheckingResourceChecker());
+		}
 
 		// Try to load from cache
-		if ((!System::getContainer()->getParameter('kernel.debug') || isset(self::$freshPaths[$strCachePath])) && file_exists($strCachePath))
+		$cache = new ResourceCheckerConfigCache($cachePath, $checkers);
+		$fresh = $cache->isFresh();
+
+		if ($fresh || $this->buildCache($cache, $debug))
 		{
-			include $strCachePath;
-		}
-		else
-		{
+			self::$freshPaths[$cachePath] = true;
+
 			try
 			{
-				$files = System::getContainer()->get('contao.resource_locator')->locate('dca/' . $this->strTable . '.php', null, false);
+				include $cachePath;
 			}
-			catch (\InvalidArgumentException $e)
+			catch (\Throwable $e)
 			{
-				$files = array();
-			}
-
-			if ($files)
-			{
-				$dumper = new CombinedFileDumper($filesystem, new PhpFileLoader(), Path::join($strCacheDir, 'contao/dca'));
-				$dumper->dump($files, $this->strTable . '.php', array('type' => 'namespaced'));
-
-				self::$freshPaths[$strCachePath] = true;
-
-				try
+				if (!$fresh)
 				{
-					include $strCachePath;
+					new Filesystem()->remove($cachePath);
 				}
-				catch (\Throwable $e)
-				{
-					$filesystem->remove($strCachePath);
 
-					throw $e;
-				}
+				throw $e;
 			}
 		}
 
@@ -215,5 +213,48 @@ class DcaLoader extends Controller
 				System::importStatic($callback[0])->{$callback[1]}($this->strTable);
 			}
 		}
+	}
+
+	private function buildCache(ConfigCacheInterface $cache, bool $debug): bool
+	{
+		$container = System::getContainer();
+		$name = $this->strTable . '.php';
+
+		try
+		{
+			$files = $container->get('contao.resource_locator')->locate('dca/' . $name, null, false);
+		}
+		catch (\InvalidArgumentException)
+		{
+			return false;
+		}
+
+		$combiner = new FileCombiner(new PhpFileLoader());
+		$content = $combiner->combine($files, $cache->getPath(), 'namespaced');
+		$cache->write($content, $debug ? $this->getResources($files) : null);
+
+		return true;
+	}
+
+	private function getResources(array $files): array
+	{
+		$paths = System::getContainer()->getParameter('contao.resources_paths');
+		$resources = array_map(static fn ($file) => new FileResource($file), $files);
+
+		// The order of resource paths determines which DCA overrides take precedence
+		$resources[] = new ContainerParametersResource(array('contao.resources_paths' => $paths));
+
+		// Also invalidate the cache when a new DCA override is added
+		foreach ((array) $paths as $path)
+		{
+			$file = Path::join($path, 'dca', $this->strTable . '.php');
+
+			if (!file_exists($file))
+			{
+				$resources[] = new FileExistenceResource($file);
+			}
+		}
+
+		return $resources;
 	}
 }
