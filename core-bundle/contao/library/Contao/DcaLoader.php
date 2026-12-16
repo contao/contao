@@ -19,7 +19,6 @@ use Symfony\Component\Config\Resource\SelfCheckingResourceChecker;
 use Symfony\Component\Config\ResourceCheckerConfigCache;
 use Symfony\Component\DependencyInjection\Config\ContainerParametersResource;
 use Symfony\Component\DependencyInjection\Config\ContainerParametersResourceChecker;
-use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -184,25 +183,12 @@ class DcaLoader extends Controller
 
 		// Try to load from cache
 		$cache = new ResourceCheckerConfigCache($cachePath, $checkers);
-		$fresh = $cache->isFresh();
 
-		if ($fresh || $this->buildCache($cache, $debug))
+		if ($cache->isFresh() || $this->buildCache($cache, $debug))
 		{
 			self::$freshPaths[$cachePath] = true;
 
-			try
-			{
-				include $cachePath;
-			}
-			catch (\Throwable $e)
-			{
-				if (!$fresh)
-				{
-					new Filesystem()->remove($cachePath);
-				}
-
-				throw $e;
-			}
+			include $cachePath;
 		}
 
 		// HOOK: allow loading custom settings
