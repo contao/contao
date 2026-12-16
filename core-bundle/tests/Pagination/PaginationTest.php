@@ -25,7 +25,7 @@ class PaginationTest extends TestCase
     public function testEncodesRequestPathsWithoutContaoScope(string $target, string $expected): void
     {
         $request = new Request(server: ['REQUEST_URI' => $target, 'HTTP_HOST' => 'localhost', 'SERVER_PORT' => 80]);
-        $pagination = new Pagination(new PaginationConfig('page', 100, 10)->withRequest($request));
+        $pagination = new Pagination((new PaginationConfig('page', 100, 10))->withRequest($request));
 
         $this->assertSame($expected.'?page=2', $pagination->getUrlForPage(2));
     }

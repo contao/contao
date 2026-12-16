@@ -14,13 +14,10 @@ namespace Contao\CoreBundle\Tests\Functional;
 
 use Contao\Search;
 use Contao\System;
-use Contao\TestCase\ContaoDatabaseTrait;
 use Contao\TestCase\FunctionalTestCase;
 
 class SearchTest extends FunctionalTestCase
 {
-    use ContaoDatabaseTrait;
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -83,7 +80,7 @@ class SearchTest extends FunctionalTestCase
     {
         $this->indexPage('first', 'shared shared obsolete');
         $this->indexPage('second', 'shared');
-        $connection = self::getConnection();
+        $connection = self::getContainer()->get('doctrine')->getConnection();
         $associations = "
             SELECT CONCAT(url, ' ', term, ' ', relevance, ' ', documentFrequency)
             FROM tl_search_term
