@@ -109,29 +109,7 @@ class TwigIntegrationTest extends TestCase
     #[DataProvider('provideFormRowTemplates')]
     public function testLinksFormValidationErrorsToTheirControls(string|null $wrapper, bool $strict): void
     {
-        $loader = new FilesystemLoader();
-        $loader->addPath(__DIR__.'/../../contao/templates', 'Contao');
-
-        if (null !== $wrapper) {
-            $loader = new ChainLoader([new ArrayLoader(['@Contao/form_row.html.twig' => $wrapper]), $loader]);
-        }
-
-        $environment = new Environment($loader, ['strict_variables' => $strict]);
-        $filesystemLoader = $this->createStub(ContaoFilesystemLoader::class);
-        $filesystemLoader->method('getAllDynamicParentsByThemeSlug')->willReturn(['' => '@Contao/form_row.html.twig']);
-        $environment->addExtension(
-            new ContaoExtension(
-                $environment,
-                $filesystemLoader,
-                $this->createStub(ContaoVariable::class),
-                new InspectorNodeVisitor($this->createStub(Storage::class), $environment),
-            ),
-        );
-
-        $parser = $this->createStub(InsertTagParser::class);
-        $parser->method('replace')->willReturnCallback(static fn (string $text): string => $text);
-        $environment->addRuntimeLoader(new FactoryRuntimeLoader([InsertTagRuntime::class => static fn () => new InsertTagRuntime($parser)]));
-        $environment->addFilter(new TwigFilter('sanitize_html', static fn (string $text): string => $text));
+        $environment = $this->createFormEnvironment($wrapper, $strict);
 
         $requestStack = new RequestStack([$request = new Request()]);
         $container = $this->getContainerWithContaoConfiguration($this->getTempDir());
@@ -177,6 +155,91 @@ class TwigIntegrationTest extends TestCase
         $this->assertSame('help_ctrl_quantity', $corrected->filter('input#ctrl_quantity')->attr('aria-describedby'));
         $this->assertNull($corrected->filter('fieldset#ctrl_delivery')->attr('aria-describedby'));
         $this->assertCount(0, $corrected->filter('p.error'));
+    }
+
+    #[DataProvider('provideFormRowTemplates')]
+    public function testPreservesAndDeduplicatesFormDescriptions(string|null $wrapper, bool $strict): void
+    {
+        $environment = $this->createFormEnvironment($wrapper, $strict);
+        $environment->addFilter(new TwigFilter('csp_unsafe_inline_style', static fn (string $style): string => $style));
+        $contextFactory = new ContextFactory($this->createStub(ScopeMatcher::class));
+
+        foreach ([
+            'captcha' => 'input#ctrl_sample',
+            'checkbox' => 'fieldset#ctrl_sample',
+            'password' => 'input#ctrl_sample',
+            'radio' => 'fieldset#ctrl_sample',
+            'range' => 'input#ctrl_sample',
+            'select' => 'select#ctrl_sample',
+            'text' => 'input#ctrl_sample',
+            'textarea' => 'textarea#ctrl_sample',
+            'upload' => 'input#ctrl_sample',
+        ] as $field => $selector) {
+            $isGroup = \in_array($field, ['checkbox', 'radio'], true);
+            $description = 'captcha' === $field ? 'captcha_text_sample' : 'help_ctrl_sample';
+
+            foreach (['initial' => false, 'invalid' => true, 'corrected' => false] as $state => $hasError) {
+                $caller = "custom_hint\t0\ncustom_hint\r01\f1 tip&amp;&quot;&apos;scope";
+                if ('initial' !== $state) {
+                    $caller .= " $description error_ctrl_sample error_ctrl_sample";
+                }
+
+                $context = $contextFactory->fromData([
+                    'this' => ['id' => 'sample', 'name' => 'sample', 'prefix' => 'widget', 'label' => '', 'help' => 'Sample hint.', 'type' => $field, 'value' => '', 'rows' => 2, 'cols' => 20, 'sum' => 5],
+                    'getAttributes' => static fn (): string => ' aria-describedby="'.$caller.'"',
+                    'hasErrors' => static fn (): bool => $hasError,
+                    'getErrorAsString' => static fn (): string => 'Sample error.',
+                    'getQuestion' => static fn (): string => 'Sample question.',
+                    'getHash' => static fn (): string => 'sample-hash',
+                    'getOptions' => static fn (): array => [['type' => 'option', 'name' => 'sample', 'id' => 'sample_option', 'checked' => '', 'value' => 'one', 'selected' => '', 'attributes' => [], 'label' => 'One']],
+                    'convertDate' => static fn (string $value): string => $value,
+                    'as_editor_view' => true,
+                ]);
+
+                $markup = $environment->render("@Contao/form_$field.html.twig", $context);
+                $crawler = new Crawler($markup);
+                $error = $hasError ? ' error_ctrl_sample' : '';
+                $expected = ($isGroup ? '' : 'custom_hint 0 01 1 tip&"\'scope ').$description.$error;
+                $this->assertSame($expected, $crawler->filter($selector)->attr('aria-describedby'), "$field: $state");
+                $this->assertCount(1, $crawler->filter("#$description"), "$field: $state");
+                $this->assertCount($hasError ? 1 : 0, $crawler->filter('p.error#error_ctrl_sample'), "$field: $state");
+
+                if ($isGroup) {
+                    $this->assertCount(0, $crawler->filter("$selector input[aria-describedby]"), "$field: $state");
+                } else {
+                    $this->assertStringContainsString('aria-describedby="custom_hint 0 01 1 tip&amp;&quot;&apos;scope '.$description.$error.'"', $markup, "$field: $state");
+                }
+            }
+        }
+    }
+
+    private function createFormEnvironment(string|null $wrapper, bool $strict): Environment
+    {
+        $loader = new FilesystemLoader();
+        $loader->addPath(__DIR__.'/../../contao/templates', 'Contao');
+
+        if (null !== $wrapper) {
+            $loader = new ChainLoader([new ArrayLoader(['@Contao/form_row.html.twig' => $wrapper]), $loader]);
+        }
+
+        $environment = new Environment($loader, ['strict_variables' => $strict]);
+        $filesystemLoader = $this->createStub(ContaoFilesystemLoader::class);
+        $filesystemLoader->method('getAllDynamicParentsByThemeSlug')->willReturn(['' => '@Contao/form_row.html.twig']);
+        $environment->addExtension(
+            new ContaoExtension(
+                $environment,
+                $filesystemLoader,
+                $this->createStub(ContaoVariable::class),
+                new InspectorNodeVisitor($this->createStub(Storage::class), $environment),
+            ),
+        );
+
+        $parser = $this->createStub(InsertTagParser::class);
+        $parser->method('replace')->willReturnCallback(static fn (string $text): string => $text);
+        $environment->addRuntimeLoader(new FactoryRuntimeLoader([InsertTagRuntime::class => static fn () => new InsertTagRuntime($parser)]));
+        $environment->addFilter(new TwigFilter('sanitize_html', static fn (string $text): string => $text));
+
+        return $environment;
     }
 
     public static function provideFormRowTemplates(): iterable

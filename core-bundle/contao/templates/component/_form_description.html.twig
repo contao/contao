@@ -1,0 +1,11 @@
+{% macro caller_ids(described_by, description_id, error_id) %}
+    {#- Keep the first occurrence of each caller ID. The field adds its own current descriptions. -#}
+    {{- described_by
+        |replace({"\t": ' ', "\n": ' ', "\r": ' ', "\f": ' '})
+        |split(' ')
+        |filter(id => id is not same as('') and id is not same as(description_id) and id is not same as(error_id))
+        |reduce((ids, id) => ids|filter(existing => existing is same as(id)) is empty ? ids|merge([id]) : ids, [])
+        |join(' ')
+        |raw
+    -}}
+{% endmacro %}

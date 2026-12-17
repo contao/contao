@@ -1,13 +1,11 @@
 {% extends '@Contao/form_row.html.twig' %}
 
 {% block field %}
-    {% set fieldErrorId = hasErrors.invoke() ? "error_ctrl_#{this.id}" : null %}
-
     <fieldset{{ attrs()
         .set('id', "ctrl_#{this.id}")
         .addClass('checkbox_container')
-        .set('aria-describedby', "help_ctrl_#{this.id}", this.help|default)
-        .add('aria-describedby', fieldErrorId)
+        .add('aria-describedby', "help_ctrl_#{this.id}", this.help|default)
+        .add('aria-describedby', "error_ctrl_#{this.id}", hasErrors.invoke())
     }}>
 
         {% if this.label %}
@@ -20,8 +18,8 @@
             </legend>
         {% endif %}
 
-        {% if fieldErrorId %}
-            <p class="error" id="{{ fieldErrorId }}">{{ getErrorAsString.invoke() }}</p>
+        {% if hasErrors.invoke() %}
+            <p class="error" id="error_ctrl_{{ this.id }}">{{ getErrorAsString.invoke() }}</p>
         {% endif %}
 
         <input type="hidden" name="{{ this.name }}" value="">
