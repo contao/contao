@@ -247,9 +247,9 @@ class DataContainerOperationsBuilder extends AbstractDataContainerOperationsBuil
             $config['attributes']->set(
                 'onclick',
                 \sprintf(
-                    "Backend.openModalIframe({title:'%s', url:'%s'});return false",
+                    "Backend.openModalIframe({title:'%s', url:this.href+'%s'});return false",
                     $config['title'],
-                    $href.(str_contains($href, '?') ? '&' : '?').'popup=1',
+                    str_contains($href, '?') ? '&popup=1' : '?popup=1',
                 ),
             );
         }
