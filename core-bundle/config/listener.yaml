@@ -205,6 +205,8 @@ services:
         arguments:
             - '@contao.framework'
             - '@database_connection'
+        tags:
+            - contao.requires_search_index
 
     contao.listener.data_container.page_type_options:
         class: Contao\CoreBundle\EventListener\DataContainer\PageTypeOptionsListener

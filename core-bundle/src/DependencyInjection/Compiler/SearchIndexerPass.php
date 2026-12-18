@@ -47,6 +47,12 @@ class SearchIndexerPass implements CompilerPassInterface
             // Remove search index crawl subscriber
             $container->removeDefinition('contao.crawl.escargot.search_index_subscriber');
 
+            // Remove services that access the search index tables, which do not exist
+            // without an indexer
+            foreach (array_keys($container->findTaggedServiceIds('contao.requires_search_index')) as $serviceId) {
+                $container->removeDefinition($serviceId);
+            }
+
             return;
         }
 
