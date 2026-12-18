@@ -61,7 +61,12 @@ class PrettyErrorScreenListenerTest extends TestCase
         $event = $this->getResponseEvent($exception, $request);
 
         $urlGenerator = $this->createMock(UrlGeneratorInterface::class);
-        $urlGenerator->expects($this->once())->method('generate')->with('contao_backend_login')->willReturn('/en/admin/login');
+        $urlGenerator
+            ->expects($this->once())
+            ->method('generate')
+            ->with('contao_backend_login')
+            ->willReturn('/en/admin/login')
+        ;
 
         $this->getListener(backendRoutePrefix: '/en/admin', urlGenerator: $urlGenerator)($event);
 
@@ -538,6 +543,7 @@ class PrettyErrorScreenListenerTest extends TestCase
             ->method('getLoader')
             ->willReturn($loader)
         ;
+
         $twig
             ->method('render')
             ->willReturnCallback(static fn (string $template) => "template: $template")

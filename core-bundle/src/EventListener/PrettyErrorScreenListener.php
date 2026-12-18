@@ -90,7 +90,7 @@ class PrettyErrorScreenListener
         $path = rawurldecode($event->getRequest()->getPathInfo());
 
         switch (true) {
-            case ($this->backendRoutePrefix === $path || str_starts_with($path, $this->backendRoutePrefix.'/')):
+            case $this->backendRoutePrefix === $path || str_starts_with($path, $this->backendRoutePrefix.'/'):
                 $this->renderBackendException($event);
                 break;
 

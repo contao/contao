@@ -34,7 +34,10 @@ class Route404ProviderTest extends TestCase
     public function testExcludesBackendPathsFromNotFoundRoutes(string $path): void
     {
         $framework = $this->createMock(ContaoFramework::class);
-        $framework->expects($this->never())->method('initialize');
+        $framework
+            ->expects($this->never())
+            ->method('initialize')
+        ;
 
         $provider = new Route404Provider(
             $framework,
@@ -458,6 +461,7 @@ class Route404ProviderTest extends TestCase
             ->method('getPathInfo')
             ->willReturn($path)
         ;
+
         $request
             ->method('getLanguages')
             ->willReturn($languages)
