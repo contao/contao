@@ -25,8 +25,8 @@ and follow the conventions of the area being edited. **Do not over-engineer!**
 
 ## Platform & dependency compatibility
 
-- Use the target branch's Composer constraints and [system requirements](https://docs.contao.org/5.x/manual/en/installation/system-requirements/)
-  as the compatibility baseline, not just the installed versions or lockfile.
+- Use the target branch's Composer constraints and [system requirements][1] as the compatibility baseline, not just
+  the installed versions or lockfile.
 - **Databases:** Keep SQL compatible with the minimum supported MySQL and MariaDB versions. DBAL does not make
   handwritten SQL portable; passing tests on a newer MySQL server is insufficient.
 - **Native libraries:** ICU (`intl`), libxml, PCRE2 (including JIT), libcurl/TLS backends, libzip, SQLite and Imagine
@@ -127,3 +127,5 @@ and always exclude them from grep/glob searches (also when searching from the pa
 - `.twig-cs-fixer.cache`
 - `core-bundle/public/` (compiled assets tracked in Git; edit the sources in `core-bundle/assets/` instead)
 - `core-bundle/var/`
+
+[1]: https://docs.contao.org/5.x/manual/en/installation/system-requirements/
