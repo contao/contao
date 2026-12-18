@@ -206,7 +206,7 @@ services:
             - '@contao.framework'
             - '@database_connection'
         tags:
-            - contao.requires_search_index
+            - contao.requires_search_indexer
 
     contao.listener.data_container.page_type_options:
         class: Contao\CoreBundle\EventListener\DataContainer\PageTypeOptionsListener
@@ -525,7 +525,7 @@ services:
             - '%fragment.path%'
             - '%kernel.debug%'
         tags:
-            - contao.requires_search_index
+            - contao.requires_search_indexer
 
     contao.listener.security.complete_two_factor_provider:
         class: Contao\CoreBundle\EventListener\Security\CompleteTwoFactorProviderListener

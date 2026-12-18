@@ -20,7 +20,7 @@ services:
             - '@database_connection'
             - '@contao.routing.content_url_generator'
         tags:
-            - contao.requires_search_index
+            - contao.requires_search_indexer
 
     contao_faq.listener.sitemap:
         class: Contao\FaqBundle\EventListener\SitemapListener
