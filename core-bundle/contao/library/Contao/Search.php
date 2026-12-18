@@ -37,6 +37,12 @@ class Search
 	 */
 	public static function indexPage($arrData)
 	{
+		// The search tables do not exist if there is no search indexer
+		if (!System::getContainer()->has('contao.search.indexer'))
+		{
+			return false;
+		}
+
 		$objDatabase = Database::getInstance();
 
 		$arrSet['tstamp'] = time();
@@ -470,6 +476,12 @@ class Search
 	 */
 	public static function query(string $strKeywords, bool $blnOrSearch=false, array $arrPid=array(), bool $blnFuzzy=false, int $intMinlength=0): SearchResult
 	{
+		// The search tables do not exist if there is no search indexer
+		if (!System::getContainer()->has('contao.search.indexer'))
+		{
+			throw new \Exception('Search indexer is not configured');
+		}
+
 		// Clean the keywords
 		$strKeywords = StringUtil::decodeEntities($strKeywords);
 
