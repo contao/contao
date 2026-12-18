@@ -524,6 +524,8 @@ services:
             - '@contao.routing.scope_matcher'
             - '%fragment.path%'
             - '%kernel.debug%'
+        tags:
+            - contao.requires_search_index
 
     contao.listener.security.complete_two_factor_provider:
         class: Contao\CoreBundle\EventListener\Security\CompleteTwoFactorProviderListener
