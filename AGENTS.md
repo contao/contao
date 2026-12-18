@@ -82,9 +82,6 @@ composer unit-tests -- --filter TestName
 # Functional tests (requires configured contao_test database)
 composer functional-tests
 
-# E2E tests (only run when explicitly requested)
-composer e2e-tests
-
 # Static analysis & CS for new code
 composer phpstan
 composer ecs-default
@@ -100,10 +97,6 @@ composer twig-cs-fixer
 composer service-linter
 composer monorepo-tools
 composer depcheck
-
-# Assets linters
-npx biome ci core-bundle/assets
-npx stylelint core-bundle/assets/styles
 ```
 
 ## Upstream merges
@@ -121,7 +114,6 @@ state is updated separately, so do not report differences in them as missing or 
 The following directories contain generated or cached files. **Never** search, list, read, or edit files in them,
 and always exclude them from grep/glob searches (also when searching from the parent Contao installation):
 
-- `.contao-e2e/` (contains several complete Contao installations set up for the E2E tests)
 - `.monorepo-split-cache/`
 - `.phpunit.cache/`
 - `.twig-cs-fixer.cache`
