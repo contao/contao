@@ -14,13 +14,17 @@ namespace Contao\CoreBundle\Tests\EventListener\DataContainer;
 
 use Contao\ContentModel;
 use Contao\Controller;
+use Contao\CoreBundle\DataContainer\DcaUrlAnalyzer;
 use Contao\CoreBundle\EventListener\DataContainer\ContentElementViewListener;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\DC_Table;
 use Contao\Image;
+use Contao\MemberGroupModel;
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bridge\Twig\Extension\TranslationExtension;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Twig\Environment;
 use Twig\Loader\LoaderInterface;
@@ -63,9 +67,9 @@ class ContentElementViewListenerTest extends TestCase
     }
 
     #[DataProvider('gridViewProvider')]
-    public function testGridView(array $row, string $expectedLabel, string $expectedClass, string $expectedPreview = ''): void
+    public function testGridView(array $row, string $expectedLabel, string $expectedClass, string $expectedPreview = '', array|false|string $queryResult = false): void
     {
-        $contentModel = $this->createMock(ContentModel::class);
+        $contentModel = $this->createClassWithPropertiesMock(ContentModel::class);
         $contentModel
             ->expects($this->once())
             ->method('setRow')
@@ -88,15 +92,41 @@ class ContentElementViewListenerTest extends TestCase
 
         $memberGroupAdapter = $this->createAdapterMock(['findMultipleByIds']);
         $memberGroupAdapter
-            ->expects($row['groups'] && [-1] !== $row['groups'] ? $this->once() : $this->never())
+            ->expects(!empty($row['groups']) && [-1] !== $row['groups'] ? $this->once() : $this->never())
             ->method('findMultipleByIds')
             ->willReturn(null)
         ;
 
         $framework = $this->createContaoFrameworkStub(
-            [Controller::class => $controllerAdapter, Image::class => $imageAdapter],
+            [Controller::class => $controllerAdapter, Image::class => $imageAdapter, MemberGroupModel::class => $memberGroupAdapter],
             [ContentModel::class => $contentModel],
         );
+
+        $connection = $this->createStub(Connection::class);
+
+        if (\is_array($queryResult)) {
+            $connection
+                ->method('fetchNumeric')
+                ->willReturn($queryResult)
+            ;
+        } elseif (\is_string($queryResult)) {
+            $connection
+                ->method('fetchOne')
+                ->willReturn($queryResult)
+            ;
+        }
+
+        $urlGenerator = $this->createStub(UrlGeneratorInterface::class);
+        $urlGenerator
+            ->method('generate')
+            ->willReturnArgument(0)
+        ;
+
+        $dcaUrlAnalyzer = $this->createStub(DcaUrlAnalyzer::class);
+        $dcaUrlAnalyzer
+            ->method('getEditUrl')
+            ->willReturn('/contao?do=article&table=tl_content&act=edit&id='.($row['cteAlias'] ?? 0))
+        ;
 
         $translator = $this->createStub(TranslatorInterface::class);
         $translator
@@ -110,7 +140,7 @@ class ContentElementViewListenerTest extends TestCase
 
         $GLOBALS['TL_DCA']['tl_content']['list']['sorting'] = 'foobar';
 
-        $listener = $this->createContentElementViewListener($framework, $translator);
+        $listener = $this->createContentElementViewListener($framework, $translator, $connection, $urlGenerator, $dcaUrlAnalyzer);
         $label = $listener->generateLabel($row, '', $dc);
 
         $this->assertSame($expectedLabel, $label->htmlLabel);
@@ -134,8 +164,44 @@ class ContentElementViewListenerTest extends TestCase
 
         yield [
             ['type' => 'alias', 'cteAlias' => 42],
-            'alias ID 42',
+            'alias <a href="/contao?do=article&table=tl_content&act=edit&id=42" onclick="Backend.openModalIframe({ title: \'alias ID 42\', url:this.href + \'&amp;popup=1&amp;nb=1\' });return false">ID 42</a>',
             'published',
+        ];
+
+        yield [
+            ['type' => 'alias', 'cteAlias' => 42],
+            'Copyright <span class="tl_gray">[alias <a href="/contao?do=article&table=tl_content&act=edit&id=42" onclick="Backend.openModalIframe({ title: \'alias ID 42\', url:this.href + \'&amp;popup=1&amp;nb=1\' });return false">ID 42</a> (text)]</span>',
+            'published',
+            '',
+            ['text', 'Copyright'],
+        ];
+
+        yield [
+            ['type' => 'article', 'articleAlias' => 42],
+            'article <a href="contao_backend" onclick="Backend.openModalIframe({ title: \'article ID 42\', url:this.href + \'&amp;popup=1&amp;nb=1\' });return false">ID 42</a>',
+            'published',
+        ];
+
+        yield [
+            ['type' => 'article', 'articleAlias' => 42],
+            'Home <span class="tl_gray">[article <a href="contao_backend" onclick="Backend.openModalIframe({ title: \'article ID 42\', url:this.href + \'&amp;popup=1&amp;nb=1\' });return false">ID 42</a>]</span>',
+            'published',
+            '',
+            'Home',
+        ];
+
+        yield [
+            ['type' => 'module', 'module' => 42],
+            'module <a href="contao_backend" onclick="Backend.openModalIframe({ title: \'module ID 42\', url:this.href + \'&amp;popup=1&amp;nb=1\' });return false">ID 42</a>',
+            'published',
+        ];
+
+        yield [
+            ['type' => 'module', 'module' => 42],
+            'Main navigation <span class="tl_gray">[module <a href="contao_backend" onclick="Backend.openModalIframe({ title: \'module ID 42\', url:this.href + \'&amp;popup=1&amp;nb=1\' });return false">ID 42</a> (navigation)]</span>',
+            'published',
+            '',
+            ['navigation', 'Main navigation'],
         ];
 
         yield [
@@ -197,7 +263,7 @@ class ContentElementViewListenerTest extends TestCase
     #[DataProvider('gridPreviewCommentsProvider')]
     public function testHidesPreviewThatContainsOnlyHtmlComments(string $content, string $expectedPreview): void
     {
-        $contentModel = $this->createStub(ContentModel::class);
+        $contentModel = $this->createClassWithPropertiesStub(ContentModel::class);
 
         $controllerAdapter = $this->createAdapterStub(['getContentElement']);
         $controllerAdapter
@@ -241,7 +307,7 @@ class ContentElementViewListenerTest extends TestCase
 
     public function testDisplaysErrorMessageIfGridPreviewThrowsException(): void
     {
-        $contentModel = $this->createMock(ContentModel::class);
+        $contentModel = $this->createClassWithPropertiesMock(ContentModel::class);
         $contentModel
             ->expects($this->once())
             ->method('setRow')
@@ -277,7 +343,7 @@ class ContentElementViewListenerTest extends TestCase
         $this->assertSame('<p class="tl_error">foobar</p>', $label->htmlPreview);
     }
 
-    private function createContentElementViewListener(ContaoFramework|null $framework = null, TranslatorInterface|null $translator = null): ContentElementViewListener
+    private function createContentElementViewListener(ContaoFramework|null $framework = null, TranslatorInterface|null $translator = null, Connection|null $connection = null, UrlGeneratorInterface|null $urlGenerator = null, DcaUrlAnalyzer|null $dcaUrlAnalyzer = null,): ContentElementViewListener
     {
         $framework ??= $this->createContaoFrameworkStub();
         $translator ??= $this->createStub(TranslatorInterface::class);
@@ -285,6 +351,13 @@ class ContentElementViewListenerTest extends TestCase
         $twig = new Environment($this->createStub(LoaderInterface::class));
         $twig->addExtension(new TranslationExtension($translator));
 
-        return new ContentElementViewListener($framework, $translator, $twig);
+        return new ContentElementViewListener(
+            $framework,
+            $connection ?? $this->createStub(Connection::class),
+            $urlGenerator ?? $this->createStub(UrlGeneratorInterface::class),
+            $dcaUrlAnalyzer ?? $this->createStub(DcaUrlAnalyzer::class),
+            $translator,
+            $twig,
+        );
     }
 }
