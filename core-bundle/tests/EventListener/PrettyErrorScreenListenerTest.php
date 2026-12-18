@@ -88,6 +88,7 @@ class PrettyErrorScreenListenerTest extends TestCase
     {
         $request = Request::create('/contao/login', server: ['HTTP_ACCEPT' => 'text/html']);
         $request->attributes->set('_route', 'contao_backend_login');
+
         $event = $this->getResponseEvent(new \RuntimeException(), $request);
 
         $this->getListener()($event);
@@ -100,6 +101,7 @@ class PrettyErrorScreenListenerTest extends TestCase
     {
         $request = Request::create('/en/admin/api/missing', server: ['HTTP_ACCEPT' => $accept]);
         $request->setRequestFormat($format);
+
         $event = $this->getResponseEvent($exception, $request);
 
         $this->getListener(backendRoutePrefix: '/en/admin')($event);
@@ -543,7 +545,6 @@ class PrettyErrorScreenListenerTest extends TestCase
             ->method('getLoader')
             ->willReturn($loader)
         ;
-
         $twig
             ->method('render')
             ->willReturnCallback(static fn (string $template) => "template: $template")
