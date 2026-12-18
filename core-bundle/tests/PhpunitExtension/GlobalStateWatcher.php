@@ -147,6 +147,7 @@ final class GlobalStateWatcher implements AfterTestHook, BeforeTestHook
             foreach ([
                 'Composer\InstalledVersions',
                 'Contao\CoreBundle\Util\LocaleUtil',
+                'Contao\ImagineSvg\DriverInfo',
                 'Contao\TestCase\\',
                 'DASPRiD\Enum\AbstractEnum',
                 'Doctrine\Deprecations\\Deprecation',
