@@ -24,6 +24,8 @@ services:
             - '@contao.framework'
             - '@database_connection'
             - '@contao.routing.content_url_generator'
+        tags:
+            - contao.requires_search_indexer
 
     contao_calendar.listener.data_container.start_stop_validation:
         class: Contao\CoreBundle\EventListener\DataContainer\StartStopValidationListener
