@@ -230,7 +230,7 @@ $GLOBALS['TL_DCA']['tl_user'] = array
 			'options'                 => array(BackendUserFactory::INHERIT_GROUP, BackendUserFactory::INHERIT_EXTEND, BackendUserFactory::INHERIT_CUSTOM),
 			'reference'               => &$GLOBALS['TL_LANG']['tl_user'],
 			'eval'                    => array('helpwizard' => true, 'submitOnChange' => true),
-			'sql'                     => array('type' => 'string', 'length' => 12, 'default' => 'group')
+			'sql'                     => array('type' => 'string', 'length' => 12, 'default' => BackendUserFactory::INHERIT_GROUP)
 		),
 		'modules' => array
 		(

@@ -342,7 +342,7 @@ class UserRootListenerTest extends TestCase
     {
         $user = $this->createClassWithPropertiesStub(BackendUser::class, [
             'foobars' => [1, 2, 3],
-            'inherit' => 'group',
+            'inherit' => BackendUserFactory::INHERIT_GROUP,
         ]);
 
         $security = $this->mockSecurity(false, $user);

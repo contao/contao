@@ -17,6 +17,7 @@ use Contao\CoreBundle\DataContainer\PaletteManipulator;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsHook;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\DataContainer\UpdateAction;
+use Contao\CoreBundle\Security\User\BackendUserFactory;
 use Contao\DataContainer;
 use Contao\DC_Table;
 use Contao\StringUtil;
@@ -116,7 +117,7 @@ class UserRootListener implements ResetInterface
         }
 
         // Add the permissions on group level
-        if ('custom' !== $user->inherit) {
+        if (BackendUserFactory::INHERIT_CUSTOM !== $user->inherit) {
             $groups = $this->connection->fetchAllAssociative(
                 'SELECT * FROM tl_user_group WHERE id IN (?)',
                 [$user->groups],
@@ -129,7 +130,7 @@ class UserRootListener implements ResetInterface
         }
 
         // Add the permissions on user level
-        if ('group' !== $user->inherit) {
+        if (BackendUserFactory::INHERIT_GROUP !== $user->inherit) {
             $this->addNewPermission('tl_user', $user->getData(), $rootField, $insertId);
         }
 

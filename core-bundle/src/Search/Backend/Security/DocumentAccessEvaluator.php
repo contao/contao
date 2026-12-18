@@ -35,7 +35,7 @@ class DocumentAccessEvaluator
             'username' => '__contao_backend_search_group_'.$groupId,
             'name' => '__contao_backend_search_group_'.$groupId,
             'admin' => false,
-            'inherit' => 'group',
+            'inherit' => BackendUserFactory::INHERIT_GROUP,
             'groups' => [$groupId],
         ]);
 

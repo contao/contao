@@ -15,6 +15,7 @@ namespace Contao\CoreBundle\Tests\Contao;
 use Contao\Config;
 use Contao\CoreBundle\Security\User\BackendUser;
 use Contao\CoreBundle\Security\Authentication\Token\TokenChecker;
+use Contao\CoreBundle\Security\User\BackendUserFactory;
 use Contao\Database;
 use Contao\Environment;
 use Contao\System;
@@ -48,7 +49,7 @@ class BackendUserTest extends ContaoTestCase
             'id' => 0,
             'username' => 'virtual-user',
             'admin' => false,
-            'inherit' => 'group',
+            'inherit' => BackendUserFactory::INHERIT_GROUP,
             'groups' => [],
             'showHelp' => true,
             'useRTE' => false,

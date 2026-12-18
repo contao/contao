@@ -35,7 +35,7 @@ class DocumentAccessEvaluatorTest extends TestCase
                 'username' => '__contao_backend_search_group_42',
                 'name' => '__contao_backend_search_group_42',
                 'admin' => false,
-                'inherit' => 'group',
+                'inherit' => BackendUserFactory::INHERIT_GROUP,
                 'groups' => [42],
             ])
             ->willReturn($user)
