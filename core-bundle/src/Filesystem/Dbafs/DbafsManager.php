@@ -65,13 +65,20 @@ class DbafsManager
     }
 
     /**
-     * @return \Generator<int, array{DbafsInterface, FilesystemItem}>
+     * Yields existing records keyed by their path prefix, most specific first. Pass a
+     * DBAFS name to limit the lookup to that logical store.
+     *
+     * @return \Generator<string, FilesystemItem>
      */
-    public function getRecordsForPath(string $path): \Generator
+    public function getRecordsForPath(string $path, string|null $name = null): \Generator
     {
         foreach ($this->getDbafsForPath($path) as $prefix => $dbafs) {
+            if (null !== $name && $name !== $dbafs->getName()) {
+                continue;
+            }
+
             if ($record = $dbafs->getRecord(Path::makeRelative($path, $prefix))) {
-                yield [$dbafs, $record];
+                yield $prefix => $record;
             }
         }
     }
@@ -190,7 +197,7 @@ class DbafsManager
         $metadataChunks = [];
         $metadataKeys = [];
 
-        foreach ($this->getRecordsForPath($path) as [, $record]) {
+        foreach ($this->getRecordsForPath($path) as $record) {
             $chunk = $record->getExtraMetadata()->all();
             $keys = array_keys($chunk);
 

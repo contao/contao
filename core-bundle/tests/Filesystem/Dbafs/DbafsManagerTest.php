@@ -316,9 +316,13 @@ class DbafsManagerTest extends TestCase
         $manager->getExtraMetadata('assets/images/a.jpg');
     }
 
-    public function testRecordsForPathSkipMissingRecordsAndUseRelativePaths(): void
+    public function testChecksAllMatchingStoresWithTheRequestedName(): void
     {
         $nested = $this->createMock(DbafsInterface::class);
+        $nested
+            ->method('getName')
+            ->willReturn('tl_files')
+        ;
         $nested
             ->expects($this->once())
             ->method('getRecord')
@@ -330,6 +334,10 @@ class DbafsManagerTest extends TestCase
 
         $parent = $this->createMock(DbafsInterface::class);
         $parent
+            ->method('getName')
+            ->willReturn('tl_files')
+        ;
+        $parent
             ->expects($this->once())
             ->method('getRecord')
             ->with('sub/image.jpg')
@@ -340,7 +348,8 @@ class DbafsManagerTest extends TestCase
         $manager->register($parent, 'files');
         $manager->register($nested, 'files/sub');
 
-        $this->assertSame([[$parent, $record]], iterator_to_array($manager->getRecordsForPath('files/sub/image.jpg')));
+        $this->assertSame([], iterator_to_array($manager->getRecordsForPath('files/sub/image.jpg', 'other')));
+        $this->assertSame(['files' => $record], iterator_to_array($manager->getRecordsForPath('files/sub/image.jpg', 'tl_files')));
     }
 
     public function testSetExtraMetadata(): void

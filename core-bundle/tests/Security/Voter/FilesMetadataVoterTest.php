@@ -19,7 +19,6 @@ use Contao\CoreBundle\File\Metadata;
 use Contao\CoreBundle\File\MetadataBag;
 use Contao\CoreBundle\File\TextTrack;
 use Contao\CoreBundle\File\TextTrackType;
-use Contao\CoreBundle\Filesystem\Dbafs\Dbafs;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
@@ -47,7 +46,7 @@ class FilesMetadataVoterTest extends TestCase
     }
 
     #[DataProvider('provideMetadata')]
-    public function testRequiresPermissionForEachChangedField(string $field, ExtraMetadata $metadata): void
+    public function testRequiresPermissionForEveryFieldOfTheSubmittedKey(string $field, ExtraMetadata $metadata): void
     {
         $decisions = $this->createDecisionManager($this->createDbafs());
         $update = new MetadataUpdate('files/image.jpg', new ExtraMetadata(), $metadata);
@@ -68,51 +67,45 @@ class FilesMetadataVoterTest extends TestCase
             yield 'importantPart'.$coordinate => ['importantPart'.$coordinate, new ExtraMetadata(['importantPart' => new ImportantPart(0.1, 0.2, 0.3, 0.4)])];
         }
 
-        yield 'text track without type' => ['textTrackLanguage', new ExtraMetadata(['textTrack' => new TextTrack('en', null)])];
+        yield 'text track without type' => ['textTrackType', new ExtraMetadata(['textTrack' => new TextTrack('en', null)])];
 
         foreach (['Language', 'Type'] as $field) {
             yield 'textTrack'.$field => ['textTrack'.$field, new ExtraMetadata(['textTrack' => new TextTrack('en', TextTrackType::captions)])];
         }
     }
 
-    public function testSettingOnlyTheLanguageDoesNotRequirePermissionForAnUnchangedNullType(): void
-    {
-        $token = $this->createUserToken(['fop' => ['f2'], 'alexf' => ['tl_files::textTrackLanguage']]);
-        $permission = [ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA];
-        $proposed = new ExtraMetadata(['textTrack' => new TextTrack('de', null)]);
-        $current = new ExtraMetadata();
-        $update = new MetadataUpdate('files/example.vtt', $current, $proposed);
-        $decisions = $this->createDecisionManager($this->createDbafs(current: $current));
-
-        $this->assertTrue($decisions->decide($token, $permission, $update));
-
-        $current = new ExtraMetadata(['textTrack' => new TextTrack('en', TextTrackType::captions)]);
-        $update = new MetadataUpdate('files/example.vtt', $current, $proposed);
-        $decisions = $this->createDecisionManager($this->createDbafs(current: $current));
-
-        $this->assertFalse($decisions->decide($token, $permission, $update));
-    }
-
-    public function testOnlyRequiresPermissionForTheChangedCoordinate(): void
+    public function testRequiresAllImportantPartPermissionsWhenOnlyOneCoordinateChanges(): void
     {
         $current = new ExtraMetadata(['importantPart' => new ImportantPart(0.1, 0.2, 0.3, 0.4)]);
-        $decisions = $this->createDecisionManager($this->createDbafs(current: $current));
+        $decisions = $this->createDecisionManager($this->createDbafs());
         $proposed = new ExtraMetadata(['importantPart' => new ImportantPart(0.2, 0.2, 0.3, 0.4)]);
         $update = new MetadataUpdate('files/image.jpg', $current, $proposed);
         $permission = [ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA];
 
-        $this->assertTrue($decisions->decide($this->createUserToken(['fop' => ['f2'], 'alexf' => ['tl_files::importantPartX']]), $permission, $update));
+        $this->assertFalse($decisions->decide($this->createUserToken(['fop' => ['f2'], 'alexf' => ['tl_files::importantPartX']]), $permission, $update));
         $this->assertFalse($decisions->decide($this->createUserToken(['fop' => ['f2'], 'alexf' => ['tl_files::importantPartY']]), $permission, $update));
     }
 
-    public function testMetadataFromAnotherStoreCannotMaskAChangeToAnExcludedField(): void
+    public function testRequiresOnlyMetaPermissionWhenTheImportantPartIsOmitted(): void
+    {
+        $current = new ExtraMetadata(['importantPart' => new ImportantPart(0.1, 0.2, 0.3, 0.4)]);
+        $proposed = new ExtraMetadata(['localized' => new MetadataBag(['en' => new Metadata(['title' => 'Title'])])]);
+        $update = new MetadataUpdate('files/image.jpg', $current, $proposed);
+        $token = $this->createUserToken(['fop' => ['f2'], 'alexf' => ['tl_files::meta']]);
+        $decisions = $this->createDecisionManager($this->createDbafs());
+
+        $this->assertTrue($decisions->decide($token, [ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA], $update));
+    }
+
+    public function testUsesTheMetadataKeyOfAnExtensionFieldEvenForNullValues(): void
     {
         $decisions = $this->createDecisionManager($this->createDbafs());
-        $merged = new ExtraMetadata(['importantPart' => new ImportantPart(0.1, 0.2, 0.3, 0.4)]);
-        $update = new MetadataUpdate('files/image.jpg', $merged, clone $merged);
-        $token = $this->createUserToken(['fop' => ['f2'], 'alexf' => []]);
+        $GLOBALS['TL_DCA']['tl_files']['fields']['author'] = ['inputType' => 'text', 'metadataKey' => 'credit'];
+        $permission = [ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA];
+        $update = new MetadataUpdate('files/image.jpg', new ExtraMetadata(), new ExtraMetadata(['credit' => null]));
 
-        $this->assertFalse($decisions->decide($token, [ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA], $update));
+        $this->assertFalse($decisions->decide($this->createUserToken(['fop' => ['f2'], 'alexf' => []]), $permission, $update));
+        $this->assertTrue($decisions->decide($this->createUserToken(['fop' => ['f2'], 'alexf' => ['tl_files::author']]), $permission, $update));
     }
 
     public function testRequiresTheFilesModuleEvenWithFieldPermission(): void
@@ -144,14 +137,15 @@ class FilesMetadataVoterTest extends TestCase
         $this->assertFalse($decisions->decide($this->createUserToken(['isAdmin' => true]), $permission, $update));
     }
 
-    public function testAllowsUnchangedExcludedFieldsAndUnexcludedFields(): void
+    public function testChecksSubmittedKeysEvenWhenUnchangedAndIgnoresOmittedKeys(): void
     {
         $current = new ExtraMetadata(['localized' => new MetadataBag(['en' => new Metadata(['title' => 'Title'])])]);
         $token = $this->createUserToken(['fop' => ['f2'], 'alexf' => []]);
-        $decisions = $this->createDecisionManager($this->createDbafs(current: $current));
+        $decisions = $this->createDecisionManager($this->createDbafs());
         $permission = [ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA];
 
-        $this->assertTrue($decisions->decide($token, $permission, new MetadataUpdate('files/image.jpg', $current, clone $current)));
+        $this->assertTrue($decisions->decide($token, $permission, new MetadataUpdate('files/image.jpg', $current, new ExtraMetadata())));
+        $this->assertFalse($decisions->decide($token, $permission, new MetadataUpdate('files/image.jpg', $current, clone $current)));
 
         $GLOBALS['TL_DCA']['tl_files']['fields']['meta']['exclude'] = false;
         $metadata = new ExtraMetadata(['localized' => new MetadataBag([])]);
@@ -172,7 +166,7 @@ class FilesMetadataVoterTest extends TestCase
         $token = $this->createUserToken(['fop' => [], 'alexf' => []]);
         $update = new MetadataUpdate('files/image.jpg', new ExtraMetadata(), new ExtraMetadata(['localized' => new MetadataBag([])]));
 
-        foreach ([null, $this->createDbafs('custom_files'), $this->createStub(DbafsInterface::class)] as $dbafs) {
+        foreach ([null, $this->createDbafs('custom_files')] as $dbafs) {
             $decisions = $this->createDecisionManager($dbafs);
 
             $this->assertTrue($decisions->decide($token, [ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA], $update));
@@ -181,9 +175,9 @@ class FilesMetadataVoterTest extends TestCase
 
     public function testAbstainsWhenThePrefixMatchesButTheRecordIsMissing(): void
     {
-        $dbafs = $this->createMock(Dbafs::class);
+        $dbafs = $this->createMock(DbafsInterface::class);
         $dbafs
-            ->method('getTable')
+            ->method('getName')
             ->willReturn('tl_files')
         ;
         $dbafs
@@ -212,16 +206,16 @@ class FilesMetadataVoterTest extends TestCase
         return $token;
     }
 
-    private function createDbafs(string $table = 'tl_files', ExtraMetadata|null $current = null): Dbafs
+    private function createDbafs(string $name = 'tl_files'): DbafsInterface
     {
-        $dbafs = $this->createStub(Dbafs::class);
+        $dbafs = $this->createStub(DbafsInterface::class);
         $dbafs
-            ->method('getTable')
-            ->willReturn($table)
+            ->method('getName')
+            ->willReturn($name)
         ;
         $dbafs
             ->method('getRecord')
-            ->willReturn(new FilesystemItem(true, 'image.jpg', extraMetadata: $current))
+            ->willReturn(new FilesystemItem(true, 'image.jpg'))
         ;
 
         return $dbafs;
@@ -229,9 +223,23 @@ class FilesMetadataVoterTest extends TestCase
 
     private function createDecisionManager(DbafsInterface|null $dbafs): AccessDecisionManager
     {
-        foreach (['meta', 'importantPartX', 'importantPartY', 'importantPartWidth', 'importantPartHeight', 'textTrackLanguage', 'textTrackType'] as $field) {
-            $GLOBALS['TL_DCA']['tl_files']['fields'][$field] = ['inputType' => 'text'];
-        }
+        $controller = $this->createAdapterStub(['loadDataContainer']);
+        $controller
+            ->method('loadDataContainer')
+            ->willReturnCallback(
+                static function (string $table): void {
+                    $GLOBALS['TL_DCA'][$table]['fields']['meta'] ??= ['inputType' => 'metaWizard', 'metadataKey' => 'localized'];
+
+                    foreach (['importantPartX', 'importantPartY', 'importantPartWidth', 'importantPartHeight'] as $field) {
+                        $GLOBALS['TL_DCA'][$table]['fields'][$field] ??= ['inputType' => 'text', 'metadataKey' => 'importantPart'];
+                    }
+
+                    foreach (['textTrackLanguage', 'textTrackType'] as $field) {
+                        $GLOBALS['TL_DCA'][$table]['fields'][$field] ??= ['inputType' => 'select', 'metadataKey' => 'textTrack'];
+                    }
+                },
+            )
+        ;
 
         $manager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
 
@@ -239,7 +247,7 @@ class FilesMetadataVoterTest extends TestCase
             $manager->register($dbafs, 'files');
         }
 
-        $framework = $this->createContaoFrameworkStub([Controller::class => $this->createAdapterStub(['loadDataContainer'])]);
+        $framework = $this->createContaoFrameworkStub([Controller::class => $controller]);
         $voters = new \ArrayObject();
         $decisions = new AccessDecisionManager($voters, new PriorityStrategy());
 

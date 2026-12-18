@@ -273,7 +273,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
             'de' => new Metadata(['title' => 'Deutscher Titel']),
         ]));
 
-        $storage = $this->createMetadataStorage('images/example.jpg', $extra);
+        $storage = $this->createMetadataStorage('images/example.jpg', $extra, ['localized']);
 
         $processor = $this->createProcessor($storage);
 
@@ -292,7 +292,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
         $uuid = Uuid::fromString('171bb68d-0094-4f6c-88f5-9b83c0d01521');
         $extra = new ExtraMetadata();
 
-        $storage = $this->createMetadataStorage($uuid, $extra);
+        $storage = $this->createMetadataStorage($uuid, $extra, ['custom']);
 
         $processor = $this->createProcessor($storage);
 
@@ -309,7 +309,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
     {
         $extra = new ExtraMetadata();
 
-        $storage = $this->createMetadataStorage('images/example.jpg', $extra);
+        $storage = $this->createMetadataStorage('images/example.jpg', $extra, ['importantPart', 'textTrack']);
 
         $processor = $this->createProcessor($storage);
 
@@ -423,7 +423,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
         }
     }
 
-    private function createMetadataStorage(Uuid|string $location, ExtraMetadata $current): VirtualFilesystemInterface
+    private function createMetadataStorage(Uuid|string $location, ExtraMetadata $current, array $expectedKeys): VirtualFilesystemInterface
     {
         $storage = $this->createMock(VirtualFilesystemInterface::class);
 
@@ -457,8 +457,10 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
             ->method('setExtraMetadata')
             ->with($location, $this->logicalNot($this->identicalTo($current)))
             ->willReturnCallback(
-                static function ($location, ExtraMetadata $metadata) use (&$item): void {
-                    $item = $item->withExtraMetadata($metadata);
+                function ($location, ExtraMetadata $metadata) use (&$item, $expectedKeys): void {
+                    $this->assertSame($expectedKeys, array_keys($metadata->all()));
+
+                    $item = $item->withExtraMetadata(new ExtraMetadata($metadata->all() + $item->getExtraMetadata()->all()));
                 },
             )
         ;

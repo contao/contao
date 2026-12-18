@@ -98,14 +98,7 @@ final class VirtualFilesystemStateProcessor implements ProcessorInterface
             throw new ResourceNotFoundException('The requested file does not exist.');
         }
 
-        // Keep the stored values intact for the metadata permission check
-        $metadata = clone $item->getExtraMetadata();
-
-        foreach ($update->all() as $key => $value) {
-            $metadata->set($key, $value);
-        }
-
-        $filesystem->setExtraMetadata($location, $metadata);
+        $filesystem->setExtraMetadata($location, $update);
 
         return $this->getItem($location, $filesystem);
     }

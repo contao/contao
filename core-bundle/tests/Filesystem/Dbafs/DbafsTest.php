@@ -304,9 +304,6 @@ class DbafsTest extends TestCase
                         return $event;
                     }
 
-                    $this->assertNotNull($event->currentMetadata);
-                    $this->assertSame($uuid->toBinary(), $event->currentMetadata->get('uuid')->toBinary());
-
                     $this->assertSame(
                         [
                             'uuid' => $uuid->toBinary(),
@@ -340,6 +337,8 @@ class DbafsTest extends TestCase
             'bar' => 'complex b',
             'baz' => 'complex c',
         ]);
+
+        $this->assertSame('tl_files', $dbafs->getName());
 
         $dbafs->setExtraMetadata('some/path', $metadata);
         $metadata->set('foo', 'not yet written');

@@ -138,6 +138,8 @@ interface VirtualFilesystemInterface
     public function getExtraMetadata(Uuid|string $location, int $accessFlags = self::NONE): ExtraMetadata;
 
     /**
+     * Updates only the supplied metadata keys. Omitted keys retain their values.
+     *
      * @throws VirtualFilesystemException
      * @throws InvalidMetadataException
      * @throws UnableToResolveUuidException

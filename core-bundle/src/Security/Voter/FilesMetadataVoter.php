@@ -13,8 +13,6 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Security\Voter;
 
 use Contao\Controller;
-use Contao\CoreBundle\EventListener\DbafsMetadataSubscriber;
-use Contao\CoreBundle\Filesystem\Dbafs\Dbafs;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\MetadataUpdate;
 use Contao\CoreBundle\Framework\ContaoFramework;
@@ -53,18 +51,7 @@ class FilesMetadataVoter implements CacheableVoterInterface
             return self::ACCESS_ABSTAIN;
         }
 
-        $changes = null;
-
-        // The VFS merges metadata from multiple stores, but only this record determines
-        // what tl_files will write
-        foreach ($this->dbafsManager->getRecordsForPath($subject->path) as [$dbafs, $record]) {
-            if ($dbafs instanceof Dbafs && 'tl_files' === $dbafs->getTable()) {
-                $changes ??= [];
-                $changes += DbafsMetadataSubscriber::getChangedFields($record->getExtraMetadata(), $subject->proposed);
-            }
-        }
-
-        if (null === $changes) {
+        if (!$this->dbafsManager->getRecordsForPath($subject->path, 'tl_files')->valid()) {
             return self::ACCESS_ABSTAIN;
         }
 
@@ -90,7 +77,13 @@ class FilesMetadataVoter implements CacheableVoterInterface
             return self::ACCESS_DENIED;
         }
 
-        foreach (array_keys($changes) as $field) {
+        $submitted = $subject->proposed->all();
+
+        foreach ($GLOBALS['TL_DCA']['tl_files']['fields'] ?? [] as $field => $definition) {
+            if (!isset($definition['metadataKey']) || !\array_key_exists($definition['metadataKey'], $submitted)) {
+                continue;
+            }
+
             if (DataContainer::isFieldExcluded('tl_files', $field) && !$this->accessDecisionManager->decide($token, [ContaoCorePermissions::USER_CAN_EDIT_FIELD_OF_TABLE], 'tl_files::'.$field)) {
                 return self::ACCESS_DENIED;
             }

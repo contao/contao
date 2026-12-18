@@ -12,12 +12,8 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Filesystem\Dbafs;
 
-use Contao\CoreBundle\Filesystem\ExtraMetadata;
-
 class StoreDbafsMetadataEvent extends AbstractDbafsMetadataEvent
 {
-    public ExtraMetadata|null $currentMetadata = null;
-
     public function set(string $rowKey, mixed $rowValue): void
     {
         $this->row[$rowKey] = $rowValue;

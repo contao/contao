@@ -231,30 +231,35 @@ $GLOBALS['TL_DCA']['tl_files'] = array
 		),
 		'importantPartX' => array
 		(
+			'metadataKey'             => 'importantPart',
 			'inputType'               => 'text',
 			'eval'                    => array('rgxp' => 'digit', 'nospace' => true, 'tl_class' => 'w50 clr', 'data-controller' => 'contao--input', 'data-important-part-field' => 'x'),
 			'sql'                     => array('type' => 'float', 'unsigned' => true, 'default' => '0')
 		),
 		'importantPartY' => array
 		(
+			'metadataKey'             => 'importantPart',
 			'inputType'               => 'text',
 			'eval'                    => array('rgxp' => 'digit', 'nospace' => true, 'tl_class' => 'w50', 'data-controller' => 'contao--input', 'data-important-part-field' => 'y'),
 			'sql'                     => array('type' => 'float', 'unsigned' => true, 'default' => '0')
 		),
 		'importantPartWidth' => array
 		(
+			'metadataKey'             => 'importantPart',
 			'inputType'               => 'text',
 			'eval'                    => array('rgxp' => 'digit', 'nospace' => true, 'tl_class' => 'w50 clr', 'data-controller' => 'contao--input', 'data-important-part-field' => 'width'),
 			'sql'                     => array('type' => 'float', 'unsigned' => true, 'default' => '0')
 		),
 		'importantPartHeight' => array
 		(
+			'metadataKey'             => 'importantPart',
 			'inputType'               => 'text',
 			'eval'                    => array('rgxp' => 'digit', 'nospace' => true, 'tl_class' => 'w50', 'data-controller' => 'contao--input', 'data-important-part-field' => 'height'),
 			'sql'                     => array('type' => 'float', 'unsigned' => true, 'default' => '0')
 		),
 		'textTrackLanguage' => array
 		(
+			'metadataKey'             => 'textTrack',
 			'filter'                  => true,
 			'inputType'               => 'select',
 			'eval'                    => array('mandatory' => true, 'includeBlankOption' => true, 'chosen' => true, 'tl_class' => 'w50 clr'),
@@ -263,6 +268,7 @@ $GLOBALS['TL_DCA']['tl_files'] = array
 		),
 		'textTrackType' => array
 		(
+			'metadataKey'             => 'textTrack',
 			'inputType'               => 'select',
 			'reference'               => &$GLOBALS['TL_LANG']['tl_files'],
 			'eval'                    => array('includeBlankOption' => true, 'tl_class' => 'w50'),
@@ -271,6 +277,7 @@ $GLOBALS['TL_DCA']['tl_files'] = array
 		),
 		'meta' => array
 		(
+			'metadataKey'             => 'localized',
 			'inputType'               => 'metaWizard',
 			'eval'                    => array
 			(

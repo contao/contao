@@ -86,7 +86,7 @@ class Dbafs implements DbafsInterface, ResetInterface
     ) {
     }
 
-    public function getTable(): string
+    public function getName(): string
     {
         return $this->table;
     }
@@ -188,7 +188,6 @@ class Dbafs implements DbafsInterface, ResetInterface
         $columnFilter = array_flip($this->getExtraMetadataColumns());
 
         $event = new StoreDbafsMetadataEvent($this->table, $row, $metadata);
-        $event->currentMetadata = $record->getExtraMetadata();
 
         $this->eventDispatcher->dispatch($event);
 
