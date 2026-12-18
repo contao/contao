@@ -14,6 +14,7 @@ namespace Contao\CoreBundle\Tests\Routing;
 
 use Contao\CoreBundle\Controller\RedirectController as ContaoRedirectController;
 use Contao\CoreBundle\Exception\NoRootPageFoundException;
+use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Routing\Page\PageRegistry;
 use Contao\CoreBundle\Routing\Route404Provider;
 use Contao\CoreBundle\Tests\TestCase;
@@ -29,6 +30,30 @@ use Symfony\Component\Routing\Route;
 
 class Route404ProviderTest extends TestCase
 {
+    #[DataProvider('provideBackendPaths')]
+    public function testExcludesBackendPathsFromNotFoundRoutes(string $path): void
+    {
+        $framework = $this->createMock(ContaoFramework::class);
+        $framework->expects($this->never())->method('initialize');
+
+        $provider = new Route404Provider(
+            $framework,
+            $this->createStub(Candidates::class),
+            $this->createStub(PageRegistry::class),
+            backendRoutePrefix: '/en/admin',
+        );
+
+        $this->assertCount(0, $provider->getRouteCollectionForRequest(Request::create($path)));
+    }
+
+    public static function provideBackendPaths(): iterable
+    {
+        yield 'backend prefix' => ['/en/admin'];
+        yield 'backend page' => ['/en/admin/unknown'];
+        yield 'API endpoint' => ['/en/admin/api/unknown'];
+        yield 'encoded backend prefix' => ['/en/%61dmin/api/unknown'];
+    }
+
     public function testGetRouteByNameThrowsException(): void
     {
         $provider = new Route404Provider(
@@ -162,7 +187,7 @@ class Route404ProviderTest extends TestCase
         ;
 
         $framework = $this->createContaoFrameworkStub([PageModel::class => $pageAdapter]);
-        $request = $this->mockRequestWithPath('/foo');
+        $request = $this->mockRequestWithPath('/contao-tools');
 
         $candidates = $this->createMock(Candidates::class);
         $candidates

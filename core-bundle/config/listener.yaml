@@ -575,6 +575,8 @@ services:
             - '@http_kernel'
             - '@contao.routing.page_finder'
             - '@contao.routing.response_context.csp_handler_factory'
+            - '@router'
+            - '%contao.backend.route_prefix%'
 
     contao.listener.preview_authentication:
         class: Contao\CoreBundle\EventListener\PreviewAuthenticationListener

@@ -37,10 +37,12 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\KernelInterface;
+use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationCredentialsNotFoundException;
 use Symfony\Component\Translation\Translator;
@@ -52,6 +54,62 @@ use Twig\TwigFilter;
 
 class PrettyErrorScreenListenerTest extends TestCase
 {
+    #[DataProvider('provideBackendHtmlErrors')]
+    public function testRedirectsUnauthenticatedBackendHtmlErrorsToLogin(string $path, \Exception $exception): void
+    {
+        $request = Request::create($path, server: ['HTTP_ACCEPT' => 'text/html']);
+        $event = $this->getResponseEvent($exception, $request);
+
+        $urlGenerator = $this->createMock(UrlGeneratorInterface::class);
+        $urlGenerator->expects($this->once())->method('generate')->with('contao_backend_login')->willReturn('/en/admin/login');
+
+        $this->getListener(backendRoutePrefix: '/en/admin', urlGenerator: $urlGenerator)($event);
+
+        $this->assertTrue($event->hasResponse());
+        $this->assertSame(302, $event->getResponse()->getStatusCode());
+        $this->assertSame('/en/admin/login', $event->getResponse()->headers->get('Location'));
+        $this->assertFalse($request->attributes->has('_scope'));
+    }
+
+    public static function provideBackendHtmlErrors(): iterable
+    {
+        yield 'unmatched backend path' => ['/en/admin/missing', new NotFoundHttpException(previous: new ResourceNotFoundException())];
+        yield 'API-like backend path' => ['/en/admin/apikey', new NotFoundHttpException()];
+        yield 'API documentation' => ['/en/admin/api/docs', new NotFoundHttpException()];
+        yield 'unsupported method on an API URL' => ['/en/admin/api', new MethodNotAllowedHttpException(['GET', 'HEAD'])];
+    }
+
+    public function testDoesNotRedirectAnErrorOnTheLoginRoute(): void
+    {
+        $request = Request::create('/contao/login', server: ['HTTP_ACCEPT' => 'text/html']);
+        $request->attributes->set('_route', 'contao_backend_login');
+        $event = $this->getResponseEvent(new \RuntimeException(), $request);
+
+        $this->getListener()($event);
+
+        $this->assertFalse($event->hasResponse());
+    }
+
+    #[DataProvider('provideJsonApiErrors')]
+    public function testLeavesJsonApiErrorsToSymfony(\Exception $exception, string $accept, string|null $format): void
+    {
+        $request = Request::create('/en/admin/api/missing', server: ['HTTP_ACCEPT' => $accept]);
+        $request->setRequestFormat($format);
+        $event = $this->getResponseEvent($exception, $request);
+
+        $this->getListener(backendRoutePrefix: '/en/admin')($event);
+
+        $this->assertFalse($event->hasResponse());
+        $this->assertSame($exception, $event->getThrowable());
+    }
+
+    public static function provideJsonApiErrors(): iterable
+    {
+        yield 'JSON requested for an unknown API path' => [new NotFoundHttpException(previous: new ResourceNotFoundException()), 'application/json', null];
+        yield 'JSON requested for an unsupported method' => [new MethodNotAllowedHttpException(['GET', 'HEAD']), 'application/json', null];
+        yield 'route specifies JSON and the client accepts HTML' => [new NotFoundHttpException(), 'text/html', 'json'];
+    }
+
     #[DataProvider('getPageContentSecurityPolicies')]
     public function testUsesPageContentSecurityPolicy(string $template, int $statusCode, array|null $headers): void
     {
@@ -128,7 +186,7 @@ class PrettyErrorScreenListenerTest extends TestCase
     public function testRendersBackEndExceptions(): void
     {
         $exception = new InternalServerErrorHttpException('', new InternalServerErrorException());
-        $event = $this->getResponseEvent($exception);
+        $event = $this->getResponseEvent($exception, Request::create('/contao/help', server: ['HTTP_ACCEPT' => 'text/html']));
 
         $listener = $this->getListener(true);
         $listener($event);
@@ -155,7 +213,7 @@ class PrettyErrorScreenListenerTest extends TestCase
         $exception = new InternalServerErrorHttpException('', new InternalServerErrorException());
         $event = $this->getResponseEvent($exception);
 
-        $listener = new PrettyErrorScreenListener(true, $twig, $framework, $security, $pageRegistry, $httpKernel, $pageFinder, $this->mockCspHandlerFactory());
+        $listener = new PrettyErrorScreenListener(true, $twig, $framework, $security, $pageRegistry, $httpKernel, $pageFinder, $this->mockCspHandlerFactory(), $this->createStub(UrlGeneratorInterface::class));
         $listener($event);
 
         $this->assertTrue($event->hasResponse());
@@ -184,7 +242,7 @@ class PrettyErrorScreenListenerTest extends TestCase
         $exception = new InternalServerErrorHttpException('', new InternalServerErrorException());
         $event = $this->getResponseEvent($exception);
 
-        $listener = new PrettyErrorScreenListener(true, $twig, $framework, $security, $pageRegistry, $httpKernel, $pageFinder, $this->mockCspHandlerFactory());
+        $listener = new PrettyErrorScreenListener(true, $twig, $framework, $security, $pageRegistry, $httpKernel, $pageFinder, $this->mockCspHandlerFactory(), $this->createStub(UrlGeneratorInterface::class));
         $listener($event);
 
         $this->assertTrue($event->hasResponse());
@@ -320,7 +378,7 @@ class PrettyErrorScreenListenerTest extends TestCase
             ->willReturnMap([['ROLE_USER', false]])
         ;
 
-        $listener = new PrettyErrorScreenListener(false, $twig, $framework, $security, $pageRegistry, $httpKernel, $pageFinder, $this->mockCspHandlerFactory());
+        $listener = new PrettyErrorScreenListener(false, $twig, $framework, $security, $pageRegistry, $httpKernel, $pageFinder, $this->mockCspHandlerFactory(), $this->createStub(UrlGeneratorInterface::class));
         $listener($event);
 
         $this->assertFalse($event->hasResponse());
@@ -343,7 +401,7 @@ class PrettyErrorScreenListenerTest extends TestCase
         $exception = new ServiceUnavailableHttpException(null, '', new ServiceUnavailableException(''));
         $event = $this->getResponseEvent($exception, null, true);
 
-        $listener = new PrettyErrorScreenListener(true, $twig, $framework, $security, $pageRegistry, $httpKernel, $pageFinder, $this->mockCspHandlerFactory());
+        $listener = new PrettyErrorScreenListener(true, $twig, $framework, $security, $pageRegistry, $httpKernel, $pageFinder, $this->mockCspHandlerFactory(), $this->createStub(UrlGeneratorInterface::class));
         $listener($event);
 
         $this->assertFalse($event->hasResponse());
@@ -407,7 +465,7 @@ class PrettyErrorScreenListenerTest extends TestCase
         $exception = new InternalServerErrorHttpException('', new InsecureInstallationException());
         $event = $this->getResponseEvent($exception, $this->getRequest('frontend', 'json'));
 
-        $listener = new PrettyErrorScreenListener(true, $twig, $framework, $security, $pageRegistry, $httpKernel, $pageFinder, $this->mockCspHandlerFactory());
+        $listener = new PrettyErrorScreenListener(true, $twig, $framework, $security, $pageRegistry, $httpKernel, $pageFinder, $this->mockCspHandlerFactory(), $this->createStub(UrlGeneratorInterface::class));
         $listener($event);
 
         $this->assertFalse($event->hasResponse());
@@ -433,7 +491,7 @@ class PrettyErrorScreenListenerTest extends TestCase
         $exception = new InternalServerErrorHttpException('', new InsecureInstallationException());
         $event = $this->getResponseEvent($exception, $this->getRequest('backend', 'html', 'application/json'));
 
-        $listener = new PrettyErrorScreenListener(true, $twig, $framework, $security, $pageRegistry, $httpKernel, $pageFinder, $this->mockCspHandlerFactory());
+        $listener = new PrettyErrorScreenListener(true, $twig, $framework, $security, $pageRegistry, $httpKernel, $pageFinder, $this->mockCspHandlerFactory(), $this->createStub(UrlGeneratorInterface::class));
         $listener($event);
 
         $this->assertFalse($event->hasResponse());
@@ -465,7 +523,7 @@ class PrettyErrorScreenListenerTest extends TestCase
     public function testRendersBCTemplateIfExists(): void
     {
         $exception = new InternalServerErrorHttpException('', new InternalServerErrorException());
-        $event = $this->getResponseEvent($exception);
+        $event = $this->getResponseEvent($exception, Request::create('/contao/help', server: ['HTTP_ACCEPT' => 'text/html']));
 
         $loader = $this->createMock(LoaderInterface::class);
         $loader
@@ -491,7 +549,7 @@ class PrettyErrorScreenListenerTest extends TestCase
         $this->assertSame('template: @ContaoCore/Error/backend.html.twig', $event->getResponse()->getContent());
     }
 
-    private function getListener(bool $isBackendUser = false, Environment|null $twig = null, PageModel|null $errorPage = null, HttpKernelInterface|null $httpKernel = null, PageModel|null $rootPage = null): PrettyErrorScreenListener
+    private function getListener(bool $isBackendUser = false, Environment|null $twig = null, PageModel|null $errorPage = null, HttpKernelInterface|null $httpKernel = null, PageModel|null $rootPage = null, string $backendRoutePrefix = '/contao', UrlGeneratorInterface|null $urlGenerator = null): PrettyErrorScreenListener
     {
         if (!$twig) {
             $twig = $this->createStub(Environment::class);
@@ -536,7 +594,7 @@ class PrettyErrorScreenListenerTest extends TestCase
             ->willReturnMap([['ROLE_USER', $isBackendUser]])
         ;
 
-        return new PrettyErrorScreenListener(true, $twig, $framework, $security, $pageRegistry, $httpKernel, $pageFinder, $this->mockCspHandlerFactory());
+        return new PrettyErrorScreenListener(true, $twig, $framework, $security, $pageRegistry, $httpKernel, $pageFinder, $this->mockCspHandlerFactory(), $urlGenerator ?? $this->createStub(UrlGeneratorInterface::class), $backendRoutePrefix);
     }
 
     private function getRequest(string $scope = 'backend', string $format = 'html', string $accept = 'text/html'): Request

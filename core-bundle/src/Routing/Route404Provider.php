@@ -36,13 +36,18 @@ class Route404Provider extends AbstractPageRouteProvider
         ContaoFramework $framework,
         CandidatesInterface $candidates,
         PageRegistry $pageRegistry,
+        string $backendRoutePrefix = '/contao',
         private readonly string $controller = ErrorPageController::class,
     ) {
-        parent::__construct($framework, $candidates, $pageRegistry);
+        parent::__construct($framework, $candidates, $pageRegistry, $backendRoutePrefix);
     }
 
     public function getRouteCollectionForRequest(Request $request): RouteCollection
     {
+        if ($this->isBackendPath(rawurldecode($request->getPathInfo()))) {
+            return new RouteCollection();
+        }
+
         $this->framework->initialize();
 
         /** @var array<string, mixed> $routes */
