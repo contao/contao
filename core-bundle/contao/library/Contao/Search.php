@@ -479,7 +479,7 @@ class Search
 		// The search tables do not exist if there is no search indexer
 		if (!System::getContainer()->has('contao.search.indexer'))
 		{
-			throw new \Exception('Search indexer is not configured');
+			return new SearchResult([]);
 		}
 
 		// Clean the keywords
