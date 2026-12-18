@@ -403,6 +403,21 @@ services:
             - '@event_dispatcher'
             - '@contao.filesystem.virtual_registry'
 
+    contao.filesystem.files_metadata_validator:
+        class: Contao\CoreBundle\Filesystem\FilesMetadataValidator
+        factory: [Contao\CoreBundle\Filesystem\FilesMetadataValidator, createWithDefaults]
+        tags:
+            - { name: contao.filesystem.metadata_validator, filesystem: files }
+        # Register additional constraints on top of the defaults, for example
+        # calls:
+        #     - [addField, [credit, !service { class: Symfony\Component\Validator\Constraints\Length, arguments: { $max: 100 } }]]
+        arguments:
+            - '@validator'
+            - '@translator'
+            - '@contao.intl.locales'
+            # TODO Remove the framework argument in Contao 7.0 when validation no longer reads tl_files
+            - '@contao.framework'
+
     contao.filesystem.file_download_helper:
         class: Contao\CoreBundle\Filesystem\FileDownloadHelper
         lazy: true
@@ -411,6 +426,12 @@ services:
             - '@router'
             - '@security.helper'
             - '@contao.filesystem.mount_manager'
+
+    contao.filesystem.meta_wizard_validator:
+        class: Contao\CoreBundle\Filesystem\MetaWizardValidator
+        public: true
+        arguments:
+            - !abstract set by RegisterVirtualFilesystemsPass
 
     contao.filesystem.mount_manager:
         class: Contao\CoreBundle\Filesystem\MountManager
@@ -431,12 +452,6 @@ services:
             - '@request_stack'
         tags:
             - { name: contao.public_file_uri_provider }
-
-    contao.filesystem.virtual_factory:
-        class: Contao\CoreBundle\Filesystem\VirtualFilesystemFactory
-        arguments:
-            - '@contao.filesystem.mount_manager'
-            - '@contao.filesystem.dbafs_manager'
 
     contao.filesystem.virtual_registry:
         class: Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry
@@ -1406,6 +1421,20 @@ services:
         tags:
             - { name: security.voter, priority: -1024 } # Should always come last
 
+    contao.security.filesystem_metadata_voter:
+        class: Contao\CoreBundle\Security\Voter\FilesystemMetadataVoter
+        tags:
+            - { name: security.voter, priority: -1024 }
+
+    contao.security.files_metadata_voter:
+        class: Contao\CoreBundle\Security\Voter\FilesMetadataVoter
+        arguments:
+            - '@contao.filesystem.dbafs_manager'
+            - '@security.access.decision_manager'
+            - '@contao.framework'
+        tags:
+            - { name: security.voter, priority: 64 }
+
     contao.security.frontend_preview_authenticator:
         class: Contao\CoreBundle\Security\Authentication\FrontendPreviewAuthenticator
         public: true
@@ -1789,6 +1818,7 @@ services:
     Contao\CoreBundle\Doctrine\DBAL\Hierarchy: '@contao.doctrine.dbal.hierarchy'
     Contao\CoreBundle\File\UploadSizeProvider: '@contao.file.upload_size_provider'
     Contao\CoreBundle\Filesystem\FileDownloadHelper: '@contao.filesystem.file_download_helper'
+    Contao\CoreBundle\Filesystem\FilesMetadataValidator: '@contao.filesystem.files_metadata_validator'
     Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry: '@contao.filesystem.virtual_registry'
     Contao\CoreBundle\Fragment\FragmentCompositor: '@contao.fragment.compositor'
     Contao\CoreBundle\Framework\ContaoFramework: '@contao.framework'

@@ -15,6 +15,7 @@ namespace Contao\CoreBundle\Tests\Filesystem;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\MetadataValidatorInterface;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\PublicUri\TemporaryAccessOption;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
@@ -294,7 +295,7 @@ class FileDownloadHelperTest extends TestCase
         $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
         $mountManager->mount($adapter);
 
-        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class));
+        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), $this->createStub(MetadataValidatorInterface::class));
 
         $helper = $this->getFileDownloadHelper();
         $url = $helper->generateDownloadUrl('https://example.com/', 'data.csv', 'data.csv');
@@ -413,7 +414,7 @@ class FileDownloadHelperTest extends TestCase
         $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
         $mountManager->mount($adapter);
 
-        return new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class));
+        return new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), $this->createStub(MetadataValidatorInterface::class));
     }
 
     private function getResponseContent(Response $response): string

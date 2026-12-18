@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Filesystem;
 
+use Contao\CoreBundle\File\Metadata;
 use Contao\CoreBundle\File\MetadataBag;
 use Contao\CoreBundle\File\TextTrack;
 use Contao\Image\ImportantPart;
@@ -73,6 +74,25 @@ class ExtraMetadata implements \ArrayAccess
     public function getLocalized(): MetadataBag|null
     {
         return $this->get('localized');
+    }
+
+    /**
+     * Returns the localized field values without the record UUID.
+     *
+     * @return array<string, array<string, mixed>>|null
+     */
+    public function getLocalizedValues(): array|null
+    {
+        $localized = $this->getLocalized();
+
+        if (!$localized) {
+            return null;
+        }
+
+        return array_map(
+            static fn (Metadata $value): array => array_diff_key($value->all(), [Metadata::VALUE_UUID => null]),
+            $localized->all(),
+        );
     }
 
     /**

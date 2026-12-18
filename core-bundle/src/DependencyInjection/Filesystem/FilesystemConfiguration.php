@@ -19,6 +19,7 @@ use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use League\FlysystemBundle\DependencyInjection\FlysystemExtension;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\DependencyInjection\Argument\AbstractArgument;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
@@ -59,8 +60,14 @@ class FilesystemConfiguration
             throw new InvalidConfigurationException(\sprintf('A virtual filesystem with the name "%s" is already defined.', $name));
         }
 
-        $definition = new Definition(VirtualFilesystem::class, [$prefix, $readonly]);
-        $definition->setFactory(new Reference('contao.filesystem.virtual_factory'));
+        $definition = new Definition(VirtualFilesystem::class, [
+            '$mountManager' => new Reference('contao.filesystem.mount_manager'),
+            '$dbafsManager' => new Reference('contao.filesystem.dbafs_manager'),
+            '$metadataValidator' => new AbstractArgument('set by RegisterVirtualFilesystemsPass'),
+            '$prefix' => $prefix,
+            '$readonly' => $readonly,
+        ]);
+
         $definition->addTag('contao.virtual_filesystem', ['name' => $name, 'prefix' => $prefix]);
 
         $aliasName = lcfirst(Container::camelize($name));

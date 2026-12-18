@@ -96,7 +96,7 @@ class DbafsMetadataSubscriber implements EventSubscriberInterface
 
         if ($textTrack instanceof TextTrack) {
             $event->set('textTrackLanguage', $textTrack->getSourceLanguage());
-            $event->set('textTrackType', $textTrack->getType()->value);
+            $event->set('textTrackType', $textTrack->getType()?->value);
         }
 
         if ($localizedMetadata instanceof MetadataBag) {

@@ -19,6 +19,7 @@ use Contao\CoreBundle\File\Metadata;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\MetadataValidatorInterface;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Framework\Adapter;
@@ -410,7 +411,7 @@ class FigureBuilderTest extends TestCase
         $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
         $mountManager->mount(new LocalFilesystemAdapter($basePath), 'files');
 
-        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'files');
+        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), $this->createStub(MetadataValidatorInterface::class), 'files');
         $item = new FilesystemItem(true, 'public/foo.jpg', storage: $storage);
 
         $this->getFigureBuilder($studio, $framework)->fromFilesystemItem($item)->build();
@@ -511,7 +512,7 @@ class FigureBuilderTest extends TestCase
         $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
         $mountManager->mount(new LocalFilesystemAdapter($basePath), 'files');
 
-        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'files');
+        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), $this->createStub(MetadataValidatorInterface::class), 'files');
 
         $this->getFigureBuilder($studio, $framework)->fromStorage($storage, 'public/foo.jpg')->build();
     }
@@ -524,7 +525,7 @@ class FigureBuilderTest extends TestCase
         $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
         $mountManager->mount($inMemoryAdapter);
 
-        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class));
+        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), $this->createStub(MetadataValidatorInterface::class));
 
         $figureBuilder = $this->getFigureBuilder()->fromStorage($storage, 'foo.jpg');
         $exception = $figureBuilder->getLastException();
@@ -542,7 +543,7 @@ class FigureBuilderTest extends TestCase
         $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
         $mountManager->mount(new InMemoryFilesystemAdapter());
 
-        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class));
+        $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), $this->createStub(MetadataValidatorInterface::class));
 
         $figureBuilder = $this->getFigureBuilder()->fromStorage($storage, 'invalid/resource.jpg');
         $exception = $figureBuilder->getLastException();

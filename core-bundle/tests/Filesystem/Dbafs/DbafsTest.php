@@ -24,6 +24,7 @@ use Contao\CoreBundle\Filesystem\Dbafs\StoreDbafsMetadataEvent;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
+use Contao\CoreBundle\Filesystem\MetadataValidatorInterface;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
@@ -237,11 +238,13 @@ class DbafsTest extends TestCase
     {
         $uuid = $this->generateUuid(1);
 
+        $row = ['id' => 1, 'uuid' => $uuid->toBinary(), 'path' => 'some/path', 'type' => 'file'];
+
         $connection = $this->createMock(Connection::class);
         $connection
-            ->expects($this->once())
+            ->expects($this->exactly(2))
             ->method('fetchAssociative')
-            ->willReturn(['id' => 1, 'uuid' => $uuid->toBinary(), 'path' => 'some/path', 'type' => 'file'])
+            ->willReturn($row, $row + ['foo' => 'normalized a', 'baz' => 'normalized c'])
         ;
 
         $schemaManager = $this->createMock(AbstractSchemaManager::class);
@@ -288,6 +291,15 @@ class DbafsTest extends TestCase
             ->method('dispatch')
             ->willReturnCallback(
                 function ($event) use ($uuid) {
+                    if ($event instanceof RetrieveDbafsMetadataEvent) {
+                        $event->set('unchanged', 'original');
+
+                        if (isset($event->getRow()['foo'])) {
+                            $event->set('foo', $event->getRow()['foo']);
+                            $event->set('baz', $event->getRow()['baz']);
+                        }
+                    }
+
                     if (!$event instanceof StoreDbafsMetadataEvent) {
                         return $event;
                     }
@@ -320,20 +332,25 @@ class DbafsTest extends TestCase
 
         $dbafs = $this->getDbafs($connection, null, $eventDispatcher);
 
-        $dbafs->setExtraMetadata(
-            'some/path',
-            new ExtraMetadata([
-                'foo' => 'complex a',
-                'bar' => 'complex b',
-                'baz' => 'complex c',
-            ]),
-        );
+        $metadata = new ExtraMetadata([
+            'foo' => 'complex a',
+            'bar' => 'complex b',
+            'baz' => 'complex c',
+        ]);
 
-        // Assert internal cache is cleared and file item correctly contains new metadata
+        $this->assertSame('tl_files', $dbafs->getName());
+
+        $dbafs->setExtraMetadata('some/path', $metadata);
+        $metadata->set('foo', 'not yet written');
+
+        // The cache must retain the last written values and any fields omitted from the update
         $item = $dbafs->getRecord('some/path');
 
-        $this->assertSame('complex a', $item->getExtraMetadata()['foo']);
-        $this->assertSame('complex c', $item->getExtraMetadata()['baz']);
+        $this->assertNotNull($item);
+        $this->assertSame('original', $item->getExtraMetadata()['unchanged']);
+        $this->assertSame('normalized a', $item->getExtraMetadata()['foo']);
+        $this->assertSame('normalized c', $item->getExtraMetadata()['baz']);
+        $this->assertArrayNotHasKey('bar', $item->getExtraMetadata()->all());
     }
 
     public function testSetExtraMetadataThrowsOnInvalidPath(): void
@@ -579,6 +596,7 @@ class DbafsTest extends TestCase
             $filesystem = new VirtualFilesystem(
                 new MountManager(self::createStub(FileDownloadHelper::class))->mount(new InMemoryFilesystemAdapter()),
                 new DbafsManager(new EventDispatcher()),
+                self::createStub(MetadataValidatorInterface::class),
             );
 
             $filesystem->write('file1', 'fly');
@@ -855,6 +873,7 @@ class DbafsTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->getMountManagerWithRootAdapter(),
             $this->createStub(DbafsManager::class),
+            $this->createStub(MetadataValidatorInterface::class),
         );
 
         $filesystem->write('old', 'foo'); // untouched
@@ -1151,6 +1170,7 @@ class DbafsTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->getMountManagerWithRootAdapter(),
             $this->createStub(DbafsManager::class),
+            $this->createStub(MetadataValidatorInterface::class),
         );
 
         $filesystem->createDirectory('foo');
@@ -1235,6 +1255,7 @@ class DbafsTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->getMountManagerWithRootAdapter(),
             $this->createStub(DbafsManager::class),
+            $this->createStub(MetadataValidatorInterface::class),
         );
 
         $filesystem->createDirectory('a');
@@ -1253,7 +1274,7 @@ class DbafsTest extends TestCase
             ->method('listContents')
         ;
 
-        $filesystem = new VirtualFilesystem(new MountManager($this->createStub(FileDownloadHelper::class))->mount($adapter), new DbafsManager(new EventDispatcher()));
+        $filesystem = new VirtualFilesystem(new MountManager($this->createStub(FileDownloadHelper::class))->mount($adapter), new DbafsManager(new EventDispatcher()), $this->createStub(MetadataValidatorInterface::class));
         $filesystem->write('file', 'content');
 
         $changes = $this->getDbafs(null, $filesystem)->computeChangeSet('file');
@@ -1267,7 +1288,7 @@ class DbafsTest extends TestCase
     {
         $adapter = $local ? new LocalFilesystemAdapter(self::getTempDir().'/local') : new InMemoryFilesystemAdapter();
 
-        $filesystem = new VirtualFilesystem(new MountManager($this->createStub(FileDownloadHelper::class))->mount($adapter), new DbafsManager(new EventDispatcher()));
+        $filesystem = new VirtualFilesystem(new MountManager($this->createStub(FileDownloadHelper::class))->mount($adapter), new DbafsManager(new EventDispatcher()), $this->createStub(MetadataValidatorInterface::class));
         $filesystem->write('dir/direct', 'direct');
         $filesystem->write('dir/nested/child', 'child');
         $filesystem->write('removed', 'old');
@@ -1339,6 +1360,7 @@ class DbafsTest extends TestCase
         $filesystem = new VirtualFilesystem(
             $this->getMountManagerWithRootAdapter(),
             new DbafsManager(new EventDispatcher()),
+            $this->createStub(MetadataValidatorInterface::class),
         );
         $filesystem->createDirectory('foo/moo');
         $filesystem->write('foo/bar/file.txt', 'content');

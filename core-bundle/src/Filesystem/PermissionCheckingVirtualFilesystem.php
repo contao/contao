@@ -182,7 +182,11 @@ class PermissionCheckingVirtualFilesystem implements VirtualFilesystemInterface
 
     public function setExtraMetadata(Uuid|string $location, ExtraMetadata $metadata): void
     {
-        $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $location);
+        $path = $location instanceof Uuid ? $this->inner->resolveUuid($location) : $location;
+        $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $path);
+
+        $update = new MetadataUpdate(Path::join($this->voterPathPrefix, $path), $this->inner->getExtraMetadata($path), $metadata);
+        $this->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA, $update->path, $update);
 
         $this->inner->setExtraMetadata($location, $metadata);
     }
@@ -199,9 +203,11 @@ class PermissionCheckingVirtualFilesystem implements VirtualFilesystemInterface
         return $this->canAccess(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $location);
     }
 
-    private function denyAccessUnlessGranted(string $attribute, Uuid|string|null $location = null): void
+    private function denyAccessUnlessGranted(string $attribute, Uuid|string|null $location = null, object|null $subject = null): void
     {
-        $isGranted = null === $location ? $this->isGranted($attribute) : $this->canAccess($attribute, $location);
+        $isGranted = null === $location || null !== $subject
+            ? $this->isGranted($attribute, $subject)
+            : $this->canAccess($attribute, $location);
 
         if ($isGranted) {
             return;
@@ -218,7 +224,7 @@ class PermissionCheckingVirtualFilesystem implements VirtualFilesystemInterface
 
         $exception = new AccessDeniedException($message);
         $exception->setAttributes($attribute);
-        $exception->setSubject($location);
+        $exception->setSubject($subject ?? $location);
 
         throw $exception;
     }

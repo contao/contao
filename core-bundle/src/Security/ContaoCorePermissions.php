@@ -72,6 +72,12 @@ final class ContaoCorePermissions
     public const USER_CAN_DELETE_RECURSIVELY = 'contao_user.fop.f4';
 
     /**
+     * Access is granted if the user can update the proposed filesystem metadata.
+     * Subject must be a Filesystem\MetadataUpdate instance.
+     */
+    public const USER_CAN_EDIT_FILE_METADATA = 'contao_filesystem.edit_metadata';
+
+    /**
      * Access is granted if the current user can edit files in the source editor.
      */
     public const USER_CAN_EDIT_FILE = 'contao_user.fop.f5';
