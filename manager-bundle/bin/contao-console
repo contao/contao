@@ -11,9 +11,12 @@ declare(strict_types=1);
  * @license LGPL-3.0-or-later
  */
 
-use Contao\ManagerBundle\Runtime\ApplicationFactory;
+use Contao\ManagerBundle\Console\ContaoApplication;
+use Contao\ManagerBundle\HttpKernel\ContaoKernel;
 use Symfony\Component\Console\Input\InputInterface;
 
+set_time_limit(0);
+@ini_set('zlib.output_compression', '0');
 @ini_set('display_errors', '0');
 
 if (isset($_composer_autoload_path)) {
@@ -40,4 +43,4 @@ $vendorDir = isset($_composer_autoload_path) ? \dirname($_composer_autoload_path
 
 require_once $vendorDir.'/autoload_runtime.php';
 
-return static fn (InputInterface $input) => new ApplicationFactory($projectDir)->createConsoleApplication($input);
+return static fn (InputInterface $input) => new ContaoApplication(ContaoKernel::fromInput($projectDir, $input));

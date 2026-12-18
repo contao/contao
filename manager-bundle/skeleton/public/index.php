@@ -10,7 +10,7 @@ declare(strict_types=1);
  * @license LGPL-3.0-or-later
  */
 
-use Contao\ManagerBundle\Runtime\ApplicationFactory;
+use Contao\ManagerBundle\HttpKernel\ContaoKernel;
 use Symfony\Component\HttpFoundation\Request;
 
 // Suppress error messages (see #1422)
@@ -30,4 +30,9 @@ if (file_exists(__DIR__.'/../var/maintenance.html')) {
 
 require_once __DIR__.'/../vendor/autoload_runtime.php';
 
-return static fn (Request $request) => new ApplicationFactory(dirname(__DIR__))->createHttpKernel($request);
+// Disable the phar stream wrapper for security reasons (see #105)
+if (in_array('phar', stream_get_wrappers(), true)) {
+    stream_wrapper_unregister('phar');
+}
+
+return static fn (Request $request) => ContaoKernel::fromRequest(dirname(__DIR__), $request);
