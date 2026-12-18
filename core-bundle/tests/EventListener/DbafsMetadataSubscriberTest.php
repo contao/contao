@@ -35,8 +35,8 @@ class DbafsMetadataSubscriberTest extends TestCase
 
         $this->assertSame(
             [
-                RetrieveDbafsMetadataEvent::class => ['enhanceMetadata'],
-                StoreDbafsMetadataEvent::class => ['normalizeMetadata'],
+                RetrieveDbafsMetadataEvent::class => 'enhanceMetadata',
+                StoreDbafsMetadataEvent::class => 'normalizeMetadata',
             ],
             $subscriber::getSubscribedEvents(),
         );

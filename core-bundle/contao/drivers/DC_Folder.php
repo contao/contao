@@ -14,7 +14,6 @@ use Contao\CoreBundle\DataContainer\ClipboardManager;
 use Contao\CoreBundle\EventListener\BackendRebuildCacheMessageListener;
 use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Exception\BadRequestException;
-use Contao\CoreBundle\Exception\NotFoundException;
 use Contao\CoreBundle\Exception\ResponseException;
 use Contao\CoreBundle\File\Metadata;
 use Contao\CoreBundle\File\MetadataBag;
@@ -1982,6 +1981,13 @@ class DC_Folder extends DataContainer implements ListableDataContainerInterface,
 			{
 				foreach ($ids as $id)
 				{
+					$this->isValid($id);
+
+					if (!file_exists($this->strRootDir . '/' . $id) || !$this->isMounted($id))
+					{
+						throw new AccessDeniedException('File or folder "' . $id . '" is not mounted or cannot be found.');
+					}
+
 					try
 					{
 						$this->denyAccessUnlessGranted(ContaoCorePermissions::DC_PREFIX . $this->strTable, new UpdateAction($this->strTable, array('id' => $id)));
@@ -2220,20 +2226,19 @@ class DC_Folder extends DataContainer implements ListableDataContainerInterface,
 	 *
 	 * @throws AccessDeniedException
 	 * @throws UnprocessableEntityHttpException
-	 * @throws NotFoundException
 	 */
 	public function source()
 	{
 		$this->isValid($this->intId);
 
+		if (!file_exists($this->strRootDir . '/' . $this->intId) || !$this->isMounted($this->intId))
+		{
+			throw new AccessDeniedException('File "' . $this->intId . '" is not mounted or cannot be found.');
+		}
+
 		if (is_dir($this->strRootDir . '/' . $this->intId))
 		{
 			throw new UnprocessableEntityHttpException('Folder "' . $this->intId . '" cannot be edited.');
-		}
-
-		if (!file_exists($this->strRootDir . '/' . $this->intId))
-		{
-			throw new NotFoundException('File "' . $this->intId . '" does not exist.');
 		}
 
 		$this->denyAccessUnlessGranted(ContaoCorePermissions::DC_PREFIX . $this->strTable, new UpdateAction($this->strTable, array('id' => $this->intId)));

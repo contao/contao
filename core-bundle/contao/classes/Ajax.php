@@ -15,6 +15,7 @@ use Contao\CoreBundle\Exception\NoContentResponseException;
 use Contao\CoreBundle\Exception\ResponseException;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
@@ -306,6 +307,11 @@ class Ajax extends Backend
 						foreach ($varValue as $k=>$v)
 						{
 							$v = rawurldecode($v);
+
+							if (!System::getContainer()->get('security.helper')->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_PATH, $v))
+							{
+								throw new AccessDeniedHttpException('File or folder "' . $v . '" is not mounted.');
+							}
 
 							if (Dbafs::shouldBeSynchronized($v))
 							{

@@ -17,7 +17,7 @@ export default class extends Controller {
         Backend.openModalSelector({
             id: 'tl_listing',
             title: this.titleValue,
-            url: `${this.element.href}&value=${input.value}`,
+            url: `${this.element.href}&value=${encodeURIComponent(input.value)}`,
             callback: (_picker, value) => {
                 input.value = value.join(',');
                 input.dispatchEvent(new Event('change', { bubbles: true }));
