@@ -180,6 +180,17 @@ class FilePickerProviderTest extends TestCase
         );
     }
 
+    public function testPreselectsUrlEncodedFilePathsWithoutEncodingThemTwice(): void
+    {
+        $picker = $this->getPicker();
+        $path = 'files/my%20folder/photo%20%231%2C%20100%25.jpg';
+        $extras = ['urlEncoded' => true];
+
+        $this->assertSame([$path], $picker->getDcaAttributes(new PickerConfig('file', $extras, $path))['value']);
+        $this->assertSame($path, $picker->getDcaAttributes(new PickerConfig('link', $extras, $path))['value']);
+        $this->assertSame(['files/my%2520image.jpg'], $picker->getDcaAttributes(new PickerConfig('file', [], 'files/my%20image.jpg'))['value']);
+    }
+
     public function testConvertsTheDcaValue(): void
     {
         $picker = $this->getPicker();

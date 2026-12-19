@@ -1,0 +1,261 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of Contao.
+ *
+ * (c) Leo Feyer
+ *
+ * @license LGPL-3.0-or-later
+ */
+
+namespace Contao\CoreBundle\InsertTag;
+
+use Contao\CoreBundle\Framework\ContaoFramework;
+use Contao\CoreBundle\InsertTag\Resolver\LinkRootPrefixInsertTag;
+use Contao\CoreBundle\Util\UrlUtil;
+use Contao\FilesModel;
+use Contao\StringUtil;
+use Contao\Validator;
+use Dom\Element;
+use Dom\HTMLDocument;
+use Nyholm\Psr7\Uri;
+use Symfony\Component\HttpFoundation\RequestStack;
+
+class RichTextUrlConverter
+{
+    public function __construct(
+        private readonly LinkRootPrefixInsertTag $roots,
+        private readonly ContaoFramework $framework,
+        private readonly RequestStack $requestStack,
+    ) {
+    }
+
+    public function toEditor(string $html): string
+    {
+        return $this->replaceUrls($html, $this->getEditorUrl(...));
+    }
+
+    public function toStorage(string $html, string $original = ''): string
+    {
+        $sources = $this->getOriginalUrls($original);
+
+        return $this->replaceUrls(
+            $html,
+            function (string $url, string $attribute) use (&$sources): string {
+                $key = $this->getComparisonKey($url);
+
+                // Consume each original reference only once so new copies use normal URL conversion
+                if (!empty($sources[$attribute][$key])) {
+                    $source = array_shift($sources[$attribute][$key]);
+
+                    if (null !== $source) {
+                        return $source;
+                    }
+                }
+
+                $url = $this->makeAbsolute($url);
+
+                if (!str_starts_with($url, 'https://') && !str_starts_with($url, 'http://')) {
+                    return $url;
+                }
+
+                $base = $this->getBaseUrl();
+
+                // Managed files must keep their UUID even when the editor submits an absolute URL
+                if (str_starts_with($url, $base)) {
+                    $path = substr($url, \strlen($base));
+
+                    if ('' !== $path && !strpbrk($path, '?#')) {
+                        $file = $this->framework->getAdapter(FilesModel::class)->findByPath(rawurldecode($path));
+
+                        if (null !== $file) {
+                            return '{{file::'.StringUtil::binToUuid($file->uuid).'|urlattr}}';
+                        }
+                    }
+                }
+
+                return $this->replaceRoot($url);
+            },
+        );
+    }
+
+    private function getEditorUrl(string $url, string $attribute): string
+    {
+        if (preg_match('/^\{\{env::base_path(?:\|urlattr)?}}\//', $url, $matches)) {
+            if ('img.src' !== $attribute) {
+                return $url;
+            }
+
+            return $this->resolveFile(substr($url, \strlen($matches[0])));
+        }
+
+        if (preg_match('/^\{\{link_root_prefix::(\d+)(?:\|urlattr)?}}/', $url, $matches)) {
+            $base = $this->roots->getUrl((int) $matches[1]);
+
+            return null !== $base ? $base.$this->resolveFile(substr($url, \strlen($matches[0]))) : $url;
+        }
+
+        // Resolve files last so the picker receives installation-relative paths
+        return $this->resolveFile($this->makeAbsolute($url));
+    }
+
+    private function resolveFile(string $url): string
+    {
+        if (!preg_match('/\{\{file::([^}|]+)(?:\|[^}]*)?}}$/i', $url, $matches) || !Validator::isStringUuid($matches[1])) {
+            return $url;
+        }
+
+        $file = $this->framework->getAdapter(FilesModel::class)->findByUuid($matches[1]);
+
+        if (null === $file) {
+            return $url;
+        }
+
+        $path = implode('/', array_map(rawurlencode(...), explode('/', $file->path)));
+
+        return substr($url, 0, -\strlen($matches[0])).$path;
+    }
+
+    /**
+     * @return array<string, array<string, list<string|null>>>
+     */
+    private function getOriginalUrls(string $html): array
+    {
+        if (!str_contains($html, '{{link_root_prefix::') && !str_contains($html, '{{env::base_path')) {
+            return [];
+        }
+
+        $sources = [];
+
+        foreach ($this->getUrlAttributes($this->createFragment($html)) as [$element, $name, $url]) {
+            $attribute = $element->localName.'.'.$name;
+            $preview = $this->getEditorUrl($url, $attribute);
+            $legacy = str_starts_with($url, '{{env::base_path');
+
+            // Validation adds the urlattr flag to each insert tag left in the editor URL
+            if (str_contains($preview, '{{')) {
+                $preview = preg_replace('/(?:\|(?:url)?attr)?}}/', '|urlattr}}', $preview);
+            }
+
+            // Other URLs can have the same preview and must keep their place
+            $sources[$attribute][$this->getComparisonKey($preview)][] = $legacy || str_starts_with($url, '{{link_root_prefix::') ? $url : null;
+        }
+
+        return $sources;
+    }
+
+    private function getComparisonKey(string $url): string
+    {
+        // Compare escaped query separators equally without decoding insert tag braces
+        return htmlspecialchars_decode($url, ENT_QUOTES | ENT_HTML5);
+    }
+
+    private function replaceRoot(string $url): string
+    {
+        $match = null;
+        $length = 0;
+
+        foreach ($this->roots->getUrlsWithDomain() as $id => $base) {
+            if (\strlen($base) < $length || !str_starts_with($url, $base)) {
+                continue;
+            }
+
+            // Multiple language roots can share the same URL
+            $match = \strlen($base) === $length ? null : $id;
+            $length = \strlen($base);
+        }
+
+        return null === $match ? $url : '{{link_root_prefix::'.$match.'}}'.substr($url, $length);
+    }
+
+    private function makeAbsolute(string $url): string
+    {
+        if ('' === $url || '#' === $url[0] || str_starts_with($url, '{{') || preg_match('/^[a-z][a-z0-9+.-]*:/i', $url)) {
+            return $url;
+        }
+
+        if (str_starts_with($url, '//')) {
+            return $this->requestStack->getCurrentRequest()->getScheme().':'.$url;
+        }
+
+        // Keep insert tags and numeric HTML references out of the URI parser. The
+        // placeholder preserves a preceding slash, query delimiter or fragment delimiter
+        [$relative, $suffix] = preg_split('/(?=\{\{|&#)/', $url, 2) + [1 => ''];
+
+        if ('' !== $suffix) {
+            $relative .= '_';
+        }
+
+        try {
+            $absolute = UrlUtil::makeAbsolute($relative, $this->getBaseUrl());
+
+            // Path normalization removes the trailing slash from relative directory links
+            if (str_ends_with(parse_url($relative, PHP_URL_PATH) ?: '', '/')) {
+                $uri = new Uri($absolute);
+
+                if (!str_ends_with($uri->getPath(), '/')) {
+                    $absolute = (string) $uri->withPath($uri->getPath().'/');
+                }
+            }
+
+            return '' === $suffix ? $absolute : substr($absolute, 0, -1).$suffix;
+        } catch (\InvalidArgumentException) {
+            return $url;
+        }
+    }
+
+    private function getBaseUrl(): string
+    {
+        $request = $this->requestStack->getCurrentRequest();
+
+        return $request->getSchemeAndHttpHost().$request->getBasePath().'/';
+    }
+
+    private function createFragment(string $html): Element
+    {
+        $fragment = HTMLDocument::createEmpty()->createElement('div');
+
+        // Keep character references intact so encoded braces cannot become active insert tags
+        $fragment->innerHTML = str_replace('&', '&amp;', $html);
+
+        return $fragment;
+    }
+
+    /**
+     * @return iterable<array{Element, string, string}>
+     */
+    private function getUrlAttributes(Element $fragment): iterable
+    {
+        foreach ($fragment->querySelectorAll('[href], [src]') as $element) {
+            foreach (['href', 'src'] as $name) {
+                $url = $element->getAttribute($name);
+
+                if (null !== $url) {
+                    yield [$element, $name, $url];
+                }
+            }
+        }
+    }
+
+    /**
+     * @param callable(string, string): string $convert
+     */
+    private function replaceUrls(string $html, callable $convert): string
+    {
+        $fragment = $this->createFragment($html);
+        $changed = false;
+
+        foreach ($this->getUrlAttributes($fragment) as [$element, $name, $url]) {
+            $converted = $convert($url, $element->localName.'.'.$name);
+
+            if ($converted !== $url) {
+                $element->setAttribute($name, $converted);
+                $changed = true;
+            }
+        }
+
+        return $changed ? str_replace('&amp;', '&', $fragment->innerHTML) : $html;
+    }
+}

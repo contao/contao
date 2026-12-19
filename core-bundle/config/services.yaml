@@ -724,10 +724,24 @@ services:
             - '@contao.security.token_checker'
             - '@contao.routing.content_url_generator'
 
+    contao.insert_tag.resolver.link_root_prefix:
+        class: Contao\CoreBundle\InsertTag\Resolver\LinkRootPrefixInsertTag
+        arguments:
+            - '@contao.framework'
+            - '@contao.routing.content_url_generator'
+
     contao.insert_tag.resolver.translation:
         class: Contao\CoreBundle\InsertTag\Resolver\TranslationInsertTag
         arguments:
             - '@translator'
+
+    contao.insert_tag.rich_text_url_converter:
+        class: Contao\CoreBundle\InsertTag\RichTextUrlConverter
+        public: true
+        arguments:
+            - '@contao.insert_tag.resolver.link_root_prefix'
+            - '@contao.framework'
+            - '@request_stack'
 
     contao.insert_tag.string_util_flag:
         class: Contao\CoreBundle\InsertTag\Flag\StringUtilFlag

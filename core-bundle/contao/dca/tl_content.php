@@ -1063,7 +1063,7 @@ class tl_content extends Backend
 
 		try
 		{
-			$preview = StringUtil::insertTagToSrc($this->getContentElement($objModel));
+			$preview = System::getContainer()->get('contao.insert_tag.rich_text_url_converter')->toEditor($this->getContentElement($objModel));
 		}
 		catch (Throwable $exception)
 		{
