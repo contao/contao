@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\InsertTag;
 
 use Contao\CoreBundle\Framework\ContaoFramework;
-use Contao\CoreBundle\InsertTag\Resolver\LinkRootInsertTag;
+use Contao\CoreBundle\InsertTag\Resolver\LinkRootPrefixInsertTag;
 use Contao\CoreBundle\Util\UrlUtil;
 use Contao\FilesModel;
 use Contao\StringUtil;
@@ -26,7 +26,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 class RichTextUrlConverter
 {
     public function __construct(
-        private readonly LinkRootInsertTag $roots,
+        private readonly LinkRootPrefixInsertTag $roots,
         private readonly ContaoFramework $framework,
         private readonly RequestStack $requestStack,
     ) {
@@ -91,7 +91,7 @@ class RichTextUrlConverter
             return $this->resolveFile(substr($url, \strlen($matches[0])));
         }
 
-        if (preg_match('/^\{\{link_root::(\d+)(?:\|urlattr)?}}/', $url, $matches)) {
+        if (preg_match('/^\{\{link_root_prefix::(\d+)(?:\|urlattr)?}}/', $url, $matches)) {
             $base = $this->roots->getUrl((int) $matches[1]);
 
             return null !== $base ? $base.$this->resolveFile(substr($url, \strlen($matches[0]))) : $url;
@@ -123,7 +123,7 @@ class RichTextUrlConverter
      */
     private function getOriginalUrls(string $html): array
     {
-        if (!str_contains($html, '{{link_root::') && !str_contains($html, '{{env::base_path')) {
+        if (!str_contains($html, '{{link_root_prefix::') && !str_contains($html, '{{env::base_path')) {
             return [];
         }
 
@@ -140,7 +140,7 @@ class RichTextUrlConverter
             }
 
             // Other URLs can have the same preview and must keep their place
-            $sources[$attribute][$this->getComparisonKey($preview)][] = $legacy || str_starts_with($url, '{{link_root::') ? $url : null;
+            $sources[$attribute][$this->getComparisonKey($preview)][] = $legacy || str_starts_with($url, '{{link_root_prefix::') ? $url : null;
         }
 
         return $sources;
@@ -167,7 +167,7 @@ class RichTextUrlConverter
             $length = \strlen($base);
         }
 
-        return null === $match ? $url : '{{link_root::'.$match.'}}'.substr($url, $length);
+        return null === $match ? $url : '{{link_root_prefix::'.$match.'}}'.substr($url, $length);
     }
 
     private function makeAbsolute(string $url): string

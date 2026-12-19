@@ -21,8 +21,8 @@ use Contao\CoreBundle\Routing\ContentUrlGenerator;
 use Contao\PageModel;
 use Symfony\Contracts\Service\ResetInterface;
 
-#[AsInsertTag('link_root')]
-class LinkRootInsertTag implements InsertTagResolverNestedResolvedInterface, ResetInterface
+#[AsInsertTag('link_root_prefix')]
+class LinkRootPrefixInsertTag implements InsertTagResolverNestedResolvedInterface, ResetInterface
 {
     /**
      * @var array<int, string>
@@ -45,9 +45,10 @@ class LinkRootInsertTag implements InsertTagResolverNestedResolvedInterface, Res
         $parameter = $insertTag->getParameters()->get(0);
         $id = null !== $parameter && ctype_digit($parameter) ? (int) $parameter : null;
 
-        // An empty replacement would resolve the remaining path against the current website
         $url = null !== $id ? $this->getUrl($id) : null;
 
+        // Falling back to the current host or "/" could silently send visitors to a
+        // different website when shared content outlives its target root
         return new InsertTagResult(
             $url ?? 'https://missing-root.invalid/',
             OutputType::url,

@@ -15,7 +15,7 @@ namespace Contao\CoreBundle\Tests\InsertTag;
 use Contao\CoreBundle\InsertTag\OutputType;
 use Contao\CoreBundle\InsertTag\ResolvedInsertTag;
 use Contao\CoreBundle\InsertTag\ResolvedParameters;
-use Contao\CoreBundle\InsertTag\Resolver\LinkRootInsertTag;
+use Contao\CoreBundle\InsertTag\Resolver\LinkRootPrefixInsertTag;
 use Contao\CoreBundle\InsertTag\RichTextUrlConverter;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
 use Contao\CoreBundle\Routing\Page\PageRegistry;
@@ -35,7 +35,7 @@ use Symfony\Component\Routing\RequestContext;
 class RichTextUrlConverterTest extends TestCase
 {
     private RequestContext $context;
-    private LinkRootInsertTag $resolver;
+    private LinkRootPrefixInsertTag $resolver;
     private RichTextUrlConverter $converter;
 
     protected function setUp(): void
@@ -104,13 +104,13 @@ class RichTextUrlConverterTest extends TestCase
         $generator = new PageUrlGenerator($this->createStub(RouteProviderInterface::class), $registry);
         $generator->setContext($this->context);
 
-        $this->resolver = new LinkRootInsertTag($framework, new ContentUrlGenerator($generator, $registry, $this->createStub(EntityManagerInterface::class), []));
+        $this->resolver = new LinkRootPrefixInsertTag($framework, new ContentUrlGenerator($generator, $registry, $this->createStub(EntityManagerInterface::class), []));
         $this->converter = new RichTextUrlConverter($this->resolver, $framework, $stack);
     }
 
     public function testAlwaysGeneratesAbsoluteUrls(): void
     {
-        $result = ($this->resolver)(new ResolvedInsertTag('link_root', new ResolvedParameters(['2']), []));
+        $result = ($this->resolver)(new ResolvedInsertTag('link_root_prefix', new ResolvedParameters(['2']), []));
 
         $this->assertSame('https://example.org/cms/en/', $result->getValue());
         $this->assertSame(OutputType::url, $result->getOutputType());
@@ -120,26 +120,26 @@ class RichTextUrlConverterTest extends TestCase
     public function testSharedContentKeepsItsOriginalDomain(): void
     {
         $stored = $this->converter->toStorage('<a href="https://example.org/cms/foobar">Link</a>');
-        $this->assertSame('<a href="{{link_root::1}}foobar">Link</a>', $stored);
+        $this->assertSame('<a href="{{link_root_prefix::1}}foobar">Link</a>', $stored);
 
         $this->context->setHost('other.org');
         $this->resolver->reset();
 
-        $result = ($this->resolver)(new ResolvedInsertTag('link_root', new ResolvedParameters(['1']), []));
+        $result = ($this->resolver)(new ResolvedInsertTag('link_root_prefix', new ResolvedParameters(['1']), []));
         $this->assertSame('https://example.org/cms/foobar', $result->getValue().'foobar');
     }
 
     #[DataProvider('provideUnavailableRoots')]
     public function testUnavailableRootCannotTurnTheRemainingPathIntoALocalLink(string $id): void
     {
-        $result = ($this->resolver)(new ResolvedInsertTag('link_root', new ResolvedParameters([$id]), []));
-        $original = '<a href="{{link_root::'.$id.'}}news">News</a>';
+        $result = ($this->resolver)(new ResolvedInsertTag('link_root_prefix', new ResolvedParameters([$id]), []));
+        $original = '<a href="{{link_root_prefix::'.$id.'}}news">News</a>';
 
         $this->assertSame('https://missing-root.invalid/news', $result->getValue().'news');
         $this->assertSame(OutputType::url, $result->getOutputType());
         $this->assertSame(['contao.db.tl_page.'.$id], $result->getCacheTags());
         $this->assertSame($original, $this->converter->toEditor($original));
-        $this->assertSame($original, $this->converter->toStorage('<a href="{{link_root::'.$id.'|urlattr}}news">News</a>', $original));
+        $this->assertSame($original, $this->converter->toStorage('<a href="{{link_root_prefix::'.$id.'|urlattr}}news">News</a>', $original));
     }
 
     public static function provideUnavailableRoots(): iterable
@@ -150,27 +150,27 @@ class RichTextUrlConverterTest extends TestCase
 
     public function testUnpublishedRootStillResolvesWithoutMatchingNewLinks(): void
     {
-        $result = ($this->resolver)(new ResolvedInsertTag('link_root', new ResolvedParameters(['7']), []));
+        $result = ($this->resolver)(new ResolvedInsertTag('link_root_prefix', new ResolvedParameters(['7']), []));
         $html = '<a href="https://unpublished.org/cms/news">News</a>';
 
         $this->assertSame('https://unpublished.org/cms/', $result->getValue());
-        $this->assertSame($html, $this->converter->toEditor('<a href="{{link_root::7}}news">News</a>'));
+        $this->assertSame($html, $this->converter->toEditor('<a href="{{link_root_prefix::7}}news">News</a>'));
         $this->assertSame($html, $this->converter->toStorage($html));
-        $this->assertSame('<a href="{{link_root::7}}news">News</a>', $this->converter->toStorage($html, '<a href="{{link_root::7}}news">News</a>'));
+        $this->assertSame('<a href="{{link_root_prefix::7}}news">News</a>', $this->converter->toStorage($html, '<a href="{{link_root_prefix::7}}news">News</a>'));
     }
 
     public function testOnlyMatchesNewAndChangedUrlsToTheMostSpecificRoot(): void
     {
-        $original = '<a href="{{link_root::1}}en/news">News</a><img src="{{link_root::1}}en/logo.svg">';
+        $original = '<a href="{{link_root_prefix::1}}en/news">News</a><img src="{{link_root_prefix::1}}en/logo.svg">';
         $edited = str_replace('News', 'Updates', $this->converter->toEditor($original));
 
         $this->assertSame(
-            '<a href="{{link_root::1}}en/news">Updates</a><img src="{{link_root::1}}en/logo.svg"><a href="{{link_root::2}}news">New</a>',
+            '<a href="{{link_root_prefix::1}}en/news">Updates</a><img src="{{link_root_prefix::1}}en/logo.svg"><a href="{{link_root_prefix::2}}news">New</a>',
             $this->converter->toStorage($edited.'<a href="https://example.org/cms/en/news">New</a>', $original),
         );
 
         $this->assertSame(
-            '<a href="{{link_root::2}}events">Updates</a><img src="{{link_root::1}}en/logo.svg">',
+            '<a href="{{link_root_prefix::2}}events">Updates</a><img src="{{link_root_prefix::1}}en/logo.svg">',
             $this->converter->toStorage(str_replace('/news', '/events', $edited), $original),
         );
     }
@@ -197,12 +197,12 @@ class RichTextUrlConverterTest extends TestCase
         yield 'managed file with spaces and a hash' => [$file, '<img src="files/my%20folder/photo%20%231.jpg">', $file];
 
         yield 'root with URL attribute flag' => [
-            '<img src="{{link_root::2|urlattr}}logo.svg">',
+            '<img src="{{link_root_prefix::2|urlattr}}logo.svg">',
             '<img src="https://example.org/cms/en/logo.svg">',
-            '<img src="{{link_root::2|urlattr}}logo.svg">',
+            '<img src="{{link_root_prefix::2|urlattr}}logo.svg">',
         ];
 
-        $images = '<img src="{{link_root::1}}files/logo.svg" alt="A"><img src="{{env::base_path}}/files/logo.svg" alt="B">';
+        $images = '<img src="{{link_root_prefix::1}}files/logo.svg" alt="A"><img src="{{env::base_path}}/files/logo.svg" alt="B">';
         yield 'absolute root and relative legacy image previews' => [
             $images,
             '<img src="https://example.org/cms/files/logo.svg" alt="A"><img src="files/logo.svg" alt="B">',
@@ -219,19 +219,19 @@ class RichTextUrlConverterTest extends TestCase
         yield 'relative link with trailing slash' => [
             '<a href="en/foo/">Foo</a>',
             '<a href="https://example.org/cms/en/foo/">Foo</a>',
-            '<a href="{{link_root::2}}foo/">Foo</a>',
+            '<a href="{{link_root_prefix::2}}foo/">Foo</a>',
         ];
 
         yield 'trailing slash before query and fragment' => [
             '<a href="en/foo/?page=2#top">Foo</a>',
             '<a href="https://example.org/cms/en/foo/?page=2#top">Foo</a>',
-            '<a href="{{link_root::2}}foo/?page=2#top">Foo</a>',
+            '<a href="{{link_root_prefix::2}}foo/?page=2#top">Foo</a>',
         ];
 
         yield 'scheme-relative link to a configured website' => [
             '<a href="//example.org/cms/en/foo">Foo</a>',
             '<a href="https://example.org/cms/en/foo">Foo</a>',
-            '<a href="{{link_root::2}}foo">Foo</a>',
+            '<a href="{{link_root_prefix::2}}foo">Foo</a>',
         ];
 
         $absolute = '<a href="https://{{env::host}}/foo">Foo</a>';
@@ -250,7 +250,7 @@ class RichTextUrlConverterTest extends TestCase
         yield 'relative link and unmanaged image' => [
             '<p><a href="en/foo.html"><img src="files/img.jpg" alt></a></p>',
             '<p><a href="https://example.org/cms/en/foo.html"><img src="https://example.org/cms/files/img.jpg" alt=""></a></p>',
-            '<p><a href="{{link_root::2}}foo.html"><img src="{{link_root::1}}files/img.jpg" alt=""></a></p>',
+            '<p><a href="{{link_root_prefix::2}}foo.html"><img src="{{link_root_prefix::1}}files/img.jpg" alt=""></a></p>',
         ];
 
         $html = '<p><a href="#top"><img src="data:img" alt></a></p>';
@@ -292,7 +292,7 @@ class RichTextUrlConverterTest extends TestCase
     public function testRoundTrip(): void
     {
         $html = '<p><a href="https://example.org/cms/en/news?a=1&amp;b=2#top">News</a> <a href="https://other.org/cms/de/">DE</a><img src="https://example.org/cms/english/logo.svg"></p>';
-        $stored = '<p><a href="{{link_root::2}}news?a=1&amp;b=2#top">News</a> <a href="{{link_root::3}}">DE</a><img src="{{link_root::1}}english/logo.svg"></p>';
+        $stored = '<p><a href="{{link_root_prefix::2}}news?a=1&amp;b=2#top">News</a> <a href="{{link_root_prefix::3}}">DE</a><img src="{{link_root_prefix::1}}english/logo.svg"></p>';
 
         $this->assertSame($stored, $this->converter->toStorage($html));
         $this->assertSame($html, $this->converter->toEditor($stored));
@@ -301,13 +301,13 @@ class RichTextUrlConverterTest extends TestCase
 
     public function testKeepsOriginalReferencesWhenTheEditorEscapesQueryStrings(): void
     {
-        $original = '<a href="{{link_root::1}}en/page?x=1&y=2"><img src="{{env::base_path}}/en/logo.svg?x=1&#38;y=2"></a>';
+        $original = '<a href="{{link_root_prefix::1}}en/page?x=1&y=2"><img src="{{env::base_path}}/en/logo.svg?x=1&#38;y=2"></a>';
         $edited = '<a href="https://example.org/cms/en/page?x=1&amp;y=2"><img src="en/logo.svg?x=1&amp;y=2"></a>';
 
         $this->assertSame($original, $this->converter->toStorage($edited, $original));
 
         $this->assertSame(
-            '<a href="{{link_root::2}}page?x=1&amp;y=3"><img src="{{link_root::2}}logo.svg?x=1&amp;y=3"></a>',
+            '<a href="{{link_root_prefix::2}}page?x=1&amp;y=3"><img src="{{link_root_prefix::2}}logo.svg?x=1&amp;y=3"></a>',
             $this->converter->toStorage(str_replace('y=2', 'y=3', $edited), $original),
         );
     }
@@ -315,7 +315,7 @@ class RichTextUrlConverterTest extends TestCase
     public function testResolvesRelativeLinksWithApostrophesAndSpaces(): void
     {
         $input = '<a href="en/John\'s page?q=two words">Search</a>';
-        $stored = '<a href="{{link_root::2}}John\'s%20page?q=two%20words">Search</a>';
+        $stored = '<a href="{{link_root_prefix::2}}John\'s%20page?q=two%20words">Search</a>';
         $absolute = '<a href="https://example.org/cms/en/John\'s%20page?q=two%20words">Search</a>';
 
         $this->assertSame($stored, $this->converter->toStorage($input));
@@ -328,14 +328,14 @@ class RichTextUrlConverterTest extends TestCase
         foreach (['news?lang={{page::language|urlattr}}', 'news/{{page::id}}/details', 'news#{{page::alias}}', 'news/#{{page::alias}}', 'news/?lang={{page::language}}'] as $path) {
             $input = '<a href="en/'.$path.'">News</a>';
             $absolute = '<a href="https://example.org/cms/en/'.$path.'">News</a>';
-            $stored = '<a href="{{link_root::2}}'.$path.'">News</a>';
+            $stored = '<a href="{{link_root_prefix::2}}'.$path.'">News</a>';
 
             $this->assertSame($stored, $this->converter->toStorage($input));
             $this->assertSame($absolute, $this->converter->toEditor($input));
             $this->assertSame($absolute, $this->converter->toEditor($stored));
         }
 
-        $original = '<a href="{{link_root::1}}en/news?lang={{page::language}}">News</a>';
+        $original = '<a href="{{link_root_prefix::1}}en/news?lang={{page::language}}">News</a>';
         $validated = '<a href="https://example.org/cms/en/news?lang={{page::language|urlattr}}">News</a>';
 
         $this->assertSame($original, $this->converter->toStorage($validated, $original));
@@ -343,7 +343,7 @@ class RichTextUrlConverterTest extends TestCase
 
     public function testLeavesUnrelatedAndAmbiguousLinksAlone(): void
     {
-        foreach (['https://external.org/cms/', 'https://example.org/cms/fr/page', 'https://example.org/outside', 'mailto:info@example.org', '#top', 'data:image/png;base64,abc', '{{link_url::42}}', '{{link_root::99}}missing'] as $url) {
+        foreach (['https://external.org/cms/', 'https://example.org/cms/fr/page', 'https://example.org/outside', 'mailto:info@example.org', '#top', 'data:image/png;base64,abc', '{{link_url::42}}', '{{link_root_prefix::99}}missing'] as $url) {
             $html = '<a data-href="https://example.org/cms/" href="'.$url.'">Link</a>';
 
             $this->assertSame($html, $this->converter->toStorage($html));
@@ -355,7 +355,7 @@ class RichTextUrlConverterTest extends TestCase
     {
         $markup = '<!-- <a href="en/skip"> --><script>const text = \'<a href="en/skip">\'</script>';
         $html = $markup.'<a title=\'href="en/skip"\' HREF = \'en/news\'>News</a><img src="/cms/en/logo.svg">';
-        $stored = $markup.'<a title="href=&quot;en/skip&quot;" href="{{link_root::2}}news">News</a><img src="{{link_root::2}}logo.svg">';
+        $stored = $markup.'<a title="href=&quot;en/skip&quot;" href="{{link_root_prefix::2}}news">News</a><img src="{{link_root_prefix::2}}logo.svg">';
 
         $this->assertSame($stored, $this->converter->toStorage($html));
         $this->assertSame('<img src="https://example.org/cms/files/test.jpg">', $this->converter->toEditor('<img src="files/test.jpg">'));
@@ -366,22 +366,22 @@ class RichTextUrlConverterTest extends TestCase
         $text = '<p>&#123;&#123;link_url::42&#125;&#125; &amp; &copy;</p>';
 
         $this->assertSame(
-            $text.'<a href="{{link_root::2}}news">News</a>',
+            $text.'<a href="{{link_root_prefix::2}}news">News</a>',
             $this->converter->toStorage($text.'<a href=en/news>News</a>'),
         );
 
         $path = 'news?x=1&#38;y=&#123;&#123;page::id&#125;&#125;#top';
 
         $this->assertSame(
-            '<a href="{{link_root::2}}'.$path.'">News</a>',
+            '<a href="{{link_root_prefix::2}}'.$path.'">News</a>',
             $this->converter->toStorage('<a href="en/'.$path.'">News</a>'),
         );
 
-        $original = '<a href="{{link_root::2}}news?q={{page::id|urlattr}}">News</a>';
+        $original = '<a href="{{link_root_prefix::2}}news?q={{page::id|urlattr}}">News</a>';
         $escaped = 'news?q=&#123;&#123;page::id|urlattr&#125;&#125;';
 
         $this->assertSame(
-            '<a href="{{link_root::2}}'.$escaped.'">News</a>',
+            '<a href="{{link_root_prefix::2}}'.$escaped.'">News</a>',
             $this->converter->toStorage('<a href="https://example.org/cms/en/'.$escaped.'">News</a>', $original),
         );
     }
@@ -400,7 +400,7 @@ class RichTextUrlConverterTest extends TestCase
         $this->assertSame($flagged, $this->converter->toStorage($validated, $flagged));
 
         $this->assertSame(
-            $legacy.'<a href="{{link_root::2}}page">New</a>',
+            $legacy.'<a href="{{link_root_prefix::2}}page">New</a>',
             $this->converter->toStorage($validated.'<a href="https://example.org/cms/en/page">New</a>', $legacy),
         );
     }
@@ -426,12 +426,12 @@ class RichTextUrlConverterTest extends TestCase
         $preview = '<img src="en/logo.svg">';
 
         $this->assertSame(
-            $legacy.'<img src="{{link_root::2}}logo.svg">',
+            $legacy.'<img src="{{link_root_prefix::2}}logo.svg">',
             $this->converter->toStorage($preview.$preview, $legacy),
         );
 
         $this->assertSame(
-            '<img src="{{link_root::2}}new.svg">',
+            '<img src="{{link_root_prefix::2}}new.svg">',
             $this->converter->toStorage('<img src="https://example.org/cms/en/new.svg">', $legacy),
         );
     }
@@ -440,7 +440,7 @@ class RichTextUrlConverterTest extends TestCase
     {
         $this->assertSame(
             '<a href="https://example.org/cms/relative.html"><img src="files/test.jpg"></a><a href="https://example.org/cms/en/page">Page</a>',
-            $this->converter->toEditor('<a href="relative.html"><img src="{{file::9e474bae-ce18-11ec-9465-cadae3e5cf5d|urlattr}}"></a><a href="{{link_root::2}}page">Page</a>'),
+            $this->converter->toEditor('<a href="relative.html"><img src="{{file::9e474bae-ce18-11ec-9465-cadae3e5cf5d|urlattr}}"></a><a href="{{link_root_prefix::2}}page">Page</a>'),
         );
     }
 

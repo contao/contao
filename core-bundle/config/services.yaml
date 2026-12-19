@@ -724,8 +724,8 @@ services:
             - '@contao.security.token_checker'
             - '@contao.routing.content_url_generator'
 
-    contao.insert_tag.resolver.link_root:
-        class: Contao\CoreBundle\InsertTag\Resolver\LinkRootInsertTag
+    contao.insert_tag.resolver.link_root_prefix:
+        class: Contao\CoreBundle\InsertTag\Resolver\LinkRootPrefixInsertTag
         arguments:
             - '@contao.framework'
             - '@contao.routing.content_url_generator'
@@ -739,7 +739,7 @@ services:
         class: Contao\CoreBundle\InsertTag\RichTextUrlConverter
         public: true
         arguments:
-            - '@contao.insert_tag.resolver.link_root'
+            - '@contao.insert_tag.resolver.link_root_prefix'
             - '@contao.framework'
             - '@request_stack'
 
