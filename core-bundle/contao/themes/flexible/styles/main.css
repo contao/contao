@@ -118,6 +118,7 @@ body.popup {
 	border-radius: 2px;
 	text-indent: 0;
 	font-weight: 400;
+	pointer-events: none;
 }
 
 #tmenu .burger {
