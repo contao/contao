@@ -5033,7 +5033,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 	}
 
 	/**
-	 * Return a search form that allows to search results using regular expressions
+	 * Return a search form that supports regular expressions and percent wildcards
 	 *
 	 * @return string
 	 */
@@ -5083,14 +5083,24 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			$searchValue = $session['search'][$this->strTable]['value'];
 			$fld = $session['search'][$this->strTable]['field'] ?? null;
 
-			try
+			$strComparison = 'REGEXP LOWER(?)';
+
+			if (str_contains($searchValue, '%'))
 			{
-				Database::getInstance()->prepare("SELECT '' REGEXP ?")->execute($searchValue);
+				$strComparison = "LIKE LOWER(?) ESCAPE '!'";
+				$searchValue = strtr($searchValue, array('!' => '!!', '_' => '!_'));
 			}
-			catch (DriverException $exception)
+			else
 			{
-				// Quote search string if it is not a valid regular expression
-				$searchValue = preg_quote($searchValue, null);
+				try
+				{
+					Database::getInstance()->prepare("SELECT '' REGEXP ?")->execute($searchValue);
+				}
+				catch (DriverException $exception)
+				{
+					// Quote search string if it is not a valid regular expression
+					$searchValue = preg_quote($searchValue, null);
+				}
 			}
 
 			$strReplacePrefix = '';
@@ -5120,7 +5130,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 				}
 			}
 
-			$strPattern = "$strReplacePrefix LOWER(CAST(%s AS CHAR)) $strReplaceSuffix REGEXP LOWER(?)";
+			$strPattern = "$strReplacePrefix LOWER(CAST(%s AS CHAR)) $strReplaceSuffix $strComparison";
 			$searchField = $this->getFilterFieldExpression($fld);
 
 			if (isset($GLOBALS['TL_DCA'][$this->strTable]['fields'][$fld]['foreignKey']))
