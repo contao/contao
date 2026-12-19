@@ -128,6 +128,31 @@ class ContentUrlGenerator implements ResetInterface, RequestContextAwareInterfac
         }
     }
 
+    /**
+     * Generates the absolute base URL without following the root page's redirect to
+     * its first child.
+     *
+     * @throws ExceptionInterface
+     */
+    public function generateRootUrl(PageModel $root): string
+    {
+        if ('root' !== $root->type) {
+            $this->throwRouteNotFoundException($this->getRouteKey($root));
+        }
+
+        // The named .root route is omitted for unprefixed roots with language
+        // redirects disabled
+        $route = $this->pageRegistry->getRoute($root);
+        $route->setPath('/');
+        $route->setUrlSuffix('');
+
+        return $this->urlGenerator->generate(
+            PageRoute::PAGE_BASED_ROUTE_NAME,
+            [RouteObjectInterface::ROUTE_OBJECT => $route],
+            UrlGeneratorInterface::ABSOLUTE_URL,
+        );
+    }
+
     public function setContext(RequestContext $context): void
     {
         $this->urlGenerator->setContext($context);

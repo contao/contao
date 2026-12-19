@@ -20,6 +20,7 @@ use Contao\CoreBundle\Routing\Content\ContentUrlResult;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
 use Contao\CoreBundle\Routing\Page\PageRegistry;
 use Contao\CoreBundle\Routing\Page\PageRoute;
+use Contao\CoreBundle\Routing\PageUrlGenerator;
 use Contao\CoreBundle\Tests\Doctrine\DoctrineTestCase;
 use Contao\PageModel;
 use Doctrine\ORM\EntityManagerInterface;
@@ -30,8 +31,10 @@ use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Cmf\Component\Routing\RouteObjectInterface;
+use Symfony\Cmf\Component\Routing\RouteProviderInterface;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Routing\RequestContext;
 
 class ContentUrlGeneratorTest extends DoctrineTestCase
 {
@@ -55,6 +58,47 @@ class ContentUrlGeneratorTest extends DoctrineTestCase
         $url = $service->generate($content);
 
         $this->assertSame('https://example.com', $url);
+    }
+
+    #[DataProvider('provideRootUrls')]
+    public function testGeneratesAbsoluteRootUrl(string $prefix, bool $disableLanguageRedirect, string $expected): void
+    {
+        $root = $this->createModel(PageModel::class, [
+            'id' => 1,
+            'type' => 'root',
+            'alias' => 'website',
+            'domain' => 'example.org',
+            'rootUseSSL' => true,
+            'urlPrefix' => $prefix,
+            'urlSuffix' => '.html',
+            'disableLanguageRedirect' => $disableLanguageRedirect,
+        ]);
+
+        $registry = $this->mockPageRegistry(new PageRoute($root));
+        $generator = new PageUrlGenerator($this->createStub(RouteProviderInterface::class), $registry);
+
+        $service = new ContentUrlGenerator($generator, $registry, $this->createStub(EntityManagerInterface::class), [$this->mockResolver()]);
+        $service->setContext(new RequestContext('/cms', 'GET', 'backend.example.org'));
+
+        $this->assertSame($expected, $service->generateRootUrl($root));
+    }
+
+    public static function provideRootUrls(): iterable
+    {
+        yield 'with prefix' => ['en', false, 'https://example.org/cms/en/'];
+        yield 'without prefix' => ['', false, 'https://example.org/cms/'];
+        yield 'disabled language redirect with prefix' => ['nl', true, 'https://example.org/cms/nl/'];
+        yield 'disabled language redirect without a .root route' => ['', true, 'https://example.org/cms/'];
+    }
+
+    public function testRejectsNonRootPageForRootUrl(): void
+    {
+        $page = $this->createModel(PageModel::class, ['id' => 1, 'type' => 'regular']);
+        $service = new ContentUrlGenerator($this->mockUrlGenerator(null), $this->mockPageRegistry(null), $this->createStub(EntityManagerInterface::class), []);
+
+        $this->expectException(RouteNotFoundException::class);
+
+        $service->generateRootUrl($page);
     }
 
     public function testRedirectsPageToAnotherPage(): void
