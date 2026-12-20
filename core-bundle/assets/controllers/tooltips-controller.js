@@ -66,8 +66,8 @@ export default class TooltipsController extends Controller {
     }
 
     #handleShow(event) {
-        // Bail on touch devices
-        if ('touch' === event.pointerType) return;
+        // Bail on keyboard input and touch devices
+        if (!event.pointerType || 'touch' === event.pointerType) return;
 
         const el =
             event.target instanceof Element
