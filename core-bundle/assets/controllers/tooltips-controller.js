@@ -48,8 +48,8 @@ export default class extends Controller {
     }
 
     show(event) {
-        // Bail on touch devices
-        if ('touch' === event.pointerType) return;
+        // Bail on keyboard input and touch devices
+        if (!event.pointerType || 'touch' === event.pointerType) return;
 
         const el = event.target instanceof Element ? event.target.closest(this.#targetSelector) : null;
 
