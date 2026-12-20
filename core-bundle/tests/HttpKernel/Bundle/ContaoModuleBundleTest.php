@@ -18,24 +18,20 @@ use Symfony\Component\Filesystem\Path;
 
 class ContaoModuleBundleTest extends TestCase
 {
-    private ContaoModuleBundle $bundle;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        $this->bundle = new ContaoModuleBundle('foobar', Path::normalize($this->getFixturesDir()));
-    }
-
     public function testReturnsTheModulePath(): void
     {
-        $this->assertSame(Path::normalize($this->getFixturesDir()).'/system/modules/foobar', $this->bundle->getPath());
+        $this->expectUserDeprecationMessageMatches('/Using the legacy module "foobar" is deprecated/');
+
+        $bundle = new ContaoModuleBundle('foobar', Path::normalize($this->getFixturesDir()));
+
+        $this->assertSame(Path::normalize($this->getFixturesDir()).'/system/modules/foobar', $bundle->getPath());
     }
 
     public function testFailsIfTheModuleFolderDoesNotExist(): void
     {
+        $this->expectUserDeprecationMessageMatches('/Using the legacy module "invalid" is deprecated/');
         $this->expectException('LogicException');
 
-        $this->bundle = new ContaoModuleBundle('invalid', $this->getFixturesDir());
+        new ContaoModuleBundle('invalid', $this->getFixturesDir());
     }
 }

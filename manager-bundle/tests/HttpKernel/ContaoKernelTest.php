@@ -150,6 +150,8 @@ class ContaoKernelTest extends ContaoTestCase
     {
         include __DIR__.'/../Fixtures/HttpKernel/AppBundle.php';
 
+        $this->expectUserDeprecationMessageMatches('/Using the legacy module "foo" is deprecated/');
+
         $projectDir = $this->getTempDir();
 
         new Filesystem()->mkdir([
