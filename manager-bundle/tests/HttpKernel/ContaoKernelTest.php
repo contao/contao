@@ -26,6 +26,7 @@ use Contao\ManagerBundle\HttpKernel\ContaoCache;
 use Contao\ManagerBundle\HttpKernel\ContaoKernel;
 use Contao\ManagerPlugin\Bundle\BundleLoader;
 use Contao\ManagerPlugin\Bundle\Config\BundleConfig;
+use Contao\ManagerPlugin\Bundle\Config\ModuleConfig;
 use Contao\ManagerPlugin\Config\ConfigPluginInterface;
 use Contao\ManagerPlugin\PluginLoader;
 use Contao\TestCase\ContaoTestCase;
@@ -142,6 +143,44 @@ class ContaoKernelTest extends ContaoTestCase
 
         $this->assertArrayHasKey(ContaoManagerBundle::class, $bundles);
         $this->assertArrayHasKey(AppBundle::class, $bundles);
+    }
+
+    #[RunInSeparateProcess]
+    public function testRegistersTheLegacyModules(): void
+    {
+        include __DIR__.'/../Fixtures/HttpKernel/AppBundle.php';
+
+        $projectDir = $this->getTempDir();
+
+        new Filesystem()->mkdir([
+            Path::join($projectDir, 'system/modules/foo'),
+            Path::join($projectDir, 'system/modules/bar'),
+        ]);
+
+        $bundleLoader = $this->createStub(BundleLoader::class);
+        $bundleLoader
+            ->method('getBundleConfigs')
+            ->willReturn([
+                new ModuleConfig('foo'),
+                new BundleConfig(AppBundle::class),
+                new ModuleConfig('bar'),
+            ])
+        ;
+
+        ContaoKernel::setProjectDir($projectDir);
+
+        // Boot twice to restore the bundles from the cache
+        for ($i = 0; $i < 2; ++$i) {
+            $kernel = new ContaoKernel('prod', false);
+            $kernel->setPluginLoader($this->createStub(PluginLoader::class));
+            $kernel->setBundleLoader($bundleLoader);
+            $kernel->boot();
+
+            $this->assertSame(['foo', 'AppBundle', 'bar'], array_keys($kernel->getBundles()));
+            $this->assertSame(['foo', 'AppBundle', 'bar'], array_keys($kernel->getContainer()->getParameter('kernel.bundles')));
+
+            $kernel->shutdown();
+        }
     }
 
     public function testThrowsExceptionIfProjectDirIsNotSet(): void
