@@ -185,6 +185,24 @@ class ContaoKernelTest extends ContaoTestCase
         }
     }
 
+    public function testDoesNotLoadTheBundleConfigsWithoutLegacyModules(): void
+    {
+        $projectDir = $this->getTempDir();
+
+        new Filesystem()->mkdir(Path::join($projectDir, 'system/modules'));
+
+        $bundleLoader = $this->createMock(BundleLoader::class);
+        $bundleLoader
+            ->expects($this->never())
+            ->method('getBundleConfigs')
+        ;
+
+        $kernel = $this->getKernel($projectDir);
+        $kernel->setBundleLoader($bundleLoader);
+
+        $this->assertSame([], $kernel->getBundles());
+    }
+
     public function testThrowsExceptionIfProjectDirIsNotSet(): void
     {
         $this->expectException('LogicException');

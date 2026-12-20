@@ -415,6 +415,12 @@ class ContaoKernel extends Kernel implements HttpCacheProvider
     {
         if (null === $this->moduleBundles) {
             $this->moduleBundles = [];
+            $modulesDir = Path::join($this->getProjectDir(), 'system/modules');
+
+            // The folder always exists, so only load the bundle configs if it is not empty
+            if (!is_dir($modulesDir) || !array_diff(scandir($modulesDir), ['.', '..'])) {
+                return $this->moduleBundles;
+            }
 
             foreach ($this->getBundleConfigs() as $config) {
                 if ($config instanceof ModuleConfig) {
