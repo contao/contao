@@ -44,4 +44,4 @@ The Twig filter `|input_encoded_to_plain_text` and the corresponding `inputEncod
 
 ## Legacy modules
 
-Legacy modules in the `system/modules` folder will no longer be loaded in Contao 7. Use a bundle instead.
+Legacy modules in the `system/modules` folder will no longer be loaded in Contao 7. Rewrite it into a contao-bundle instead.
