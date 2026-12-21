@@ -49,21 +49,16 @@ class ContaoLoginFactory extends AbstractFactory
 
     public function createAuthenticator(ContainerBuilder $container, string $firewallName, array $config, string $userProviderId): string
     {
+        $twoFactorServicesFactory = new TwoFactorServicesFactory();
         $twoFactorAuthenticatorId = TwoFactorFactory::AUTHENTICATOR_ID_PREFIX.$firewallName;
-        $twoFactorFirewallConfigId = 'contao.security.two_factor_firewall_config.'.$firewallName;
-
-        $container
-            ->setDefinition($twoFactorFirewallConfigId, new ChildDefinition(TwoFactorFactory::FIREWALL_CONFIG_DEFINITION_ID))
-            ->replaceArgument(0, $config)
-            ->replaceArgument(1, $firewallName)
-        ;
+        $twoFactorFirewallConfigId = $twoFactorServicesFactory->createTwoFactorFirewallConfig($container, $firewallName, $config);
 
         $container
             ->setDefinition($twoFactorAuthenticatorId, new ChildDefinition(TwoFactorFactory::AUTHENTICATOR_DEFINITION_ID))
             ->replaceArgument(0, new Reference($twoFactorFirewallConfigId))
             ->replaceArgument(2, new Reference($this->createAuthenticationSuccessHandler($container, $firewallName, $config)))
             ->replaceArgument(3, new Reference($this->createAuthenticationFailureHandler($container, $firewallName, $config)))
-            ->replaceArgument(4, new Reference((new TwoFactorServicesFactory())->createAuthenticationRequiredHandler($container, $firewallName, $config, $twoFactorFirewallConfigId)))
+            ->replaceArgument(4, new Reference($twoFactorServicesFactory->createAuthenticationRequiredHandler($container, $firewallName, $config, $twoFactorFirewallConfigId)))
         ;
 
         $this->createTwoFactorPreparationListener($container, $firewallName);
