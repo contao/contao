@@ -26,6 +26,8 @@ use Contao\PageModel;
 use Contao\StringUtil;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use Monolog\Handler\TestHandler;
+use Monolog\Logger;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Cmf\Component\Routing\RouteProviderInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -34,6 +36,7 @@ use Symfony\Component\Routing\RequestContext;
 
 class RichTextUrlConverterTest extends TestCase
 {
+    private TestHandler $logs;
     private RequestContext $context;
     private LinkRootPrefixInsertTag $resolver;
     private RichTextUrlConverter $converter;
@@ -49,7 +52,7 @@ class RichTextUrlConverterTest extends TestCase
 
         $roots = [];
 
-        foreach ([1 => ['example.org', ''], 2 => ['example.org', 'en'], 3 => ['other.org', 'de'], 4 => ['example.org', 'fr'], 5 => ['example.org', 'fr'], 6 => ['', ''], 7 => ['unpublished.org', '']] as $id => [$dns, $prefix]) {
+        foreach ([1 => ['example.org', ''], 2 => ['example.org', 'en'], 3 => ['other.org', 'de'], 4 => ['example.org', 'fr'], 5 => ['example.org', 'fr'], 6 => ['', 'it'], 7 => ['unpublished.org', '']] as $id => [$dns, $prefix]) {
             $roots[$id] = $this->createClassWithPropertiesStub(PageModel::class, [
                 'id' => $id,
                 'type' => 'root',
@@ -104,7 +107,14 @@ class RichTextUrlConverterTest extends TestCase
         $generator = new PageUrlGenerator($this->createStub(RouteProviderInterface::class), $registry);
         $generator->setContext($this->context);
 
-        $this->resolver = new LinkRootPrefixInsertTag($framework, new ContentUrlGenerator($generator, $registry, $this->createStub(EntityManagerInterface::class), []));
+        $this->logs = new TestHandler();
+
+        $this->resolver = new LinkRootPrefixInsertTag(
+            $framework,
+            new ContentUrlGenerator($generator, $registry, $this->createStub(EntityManagerInterface::class), []),
+            new Logger('contao.error', [$this->logs]),
+        );
+
         $this->converter = new RichTextUrlConverter($this->resolver, $framework, $stack);
     }
 
@@ -129,23 +139,35 @@ class RichTextUrlConverterTest extends TestCase
         $this->assertSame('https://example.org/cms/foobar', $result->getValue().'foobar');
     }
 
-    #[DataProvider('provideUnavailableRoots')]
-    public function testUnavailableRootCannotTurnTheRemainingPathIntoALocalLink(string $id): void
+    public function testMissingRootLogsAWarningAndKeepsTheLinkOffTheCurrentSite(): void
     {
-        $result = ($this->resolver)(new ResolvedInsertTag('link_root_prefix', new ResolvedParameters([$id]), []));
-        $original = '<a href="{{link_root_prefix::'.$id.'}}news">News</a>';
+        $result = ($this->resolver)(new ResolvedInsertTag('link_root_prefix', new ResolvedParameters(['99']), []));
+        $original = '<a href="{{link_root_prefix::99}}news">News</a>';
 
+        $this->assertTrue($this->logs->hasWarningThatContains('99'));
         $this->assertSame('https://missing-root.invalid/news', $result->getValue().'news');
         $this->assertSame(OutputType::url, $result->getOutputType());
-        $this->assertSame(['contao.db.tl_page.'.$id], $result->getCacheTags());
+        $this->assertSame(['contao.db.tl_page.99'], $result->getCacheTags());
         $this->assertSame($original, $this->converter->toEditor($original));
-        $this->assertSame($original, $this->converter->toStorage('<a href="{{link_root_prefix::'.$id.'|urlattr}}news">News</a>', $original));
+        $this->assertSame($original, $this->converter->toStorage('<a href="{{link_root_prefix::99|urlattr}}news">News</a>', $original));
     }
 
-    public static function provideUnavailableRoots(): iterable
+    public function testDomainlessRootUsesTheCurrentOriginAndItsOwnPrefix(): void
     {
-        yield 'deleted root' => ['99'];
-        yield 'removed domain' => ['6'];
+        $tag = new ResolvedInsertTag('link_root_prefix', new ResolvedParameters(['6']), []);
+        $original = '<a href="{{link_root_prefix::6}}news">News</a>';
+        $preview = '<a href="https://example.org/cms/it/news">News</a>';
+
+        $this->assertSame($preview, $this->converter->toEditor($original));
+        $this->assertSame($original, $this->converter->toStorage($preview, $original));
+        $this->assertSame('<a href="{{link_root_prefix::1}}it/news">News</a>', $this->converter->toStorage($preview));
+
+        $this->context->setHost('other.org');
+        $this->context->setScheme('http');
+        $this->context->setHttpPort(8080);
+
+        $this->assertSame('http://other.org:8080/cms/it/', ($this->resolver)($tag)->getValue());
+        $this->assertFalse($this->logs->hasWarningRecords());
     }
 
     public function testUnpublishedRootStillResolvesWithoutMatchingNewLinks(): void

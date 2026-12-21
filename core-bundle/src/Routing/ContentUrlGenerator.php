@@ -146,6 +146,11 @@ class ContentUrlGenerator implements ResetInterface, RequestContextAwareInterfac
         $route->setPath('/');
         $route->setUrlSuffix('');
 
+        // Keep the request scheme and port when the root inherits the host
+        if ('' === $route->getHost()) {
+            $route->setSchemes([]);
+        }
+
         return $this->urlGenerator->generate(
             PageRoute::PAGE_BASED_ROUTE_NAME,
             [RouteObjectInterface::ROUTE_OBJECT => $route],

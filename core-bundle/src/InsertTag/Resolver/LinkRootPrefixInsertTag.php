@@ -19,6 +19,7 @@ use Contao\CoreBundle\InsertTag\OutputType;
 use Contao\CoreBundle\InsertTag\ResolvedInsertTag;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
 use Contao\PageModel;
+use Psr\Log\LoggerInterface;
 use Symfony\Contracts\Service\ResetInterface;
 
 #[AsInsertTag('link_root_prefix')]
@@ -37,6 +38,7 @@ class LinkRootPrefixInsertTag implements InsertTagResolverNestedResolvedInterfac
     public function __construct(
         private readonly ContaoFramework $framework,
         private readonly ContentUrlGenerator $urlGenerator,
+        private readonly LoggerInterface $logger,
     ) {
     }
 
@@ -47,10 +49,16 @@ class LinkRootPrefixInsertTag implements InsertTagResolverNestedResolvedInterfac
 
         $url = null !== $id ? $this->getUrl($id) : null;
 
-        // Falling back to the current host or "/" could silently send visitors to a
-        // different website when shared content outlives its target root
+        if (null === $url) {
+            $this->logger->warning(\sprintf('Could not find the website root for "%s".', $insertTag->serialize()));
+
+            // Falling back to the current host could send visitors to a different website
+            // when shared content outlives its target root
+            $url = 'https://missing-root.invalid/';
+        }
+
         return new InsertTagResult(
-            $url ?? 'https://missing-root.invalid/',
+            $url,
             OutputType::url,
             cacheTags: null !== $id ? ['contao.db.tl_page.'.$id] : [],
         );
@@ -66,8 +74,13 @@ class LinkRootPrefixInsertTag implements InsertTagResolverNestedResolvedInterfac
         $this->framework->initialize();
         $root = $this->framework->getAdapter(PageModel::class)->findById($id);
 
-        if (null === $root || 'root' !== $root->type || !$root->dns) {
+        if (null === $root || 'root' !== $root->type) {
             return null;
+        }
+
+        // A domainless root depends on the current request context
+        if (!$root->dns) {
+            return $this->urlGenerator->generateRootUrl($root);
         }
 
         return $this->urls[$id] = $this->urlGenerator->generateRootUrl($root);

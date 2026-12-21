@@ -729,6 +729,7 @@ services:
         arguments:
             - '@contao.framework'
             - '@contao.routing.content_url_generator'
+            - '@monolog.logger.contao.error'
 
     contao.insert_tag.resolver.translation:
         class: Contao\CoreBundle\InsertTag\Resolver\TranslationInsertTag
