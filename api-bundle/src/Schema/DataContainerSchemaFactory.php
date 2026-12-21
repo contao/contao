@@ -282,7 +282,9 @@ final class DataContainerSchemaFactory
                 : $sql['default'];
         }
 
-        if (false === ($sql['notnull'] ?? true) && !($eval['multiple'] ?? false) && \is_string($schema['type'] ?? null)) {
+        $virtual = !($config['sql'] ?? null) && ($config['targetColumn'] ?? null);
+
+        if ((false === ($sql['notnull'] ?? true) || $virtual) && !($eval['multiple'] ?? false) && \is_string($schema['type'] ?? null)) {
             $schema['type'] = [$schema['type'], 'null'];
 
             if (isset($schema['enum'])) {
