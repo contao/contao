@@ -26,7 +26,7 @@ class LinkRootPrefixInsertTag implements InsertTagResolverNestedResolvedInterfac
 {
     public function __construct(
         private readonly ContentUrlGenerator $urlGenerator,
-        private readonly LoggerInterface $logger,
+        private readonly LoggerInterface $contaoErrorLogger,
     ) {
     }
 
@@ -42,7 +42,7 @@ class LinkRootPrefixInsertTag implements InsertTagResolverNestedResolvedInterfac
         }
 
         if (null === $url) {
-            $this->logger->warning(\sprintf('Could not find the website root for "%s".', $insertTag->serialize()));
+            $this->contaoErrorLogger->error(\sprintf('Could not find the website root for "%s"', $insertTag->serialize()));
 
             // Falling back to the current host could send visitors to a different website
             // when shared content outlives its target root

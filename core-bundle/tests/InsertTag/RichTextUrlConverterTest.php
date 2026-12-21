@@ -208,17 +208,24 @@ class RichTextUrlConverterTest extends TestCase
         $this->assertSame($html, $this->converter->toStorage($html));
     }
 
-    public function testMissingRootLogsAWarningAndKeepsTheLinkOffTheCurrentSite(): void
+    #[DataProvider('provideRootTags')]
+    public function testMissingRootLogsAnErrorAndKeepsTheLinkOffTheCurrentSite(string $tag): void
     {
-        $result = ($this->resolver)(new ResolvedInsertTag('link_root_prefix', new ResolvedParameters(['99']), []));
-        $original = '<a href="{{link_root_prefix::99}}/news">News</a>';
+        $result = ($this->resolver)(new ResolvedInsertTag($tag, new ResolvedParameters(['99']), []));
+        $original = '<a href="{{'.$tag.'::99}}/news">News</a>';
 
-        $this->assertTrue($this->logs->hasWarningThatContains('99'));
+        $this->assertTrue($this->logs->hasErrorThatContains('{{'.$tag.'::99}}'));
         $this->assertSame('https://missing-root.invalid/news', $result->getValue().'/news');
         $this->assertSame(OutputType::url, $result->getOutputType());
         $this->assertSame(['contao.db.tl_page.99'], $result->getCacheTags());
         $this->assertSame($original, $this->converter->toEditor($original));
-        $this->assertSame($original, $this->converter->toStorage('<a href="{{link_root_prefix::99|urlattr}}/news">News</a>', $original));
+        $this->assertSame($original, $this->converter->toStorage('<a href="{{'.$tag.'::99|urlattr}}/news">News</a>', $original));
+    }
+
+    public static function provideRootTags(): iterable
+    {
+        yield ['link_root_prefix'];
+        yield ['link_root_base'];
     }
 
     public function testDomainlessRootUsesTheCurrentOriginAndItsOwnPrefix(): void
@@ -236,7 +243,7 @@ class RichTextUrlConverterTest extends TestCase
         $this->context->setHttpPort(8080);
 
         $this->assertSame('http://other.org:8080/cms/it', ($this->resolver)($tag)->getValue());
-        $this->assertFalse($this->logs->hasWarningRecords());
+        $this->assertSame([], $this->logs->getRecords());
     }
 
     public function testUnpublishedRootStillResolvesWithoutMatchingNewLinks(): void
