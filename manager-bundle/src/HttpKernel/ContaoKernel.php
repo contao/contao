@@ -16,7 +16,9 @@ use AppBundle\AppBundle;
 use Contao\ManagerBundle\Api\ManagerConfig;
 use Contao\ManagerBundle\ContaoManager\Plugin;
 use Contao\ManagerPlugin\Bundle\BundleLoader;
+use Contao\ManagerPlugin\Bundle\Config\ConfigInterface;
 use Contao\ManagerPlugin\Bundle\Config\ConfigResolverFactory;
+use Contao\ManagerPlugin\Bundle\Config\ModuleConfig;
 use Contao\ManagerPlugin\Bundle\Parser\DelegatingParser;
 use Contao\ManagerPlugin\Bundle\Parser\IniParser;
 use Contao\ManagerPlugin\Bundle\Parser\JsonParser;
@@ -32,6 +34,7 @@ use Symfony\Component\Dotenv\Dotenv;
 use Symfony\Component\ErrorHandler\Debug;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Bundle\BundleInterface;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\Kernel;
 
@@ -42,6 +45,16 @@ class ContaoKernel extends Kernel implements HttpCacheProvider
     private PluginLoader|null $pluginLoader = null;
 
     private BundleLoader|null $bundleLoader = null;
+
+    /**
+     * @var array<ConfigInterface>|null
+     */
+    private array|null $bundleConfigs = null;
+
+    /**
+     * @var array<string, BundleInterface>|null
+     */
+    private array|null $moduleBundles = null;
 
     private JwtManager|null $jwtManager = null;
 
@@ -54,6 +67,8 @@ class ContaoKernel extends Kernel implements HttpCacheProvider
         // Reset bundle loader to re-calculate bundle order after cache:clear
         if ($this->booted) {
             $this->bundleLoader = null;
+            $this->bundleConfigs = null;
+            $this->moduleBundles = null;
         }
 
         parent::shutdown();
@@ -66,6 +81,50 @@ class ContaoKernel extends Kernel implements HttpCacheProvider
         $this->addBundlesFromPlugins($bundles);
 
         return $bundles;
+    }
+
+    /**
+     * Symfony registers each bundle class only once and restores the bundles from its
+     * cache without constructor arguments, so the legacy modules are added here.
+     */
+    public function getBundles(): array
+    {
+        $bundles = parent::getBundles();
+
+        if (!$modules = $this->getModuleBundles()) {
+            return $bundles;
+        }
+
+        $names = [];
+
+        foreach ($bundles as $name => $bundle) {
+            $names[$bundle::class] = $name;
+        }
+
+        $after = [];
+        $previous = '';
+
+        foreach ($this->getBundleConfigs() as $config) {
+            if ($config instanceof ModuleConfig) {
+                $after[$previous][$config->getName()] = $modules[$config->getName()];
+            } else {
+                $previous = $names[$config->getName()] ?? $previous;
+            }
+        }
+
+        $sorted = $after[''] ?? [];
+
+        foreach ($bundles as $name => $bundle) {
+            $sorted[$name] = $bundle;
+            $sorted += $after[$name] ?? [];
+        }
+
+        return $sorted;
+    }
+
+    public function getBundle(string $name): BundleInterface
+    {
+        return $this->getModuleBundles()[$name] ?? parent::getBundle($name);
     }
 
     public function getProjectDir(): string
@@ -126,6 +185,8 @@ class ContaoKernel extends Kernel implements HttpCacheProvider
     public function setBundleLoader(BundleLoader $bundleLoader): void
     {
         $this->bundleLoader = $bundleLoader;
+        $this->bundleConfigs = null;
+        $this->moduleBundles = null;
     }
 
     public function getJwtManager(): JwtManager|null
@@ -301,6 +362,27 @@ class ContaoKernel extends Kernel implements HttpCacheProvider
         }
     }
 
+    protected function getKernelParameters(): array
+    {
+        $parameters = parent::getKernelParameters();
+
+        foreach ($this->getModuleBundles() as $name => $bundle) {
+            $parameters['kernel.bundles'][$name] = $bundle::class;
+
+            $parameters['kernel.bundles_metadata'][$name] = [
+                'path' => str_replace('%', '%%', $bundle->getPath()),
+                'namespace' => $bundle->getNamespace(),
+            ];
+        }
+
+        $order = array_flip(array_keys($this->getBundles()));
+
+        $parameters['kernel.bundles'] = array_replace($order, $parameters['kernel.bundles']);
+        $parameters['kernel.bundles_metadata'] = array_replace($order, $parameters['kernel.bundles_metadata']);
+
+        return $parameters;
+    }
+
     private function getConfigFile(string $file, ContainerBuilder $container): string|null
     {
         $projectDir = $this->getProjectDir();
@@ -315,15 +397,47 @@ class ContaoKernel extends Kernel implements HttpCacheProvider
         return $exists[0] ?? null;
     }
 
-    private function addBundlesFromPlugins(array &$bundles): void
+    /**
+     * @return array<ConfigInterface>
+     */
+    private function getBundleConfigs(): array
     {
-        $configs = $this->getBundleLoader()->getBundleConfigs(
+        return $this->bundleConfigs ??= $this->getBundleLoader()->getBundleConfigs(
             'dev' === $this->getEnvironment(),
             $this->debug ? null : Path::join($this->getCacheDir(), 'bundles.map'),
         );
+    }
 
-        foreach ($configs as $config) {
-            $bundles[$config->getName()] = $config->getBundleInstance($this);
+    /**
+     * @return array<string, BundleInterface>
+     */
+    private function getModuleBundles(): array
+    {
+        if (null === $this->moduleBundles) {
+            $this->moduleBundles = [];
+            $modulesDir = Path::join($this->getProjectDir(), 'system/modules');
+
+            // Only load the bundle configs if there are legacy modules
+            if (!is_dir($modulesDir) || !array_diff(scandir($modulesDir), ['.', '..'])) {
+                return $this->moduleBundles;
+            }
+
+            foreach ($this->getBundleConfigs() as $config) {
+                if ($config instanceof ModuleConfig) {
+                    $this->moduleBundles[$config->getName()] = $config->getBundleInstance($this);
+                }
+            }
+        }
+
+        return $this->moduleBundles;
+    }
+
+    private function addBundlesFromPlugins(array &$bundles): void
+    {
+        foreach ($this->getBundleConfigs() as $config) {
+            if (!$config instanceof ModuleConfig) {
+                $bundles[$config->getName()] = $config->getBundleInstance($this);
+            }
         }
 
         // Autoload AppBundle for convenience
