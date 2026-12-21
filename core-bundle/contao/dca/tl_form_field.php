@@ -481,7 +481,7 @@ class tl_form_field extends Backend
 			}
 			else
 			{
-				$label->htmlPreview = StringUtil::insertTagToSrc($strWidget);
+				$label->htmlPreview = System::getContainer()->get('contao.insert_tag.rich_text_url_converter')->toEditor($strWidget);
 			}
 		}
 

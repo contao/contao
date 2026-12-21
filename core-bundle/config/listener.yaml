@@ -113,6 +113,7 @@ services:
             - '@contao.framework'
             - '@translator'
             - '@twig'
+            - '@contao.insert_tag.rich_text_url_converter'
 
     contao.listener.data_container.content_record_label:
         class: Contao\CoreBundle\EventListener\DataContainer\ContentRecordLabelListener

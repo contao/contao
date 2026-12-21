@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Routing;
 
+use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Routing\Content\ContentUrlResolverInterface;
 use Contao\CoreBundle\Routing\Page\PageRegistry;
 use Contao\CoreBundle\Routing\Page\PageRoute;
@@ -36,12 +37,18 @@ class ContentUrlGenerator implements ResetInterface, RequestContextAwareInterfac
     private array $urlCache = [];
 
     /**
+     * @var array<int, array{base: string, prefix: string}>
+     */
+    private array $rootUrls = [];
+
+    /**
      * @param iterable<ContentUrlResolverInterface> $urlResolvers
      */
     public function __construct(
         private readonly UrlGeneratorInterface $urlGenerator,
         private readonly PageRegistry $pageRegistry,
         private readonly EntityManagerInterface $entityManager,
+        private readonly ContaoFramework $framework,
         private readonly iterable $urlResolvers,
     ) {
     }
@@ -128,6 +135,65 @@ class ContentUrlGenerator implements ResetInterface, RequestContextAwareInterfac
         }
     }
 
+    /**
+     * Generates the absolute base URL without following the root page's redirect to
+     * its first child. Omit the language prefix for installation-relative URLs.
+     *
+     * @throws ExceptionInterface
+     */
+    public function generateRootUrl(PageModel|int $root, bool $includePrefix = true): string
+    {
+        $id = \is_int($root) ? $root : (int) $root->id;
+
+        $key = $includePrefix ? 'prefix' : 'base';
+
+        if (isset($this->rootUrls[$id])) {
+            return $this->rootUrls[$id][$key];
+        }
+
+        if (\is_int($root)) {
+            // Existing links must keep their domain even when the root is unpublished
+            $this->framework->initialize();
+            $root = $this->framework->getAdapter(PageModel::class)->findById($id);
+
+            if (null === $root) {
+                $this->throwRouteNotFoundException('tl_page.'.$id);
+            }
+        }
+
+        if ('root' !== $root->type) {
+            $this->throwRouteNotFoundException($this->getRouteKey($root));
+        }
+
+        // The named .root route is omitted for unprefixed roots with language
+        // redirects disabled
+        $route = $this->pageRegistry->getRoute($root);
+        $route->setPath('/');
+        $route->setUrlSuffix('');
+
+        // Keep the request scheme and port when the root inherits the host
+        if ('' === $route->getHost()) {
+            $route->setSchemes([]);
+        }
+
+        $baseRoute = clone $route;
+        $baseRoute->setUrlPrefix('');
+
+        $base = $this->generateRootRouteUrl($baseRoute);
+
+        $urls = [
+            'base' => $base,
+            'prefix' => '' === $route->getUrlPrefix() ? $base : $this->generateRootRouteUrl($route),
+        ];
+
+        // A domainless root depends on the current request context
+        if ($id && '' !== $route->getHost()) {
+            $this->rootUrls[$id] = $urls;
+        }
+
+        return $urls[$key];
+    }
+
     public function setContext(RequestContext $context): void
     {
         $this->urlGenerator->setContext($context);
@@ -141,6 +207,16 @@ class ContentUrlGenerator implements ResetInterface, RequestContextAwareInterfac
     public function reset(): void
     {
         $this->urlCache = [];
+        $this->rootUrls = [];
+    }
+
+    private function generateRootRouteUrl(PageRoute $route): string
+    {
+        return $this->urlGenerator->generate(
+            PageRoute::PAGE_BASED_ROUTE_NAME,
+            [RouteObjectInterface::ROUTE_OBJECT => $route],
+            UrlGeneratorInterface::ABSOLUTE_URL,
+        );
     }
 
     /**
