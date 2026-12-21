@@ -41,6 +41,7 @@ class RichTextUrlConverterTest extends TestCase
     private ContentUrlGenerator $urlGenerator;
     private TestHandler $logs;
     private RequestContext $context;
+    private RequestStack $requestStack;
     private LinkRootPrefixInsertTag $resolver;
     private RichTextUrlConverter $converter;
 
@@ -50,8 +51,8 @@ class RichTextUrlConverterTest extends TestCase
 
         $request = Request::create('https://example.org/cms/contao', server: ['SCRIPT_NAME' => '/cms/index.php', 'SCRIPT_FILENAME' => '/cms/index.php']);
 
-        $stack = new RequestStack();
-        $stack->push($request);
+        $this->requestStack = new RequestStack();
+        $this->requestStack->push($request);
 
         $roots = [];
 
@@ -67,6 +68,8 @@ class RichTextUrlConverterTest extends TestCase
             9 => ['no-fallback.org', 'es', false],
             10 => ['ambiguous.org', 'nl', true],
             11 => ['ambiguous.org', 'it', true],
+            12 => ['', 'de', false],
+            13 => ['', 'en', false],
         ];
 
         foreach ($websites as $id => [$dns, $prefix, $fallback]) {
@@ -141,7 +144,7 @@ class RichTextUrlConverterTest extends TestCase
 
         $this->urlGenerator = new ContentUrlGenerator($generator, $registry, $this->createStub(EntityManagerInterface::class), $framework, []);
         $this->resolver = new LinkRootPrefixInsertTag($this->urlGenerator, new Logger('contao.error', [$this->logs]));
-        $this->converter = new RichTextUrlConverter($this->urlGenerator, $framework, $stack);
+        $this->converter = new RichTextUrlConverter($this->urlGenerator, $framework, $this->requestStack);
     }
 
     public function testAlwaysGeneratesAbsoluteUrls(): void
@@ -236,7 +239,7 @@ class RichTextUrlConverterTest extends TestCase
 
         $this->assertSame($preview, $this->converter->toEditor($original));
         $this->assertSame($original, $this->converter->toStorage($preview, $original));
-        $this->assertSame('<a href="{{link_root_base::1}}/it/news">News</a>', $this->converter->toStorage($preview));
+        $this->assertSame($original, $this->converter->toStorage($preview));
 
         $this->context->setHost('other.org');
         $this->context->setScheme('http');
@@ -273,12 +276,32 @@ class RichTextUrlConverterTest extends TestCase
         );
     }
 
-    public function testDoesNotBindAbsoluteLinksToADomainlessRoot(): void
+    public function testDomainlessRootsKeepLinksPortableWhenMovingTheWebsite(): void
     {
-        $this->context->setHost('fallback.org');
-        $html = '<a href="https://fallback.org/cms/foobar">Link</a>';
+        $request = Request::create('https://my-website.wip/cms/contao', server: ['SCRIPT_NAME' => '/cms/index.php', 'SCRIPT_FILENAME' => '/cms/index.php']);
+        $this->requestStack->push($request);
+        $this->context->fromRequest($request);
 
-        $this->assertSame($html, $this->converter->toStorage($html));
+        $html = '<a href="/cms/de/foo.html">Page</a><img src="/cms/files/img.jpg">';
+        $stored = '<a href="{{link_root_prefix::12}}/foo.html">Page</a><img src="{{link_root_base::6}}/files/img.jpg">';
+
+        $this->assertSame($stored, $this->converter->toStorage($html));
+        $this->assertSame($stored, $this->converter->toStorage($this->converter->toEditor($html)));
+        $this->assertSame(1, $this->publishedRootLookups);
+        $this->assertSame(0, $this->pageLookups);
+
+        $this->context->setHost('production.org');
+        $this->context->setBaseUrl('');
+
+        $this->assertSame('<a href="https://production.org/de/foo.html">Page</a><img src="https://production.org/files/img.jpg">', $this->converter->toEditor($stored));
+    }
+
+    public function testConfiguredDomainWinsWhenDomainlessRootsMatchTheSameUrls(): void
+    {
+        $this->assertSame(
+            '<a href="{{link_root_prefix::2}}/news">News</a><a href="{{link_root_base::1}}/about">About</a>',
+            $this->converter->toStorage('<a href="/cms/en/news">News</a><a href="/cms/about">About</a>'),
+        );
     }
 
     #[DataProvider('provideLinkAndImageUrls')]

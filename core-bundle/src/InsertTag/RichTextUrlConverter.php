@@ -31,7 +31,7 @@ class RichTextUrlConverter implements ResetInterface
     /**
      * @var array<string, string|null>|null
      */
-    private array|null $prefixesWithDomain = null;
+    private array|null $rootPrefixes = null;
 
     public function __construct(
         private readonly ContentUrlGenerator $urlGenerator,
@@ -91,7 +91,7 @@ class RichTextUrlConverter implements ResetInterface
 
     public function reset(): void
     {
-        $this->prefixesWithDomain = null;
+        $this->rootPrefixes = null;
     }
 
     private function getEditorUrl(string $url, string $attribute): string
@@ -172,34 +172,43 @@ class RichTextUrlConverter implements ResetInterface
     /**
      * @return array<string, string|null>
      */
-    private function getPrefixesWithDomain(): array
+    private function getRootPrefixes(): array
     {
-        if (null !== $this->prefixesWithDomain) {
-            return $this->prefixesWithDomain;
+        if (null !== $this->rootPrefixes) {
+            return $this->rootPrefixes;
         }
 
         $this->framework->initialize();
         $roots = $this->framework->getAdapter(PageModel::class)->findPublishedRootPages();
-        $prefixes = [];
+        $configured = [];
+        $domainless = [];
 
         foreach ($roots ?? [] as $root) {
-            // A domainless root would change the target when content is reused on another host
-            if (!$root->dns) {
-                continue;
-            }
-
-            if ('' !== $root->urlPrefix) {
-                $prefix = rtrim($this->urlGenerator->generateRootUrl($root), '/');
-                $prefixes[$prefix] = \array_key_exists($prefix, $prefixes) ? null : '{{link_root_prefix::'.$root->id.'}}';
-            }
-
-            if ($root->fallback) {
-                $base = rtrim($this->urlGenerator->generateRootUrl($root, includePrefix: false), '/');
-                $prefixes[$base] = \array_key_exists($base, $prefixes) ? null : '{{link_root_base::'.$root->id.'}}';
+            if ($root->dns) {
+                $this->addRootPrefixes($root, $configured);
+            } else {
+                $this->addRootPrefixes($root, $domainless);
             }
         }
 
-        return $this->prefixesWithDomain = $prefixes;
+        // Prefer an explicit domain when both roots generate the same URL
+        return $this->rootPrefixes = $configured + $domainless;
+    }
+
+    /**
+     * @param array<string, string|null> $prefixes
+     */
+    private function addRootPrefixes(PageModel $root, array &$prefixes): void
+    {
+        if ('' !== $root->urlPrefix) {
+            $prefix = rtrim($this->urlGenerator->generateRootUrl($root), '/');
+            $prefixes[$prefix] = \array_key_exists($prefix, $prefixes) ? null : '{{link_root_prefix::'.$root->id.'}}';
+        }
+
+        if ($root->fallback) {
+            $base = rtrim($this->urlGenerator->generateRootUrl($root, includePrefix: false), '/');
+            $prefixes[$base] = \array_key_exists($base, $prefixes) ? null : '{{link_root_base::'.$root->id.'}}';
+        }
     }
 
     private function replaceRoot(string $url): string
@@ -207,7 +216,7 @@ class RichTextUrlConverter implements ResetInterface
         $match = null;
         $length = 0;
 
-        foreach ($this->getPrefixesWithDomain() as $prefix => $tag) {
+        foreach ($this->getRootPrefixes() as $prefix => $tag) {
             $size = \strlen($prefix);
 
             if ($size <= $length || !str_starts_with($url, $prefix)) {

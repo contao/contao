@@ -114,6 +114,38 @@ class RichTextEditorTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertSame($url, $crawler->selectLink('Foobar')->attr('href'));
     }
 
+    public function testDomainlessRootLinksFollowTheWebsiteToAnotherHost(): void
+    {
+        $database = self::managedEdition()->database();
+        $connection = $database->connection();
+        $root = $database->fixtures()->value('page_main_website', 'id');
+        $connection->update('tl_page', ['language' => 'de', 'urlPrefix' => 'de', 'fallback' => 1], ['id' => $root]);
+
+        $id = $this->createTextElement('<p>Text</p>');
+        $backend = $this->login(path: '/contao?do=article&table=tl_content&id='.$id.'&act=edit');
+
+        $page = $backend->page();
+        $page->waitForFunction('() => window.hugerte?.get("ctrl_text")?.initialized');
+        $page->evaluate(
+            <<<'JS'
+                () => hugerte.get('ctrl_text').setContent('<p><a href="/de/foo.html">Page</a> <a href="/files/doc.pdf">Download</a></p>')
+                JS,
+        );
+
+        $backend->submitForm('Save');
+
+        $text = $connection->fetchOne('SELECT text FROM tl_content WHERE id = ?', [$id]);
+        $this->assertStringContainsString('href="{{link_root_prefix::'.$root.'}}/foo.html"', $text);
+        $this->assertStringContainsString('href="{{link_root_base::'.$root.'}}/files/doc.pdf"', $text);
+
+        $browser = self::managedEdition()->createHttpBrowser(HttpBrowserOptions::create()->withSimulatedOrigin('https://production.example'));
+        $crawler = $browser->request('GET', '/microsite-home', server: ['HTTP_ACCEPT' => 'text/html']);
+
+        $this->assertSame(200, $browser->getInternalResponse()->getStatusCode());
+        $this->assertSame('https://production.example/de/foo.html', $crawler->selectLink('Page')->attr('href'));
+        $this->assertSame('https://production.example/files/doc.pdf', $crawler->selectLink('Download')->attr('href'));
+    }
+
     public function testStandaloneRootPrefixRedirectsToTheLanguageRoot(): void
     {
         $database = self::managedEdition()->database();
