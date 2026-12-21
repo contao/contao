@@ -74,6 +74,12 @@ class ImplicitAdminUsersTest extends TestCase
 
     private function createConnection(): Connection
     {
-        return DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+
+        // Emulate MySQL's single-row DUAL table in SQLite.
+        $connection->executeStatement('CREATE TABLE DUAL (dummy INTEGER)');
+        $connection->insert('DUAL', ['dummy' => 1]);
+
+        return $connection;
     }
 }
