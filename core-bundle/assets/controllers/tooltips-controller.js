@@ -48,8 +48,8 @@ export default class extends Controller {
     }
 
     show(event) {
-        // Bail on keyboard input and touch devices
-        if (!event.pointerType || 'touch' === event.pointerType) return;
+        // Bail on touch devices
+        if ('touch' === event.pointerType) return;
 
         const el = event.target instanceof Element ? event.target.closest(this.#targetSelector) : null;
 
@@ -78,9 +78,15 @@ export default class extends Controller {
     setPosition(event) {
         if ('touch' === event.pointerType) return;
 
+        if (!this.#current) {
+            this.show(event);
+
+            return;
+        }
+
         this.#pointer = { x: event.clientX, y: event.clientY };
 
-        if (this.#current && this.popupTarget.style.display === 'block') {
+        if (this.popupTarget.style.display === 'block') {
             this.#positionTooltip();
         }
     }
