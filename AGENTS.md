@@ -25,14 +25,14 @@ and follow the conventions of the area being edited. **Do not over-engineer!**
 
 ## Platform & dependency compatibility
 
-- Use the target branch's Composer constraints and [system requirements][1] as the compatibility baseline, not just
+- Use the target branch’s Composer constraints and [system requirements][1] as the compatibility baseline, not just
   the installed versions or lockfile.
 - **Databases:** Keep SQL compatible with the minimum supported MySQL and MariaDB versions. DBAL does not make
   handwritten SQL portable; passing tests on a newer MySQL server is insufficient.
 - **Native libraries:** ICU (`intl`), libxml, PCRE2 (including JIT), libcurl/TLS backends, libzip, SQLite and Imagine
   drivers (GD, Imagick, Gmagick) can vary independently of PHP. Check relevant versions and capabilities before
   relying on specific behavior.
-- **CI gaps:** Check `.github/workflows/` for actual coverage. Composer's prefer-lowest job does not test older
+- **CI gaps:** Check `.github/workflows/` for actual coverage. Composer’s prefer-lowest job does not test older
   database servers or native libraries. For affected variants outside CI, verify compatibility explicitly and
   report any validation gaps.
 
@@ -91,6 +91,7 @@ composer ecs-default
 
 # CS for legacy code
 composer ecs-legacy
+composer ecs-template
 
 # Rector dry-run
 vendor-bin/rector/vendor/bin/rector --dry-run
@@ -103,12 +104,12 @@ composer depcheck
 
 # Assets linters
 npx biome ci core-bundle/assets
-npx stylelint core-bundle/assets/styles
+npx stylelint core-bundle/assets/styles core-bundle/contao/themes/flexible/styles
 ```
 
 ## Upstream merges
 
-When reviewing or resolving a merge of an upstream branch (e.g. `6.0` into `main`), ignore the following files. Their
+When reviewing or resolving a merge of an upstream branch (e.g. `5.3` into `5.7`), ignore the following files. Their
 state is updated separately, so do not report differences in them as missing or unmerged changes:
 
 - Translations in `*-bundle/contao/languages/` (except the English source files in `languages/en/`)
