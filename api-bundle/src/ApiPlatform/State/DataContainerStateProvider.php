@@ -21,7 +21,7 @@ use ApiPlatform\Metadata\Patch;
 use ApiPlatform\State\Pagination\Pagination;
 use ApiPlatform\State\ProviderInterface;
 use Contao\ApiBundle\DataContainer\DataContainerContext;
-use Contao\ApiBundle\DataContainer\DataContainerPage;
+use Contao\ApiBundle\DataContainer\PartialDataContainerPage;
 use Contao\ApiBundle\DataContainer\TableDataContainerRecords;
 use Contao\ApiBundle\Dto\DataContainerRecord;
 
@@ -58,7 +58,7 @@ final class DataContainerStateProvider implements ProviderInterface
         return null;
     }
 
-    private function provideCollection(string $table, Operation $operation, array $context, DataContainerContext $dataContainerContext): DataContainerPage
+    private function provideCollection(string $table, Operation $operation, array $context, DataContainerContext $dataContainerContext): PartialDataContainerPage
     {
         $context['filters'] = ($context['filters'] ?? []) + (($context['request'] ?? null)?->query->all() ?? []);
         [$page, , $itemsPerPage] = $this->pagination->getPagination($operation, $context);

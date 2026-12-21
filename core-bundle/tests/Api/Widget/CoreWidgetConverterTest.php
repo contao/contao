@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Api\Widget;
 
+use Contao\ApiBundle\Exception\InvalidInputException;
 use Contao\ApiBundle\Relation\VirtualFilesystemRelationDefinition;
 use Contao\CheckBox;
 use Contao\CheckBoxWizard;
@@ -20,6 +21,7 @@ use Contao\CoreBundle\Api\Widget\CoreWidgetConverter;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Widget\DateValueFormatter;
 use Contao\CudTable;
+use Contao\DataContainer;
 use Contao\FileTree;
 use Contao\ImageSize;
 use Contao\InputUnit;
@@ -76,6 +78,53 @@ class CoreWidgetConverterTest extends TestCase
         if (null !== $this->widgets) {
             $GLOBALS['BE_FFL'] = $this->widgets;
         }
+    }
+
+    public function testConvertsFilterValuesToTheStoredValues(): void
+    {
+        $converter = new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)));
+
+        $boolean = $converter->getFilterSchema(['inputType' => 'checkbox'], ['type' => 'boolean']);
+        $date = $converter->getFilterSchema(['inputType' => 'text'], ['type' => ['string', 'null'], 'format' => 'date-time']);
+        $period = $converter->getFilterSchema(['inputType' => 'text', 'flag' => DataContainer::SORT_YEAR_DESC], ['type' => 'string']);
+        $choice = $converter->getFilterSchema(['inputType' => 'select'], ['type' => ['integer', 'null'], 'enum' => [1, 2, null]]);
+        $string = $converter->getFilterSchema(['inputType' => 'text'], ['type' => 'string', 'maxLength' => 255]);
+
+        $this->assertSame(['type' => 'boolean'], $boolean);
+        $this->assertSame(['type' => 'string', 'format' => 'date-time'], $date);
+        $this->assertSame(['type' => 'string', 'format' => 'date-time', 'description' => 'ISO 8601 date-time inside the year, or an empty string for records without a date.'], $period);
+        $this->assertSame(['type' => 'string', 'enum' => ['1', '2']], $choice);
+        $this->assertSame(['type' => 'string'], $string);
+
+        $this->assertSame('1', $converter->convertToFilterValue('true', [], $boolean));
+        $this->assertSame('', $converter->convertToFilterValue('0', [], $boolean));
+        $this->assertSame('1714521600', $converter->convertToFilterValue('2024-05-01T00:00:00Z', [], $date));
+        $this->assertSame('1714514400', $converter->convertToFilterValue('2024-05-01T00:00:00.123456789+02:00', [], $date));
+        $this->assertSame('1714521600', $converter->convertToFilterValue('2024-05-01T00:00:00Z', [], $period));
+        $this->assertSame('2', $converter->convertToFilterValue('2', [], $choice));
+        $this->assertSame('a', $converter->convertToFilterValue('a', [], $string));
+    }
+
+    #[DataProvider('provideInvalidFilterValues')]
+    public function testRejectsInvalidFilterValues(string $value, array $schema, string $message): void
+    {
+        $converter = new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)));
+
+        $this->expectException(InvalidInputException::class);
+        $this->expectExceptionMessage($message);
+
+        $converter->convertToFilterValue($value, [], $schema);
+    }
+
+    public static function provideInvalidFilterValues(): iterable
+    {
+        $date = ['type' => 'string', 'format' => 'date-time'];
+        $message = 'Use an ISO 8601 date-time like 2024-05-01T00:00:00+00:00.';
+
+        yield 'no boolean' => ['maybe', ['type' => 'boolean'], 'Use true or false.'];
+        yield 'Unix timestamp' => ['1714521600', $date, $message];
+        yield 'invalid month' => ['2024-13-01T00:00:00Z', $date, $message];
+        yield 'null byte' => ["2024-05-01T00:00:00Z\0", $date, $message];
     }
 
     public function testSupportsCoreWidgetsAndTheirSubclasses(): void

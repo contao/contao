@@ -87,6 +87,7 @@ final class DataContainerRecordMapperTest extends ContaoTestCase
             ->method('getAdapter')
             ->willReturn(new Adapter(Date::class))
         ;
+
         $framework
             ->method('createInstance')
             ->willReturnCallback(static fn (string $class, array $arguments): Date => new Date(...$arguments))
@@ -137,6 +138,7 @@ final class DataContainerRecordMapperTest extends ContaoTestCase
             Controller::class => $controller,
             System::class => $this->createAdapterStub(['loadLanguageFile']),
         ]);
+
         $framework
             ->expects($this->once())
             ->method('initialize')
@@ -587,6 +589,7 @@ final class DataContainerRecordMapperTest extends ContaoTestCase
         );
 
         $this->assertSame(['published' => '', 'date' => '1714514400'], $mapper->toFilterValues('tl_news', ['published' => 'false', 'date' => '2024-05-01T00:00:00+02:00']));
+        $this->assertSame(['start' => '1714521600', 'date' => '1714514400'], $mapper->toFilterValues('tl_news', ['start' => '2024-05-01T00:00:00.5Z', 'date' => '2024-05-01T00:00:00.123456789+02:00']));
     }
 
     #[DataProvider('provideInvalidFilterValues')]
@@ -595,6 +598,7 @@ final class DataContainerRecordMapperTest extends ContaoTestCase
         $GLOBALS['TL_DCA']['tl_news']['fields'] = [
             'published' => ['inputType' => 'checkbox', 'filter' => true, 'sql' => ['type' => 'string', 'default' => '']],
             'date' => ['filter' => true, 'flag' => DataContainer::SORT_MONTH_DESC],
+            'start' => ['inputType' => 'text', 'filter' => true, 'eval' => ['rgxp' => 'datim'], 'sql' => ['type' => 'integer']],
             'jumpTo' => ['inputType' => 'pageTree', 'filter' => true, 'foreignKey' => 'tl_page.title', 'relation' => ['type' => 'hasOne']],
         ];
 
@@ -614,16 +618,21 @@ final class DataContainerRecordMapperTest extends ContaoTestCase
 
     public static function provideInvalidFilterValues(): iterable
     {
-        $date = 'The filter value for "date" must be an ISO 8601 date-time like 2024-05-01T00:00:00+00:00 or an empty string.';
+        $date = 'The filter value for "date" is invalid. Use an ISO 8601 date-time like 2024-05-01T00:00:00+00:00.';
+        $start = 'The filter value for "start" is invalid. Use an ISO 8601 date-time like 2024-05-01T00:00:00+00:00.';
+        $relation = 'The filter value for "jumpTo" is invalid. Use the IRI of a related record.';
 
-        yield 'no boolean' => [['published' => 'maybe'], 'The filter value for "published" must be true or false.'];
+        yield 'no boolean' => [['published' => 'maybe'], 'The filter value for "published" is invalid. Use true or false.'];
         yield 'Unix timestamp' => [['date' => '1714521600'], $date];
         yield 'relative date' => [['date' => 'tomorrow'], $date];
         yield 'date without time' => [['date' => '2024-05-01'], $date];
         yield 'invalid month' => [['date' => '2024-13-01T00:00:00Z'], $date];
         yield 'beyond the integer range' => [['date' => '99999999999999999999999'], $date];
-        yield 'ID instead of an IRI' => [['jumpTo' => '42'], 'The filter value for "jumpTo" must be the IRI of a related record or an empty string.'];
-        yield 'IRI of another resource' => [['jumpTo' => '/contao/api/dc/user_group/1'], 'The filter value for "jumpTo" must be the IRI of a related record or an empty string.'];
+        yield 'null byte' => [['date' => "2024-05-01T00:00:00Z\0"], $date];
+        yield 'widget date without time' => [['start' => '2024-05-01'], $start];
+        yield 'widget date with a null byte' => [['start' => "2024-05-01T00:00:00Z\0"], $start];
+        yield 'ID instead of an IRI' => [['jumpTo' => '42'], $relation];
+        yield 'IRI of another resource' => [['jumpTo' => '/contao/api/dc/user_group/1'], $relation];
     }
 
     public function testDelegatesCompleteValuesToTheWidget(): void
@@ -847,6 +856,7 @@ final class DataContainerRecordMapperTest extends ContaoTestCase
             ->method('generate')
             ->willReturnCallback(static fn (string $route, array $parameters): string => 'files_get_by_uuid' === $route ? '/contao/api/files/by-uuid/'.$parameters['uuid'] : '/contao/api/dc/page/42')
         ;
+
         $router
             ->method('match')
             ->willReturnCallback(

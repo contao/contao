@@ -21,7 +21,7 @@ use ApiPlatform\State\Pagination\Pagination;
 use ApiPlatform\State\Provider\ReadProvider;
 use Contao\ApiBundle\ApiPlatform\State\DataContainerStateProvider;
 use Contao\ApiBundle\DataContainer\DataContainerContext;
-use Contao\ApiBundle\DataContainer\DataContainerPage;
+use Contao\ApiBundle\DataContainer\PartialDataContainerPage;
 use Contao\ApiBundle\DataContainer\TableDataContainerRecords;
 use Contao\ApiBundle\Dto\DataContainerRecord;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -71,7 +71,7 @@ final class DataContainerStateProviderTest extends TestCase
 
     public function testReturnsTheRequestedCollectionPage(): void
     {
-        $page = new DataContainerPage([new DataContainerRecord('tl_content', [], 17)], 2);
+        $page = new PartialDataContainerPage([new DataContainerRecord('tl_content', [], 17)], 2);
 
         $records = $this->createMock(TableDataContainerRecords::class);
         $records
@@ -93,12 +93,12 @@ final class DataContainerStateProviderTest extends TestCase
             ->expects($this->once())
             ->method('list')
             ->willReturnCallback(
-                function (string $table, int $page, DataContainerContext $context): DataContainerPage {
+                function (string $table, int $page, DataContainerContext $context): PartialDataContainerPage {
                     $this->assertSame('tl_news', $table);
                     $this->assertSame(1, $page);
                     $this->assertSame([['table' => 'tl_news_archive', 'id' => 23]], $context->getParents());
 
-                    return new DataContainerPage([], 1);
+                    return new PartialDataContainerPage([], 1);
                 },
             )
         ;
@@ -116,7 +116,7 @@ final class DataContainerStateProviderTest extends TestCase
     #[DataProvider('providePageSizes')]
     public function testUsesTheRequestedPageSizeWithinTheMaximum(array $filters, int $limit, bool $request): void
     {
-        $page = new DataContainerPage([], 2, $limit);
+        $page = new PartialDataContainerPage([], 2, $limit);
 
         $records = $this->createMock(TableDataContainerRecords::class);
         $records
@@ -181,7 +181,7 @@ final class DataContainerStateProviderTest extends TestCase
             ->expects($this->once())
             ->method('list')
             ->with('tl_content', 1, $this->isInstanceOf(DataContainerContext::class), 30, ['title DESC'])
-            ->willReturn(new DataContainerPage([], 1))
+            ->willReturn(new PartialDataContainerPage([], 1))
         ;
 
         $operation = new GetCollection(extraProperties: ['contao' => ['table' => 'tl_content']]);
@@ -225,7 +225,7 @@ final class DataContainerStateProviderTest extends TestCase
             ->expects($this->once())
             ->method('list')
             ->with('tl_content', 1, $this->isInstanceOf(DataContainerContext::class), 30, [], ['type' => 'text', 'invisible' => ''], ['headline' => 'contao'])
-            ->willReturn(new DataContainerPage([], 1))
+            ->willReturn(new PartialDataContainerPage([], 1))
         ;
 
         $operation = new GetCollection(extraProperties: ['contao' => ['table' => 'tl_content']]);

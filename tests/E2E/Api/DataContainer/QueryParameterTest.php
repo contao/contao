@@ -131,8 +131,8 @@ class QueryParameterTest extends AbstractContaoMonorepoE2ETestCase
             '/contao/api/dc/user?'.http_build_query(['filter' => ['password' => 'x']]) => [422, 'The requested filter "password" is not available in this data container.'],
             '/contao/api/dc/user?'.http_build_query(['search' => ['password' => 'x']]) => [422, 'The requested search field "password" is not available in this data container.'],
             '/contao/api/dc/theme?'.http_build_query(['filter' => ['name' => 'Editorial']]) => [422, 'The requested filter "name" is not available in this data container.'],
-            '/contao/api/dc/user?'.http_build_query(['filter' => ['groups' => '1']]) => [422, 'The filter value for "groups" must be the IRI of a related record or an empty string.'],
-            '/contao/api/dc/user?'.http_build_query(['filter' => ['groups' => '/contao/api/dc/page/1']]) => [422, 'The filter value for "groups" must be the IRI of a related record or an empty string.'],
+            '/contao/api/dc/user?'.http_build_query(['filter' => ['groups' => '1']]) => [422, 'The filter value for "groups" is invalid. Use the IRI of a related record.'],
+            '/contao/api/dc/user?'.http_build_query(['filter' => ['groups' => '/contao/api/dc/page/1']]) => [422, 'The filter value for "groups" is invalid. Use the IRI of a related record.'],
         ];
 
         foreach ($requests as $path => [$status, $detail]) {
@@ -171,6 +171,7 @@ class QueryParameterTest extends AbstractContaoMonorepoE2ETestCase
 
                 $this->assertSame(200, $response->getStatusCode(), $next.' '.json_encode($data, JSON_PRETTY_PRINT));
                 $this->assertSame(3, $data['totalItems'] ?? null, $next.' '.json_encode($data, JSON_PRETTY_PRINT));
+                $this->assertTrue($data['truncated'] ?? null, $next.' '.json_encode($data, JSON_PRETTY_PRINT));
 
                 $titles = [...$titles, ...array_column($data['member'], 'title')];
                 $next = $data['view']['next'] ?? null;
@@ -212,6 +213,7 @@ class QueryParameterTest extends AbstractContaoMonorepoE2ETestCase
 
         $this->assertSame(200, $response->getStatusCode(), json_encode($data, JSON_PRETTY_PRINT));
         $this->assertSame(['Deep target'], array_column($data['member'], 'title'), json_encode($data, JSON_PRETTY_PRINT));
+        $this->assertFalse($data['truncated'] ?? null, json_encode($data, JSON_PRETTY_PRINT));
     }
 
     public function testCountsOnlyTheMatchingPagesTowardsTheTreeRecordLimit(): void

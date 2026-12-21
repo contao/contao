@@ -18,11 +18,12 @@ use Contao\ApiBundle\DataContainer\DataContainerWidgetFactory;
 use Contao\ApiBundle\Dto\DataContainerMove;
 use Contao\ApiBundle\Dto\DataContainerRecord;
 use Contao\ApiBundle\Relation\RelationResolverInterface;
+use Contao\ApiBundle\Widget\FilterableWidgetConverterInterface;
+use Contao\ApiBundle\Widget\FilterDateTime;
 use Contao\ApiBundle\Widget\WidgetConverterInterface;
 use Contao\ApiBundle\Widget\WidgetConverterRegistry;
 use Contao\Controller;
 use Contao\CoreBundle\Framework\ContaoFramework;
-use Contao\DataContainer;
 use Contao\DC_Table;
 use Contao\System;
 use Contao\Validator as ContaoValidator;
@@ -121,7 +122,7 @@ final class DataContainerSchemaFactory
     }
 
     /**
-     * @return array<string, array<string, string>>
+     * @return array<string, array<string, mixed>>
      */
     public function createFilterSchema(string $table, array $recordSchema): array
     {
@@ -133,25 +134,30 @@ final class DataContainerSchemaFactory
             }
 
             $schema = $recordSchema['properties'][$field] ?? [];
-            $schema = \is_array($schema['items'] ?? null) ? $schema['items'] : $schema;
 
-            $period = match ($config['flag'] ?? null) {
-                DataContainer::SORT_DAY_ASC, DataContainer::SORT_DAY_DESC, DataContainer::SORT_DAY_BOTH => 'day',
-                DataContainer::SORT_MONTH_ASC, DataContainer::SORT_MONTH_DESC, DataContainer::SORT_MONTH_BOTH => 'month',
-                DataContainer::SORT_YEAR_ASC, DataContainer::SORT_YEAR_DESC, DataContainer::SORT_YEAR_BOTH => 'year',
-                default => null,
-            };
-
-            $filter[$field] = match (true) {
-                isset($schema['properties']['iri']) => ['type' => 'string', 'format' => 'iri-reference'],
-                null !== $period => ['type' => 'string', 'format' => 'date-time', 'description' => 'ISO 8601 date-time inside the '.$period.', or an empty string for records without a date.'],
-                'date-time' === ($schema['format'] ?? null) => ['type' => 'string', 'format' => 'date-time'],
-                'boolean' === ($schema['type'] ?? null) => ['type' => 'boolean'],
-                default => ['type' => 'string'],
-            };
+            // The API layer replaces the identifier of a relation with its IRI
+            $filter[$field] = isset(($schema['items'] ?? $schema)['properties']['iri'])
+                ? ['type' => 'string', 'format' => 'iri-reference']
+                : $this->createFieldFilterSchema($config, $schema);
         }
 
         return $filter;
+    }
+
+    /**
+     * The filter value is defined by the widget converter of the field. A field
+     * without one is filtered by a date-time if it has a back end date filter.
+     */
+    public function createFieldFilterSchema(array $config, array $schema): array
+    {
+        $schema = \is_array($schema['items'] ?? null) ? $schema['items'] : $schema;
+        $converter = $this->converters->get($config);
+
+        if ($converter instanceof FilterableWidgetConverterInterface) {
+            return $converter->getFilterSchema($config, $schema);
+        }
+
+        return FilterDateTime::getPeriodSchema($config) ?? ['type' => 'string'];
     }
 
     private function projectSchema(array $schema, string $operation): array

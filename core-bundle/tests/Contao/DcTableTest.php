@@ -628,6 +628,7 @@ class DcTableTest extends TestCase
         yield 'filter' => [['filter' => ['tl_test' => ['type' => 'text']]], ['`type`=?'], ['text']];
         yield 'multiple choice filter' => [['filter' => ['tl_test' => ['groups' => '3']]], ['`groups` LIKE ?'], ['%"3"%']];
         yield 'multiple choice filter with wildcards' => [['filter' => ['tl_test' => ['groups' => '1_%\\']]], ['`groups` LIKE ?'], ['%"1\\_\\%\\\\"%']];
+        yield 'empty multiple choice filter' => [['filter' => ['tl_test' => ['groups' => '']]], ["(`groups` IS NULL OR `groups`='' OR `groups`='a:0:{}')"], []];
         yield 'date filter' => [['filter' => ['tl_test' => ['date' => '1714521600']]], ['`date` BETWEEN ? AND ?'], [mktime(0, 0, 0, $month[0], 1, $month[1]), mktime(23, 59, 59, $month[0], (int) date('t', 1714521600), $month[1])]];
         yield 'empty date filter' => [['filter' => ['tl_test' => ['date' => '']]], ["`date`=''"], []];
 
@@ -836,7 +837,7 @@ class DcTableTest extends TestCase
 
     private function createSortingDataContainer(string|null $sort): DC_Table
     {
-        $request = new Request();
+        $request = Request::create('/contao');
 
         $bag = new ArrayAttributeBag('_contao_be_attributes');
         $bag->setName('contao_backend');

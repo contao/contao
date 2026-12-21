@@ -491,9 +491,6 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 	{
 		$isApiRequest = $this->isApiMode();
 
-		// Reuse the SQL limit for API pages without changing the configured tree limit
-		$apiSort = $isApiRequest ? (System::getContainer()->get('request_stack')->getSession()->getBag('contao_backend')->get('sorting')[$this->strTable] ?? null) : null;
-
 		if ($isApiRequest)
 		{
 			$session = System::getContainer()->get('request_stack')->getSession()->getBag('contao_backend')->all();
@@ -5725,8 +5722,14 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 					// Manual filter
 					elseif ($GLOBALS['TL_DCA'][$this->strTable]['fields'][$field]['eval']['multiple'] ?? null)
 					{
+						// An empty filter matches the records without a selection
+						if ((string) $session['filter'][$filter][$field] === '')
+						{
+							$this->procedure[] = "($what IS NULL OR $what='' OR $what='a:0:{}')";
+						}
+
 						// CSV lists (see #2890)
-						if (isset($GLOBALS['TL_DCA'][$this->strTable]['fields'][$field]['eval']['csv']))
+						elseif (isset($GLOBALS['TL_DCA'][$this->strTable]['fields'][$field]['eval']['csv']))
 						{
 							$this->procedure[] = "FIND_IN_SET(?, $what)";
 							$this->values[] = $session['filter'][$filter][$field];

@@ -97,6 +97,12 @@ services:
     # Serialize DataContainerRecord payloads and handle reads/writes through
     # API Platform's serializer and state layers. The metadata factory points
     # every Contao DCA-backed resource at these shared services.
+    contao_api.api_platform.serializer.data_container_page_normalizer:
+        class: Contao\ApiBundle\ApiPlatform\Serializer\DataContainerPageNormalizer
+        decorates: api_platform.hydra.normalizer.collection
+        arguments:
+            $decorated: '@.inner'
+
     contao_api.api_platform.serializer.data_container_record_normalizer:
         class: Contao\ApiBundle\ApiPlatform\Serializer\DataContainerRecordNormalizer
         arguments:

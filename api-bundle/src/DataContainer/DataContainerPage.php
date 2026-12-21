@@ -12,41 +12,39 @@ declare(strict_types=1);
 
 namespace Contao\ApiBundle\DataContainer;
 
-use ApiPlatform\State\Pagination\PartialPaginatorInterface;
+use ApiPlatform\State\Pagination\PaginatorInterface;
 use Contao\ApiBundle\Dto\DataContainerRecord;
 
 /**
- * @implements \IteratorAggregate<DataContainerRecord>
- * @implements PartialPaginatorInterface<DataContainerRecord>
+ * @implements PaginatorInterface<DataContainerRecord>
  */
-class DataContainerPage implements \IteratorAggregate, PartialPaginatorInterface
+final class DataContainerPage extends PartialDataContainerPage implements PaginatorInterface
 {
-    public const DEFAULT_ITEMS_PER_PAGE = 30;
-
     public function __construct(
-        private readonly array $records,
-        private readonly int $page,
-        private readonly int $itemsPerPage = self::DEFAULT_ITEMS_PER_PAGE,
+        array $records,
+        int $page,
+        int $itemsPerPage,
+        private readonly int $totalItems,
+        private readonly bool $truncated = false,
     ) {
+        parent::__construct($records, $page, $itemsPerPage);
     }
 
-    public function getCurrentPage(): float
+    public function getLastPage(): float
     {
-        return $this->page;
+        return max(1, ceil($this->totalItems / $this->getItemsPerPage()));
     }
 
-    public function getItemsPerPage(): float
+    public function getTotalItems(): float
     {
-        return $this->itemsPerPage;
+        return $this->totalItems;
     }
 
-    public function count(): int
+    /**
+     * Whether more records exist than the listing can return.
+     */
+    public function isTruncated(): bool
     {
-        return \count($this->records);
-    }
-
-    public function getIterator(): \Traversable
-    {
-        yield from $this->records;
+        return $this->truncated;
     }
 }

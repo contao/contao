@@ -12,7 +12,10 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Api\Widget;
 
+use Contao\ApiBundle\Exception\InvalidInputException;
 use Contao\ApiBundle\Relation\VirtualFilesystemRelationDefinition;
+use Contao\ApiBundle\Widget\FilterableWidgetConverterInterface;
+use Contao\ApiBundle\Widget\FilterDateTime;
 use Contao\ApiBundle\Widget\RelationAwareWidgetConverterInterface;
 use Contao\CheckBox;
 use Contao\CheckBoxWizard;
@@ -41,7 +44,7 @@ use Contao\TextArea;
 use Contao\TextField;
 use Contao\TimePeriod;
 
-final class CoreWidgetConverter implements RelationAwareWidgetConverterInterface
+final class CoreWidgetConverter implements RelationAwareWidgetConverterInterface, FilterableWidgetConverterInterface
 {
     // Match RootPageDependentSelect before SelectMenu because its value is a map.
     // RowWizard has its own converter for delegating to child widgets. Uploads need
@@ -178,6 +181,42 @@ final class CoreWidgetConverter implements RelationAwareWidgetConverterInterface
         }
 
         return $this->dateValueFormatter->format($value, $config['eval']['rgxp'] ?? '') ?? (string) $value;
+    }
+
+    public function getFilterSchema(array $config, array $schema): array
+    {
+        if ($period = FilterDateTime::getPeriodSchema($config)) {
+            return $period;
+        }
+
+        if ('date-time' === ($schema['format'] ?? null)) {
+            return ['type' => 'string', 'format' => 'date-time'];
+        }
+
+        if ('boolean' === ($schema['type'] ?? null)) {
+            return ['type' => 'boolean'];
+        }
+
+        $choices = array_map(strval(...), array_filter($schema['enum'] ?? [], is_scalar(...)));
+
+        return ['type' => 'string'] + ($choices ? ['enum' => array_values($choices)] : []);
+    }
+
+    public function convertToFilterValue(string $value, array $config, array $schema): string
+    {
+        if ('boolean' === $schema['type']) {
+            return match (filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE)) {
+                true => '1',
+                false => '',
+                null => throw new InvalidInputException('Use true or false.'),
+            };
+        }
+
+        if ('date-time' === ($schema['format'] ?? null)) {
+            return (string) FilterDateTime::toTimestamp($value);
+        }
+
+        return $value;
     }
 
     private function getStructuredSchema(array $config): array|null

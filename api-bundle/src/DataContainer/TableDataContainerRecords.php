@@ -74,7 +74,7 @@ class TableDataContainerRecords
      * @param array<string, string|int> $filter
      * @param array<string, string>     $search
      */
-    public function list(string $table, int $page = 1, DataContainerContext|null $context = null, int $itemsPerPage = DataContainerPage::DEFAULT_ITEMS_PER_PAGE, array $sort = [], array $filter = [], array $search = []): DataContainerPage
+    public function list(string $table, int $page = 1, DataContainerContext|null $context = null, int $itemsPerPage = PartialDataContainerPage::DEFAULT_ITEMS_PER_PAGE, array $sort = [], array $filter = [], array $search = []): PartialDataContainerPage
     {
         if ($page < 1 || $itemsPerPage < 1) {
             throw new InvalidInputException('The page and itemsPerPage must be positive integers.');
@@ -109,7 +109,7 @@ class TableDataContainerRecords
         return $this->run(
             $table,
             ['act' => 'select'] + $this->getParentParameters($context),
-            function (DC_Table $dc, Request $request, ArrayAttributeBag $bag) use ($table, $page, $offset, $itemsPerPage, $sort, $filter, $search): DataContainerPage {
+            function (DC_Table $dc, Request $request, ArrayAttributeBag $bag) use ($table, $page, $offset, $itemsPerPage, $sort, $filter, $search): PartialDataContainerPage {
                 if (isset($sort[0])) {
                     $this->setPanelValue($bag, 'sorting', $table, $sort[0]);
                 }
@@ -128,10 +128,10 @@ class TableDataContainerRecords
                 $records = array_map(fn ($row) => $this->mapper->fromRow($table, $row), \array_slice($rows, $offset, $itemsPerPage));
 
                 if ($tree) {
-                    return new DataContainerTreePage($records, $page, $itemsPerPage, \count($rows));
+                    return new DataContainerPage($records, $page, $itemsPerPage, \count($rows), $dc->isTreeRecordLimitReached());
                 }
 
-                return new DataContainerPage($records, $page, $itemsPerPage);
+                return new PartialDataContainerPage($records, $page, $itemsPerPage);
             },
         );
     }

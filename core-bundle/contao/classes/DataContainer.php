@@ -1591,6 +1591,11 @@ abstract class DataContainer extends Backend
 		return $this->apiMode;
 	}
 
+	public function isTreeRecordLimitReached(): bool
+	{
+		return $this->treeRecordLimitReached;
+	}
+
 	protected function canRenderTreeRecord(): bool
 	{
 		if ($this->treeRecordLimitReached)

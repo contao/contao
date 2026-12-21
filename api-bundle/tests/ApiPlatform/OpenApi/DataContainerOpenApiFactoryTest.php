@@ -274,7 +274,7 @@ final class DataContainerOpenApiFactoryTest extends ContaoTestCase
             $this->assertSame(1, $parameters['search']->getSchema()['maxProperties']);
         }
 
-        $this->assertSame(DataContainer::MODE_TREE === $mode, str_ends_with($openApi->getPaths()->getPath('/contao/api/dc/content')->getGet()->getResponses()[200]->getDescription(), 'not the number of matching records. Use filter or search to narrow the result when the limit is reached.'));
+        $this->assertSame(DataContainer::MODE_TREE === $mode, str_ends_with($openApi->getPaths()->getPath('/contao/api/dc/content')->getGet()->getResponses()[200]->getDescription(), 'not the number of matching records. If "truncated" is true, there are more records than the collection returns. Use filter or search to narrow the result when the limit is reached.'));
     }
 
     public static function providePanelConfigurations(): iterable
