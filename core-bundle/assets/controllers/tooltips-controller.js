@@ -44,14 +44,12 @@ export default class TooltipsController extends Controller {
     connect() {
         this.#tooltip = document.body.querySelector('body > div[role="tooltip"]') ?? this.#createTipContainer();
 
-        this.element.addEventListener('pointerover', this.#show);
         this.element.addEventListener('pointerout', this.#hide);
         this.element.addEventListener('click', this.#hide, true);
         this.element.addEventListener('pointermove', this.#show);
     }
 
     disconnect() {
-        this.element.removeEventListener('pointerover', this.#show);
         this.element.removeEventListener('pointerout', this.#hide);
         this.element.removeEventListener('click', this.#hide, true);
         this.element.removeEventListener('pointermove', this.#show);
