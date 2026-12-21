@@ -6,6 +6,8 @@
                 language: '{{ hugeRteLanguage|e('js') }}',
                 element_format: 'html',
                 document_base_url: '{{ (app.request.schemeAndHttpHost ~ app.request.basePath ~ '/')|e('js') }}',
+                {#~ Let Contao handle URLs so that picker insert tags stay intact #}
+                convert_urls: false,
                 entities: '160,nbsp,60,lt,62,gt,173,shy',
                 branding: false,
                 skin: (document.documentElement.dataset.colorScheme === 'dark' ? 'oxide-dark' : 'oxide'),
@@ -27,7 +29,7 @@
                     Backend.openModalSelector({
                         'id': 'tl_listing',
                         'title': document.getElement('.tox-dialog__title').get('text'),
-                        'url': Contao.routes.backend_picker + '?context=' + (meta.filetype === 'file' ? 'link' : 'file') + '&extras[fieldType]=radio&extras[filesOnly]=true&extras[source]={{ source|e('js') }}&value=' + value + '&popup=1',
+                        'url': Contao.routes.backend_picker + '?context=' + (meta.filetype === 'file' ? 'link' : 'file') + '&extras[fieldType]=radio&extras[filesOnly]=true&extras[urlEncoded]=1&extras[source]={{ source|url_encode|e('js') }}&value=' + encodeURIComponent(value) + '&popup=1',
                         'callback': function (table, val) {
                             document.getElement('.tox-dialog input')?.focus();
                             callback(val.join(','));

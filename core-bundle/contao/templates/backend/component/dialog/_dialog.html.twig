@@ -22,7 +22,7 @@
 
                     {% block form %}
                         {% set form_attributes = attrs()
-                            .set('action', app.request.uri)
+                            .set('action', app.request|absolute_path_url)
                             .set('method', 'post')
                             .set('data-action', 'contao--dialog#close')
                             .mergeWith(form_attributes|default)

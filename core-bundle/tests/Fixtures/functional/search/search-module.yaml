@@ -1,0 +1,10 @@
+tl_module:
+    - id: 1
+      pid: 1
+      tstamp: 1539698035
+      name: Search
+      type: search
+      queryType: and
+      searchType: simple
+      pages: a:1:{i:0;s:1:"1";}
+      minKeywordLength: 0

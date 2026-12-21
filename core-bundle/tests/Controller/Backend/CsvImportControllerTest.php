@@ -17,34 +17,61 @@ use Contao\CoreBundle\Controller\Backend\CsvImportController;
 use Contao\CoreBundle\Exception\InternalServerErrorException;
 use Contao\CoreBundle\File\UploadSizeProvider;
 use Contao\CoreBundle\Framework\ContaoFramework;
+use Contao\CoreBundle\HtmlSanitizer\ContaoHtmlSanitizer;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\DataContainer;
 use Contao\FileUpload;
+use Contao\Input;
+use Contao\ListWizard;
 use Contao\Message;
+use Contao\OptionWizard;
 use Contao\System;
+use Contao\TableWizard;
 use Doctrine\DBAL\Connection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
+use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Twig\Environment;
 
 class CsvImportControllerTest extends TestCase
 {
+    private string|null $projectDir = null;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $GLOBALS['BE_FFL'] = ['listWizard' => ListWizard::class, 'tableWizard' => TableWizard::class, 'optionWizard' => OptionWizard::class];
+
+        foreach (['listitems' => 'listWizard', 'tableitems' => 'tableWizard', 'options' => 'optionWizard'] as $field => $type) {
+            $GLOBALS['TL_DCA']['tl_content']['fields'][$field] = ['inputType' => $type, 'eval' => ['allowHtml' => true]];
+        }
+
+        Config::set('allowedTags', '<b><a>');
+        Config::set('allowedAttributes', serialize([['key' => 'a', 'value' => 'href']]));
+    }
+
     protected function tearDown(): void
     {
-        unset($GLOBALS['TL_MIME'], $GLOBALS['TL_TEST']);
+        unset($GLOBALS['TL_DCA'], $GLOBALS['TL_MIME'], $GLOBALS['TL_TEST']);
 
         $this->resetStaticProperties([System::class, Config::class]);
+
+        unset($GLOBALS['BE_FFL'], $GLOBALS['TL_LANG']);
 
         parent::tearDown();
     }
 
     public function testRendersTheListWizardMarkup(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'lw');
 
         $html = $this
@@ -56,6 +83,42 @@ class CsvImportControllerTest extends TestCase
         $this->assertSame('<content>', $html);
     }
 
+    public function testDeniesAccessToAnExcludedField(): void
+    {
+        $GLOBALS['TL_DCA']['tl_content']['fields']['listitems']['exclude'] = true;
+
+        $authorizationChecker = $this->createMock(AuthorizationCheckerInterface::class);
+        $authorizationChecker
+            ->expects($this->once())
+            ->method('isGranted')
+            ->with('contao_user.alexf', 'tl_content::listitems')
+            ->willReturn(false)
+        ;
+
+        $controller = $this->getController(authorizationChecker: $authorizationChecker);
+
+        $this->expectException(AccessDeniedException::class);
+
+        $controller->importListWizardAction($this->mockDataContainer());
+    }
+
+    public function testAllowsAccessToAnExcludedFieldWithPermission(): void
+    {
+        $GLOBALS['TL_DCA']['tl_content']['fields']['listitems']['exclude'] = true;
+
+        $authorizationChecker = $this->createMock(AuthorizationCheckerInterface::class);
+        $authorizationChecker
+            ->expects($this->once())
+            ->method('isGranted')
+            ->with('contao_user.alexf', 'tl_content::listitems')
+            ->willReturn(true)
+        ;
+
+        $controller = $this->getController(authorizationChecker: $authorizationChecker);
+
+        $this->assertSame(200, $controller->importListWizardAction($this->mockDataContainer())->getStatusCode());
+    }
+
     public function testImportsTheListWizardData(): void
     {
         $connection = $this->createMock(Connection::class);
@@ -65,7 +128,7 @@ class CsvImportControllerTest extends TestCase
             ->with('tl_content', ['listitems' => serialize(['foo', 'bar'])], ['id' => 1])
         ;
 
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'lw');
 
         $request->request->set('FORM_SUBMIT', 'tl_csv_import_lw');
@@ -82,9 +145,88 @@ class CsvImportControllerTest extends TestCase
         $this->assertSame(302, $response->getStatusCode());
     }
 
+    #[DataProvider('importedInputProvider')]
+    public function testFiltersImportedInput(string $action, string $field, array $eval, array $expected): void
+    {
+        $this->projectDir = $this->getTempDir();
+
+        new Filesystem()->dumpFile(
+            $this->getTempDir().'/unsafe.csv',
+            '<b>safe</b><script>alert(1)</script>,"<a href=""javascript:alert(1)"" onclick=""alert(2)"">link</a>"',
+        );
+
+        $GLOBALS['TL_DCA']['tl_content']['fields'][$field]['eval'] = $eval;
+
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('update')
+            ->with('tl_content', [$field => serialize($expected)], ['id' => 1])
+        ;
+
+        $request = Request::create('/contao?key=import', 'POST', ['FORM_SUBMIT' => 'tl_csv_import_import', 'separator' => 'comma']);
+        $request->request->set($field, 'original');
+        $request->attributes->set('_contao_input', ['setPost' => [$field => 'override']]);
+
+        $post = $_POST;
+
+        $controller = $this->getController($request, $connection, $this->mockFrameworkWithUploader('unsafe.csv'));
+        $controller->$action($this->mockDataContainer());
+
+        $requestStack = System::getContainer()->get('request_stack');
+
+        $this->assertSame($request, $requestStack->getCurrentRequest());
+        $this->assertNull($requestStack->getParentRequest());
+        $this->assertSame('original', $request->request->get($field));
+        $this->assertSame('override', Input::postUnsafeRaw($field));
+        $this->assertSame($post, $_POST);
+    }
+
+    public static function importedInputProvider(): iterable
+    {
+        $safe = ['<b>safe</b>&#60;script&#62;alert(1)&#60;/script&#62;', '<a href="javascript%3Aalert(1)">link</a>'];
+        $raw = ['<b>safe</b><script>alert(1)</script>', '<a href="javascript:alert(1)" onclick="alert(2)">link</a>'];
+
+        yield 'list HTML' => ['importListWizardAction', 'listitems', ['allowHtml' => true], $safe];
+        yield 'table HTML' => ['importTableWizardAction', 'tableitems', ['allowHtml' => true], [$safe]];
+        yield 'option HTML' => ['importOptionWizardAction', 'options', ['allowHtml' => true, 'basicEntities' => true], [['value' => $safe[0], 'label' => $safe[1], 'default' => '', 'group' => '']]];
+        yield 'list text' => ['importListWizardAction', 'listitems', [], $raw];
+        yield 'table text' => ['importTableWizardAction', 'tableitems', [], [$raw]];
+        yield 'decode entities' => ['importListWizardAction', 'listitems', ['decodeEntities' => true], $raw];
+        yield 'preserve tags' => ['importListWizardAction', 'listitems', ['preserveTags' => true], $raw];
+        yield 'raw request data' => ['importListWizardAction', 'listitems', ['useRawRequestData' => true, 'allowHtml' => true, 'preserveTags' => true], $raw];
+        yield 'raw request data with HTML' => ['importListWizardAction', 'listitems', ['useRawRequestData' => true, 'allowHtml' => true], $safe];
+    }
+
+    public function testDoesNotSaveInvalidWidgetInput(): void
+    {
+        $GLOBALS['TL_DCA']['tl_content']['fields']['listitems']['eval']['maxlength'] = 1;
+        $GLOBALS['TL_LANG']['ERR']['maxlength'] = '%s is too long (maximum %s).';
+
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->never())
+            ->method('update')
+        ;
+
+        $request = Request::create('/contao?key=lw', 'POST', ['FORM_SUBMIT' => 'tl_csv_import_lw', 'separator' => 'comma']);
+
+        $response = $this
+            ->getController($request, $connection, $this->mockFramework(['files/data/data.csv'], true))
+            ->importListWizardAction($this->mockDataContainer())
+        ;
+
+        $requestStack = System::getContainer()->get('request_stack');
+
+        $this->assertInstanceOf(RedirectResponse::class, $response);
+        $this->assertSame($request->getUri(), $response->getTargetUrl());
+        $this->assertSame($request, $requestStack->getCurrentRequest());
+        $this->assertNull($requestStack->getParentRequest());
+    }
+
     public function testRendersTheTableWizardMarkup(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'tw');
 
         $html = $this
@@ -105,7 +247,7 @@ class CsvImportControllerTest extends TestCase
             ->with('tl_content', ['tableitems' => serialize([['foo', 'bar']])], ['id' => 1])
         ;
 
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'tw');
 
         $request->request->set('FORM_SUBMIT', 'tl_csv_import_tw');
@@ -124,7 +266,7 @@ class CsvImportControllerTest extends TestCase
 
     public function testRendersTheOptionWizardMarkup(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'ow');
 
         $html = $this
@@ -149,7 +291,7 @@ class CsvImportControllerTest extends TestCase
             )
         ;
 
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'ow');
 
         $request->request->set('FORM_SUBMIT', 'tl_csv_import_ow');
@@ -168,7 +310,7 @@ class CsvImportControllerTest extends TestCase
 
     public function testRedirectsIfThePostDataIsIncomplete(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'lw');
         $request->request->set('FORM_SUBMIT', 'tl_csv_import_lw');
 
@@ -192,6 +334,7 @@ class CsvImportControllerTest extends TestCase
             $this->createStub(TranslatorInterface::class),
             new UploadSizeProvider(2048000, 2048000),
             $this->getFixturesDir(),
+            $this->createStub(HtmlSanitizerInterface::class),
         );
 
         $this->expectException(InternalServerErrorException::class);
@@ -201,7 +344,7 @@ class CsvImportControllerTest extends TestCase
 
     public function testFailsIfThereAreNoFiles(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'lw');
         $request->request->set('FORM_SUBMIT', 'tl_csv_import_lw');
 
@@ -216,7 +359,7 @@ class CsvImportControllerTest extends TestCase
 
     public function testFailsIfTheFileExtensionIsNotCsv(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('key', 'lw');
         $request->request->set('FORM_SUBMIT', 'tl_csv_import_lw');
 
@@ -252,9 +395,9 @@ class CsvImportControllerTest extends TestCase
         return $framework;
     }
 
-    private function getController(Request|null $request = null, Connection|null $connection = null, ContaoFramework|null $framework = null): CsvImportController
+    private function getController(Request|null $request = null, Connection|null $connection = null, ContaoFramework|null $framework = null, AuthorizationCheckerInterface|null $authorizationChecker = null): CsvImportController
     {
-        $request ??= new Request();
+        $request ??= Request::create('http://localhost/');
         $request->setSession($this->mockSession());
 
         $requestStack = new RequestStack([$request]);
@@ -265,16 +408,19 @@ class CsvImportControllerTest extends TestCase
             ->willReturn('<content>')
         ;
 
-        $authorizationChecker = $this->createStub(AuthorizationCheckerInterface::class);
-        $authorizationChecker
-            ->method('isGranted')
-            ->willReturn(true)
-        ;
+        if (!$authorizationChecker) {
+            $authorizationChecker = $this->createStub(AuthorizationCheckerInterface::class);
+            $authorizationChecker
+                ->method('isGranted')
+                ->willReturn(true)
+            ;
+        }
 
         $container = $this->getContainerWithFixtures();
         $container->set('twig', $twig);
         $container->set('security.authorization_checker', $authorizationChecker);
         $container->set('request_stack', $requestStack);
+        $container->setParameter('contao.sanitizer.allowed_url_protocols', ['http', 'https']);
 
         System::setContainer($container);
 
@@ -290,7 +436,8 @@ class CsvImportControllerTest extends TestCase
             $requestStack,
             $translator,
             new UploadSizeProvider(2048000, 2048000),
-            $this->getFixturesDir(),
+            $this->projectDir ?? $this->getFixturesDir(),
+            new ContaoHtmlSanitizer($this->createContaoFrameworkStub()),
         );
 
         $controller->setContainer($container);
@@ -312,12 +459,12 @@ class CsvImportControllerTest extends TestCase
         return $mock;
     }
 
-    private function mockFrameworkWithUploader(): ContaoFramework&Stub
+    private function mockFrameworkWithUploader(string $file = 'files/data/data.csv'): ContaoFramework&Stub
     {
         $uploader = $this->createStub(FileUpload::class);
         $uploader
             ->method('uploadTo')
-            ->willReturn(['files/data/data.csv'])
+            ->willReturn([$file])
         ;
 
         $framework = $this->createContaoFrameworkStub();

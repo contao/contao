@@ -36,6 +36,7 @@ services:
             - '@translator'
             - '@contao.file.upload_size_provider'
             - '%kernel.project_dir%'
+            - '@contao.html_sanitizer'
 
     Contao\CoreBundle\Controller\BackendCsvImportController:
         public: true
@@ -56,7 +57,7 @@ services:
             - '@contao.security.frontend_preview_authenticator'
             - '@event_dispatcher'
             - '@security.helper'
-            - '@security.authenticator.firewall_aware_login_link_handler'
+            - '@router'
             - '@uri_signer'
         tags:
             - controller.service_arguments

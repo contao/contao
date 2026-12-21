@@ -16,6 +16,7 @@ use Contao\ContentModel;
 use Contao\Controller;
 use Contao\CoreBundle\EventListener\DataContainer\ContentElementViewListener;
 use Contao\CoreBundle\Framework\ContaoFramework;
+use Contao\CoreBundle\InsertTag\RichTextUrlConverter;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\DC_Table;
 use Contao\Image;
@@ -285,6 +286,12 @@ class ContentElementViewListenerTest extends TestCase
         $twig = new Environment($this->createStub(LoaderInterface::class));
         $twig->addExtension(new TranslationExtension($translator));
 
-        return new ContentElementViewListener($framework, $translator, $twig);
+        $converter = $this->createStub(RichTextUrlConverter::class);
+        $converter
+            ->method('toEditor')
+            ->willReturnArgument(0)
+        ;
+
+        return new ContentElementViewListener($framework, $translator, $twig, $converter);
     }
 }

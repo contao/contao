@@ -36,7 +36,7 @@
   <php>
     <env name="KERNEL_CLASS" value="Contao\CoreBundle\Fixtures\Functional\AppKernel"/>
     <env name="DISABLE_HTTP_CACHE" value="1"/>
-    <env name="APP_SECRET" value="foobar"/>
+    <env name="APP_SECRET" value="contao-test-secret-at-least-32-bytes"/>
     <env name="APP_ENV" value="test"/>
     <env name="APP_DEBUG" value=""/>
     <env name="DATABASE_URL" value="mysql://root@localhost:3306/contao_test"/>

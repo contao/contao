@@ -419,6 +419,8 @@ class StringUtilTest extends TestCase
     #[DataProvider('getAddBasePathData')]
     public function testAddsTheBasePath(string $expected, string $data): void
     {
+        $this->expectUserDeprecationMessageMatches('/StringUtil::addBasePath\(\)" is deprecated/');
+
         $this->assertSame($expected, StringUtil::addBasePath($data));
     }
 
@@ -443,6 +445,8 @@ class StringUtilTest extends TestCase
     #[DataProvider('getRemoveBasePathData')]
     public function testRemovesTheBasePath(string $expected, string $data): void
     {
+        $this->expectUserDeprecationMessageMatches('/StringUtil::removeBasePath\(\)" is deprecated/');
+
         $this->assertSame($expected, StringUtil::removeBasePath($data));
     }
 
@@ -563,6 +567,13 @@ class StringUtilTest extends TestCase
         );
     }
 
+    public function testDeprecatesSrcToInsertTag(): void
+    {
+        $this->expectUserDeprecationMessageMatches('/StringUtil::srcToInsertTag\(\)" is deprecated/');
+
+        $this->assertSame('<p>Text</p>', StringUtil::srcToInsertTag('<p>Text</p>'));
+    }
+
     public function testInsertTagToSrc(): void
     {
         $container = $this->getContainerWithFixtures();
@@ -582,6 +593,8 @@ class StringUtilTest extends TestCase
         ]);
 
         Registry::getInstance()->registerAlias($file, 'uuid', $file->uuid);
+
+        $this->expectUserDeprecationMessageMatches('/StringUtil::insertTagToSrc\(\)" is deprecated/');
 
         $this->assertSame(
             'Foo <img src="files/test.jpg" /> Bar',

@@ -12,16 +12,20 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Migration\Version600;
 
+use Contao\CoreBundle\Entity\CronJob;
 use Contao\CoreBundle\Migration\AbstractMigration;
 use Contao\CoreBundle\Migration\MigrationResult;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Index\IndexedColumn;
 use Doctrine\DBAL\Schema\Index\IndexType;
+use Doctrine\ORM\EntityManagerInterface;
 
 class CronJobMigration extends AbstractMigration
 {
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly EntityManagerInterface $entityManager,
+    ) {
     }
 
     public function shouldRun(): bool
@@ -70,11 +74,14 @@ class CronJobMigration extends AbstractMigration
 
         $this->connection->executeStatement('ALTER TABLE tl_cron_job MODIFY name VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL');
 
+        // Respect the configured Doctrine naming strategy
+        $lastRun = $this->connection->quoteIdentifier($this->entityManager->getClassMetadata(CronJob::class)->getColumnName('lastRun'));
+
         $this->connection->executeStatement(
-            <<<'SQL'
+            <<<SQL
                 DELETE older FROM tl_cron_job older
                 INNER JOIN tl_cron_job newer ON older.name = newer.name
-                WHERE older.lastRun < newer.lastRun OR (older.lastRun = newer.lastRun AND older.id < newer.id)
+                WHERE older.$lastRun < newer.$lastRun OR (older.$lastRun = newer.$lastRun AND older.id < newer.id)
                 SQL,
         );
 

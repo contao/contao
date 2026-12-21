@@ -19,7 +19,7 @@
                     Backend.openModalSelector({
                         'id': 'tl_listing',
                         'title': document.querySelector('.tox-dialog__title')?.textContent ?? '',
-                        'url': Contao.routes.backend_picker + '?context=' + (meta.filetype === 'file' ? 'link' : 'file') + '&extras[fieldType]=radio&extras[filesOnly]=true&extras[source]={{ source|e('js') }}&value=' + value + '&popup=1',
+                        'url': Contao.routes.backend_picker + '?context=' + (meta.filetype === 'file' ? 'link' : 'file') + '&extras[fieldType]=radio&extras[filesOnly]=true&extras[source]={{ source|url_encode|e('js') }}&value=' + encodeURIComponent(value) + '&popup=1',
                         'callback': function (table, val) {
                             document.querySelector('.tox-dialog input')?.focus();
                             callback(val.join(','));
