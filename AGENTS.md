@@ -25,14 +25,14 @@ and follow the conventions of the area being edited. **Do not over-engineer!**
 
 ## Platform & dependency compatibility
 
-- Use the target branch's Composer constraints and [system requirements][1] as the compatibility baseline, not just
+- Use the target branch’s Composer constraints and [system requirements][1] as the compatibility baseline, not just
   the installed versions or lockfile.
 - **Databases:** Keep SQL compatible with the minimum supported MySQL and MariaDB versions. DBAL does not make
   handwritten SQL portable; passing tests on a newer MySQL server is insufficient.
 - **Native libraries:** ICU (`intl`), libxml, PCRE2 (including JIT), libcurl/TLS backends, libzip, SQLite and Imagine
   drivers (GD, Imagick, Gmagick) can vary independently of PHP. Check relevant versions and capabilities before
   relying on specific behavior.
-- **CI gaps:** Check `.github/workflows/` for actual coverage. Composer's prefer-lowest job does not test older
+- **CI gaps:** Check `.github/workflows/` for actual coverage. Composer’s prefer-lowest job does not test older
   database servers or native libraries. For affected variants outside CI, verify compatibility explicitly and
   report any validation gaps.
 
@@ -88,12 +88,12 @@ composer ecs-default
 
 # CS for legacy code
 composer ecs-legacy
+composer ecs-template
 
 # Rector dry-run
 vendor-bin/rector/vendor/bin/rector --dry-run
 
 # Additional linters
-composer twig-cs-fixer
 composer service-linter
 composer monorepo-tools
 composer depcheck
@@ -106,7 +106,6 @@ and always exclude them from grep/glob searches (also when searching from the pa
 
 - `.monorepo-split-cache/`
 - `.phpunit.cache/`
-- `.twig-cs-fixer.cache`
 - `core-bundle/public/` (compiled assets tracked in Git; edit the sources in `core-bundle/assets/` instead)
 - `core-bundle/var/`
 
