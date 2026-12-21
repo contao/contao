@@ -21,9 +21,10 @@
     <!-- indexer::stop -->
     <div{{ wrapper_attributes }}>
         {% block toggle %}
+            {% set aria_label = ariaLabel|default|insert_tag %}
             {% set button_attributes = attrs()
                 .addClass('nav-burger')
-                .set('aria-label', ariaLabel|default|insert_tag ?: 'MSC.ariaMenuToggle'|trans)
+                .set('aria-label', aria_label ? 'MSC.ariaMenuToggleLabel'|trans([aria_label]) : 'MSC.ariaMenuToggle'|trans)
                 .set('aria-haspopup', 'menu')
                 .set('aria-expanded', 'false')
                 .mergeWith(button_attributes|default)
