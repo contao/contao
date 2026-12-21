@@ -28,12 +28,12 @@ class LinkRootPrefixInsertTag implements InsertTagResolverNestedResolvedInterfac
     /**
      * @var array<int, string>
      */
-    private array $urls = [];
+    private array $prefixes = [];
 
     /**
      * @var array<int, string>|null
      */
-    private array|null $urlsWithDomain = null;
+    private array|null $prefixesWithDomain = null;
 
     public function __construct(
         private readonly ContaoFramework $framework,
@@ -47,14 +47,14 @@ class LinkRootPrefixInsertTag implements InsertTagResolverNestedResolvedInterfac
         $parameter = $insertTag->getParameters()->get(0);
         $id = null !== $parameter && ctype_digit($parameter) ? (int) $parameter : null;
 
-        $url = null !== $id ? $this->getUrl($id) : null;
+        $url = null !== $id ? $this->getPrefix($id) : null;
 
         if (null === $url) {
             $this->logger->warning(\sprintf('Could not find the website root for "%s".', $insertTag->serialize()));
 
             // Falling back to the current host could send visitors to a different website
             // when shared content outlives its target root
-            $url = 'https://missing-root.invalid/';
+            $url = 'https://missing-root.invalid';
         }
 
         return new InsertTagResult(
@@ -64,10 +64,10 @@ class LinkRootPrefixInsertTag implements InsertTagResolverNestedResolvedInterfac
         );
     }
 
-    public function getUrl(int $id): string|null
+    public function getPrefix(int $id): string|null
     {
-        if (isset($this->urls[$id])) {
-            return $this->urls[$id];
+        if (isset($this->prefixes[$id])) {
+            return $this->prefixes[$id];
         }
 
         // Existing links must keep their domain even when the root is unpublished
@@ -80,39 +80,44 @@ class LinkRootPrefixInsertTag implements InsertTagResolverNestedResolvedInterfac
 
         // A domainless root depends on the current request context
         if (!$root->dns) {
-            return $this->urlGenerator->generateRootUrl($root);
+            return $this->generatePrefix($root);
         }
 
-        return $this->urls[$id] = $this->urlGenerator->generateRootUrl($root);
+        return $this->prefixes[$id] = $this->generatePrefix($root);
     }
 
     /**
      * @return array<int, string>
      */
-    public function getUrlsWithDomain(): array
+    public function getPrefixesWithDomain(): array
     {
-        if (null !== $this->urlsWithDomain) {
-            return $this->urlsWithDomain;
+        if (null !== $this->prefixesWithDomain) {
+            return $this->prefixesWithDomain;
         }
 
         $this->framework->initialize();
         $roots = $this->framework->getAdapter(PageModel::class)->findPublishedRootPages();
-        $urls = [];
+        $prefixes = [];
 
         foreach ($roots ?? [] as $root) {
             // A domainless root would change the target when content is reused on another host
             if ($root->dns) {
                 $id = (int) $root->id;
-                $urls[$id] = $this->urls[$id] ??= $this->urlGenerator->generateRootUrl($root);
+                $prefixes[$id] = $this->prefixes[$id] ??= $this->generatePrefix($root);
             }
         }
 
-        return $this->urlsWithDomain = $urls;
+        return $this->prefixesWithDomain = $prefixes;
     }
 
     public function reset(): void
     {
-        $this->urls = [];
-        $this->urlsWithDomain = null;
+        $this->prefixes = [];
+        $this->prefixesWithDomain = null;
+    }
+
+    private function generatePrefix(PageModel $root): string
+    {
+        return rtrim($this->urlGenerator->generateRootUrl($root), '/');
     }
 }

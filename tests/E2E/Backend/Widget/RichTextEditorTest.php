@@ -103,7 +103,7 @@ class RichTextEditorTest extends AbstractContaoMonorepoE2ETestCase
         $backend->submitForm('Save');
 
         $text = $connection->fetchOne('SELECT text FROM tl_content WHERE id = ?', [$id]);
-        $this->assertStringContainsString('href="{{link_root_prefix::'.$root.'}}foobar"', $text);
+        $this->assertStringContainsString('href="{{link_root_prefix::'.$root.'}}/foobar"', $text);
 
         $origin = $request->getScheme().'://microsite.example:'.$request->getPort();
 
@@ -114,6 +114,42 @@ class RichTextEditorTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertSame($url, $crawler->selectLink('Foobar')->attr('href'));
     }
 
+    public function testStandaloneRootPrefixRedirectsToTheLanguageRoot(): void
+    {
+        $database = self::managedEdition()->database();
+        $root = $database->fixtures()->value('page_main_website', 'id');
+
+        $database->connection()->update(
+            'tl_page',
+            [
+                'dns' => 'example.org',
+                'useSSL' => 1,
+                'language' => 'de',
+                'urlPrefix' => 'de',
+                'disableLanguageRedirect' => 1,
+            ],
+            ['id' => $root],
+        );
+
+        $this->createTextElement('<p><a href="{{link_root_prefix::'.$root.'}}">Home</a></p>');
+
+        $browser = self::managedEdition()->createHttpBrowser(HttpBrowserOptions::create()->withSimulatedOrigin('https://localhost'));
+        $crawler = $browser->request('GET', '/microsite-home', server: ['HTTP_ACCEPT' => 'text/html']);
+        $url = $crawler->selectLink('Home')->attr('href');
+
+        $this->assertSame('https://example.org/de', $url);
+
+        $request = Request::create($url);
+
+        $browser = self::managedEdition()->createHttpBrowser(HttpBrowserOptions::create()->withSimulatedOrigin($request->getSchemeAndHttpHost()));
+        $browser->request('GET', $request->getPathInfo(), server: ['HTTP_ACCEPT' => 'text/html']);
+
+        $response = $browser->getInternalResponse();
+
+        $this->assertSame(301, $response->getStatusCode());
+        $this->assertSame($url.'/', $response->getHeader('Location'));
+    }
+
     public function testEditingSharedContentKeepsTheOriginalWebsiteAndLegacyImage(): void
     {
         $database = self::managedEdition()->database();
@@ -121,7 +157,7 @@ class RichTextEditorTest extends AbstractContaoMonorepoE2ETestCase
         $root = $database->fixtures()->value('page_main_website', 'id');
         $connection->update('tl_page', ['dns' => 'example.org', 'useSSL' => 1, 'disableLanguageRedirect' => 1], ['id' => $root]);
 
-        $id = $this->createTextElement('<p><a href="{{link_root_prefix::'.$root.'}}news?a=1&b=2">News</a><img src="{{env::base_path}}/preview.jpg?a=1&b=2" alt="Preview"></p>');
+        $id = $this->createTextElement('<p><a href="{{link_root_prefix::'.$root.'}}/news?a=1&b=2">News</a><img src="{{env::base_path}}/preview.jpg?a=1&b=2" alt="Preview"></p>');
         $backend = $this->login(path: '/contao?do=article&table=tl_content&id='.$id.'&act=edit');
 
         $page = $backend->page();
@@ -133,8 +169,8 @@ class RichTextEditorTest extends AbstractContaoMonorepoE2ETestCase
         $backend->submitForm('Save');
 
         $text = $connection->fetchOne('SELECT text FROM tl_content WHERE id = ?', [$id]);
-        $this->assertStringContainsString('href="{{link_root_prefix::'.$root.'}}contact"', $text);
-        $this->assertStringContainsString('href="{{link_root_prefix::'.$root.'}}news?a=1&b=2"', $text);
+        $this->assertStringContainsString('href="{{link_root_prefix::'.$root.'}}/contact"', $text);
+        $this->assertStringContainsString('href="{{link_root_prefix::'.$root.'}}/news?a=1&b=2"', $text);
         $this->assertStringContainsString('src="{{env::base_path}}/preview.jpg?a=1&b=2"', $text);
 
         $browser = self::managedEdition()->createHttpBrowser(HttpBrowserOptions::create()->withSimulatedOrigin('https://localhost'));

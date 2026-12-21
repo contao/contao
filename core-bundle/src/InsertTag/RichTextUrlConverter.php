@@ -92,7 +92,7 @@ class RichTextUrlConverter
         }
 
         if (preg_match('/^\{\{link_root_prefix::(\d+)(?:\|urlattr)?}}/', $url, $matches)) {
-            $base = $this->roots->getUrl((int) $matches[1]);
+            $base = $this->roots->getPrefix((int) $matches[1]);
 
             return null !== $base ? $base.$this->resolveFile(substr($url, \strlen($matches[0]))) : $url;
         }
@@ -157,14 +157,14 @@ class RichTextUrlConverter
         $match = null;
         $length = 0;
 
-        foreach ($this->roots->getUrlsWithDomain() as $id => $base) {
-            if (\strlen($base) < $length || !str_starts_with($url, $base)) {
+        foreach ($this->roots->getPrefixesWithDomain() as $id => $prefix) {
+            if (\strlen($prefix) < $length || !str_starts_with($url, $prefix.'/')) {
                 continue;
             }
 
             // Multiple language roots can share the same URL
-            $match = \strlen($base) === $length ? null : $id;
-            $length = \strlen($base);
+            $match = \strlen($prefix) === $length ? null : $id;
+            $length = \strlen($prefix);
         }
 
         return null === $match ? $url : '{{link_root_prefix::'.$match.'}}'.substr($url, $length);
