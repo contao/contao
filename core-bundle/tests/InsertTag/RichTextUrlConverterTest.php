@@ -36,6 +36,9 @@ use Symfony\Component\Routing\RequestContext;
 
 class RichTextUrlConverterTest extends TestCase
 {
+    private int $publishedRootLookups = 0;
+    private int $pageLookups = 0;
+    private ContentUrlGenerator $urlGenerator;
     private TestHandler $logs;
     private RequestContext $context;
     private LinkRootPrefixInsertTag $resolver;
@@ -89,11 +92,23 @@ class RichTextUrlConverterTest extends TestCase
         $pages = $this->createAdapterStub(['findPublishedRootPages', 'findById']);
         $pages
             ->method('findPublishedRootPages')
-            ->willReturn(array_filter($roots, static fn (PageModel $root) => $root->published))
+            ->willReturnCallback(
+                function () use ($roots): array {
+                    ++$this->publishedRootLookups;
+
+                    return array_filter($roots, static fn (PageModel $root) => $root->published);
+                },
+            )
         ;
         $pages
             ->method('findById')
-            ->willReturnCallback(static fn (int $id) => $roots[$id] ?? null)
+            ->willReturnCallback(
+                function (int $id) use ($roots): PageModel|null {
+                    ++$this->pageLookups;
+
+                    return $roots[$id] ?? null;
+                },
+            )
         ;
 
         $framework = $this->createContaoFrameworkStub([
@@ -109,13 +124,9 @@ class RichTextUrlConverterTest extends TestCase
 
         $this->logs = new TestHandler();
 
-        $this->resolver = new LinkRootPrefixInsertTag(
-            $framework,
-            new ContentUrlGenerator($generator, $registry, $this->createStub(EntityManagerInterface::class), []),
-            new Logger('contao.error', [$this->logs]),
-        );
-
-        $this->converter = new RichTextUrlConverter($this->resolver, $framework, $stack);
+        $this->urlGenerator = new ContentUrlGenerator($generator, $registry, $this->createStub(EntityManagerInterface::class), $framework, []);
+        $this->resolver = new LinkRootPrefixInsertTag($this->urlGenerator, new Logger('contao.error', [$this->logs]));
+        $this->converter = new RichTextUrlConverter($this->urlGenerator, $framework, $stack);
     }
 
     public function testAlwaysGeneratesAbsoluteUrls(): void
@@ -127,13 +138,35 @@ class RichTextUrlConverterTest extends TestCase
         $this->assertSame(['contao.db.tl_page.2'], $result->getCacheTags());
     }
 
+    public function testReusesPublishedRootsUntilResetWithoutIndividualLookups(): void
+    {
+        $html = '<a href="https://other.org/cms/de/news">News</a>';
+        $stored = '<a href="{{link_root_prefix::3}}/news">News</a>';
+
+        $this->assertSame($stored, $this->converter->toStorage($html));
+        $this->assertSame($html, $this->converter->toEditor($stored));
+        $this->assertSame($stored, $this->converter->toStorage($html));
+        $this->assertSame('https://other.org/cms/de/', $this->urlGenerator->generateRootUrl(3));
+        $this->assertSame(1, $this->publishedRootLookups);
+        $this->assertSame(0, $this->pageLookups);
+
+        $this->converter->reset();
+        $this->urlGenerator->reset();
+
+        $this->assertSame($html, $this->converter->toEditor($stored));
+        $this->assertSame($html, $this->converter->toEditor($stored));
+        $this->assertSame($stored, $this->converter->toStorage($html));
+        $this->assertSame(2, $this->publishedRootLookups);
+        $this->assertSame(1, $this->pageLookups);
+    }
+
     public function testSharedContentKeepsItsOriginalDomain(): void
     {
         $stored = $this->converter->toStorage('<a href="https://example.org/cms/foobar">Link</a>');
         $this->assertSame('<a href="{{link_root_prefix::1}}/foobar">Link</a>', $stored);
 
         $this->context->setHost('other.org');
-        $this->resolver->reset();
+        $this->urlGenerator->reset();
 
         $result = ($this->resolver)(new ResolvedInsertTag('link_root_prefix', new ResolvedParameters(['1']), []));
         $this->assertSame('https://example.org/cms/foobar', $result->getValue().'/foobar');

@@ -15,6 +15,7 @@ namespace Contao\CoreBundle\Tests\Routing;
 use Contao\ArticleModel;
 use Contao\CoreBundle\Fixtures\Entity\Foo;
 use Contao\CoreBundle\Fixtures\Entity\FooTranslation;
+use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Routing\Content\ContentUrlResolverInterface;
 use Contao\CoreBundle\Routing\Content\ContentUrlResult;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
@@ -54,7 +55,7 @@ class ContentUrlGeneratorTest extends DoctrineTestCase
         $pageRegistry = $this->mockPageRegistry($route);
         $entityManager = $this->createStub(EntityManagerInterface::class);
 
-        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, []);
+        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, $this->createStub(ContaoFramework::class), []);
         $url = $service->generate($content);
 
         $this->assertSame('https://example.com', $url);
@@ -77,7 +78,7 @@ class ContentUrlGeneratorTest extends DoctrineTestCase
         $registry = $this->mockPageRegistry(new PageRoute($root));
         $generator = new PageUrlGenerator($this->createStub(RouteProviderInterface::class), $registry);
 
-        $service = new ContentUrlGenerator($generator, $registry, $this->createStub(EntityManagerInterface::class), [$this->mockResolver()]);
+        $service = new ContentUrlGenerator($generator, $registry, $this->createStub(EntityManagerInterface::class), $this->createStub(ContaoFramework::class), [$this->mockResolver()]);
         $service->setContext(new RequestContext('/cms', 'GET', 'backend.example.org'));
 
         $this->assertSame($expected, $service->generateRootUrl($root));
@@ -94,7 +95,7 @@ class ContentUrlGeneratorTest extends DoctrineTestCase
     public function testRejectsNonRootPageForRootUrl(): void
     {
         $page = $this->createModel(PageModel::class, ['id' => 1, 'type' => 'regular']);
-        $service = new ContentUrlGenerator($this->mockUrlGenerator(null), $this->mockPageRegistry(null), $this->createStub(EntityManagerInterface::class), []);
+        $service = new ContentUrlGenerator($this->mockUrlGenerator(null), $this->mockPageRegistry(null), $this->createStub(EntityManagerInterface::class), $this->createStub(ContaoFramework::class), []);
 
         $this->expectException(RouteNotFoundException::class);
 
@@ -116,7 +117,7 @@ class ContentUrlGeneratorTest extends DoctrineTestCase
             [$pageModel2, null],
         );
 
-        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, [$resolver]);
+        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, $this->createStub(ContaoFramework::class), [$resolver]);
         $service->generate($pageModel1);
     }
 
@@ -138,7 +139,7 @@ class ContentUrlGeneratorTest extends DoctrineTestCase
             [$target, ContentUrlResult::redirect($this->createModel($modelClass, ['id' => 1]))],
         );
 
-        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, [$resolver]);
+        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, $this->createStub(ContaoFramework::class), [$resolver]);
 
         $this->expectException(RouteNotFoundException::class);
         $this->expectExceptionMessage(\sprintf('Circular reference while generating the URL for "%s".', $routeKey));
@@ -170,7 +171,7 @@ class ContentUrlGeneratorTest extends DoctrineTestCase
         ]);
 
         $resolver = $this->mockResolver([$content, ContentUrlResult::redirect($target)]);
-        $service = new ContentUrlGenerator($this->mockUrlGenerator(null), $this->mockPageRegistry(null), $entityManager, [$resolver]);
+        $service = new ContentUrlGenerator($this->mockUrlGenerator(null), $this->mockPageRegistry(null), $entityManager, $this->createStub(ContaoFramework::class), [$resolver]);
 
         $this->expectException(RouteNotFoundException::class);
         $this->expectExceptionMessage(\sprintf('Circular reference while generating the URL for "%s".', $expectedKey ?? 'stdClass->'.spl_object_id($content)));
@@ -196,7 +197,7 @@ class ContentUrlGeneratorTest extends DoctrineTestCase
         $content = new FooTranslation($record, 'en');
         $target = new FooTranslation(clone $record, 'en');
         $resolver = $this->mockResolver([$content, ContentUrlResult::redirect($target)]);
-        $service = new ContentUrlGenerator($this->mockUrlGenerator(null), $this->mockPageRegistry(null), $this->getTestEntityManager(), [$resolver]);
+        $service = new ContentUrlGenerator($this->mockUrlGenerator(null), $this->mockPageRegistry(null), $this->getTestEntityManager(), $this->createStub(ContaoFramework::class), [$resolver]);
 
         $this->expectException(RouteNotFoundException::class);
         $this->expectExceptionMessage('Circular reference while generating the URL for "foo_translation.record=7&locale=en".');
@@ -223,7 +224,7 @@ class ContentUrlGeneratorTest extends DoctrineTestCase
             [$target, new ContentUrlResult('https://example.org/')],
         );
 
-        $service = new ContentUrlGenerator($this->mockUrlGenerator(null), $this->mockPageRegistry(null), $this->getTestEntityManager(), [$resolver]);
+        $service = new ContentUrlGenerator($this->mockUrlGenerator(null), $this->mockPageRegistry(null), $this->getTestEntityManager(), $this->createStub(ContaoFramework::class), [$resolver]);
 
         $this->assertSame('https://example.org/', $service->generate($content));
     }
@@ -249,7 +250,7 @@ class ContentUrlGeneratorTest extends DoctrineTestCase
             [$pageModel2, null],
         );
 
-        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, [$resolver]);
+        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, $this->createStub(ContaoFramework::class), [$resolver]);
         $service->generate($pageModel1, $parameters);
     }
 
@@ -269,7 +270,7 @@ class ContentUrlGeneratorTest extends DoctrineTestCase
             [$pageModel2, null],
         );
 
-        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, [$resolver]);
+        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, $this->createStub(ContaoFramework::class), [$resolver]);
         $service->generate($pageModel1, $parameters);
     }
 
@@ -285,7 +286,7 @@ class ContentUrlGeneratorTest extends DoctrineTestCase
             [$content, new ContentUrlResult('https://example.net')],
         );
 
-        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, [$resolver]);
+        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, $this->createStub(ContaoFramework::class), [$resolver]);
         $url = $service->generate($content);
 
         $this->assertSame('https://example.net', $url);
@@ -305,7 +306,7 @@ class ContentUrlGeneratorTest extends DoctrineTestCase
             [$pageModel2, new ContentUrlResult('https://example.net')],
         );
 
-        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, [$resolver]);
+        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, $this->createStub(ContaoFramework::class), [$resolver]);
         $url = $service->generate($pageModel1);
 
         $this->assertSame('https://example.net', $url);
@@ -325,7 +326,7 @@ class ContentUrlGeneratorTest extends DoctrineTestCase
             [$result->content, new ContentUrlResult('https://example.net')],
         );
 
-        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, [$resolver]);
+        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, $this->createStub(ContaoFramework::class), [$resolver]);
         $url = $service->generate($content);
 
         $this->assertSame('https://example.net', $url);
@@ -349,7 +350,7 @@ class ContentUrlGeneratorTest extends DoctrineTestCase
             [$result->content, new ContentUrlResult('https://example.net')],
         );
 
-        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, [$pageResolver, $stringResolver]);
+        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, $this->createStub(ContaoFramework::class), [$pageResolver, $stringResolver]);
         $url = $service->generate($content);
 
         $this->assertSame('https://example.net', $url);
@@ -370,7 +371,7 @@ class ContentUrlGeneratorTest extends DoctrineTestCase
             [$target, null],
         );
 
-        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, [$resolver]);
+        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, $this->createStub(ContaoFramework::class), [$resolver]);
         $service->generate($content);
 
         $this->assertSame($content, $route->getContent());
@@ -399,7 +400,7 @@ class ContentUrlGeneratorTest extends DoctrineTestCase
             ->willReturn($parameters)
         ;
 
-        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, [$resolver]);
+        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, $this->createStub(ContaoFramework::class), [$resolver]);
         $service->generate($content);
 
         $this->assertSame($content, $route->getContent());
@@ -427,7 +428,7 @@ class ContentUrlGeneratorTest extends DoctrineTestCase
             ->willReturn(['parameters' => '/articles/15.html', 'foo' => 'bar'])
         ;
 
-        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, [$resolver]);
+        $service = new ContentUrlGenerator($urlGenerator, $pageRegistry, $entityManager, $this->createStub(ContaoFramework::class), [$resolver]);
         $service->generate($content);
 
         $this->assertSame($content, $route->getContent());

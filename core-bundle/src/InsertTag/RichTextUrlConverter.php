@@ -13,20 +13,28 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\InsertTag;
 
 use Contao\CoreBundle\Framework\ContaoFramework;
-use Contao\CoreBundle\InsertTag\Resolver\LinkRootPrefixInsertTag;
+use Contao\CoreBundle\Routing\ContentUrlGenerator;
 use Contao\CoreBundle\Util\UrlUtil;
 use Contao\FilesModel;
+use Contao\PageModel;
 use Contao\StringUtil;
 use Contao\Validator;
 use Dom\Element;
 use Dom\HTMLDocument;
 use Nyholm\Psr7\Uri;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Routing\Exception\RouteNotFoundException;
+use Symfony\Contracts\Service\ResetInterface;
 
-class RichTextUrlConverter
+class RichTextUrlConverter implements ResetInterface
 {
+    /**
+     * @var array<int, string>|null
+     */
+    private array|null $prefixesWithDomain = null;
+
     public function __construct(
-        private readonly LinkRootPrefixInsertTag $roots,
+        private readonly ContentUrlGenerator $urlGenerator,
         private readonly ContaoFramework $framework,
         private readonly RequestStack $requestStack,
     ) {
@@ -81,6 +89,11 @@ class RichTextUrlConverter
         );
     }
 
+    public function reset(): void
+    {
+        $this->prefixesWithDomain = null;
+    }
+
     private function getEditorUrl(string $url, string $attribute): string
     {
         if (preg_match('/^\{\{env::base_path(?:\|urlattr)?}}\//', $url, $matches)) {
@@ -92,9 +105,13 @@ class RichTextUrlConverter
         }
 
         if (preg_match('/^\{\{link_root_prefix::(\d+)(?:\|urlattr)?}}/', $url, $matches)) {
-            $base = $this->roots->getPrefix((int) $matches[1]);
+            try {
+                $base = rtrim($this->urlGenerator->generateRootUrl((int) $matches[1]), '/');
+            } catch (RouteNotFoundException) {
+                return $url;
+            }
 
-            return null !== $base ? $base.$this->resolveFile(substr($url, \strlen($matches[0]))) : $url;
+            return $base.$this->resolveFile(substr($url, \strlen($matches[0])));
         }
 
         // Resolve files last so the picker receives installation-relative paths
@@ -152,12 +169,35 @@ class RichTextUrlConverter
         return htmlspecialchars_decode($url, ENT_QUOTES | ENT_HTML5);
     }
 
+    /**
+     * @return array<int, string>
+     */
+    private function getPrefixesWithDomain(): array
+    {
+        if (null !== $this->prefixesWithDomain) {
+            return $this->prefixesWithDomain;
+        }
+
+        $this->framework->initialize();
+        $roots = $this->framework->getAdapter(PageModel::class)->findPublishedRootPages();
+        $prefixes = [];
+
+        foreach ($roots ?? [] as $root) {
+            // A domainless root would change the target when content is reused on another host
+            if ($root->dns) {
+                $prefixes[(int) $root->id] = rtrim($this->urlGenerator->generateRootUrl($root), '/');
+            }
+        }
+
+        return $this->prefixesWithDomain = $prefixes;
+    }
+
     private function replaceRoot(string $url): string
     {
         $match = null;
         $length = 0;
 
-        foreach ($this->roots->getPrefixesWithDomain() as $id => $prefix) {
+        foreach ($this->getPrefixesWithDomain() as $id => $prefix) {
             if (\strlen($prefix) < $length || !str_starts_with($url, $prefix.'/')) {
                 continue;
             }

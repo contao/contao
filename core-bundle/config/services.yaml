@@ -727,7 +727,6 @@ services:
     contao.insert_tag.resolver.link_root_prefix:
         class: Contao\CoreBundle\InsertTag\Resolver\LinkRootPrefixInsertTag
         arguments:
-            - '@contao.framework'
             - '@contao.routing.content_url_generator'
             - '@monolog.logger.contao.error'
 
@@ -740,7 +739,7 @@ services:
         class: Contao\CoreBundle\InsertTag\RichTextUrlConverter
         public: true
         arguments:
-            - '@contao.insert_tag.resolver.link_root_prefix'
+            - '@contao.routing.content_url_generator'
             - '@contao.framework'
             - '@request_stack'
 
@@ -1027,6 +1026,7 @@ services:
             - '@router'
             - '@contao.routing.page_registry'
             - '@doctrine.orm.entity_manager'
+            - '@contao.framework'
             - !tagged_iterator contao.content_url_resolver
 
     contao.routing.frontend_api_matcher:
