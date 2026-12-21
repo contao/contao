@@ -78,15 +78,9 @@ export default class extends Controller {
     setPosition(event) {
         if ('touch' === event.pointerType) return;
 
-        if (!this.#current) {
-            this.show(event);
-
-            return;
-        }
-
         this.#pointer = { x: event.clientX, y: event.clientY };
 
-        if (this.popupTarget.style.display === 'block') {
+        if (this.#current && this.popupTarget.style.display === 'block') {
             this.#positionTooltip();
         }
     }
