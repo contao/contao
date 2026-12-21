@@ -6,7 +6,7 @@
                 language: '{{ hugeRteLanguage|e('js') }}',
                 element_format: 'html',
                 document_base_url: '{{ (app.request.schemeAndHttpHost ~ app.request.basePath ~ '/')|e('js') }}',
-                // Let Contao handle URLs so that picker insert tags stay intact
+                {#~ Let Contao handle URLs so that picker insert tags stay intact #}
                 convert_urls: false,
                 entities: '160,nbsp,60,lt,62,gt,173,shy',
                 branding: false,
