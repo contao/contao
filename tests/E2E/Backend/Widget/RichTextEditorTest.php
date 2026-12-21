@@ -77,7 +77,7 @@ class RichTextEditorTest extends AbstractContaoMonorepoE2ETestCase
         $root = $database->fixtures()->value('page_main_website', 'id');
         $microsite = $database->fixtures()->value('page_microsite', 'id');
 
-        $connection->update('tl_page', ['dns' => $request->getHost(), 'useSSL' => (int) $request->isSecure()], ['id' => $root]);
+        $connection->update('tl_page', ['dns' => $request->getHost(), 'fallback' => 1, 'useSSL' => (int) $request->isSecure()], ['id' => $root]);
         $connection->update('tl_page', ['dns' => 'microsite.example', 'useSSL' => (int) $request->isSecure()], ['id' => $microsite]);
 
         $page->waitForFunction('() => window.hugerte?.get("ctrl_text")?.initialized');
@@ -103,7 +103,7 @@ class RichTextEditorTest extends AbstractContaoMonorepoE2ETestCase
         $backend->submitForm('Save');
 
         $text = $connection->fetchOne('SELECT text FROM tl_content WHERE id = ?', [$id]);
-        $this->assertStringContainsString('href="{{link_root_prefix::'.$root.'}}/foobar"', $text);
+        $this->assertStringContainsString('href="{{link_root_base::'.$root.'}}/foobar"', $text);
 
         $origin = $request->getScheme().'://microsite.example:'.$request->getPort();
 
@@ -155,7 +155,7 @@ class RichTextEditorTest extends AbstractContaoMonorepoE2ETestCase
         $database = self::managedEdition()->database();
         $connection = $database->connection();
         $root = $database->fixtures()->value('page_main_website', 'id');
-        $connection->update('tl_page', ['dns' => 'example.org', 'useSSL' => 1, 'disableLanguageRedirect' => 1], ['id' => $root]);
+        $connection->update('tl_page', ['dns' => 'example.org', 'fallback' => 1, 'useSSL' => 1, 'disableLanguageRedirect' => 1], ['id' => $root]);
 
         $id = $this->createTextElement('<p><a href="{{link_root_prefix::'.$root.'}}/news?a=1&b=2">News</a><img src="{{env::base_path}}/preview.jpg?a=1&b=2" alt="Preview"></p>');
         $backend = $this->login(path: '/contao?do=article&table=tl_content&id='.$id.'&act=edit');
@@ -165,13 +165,26 @@ class RichTextEditorTest extends AbstractContaoMonorepoE2ETestCase
 
         $this->assertSame('https://example.org/news?a=1&b=2', $page->evaluate('() => hugerte.get("ctrl_text").getBody().querySelector("a").href'));
 
-        $page->evaluate('() => hugerte.get("ctrl_text").insertContent(\'<a href="https://example.org/contact">Contact</a> \')');
+        $page->evaluate(
+            <<<'JS'
+                () => {
+                    const editor = hugerte.get('ctrl_text');
+                    editor.selection.select(editor.getBody(), true);
+                    editor.selection.collapse(false);
+                    editor.insertContent('<p><a href="https://example.org/contact">Contact</a> <a href="https://example.org/files/doc.pdf">Download</a></p>');
+                }
+                JS,
+        );
+
         $backend->submitForm('Save');
 
         $text = $connection->fetchOne('SELECT text FROM tl_content WHERE id = ?', [$id]);
-        $this->assertStringContainsString('href="{{link_root_prefix::'.$root.'}}/contact"', $text);
-        $this->assertStringContainsString('href="{{link_root_prefix::'.$root.'}}/news?a=1&b=2"', $text);
+        $this->assertStringContainsString('href="{{link_root_base::'.$root.'}}/contact"', $text);
+        $this->assertStringContainsString('href="{{link_root_prefix::'.$root.'}}/news?a=1&b=2">News</a>', $text);
+        $this->assertStringContainsString('href="{{link_root_base::'.$root.'}}/files/doc.pdf"', $text);
         $this->assertStringContainsString('src="{{env::base_path}}/preview.jpg?a=1&b=2"', $text);
+
+        $connection->update('tl_page', ['dns' => 'new.example.org', 'urlPrefix' => 'de'], ['id' => $root]);
 
         $browser = self::managedEdition()->createHttpBrowser(HttpBrowserOptions::create()->withSimulatedOrigin('https://localhost'));
         $browser->setServerParameter('HTTP_ACCEPT', 'text/html');
@@ -179,8 +192,9 @@ class RichTextEditorTest extends AbstractContaoMonorepoE2ETestCase
         $crawler = $browser->request('GET', '/microsite-home');
 
         $this->assertSame(200, $browser->getInternalResponse()->getStatusCode());
-        $this->assertSame('https://example.org/news?a=1&b=2', $crawler->selectLink('News')->attr('href'));
-        $this->assertSame('https://example.org/contact', $crawler->selectLink('Contact')->attr('href'));
+        $this->assertSame('https://new.example.org/files/doc.pdf', $crawler->selectLink('Download')->attr('href'));
+        $this->assertSame('https://new.example.org/de/news?a=1&b=2', $crawler->selectLink('News')->attr('href'));
+        $this->assertSame('https://new.example.org/contact', $crawler->selectLink('Contact')->attr('href'));
     }
 
     public function testEditingTextPreservesLegacyLinksAndImagePreviews(): void

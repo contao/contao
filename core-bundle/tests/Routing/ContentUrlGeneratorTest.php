@@ -82,6 +82,8 @@ class ContentUrlGeneratorTest extends DoctrineTestCase
         $service->setContext(new RequestContext('/cms', 'GET', 'backend.example.org'));
 
         $this->assertSame($expected, $service->generateRootUrl($root));
+        $this->assertSame('https://example.org/cms/', $service->generateRootUrl(1, includePrefix: false));
+        $this->assertSame($expected, $service->generateRootUrl(1));
     }
 
     public static function provideRootUrls(): iterable

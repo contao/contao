@@ -20,6 +20,7 @@ use Contao\CoreBundle\Routing\ContentUrlGenerator;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 
+#[AsInsertTag('link_root_base')]
 #[AsInsertTag('link_root_prefix')]
 class LinkRootPrefixInsertTag implements InsertTagResolverNestedResolvedInterface
 {
@@ -35,7 +36,7 @@ class LinkRootPrefixInsertTag implements InsertTagResolverNestedResolvedInterfac
         $id = null !== $parameter && ctype_digit($parameter) ? (int) $parameter : null;
 
         try {
-            $url = null !== $id ? rtrim($this->urlGenerator->generateRootUrl($id), '/') : null;
+            $url = null !== $id ? rtrim($this->urlGenerator->generateRootUrl($id, 'link_root_prefix' === $insertTag->getName()), '/') : null;
         } catch (RouteNotFoundException) {
             $url = null;
         }

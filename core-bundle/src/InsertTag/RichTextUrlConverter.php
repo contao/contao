@@ -29,7 +29,7 @@ use Symfony\Contracts\Service\ResetInterface;
 class RichTextUrlConverter implements ResetInterface
 {
     /**
-     * @var array<int, string>|null
+     * @var array<string, string|null>|null
      */
     private array|null $prefixesWithDomain = null;
 
@@ -104,9 +104,9 @@ class RichTextUrlConverter implements ResetInterface
             return $this->resolveFile(substr($url, \strlen($matches[0])));
         }
 
-        if (preg_match('/^\{\{link_root_prefix::(\d+)(?:\|urlattr)?}}/', $url, $matches)) {
+        if (preg_match('/^\{\{link_root_(base|prefix)::(\d+)(?:\|urlattr)?}}/', $url, $matches)) {
             try {
-                $base = rtrim($this->urlGenerator->generateRootUrl((int) $matches[1]), '/');
+                $base = rtrim($this->urlGenerator->generateRootUrl((int) $matches[2], 'prefix' === $matches[1]), '/');
             } catch (RouteNotFoundException) {
                 return $url;
             }
@@ -140,7 +140,7 @@ class RichTextUrlConverter implements ResetInterface
      */
     private function getOriginalUrls(string $html): array
     {
-        if (!str_contains($html, '{{link_root_prefix::') && !str_contains($html, '{{env::base_path')) {
+        if (!str_contains($html, '{{link_root_') && !str_contains($html, '{{env::base_path')) {
             return [];
         }
 
@@ -157,7 +157,7 @@ class RichTextUrlConverter implements ResetInterface
             }
 
             // Other URLs can have the same preview and must keep their place
-            $sources[$attribute][$this->getComparisonKey($preview)][] = $legacy || str_starts_with($url, '{{link_root_prefix::') ? $url : null;
+            $sources[$attribute][$this->getComparisonKey($preview)][] = $legacy || str_starts_with($url, '{{link_root_') ? $url : null;
         }
 
         return $sources;
@@ -170,7 +170,7 @@ class RichTextUrlConverter implements ResetInterface
     }
 
     /**
-     * @return array<int, string>
+     * @return array<string, string|null>
      */
     private function getPrefixesWithDomain(): array
     {
@@ -184,8 +184,18 @@ class RichTextUrlConverter implements ResetInterface
 
         foreach ($roots ?? [] as $root) {
             // A domainless root would change the target when content is reused on another host
-            if ($root->dns) {
-                $prefixes[(int) $root->id] = rtrim($this->urlGenerator->generateRootUrl($root), '/');
+            if (!$root->dns) {
+                continue;
+            }
+
+            if ('' !== $root->urlPrefix) {
+                $prefix = rtrim($this->urlGenerator->generateRootUrl($root), '/');
+                $prefixes[$prefix] = \array_key_exists($prefix, $prefixes) ? null : '{{link_root_prefix::'.$root->id.'}}';
+            }
+
+            if ($root->fallback) {
+                $base = rtrim($this->urlGenerator->generateRootUrl($root, includePrefix: false), '/');
+                $prefixes[$base] = \array_key_exists($base, $prefixes) ? null : '{{link_root_base::'.$root->id.'}}';
             }
         }
 
@@ -197,17 +207,21 @@ class RichTextUrlConverter implements ResetInterface
         $match = null;
         $length = 0;
 
-        foreach ($this->getPrefixesWithDomain() as $id => $prefix) {
-            if (\strlen($prefix) < $length || !str_starts_with($url, $prefix.'/')) {
+        foreach ($this->getPrefixesWithDomain() as $prefix => $tag) {
+            $size = \strlen($prefix);
+
+            if ($size <= $length || !str_starts_with($url, $prefix)) {
                 continue;
             }
 
-            // Multiple language roots can share the same URL
-            $match = \strlen($prefix) === $length ? null : $id;
-            $length = \strlen($prefix);
+            // An ambiguous language prefix must also prevent a shorter fallback match
+            if (!isset($url[$size]) || str_contains('/?#', $url[$size])) {
+                $match = $tag;
+                $length = $size;
+            }
         }
 
-        return null === $match ? $url : '{{link_root_prefix::'.$match.'}}'.substr($url, $length);
+        return null === $match ? $url : $match.substr($url, $length);
     }
 
     private function makeAbsolute(string $url): string

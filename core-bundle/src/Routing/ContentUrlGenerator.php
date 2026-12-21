@@ -37,7 +37,7 @@ class ContentUrlGenerator implements ResetInterface, RequestContextAwareInterfac
     private array $urlCache = [];
 
     /**
-     * @var array<int, string>
+     * @var array<int, array{base: string, prefix: string}>
      */
     private array $rootUrls = [];
 
@@ -137,16 +137,18 @@ class ContentUrlGenerator implements ResetInterface, RequestContextAwareInterfac
 
     /**
      * Generates the absolute base URL without following the root page's redirect to
-     * its first child.
+     * its first child. Omit the language prefix for installation-relative URLs.
      *
      * @throws ExceptionInterface
      */
-    public function generateRootUrl(PageModel|int $root): string
+    public function generateRootUrl(PageModel|int $root, bool $includePrefix = true): string
     {
         $id = \is_int($root) ? $root : (int) $root->id;
 
+        $key = $includePrefix ? 'prefix' : 'base';
+
         if (isset($this->rootUrls[$id])) {
-            return $this->rootUrls[$id];
+            return $this->rootUrls[$id][$key];
         }
 
         if (\is_int($root)) {
@@ -174,18 +176,22 @@ class ContentUrlGenerator implements ResetInterface, RequestContextAwareInterfac
             $route->setSchemes([]);
         }
 
-        $url = $this->urlGenerator->generate(
-            PageRoute::PAGE_BASED_ROUTE_NAME,
-            [RouteObjectInterface::ROUTE_OBJECT => $route],
-            UrlGeneratorInterface::ABSOLUTE_URL,
-        );
+        $baseRoute = clone $route;
+        $baseRoute->setUrlPrefix('');
+
+        $base = $this->generateRootRouteUrl($baseRoute);
+
+        $urls = [
+            'base' => $base,
+            'prefix' => '' === $route->getUrlPrefix() ? $base : $this->generateRootRouteUrl($route),
+        ];
 
         // A domainless root depends on the current request context
         if ($id && '' !== $route->getHost()) {
-            $this->rootUrls[$id] = $url;
+            $this->rootUrls[$id] = $urls;
         }
 
-        return $url;
+        return $urls[$key];
     }
 
     public function setContext(RequestContext $context): void
@@ -202,6 +208,15 @@ class ContentUrlGenerator implements ResetInterface, RequestContextAwareInterfac
     {
         $this->urlCache = [];
         $this->rootUrls = [];
+    }
+
+    private function generateRootRouteUrl(PageRoute $route): string
+    {
+        return $this->urlGenerator->generate(
+            PageRoute::PAGE_BASED_ROUTE_NAME,
+            [RouteObjectInterface::ROUTE_OBJECT => $route],
+            UrlGeneratorInterface::ABSOLUTE_URL,
+        );
     }
 
     /**

@@ -55,11 +55,26 @@ class RichTextUrlConverterTest extends TestCase
 
         $roots = [];
 
-        foreach ([1 => ['example.org', ''], 2 => ['example.org', 'en'], 3 => ['other.org', 'de'], 4 => ['example.org', 'fr'], 5 => ['example.org', 'fr'], 6 => ['', 'it'], 7 => ['unpublished.org', '']] as $id => [$dns, $prefix]) {
+        $websites = [
+            1 => ['example.org', '', true],
+            2 => ['example.org', 'en', false],
+            3 => ['other.org', 'de', true],
+            4 => ['example.org', 'fr', false],
+            5 => ['example.org', 'fr', false],
+            6 => ['', 'it', true],
+            7 => ['unpublished.org', '', true],
+            8 => ['other.org', 'fr', false],
+            9 => ['no-fallback.org', 'es', false],
+            10 => ['ambiguous.org', 'nl', true],
+            11 => ['ambiguous.org', 'it', true],
+        ];
+
+        foreach ($websites as $id => [$dns, $prefix, $fallback]) {
             $roots[$id] = $this->createClassWithPropertiesStub(PageModel::class, [
                 'id' => $id,
                 'type' => 'root',
                 'published' => 7 !== $id,
+                'fallback' => $fallback,
                 'alias' => 'website',
                 'dns' => $dns,
                 'domain' => $dns,
@@ -163,13 +178,34 @@ class RichTextUrlConverterTest extends TestCase
     public function testSharedContentKeepsItsOriginalDomain(): void
     {
         $stored = $this->converter->toStorage('<a href="https://example.org/cms/foobar">Link</a>');
-        $this->assertSame('<a href="{{link_root_prefix::1}}/foobar">Link</a>', $stored);
+        $this->assertSame('<a href="{{link_root_base::1}}/foobar">Link</a>', $stored);
 
         $this->context->setHost('other.org');
         $this->urlGenerator->reset();
 
-        $result = ($this->resolver)(new ResolvedInsertTag('link_root_prefix', new ResolvedParameters(['1']), []));
+        $result = ($this->resolver)(new ResolvedInsertTag('link_root_base', new ResolvedParameters(['1']), []));
         $this->assertSame('https://example.org/cms/foobar', $result->getValue().'/foobar');
+    }
+
+    public function testUnprefixedUrlsUseTheFallbackRootWithoutItsLanguagePrefix(): void
+    {
+        $html = '<a href="https://other.org/cms/files/doc.pdf"><img src="https://other.org/cms/files/img.jpg?v=1#preview"></a><a href="https://other.org/cms/fr/news">News</a>';
+        $stored = '<a href="{{link_root_base::3}}/files/doc.pdf"><img src="{{link_root_base::3}}/files/img.jpg?v=1#preview"></a><a href="{{link_root_prefix::8}}/news">News</a>';
+
+        $this->assertSame($stored, $this->converter->toStorage($html));
+        $this->assertSame($html, $this->converter->toEditor($stored));
+
+        $result = ($this->resolver)(new ResolvedInsertTag('link_root_base', new ResolvedParameters(['3']), []));
+        $this->assertSame('https://other.org/cms', $result->getValue());
+        $this->assertSame(['contao.db.tl_page.3'], $result->getCacheTags());
+        $this->assertSame(0, $this->pageLookups);
+        $this->assertSame(1, $this->publishedRootLookups);
+    }
+
+    public function testUnprefixedUrlsRequireAnUnambiguousFallbackRoot(): void
+    {
+        $html = '<img src="https://no-fallback.org/cms/files/img.jpg"><img src="https://ambiguous.org/cms/files/img.jpg">';
+        $this->assertSame($html, $this->converter->toStorage($html));
     }
 
     public function testMissingRootLogsAWarningAndKeepsTheLinkOffTheCurrentSite(): void
@@ -193,7 +229,7 @@ class RichTextUrlConverterTest extends TestCase
 
         $this->assertSame($preview, $this->converter->toEditor($original));
         $this->assertSame($original, $this->converter->toStorage($preview, $original));
-        $this->assertSame('<a href="{{link_root_prefix::1}}/it/news">News</a>', $this->converter->toStorage($preview));
+        $this->assertSame('<a href="{{link_root_base::1}}/it/news">News</a>', $this->converter->toStorage($preview));
 
         $this->context->setHost('other.org');
         $this->context->setScheme('http');
@@ -251,6 +287,18 @@ class RichTextUrlConverterTest extends TestCase
         $file = '<img src="{{file::9e474bae-ce18-11ec-9465-cadae3e5cf5e|urlattr}}">';
         yield 'managed file with spaces and a hash' => [$file, '<img src="files/my%20folder/photo%20%231.jpg">', $file];
 
+        yield 'language root without trailing slash' => [
+            '<a href="https://other.org/cms/de?ref=1">Home</a>',
+            '<a href="https://other.org/cms/de?ref=1">Home</a>',
+            '<a href="{{link_root_prefix::3}}?ref=1">Home</a>',
+        ];
+
+        yield 'base with URL attribute flag' => [
+            '<img src="{{link_root_base::3|urlattr}}/files/logo.svg">',
+            '<img src="https://other.org/cms/files/logo.svg">',
+            '<img src="{{link_root_base::3|urlattr}}/files/logo.svg">',
+        ];
+
         yield 'root with URL attribute flag' => [
             '<img src="{{link_root_prefix::2|urlattr}}/logo.svg">',
             '<img src="https://example.org/cms/en/logo.svg">',
@@ -305,7 +353,7 @@ class RichTextUrlConverterTest extends TestCase
         yield 'relative link and unmanaged image' => [
             '<p><a href="en/foo.html"><img src="files/img.jpg" alt></a></p>',
             '<p><a href="https://example.org/cms/en/foo.html"><img src="https://example.org/cms/files/img.jpg" alt=""></a></p>',
-            '<p><a href="{{link_root_prefix::2}}/foo.html"><img src="{{link_root_prefix::1}}/files/img.jpg" alt=""></a></p>',
+            '<p><a href="{{link_root_prefix::2}}/foo.html"><img src="{{link_root_base::1}}/files/img.jpg" alt=""></a></p>',
         ];
 
         $html = '<p><a href="#top"><img src="data:img" alt></a></p>';
@@ -347,7 +395,7 @@ class RichTextUrlConverterTest extends TestCase
     public function testRoundTrip(): void
     {
         $html = '<p><a href="https://example.org/cms/en/news?a=1&amp;b=2#top">News</a> <a href="https://other.org/cms/de/">DE</a><img src="https://example.org/cms/english/logo.svg"></p>';
-        $stored = '<p><a href="{{link_root_prefix::2}}/news?a=1&amp;b=2#top">News</a> <a href="{{link_root_prefix::3}}/">DE</a><img src="{{link_root_prefix::1}}/english/logo.svg"></p>';
+        $stored = '<p><a href="{{link_root_prefix::2}}/news?a=1&amp;b=2#top">News</a> <a href="{{link_root_prefix::3}}/">DE</a><img src="{{link_root_base::1}}/english/logo.svg"></p>';
 
         $this->assertSame($stored, $this->converter->toStorage($html));
         $this->assertSame($html, $this->converter->toEditor($stored));
