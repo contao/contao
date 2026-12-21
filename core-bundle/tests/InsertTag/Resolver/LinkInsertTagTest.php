@@ -168,6 +168,28 @@ class LinkInsertTagTest extends TestCase
         yield ['link_url::https://foobar.com', 'https://foobar.com', OutputType::url];
     }
 
+    public function testDeprecatesEmptyUrlForMissingPage(): void
+    {
+        $pages = $this->createAdapterStub(['findByIdOrAlias']);
+        $pages
+            ->method('findByIdOrAlias')
+            ->willReturn(null)
+        ;
+
+        $listener = new LinkInsertTag(
+            $this->createContaoFrameworkStub([PageModel::class => $pages]),
+            $this->createStub(TokenChecker::class),
+            $this->createStub(ContentUrlGenerator::class),
+        );
+
+        /** @var ResolvedInsertTag $tag */
+        $tag = $this->getInsertTagParser()->parseTag('link_url::5');
+
+        $this->expectUserDeprecationMessage('Since contao/core-bundle 6.1: Returning an empty string for "{{link_url::5}}" because the page does not exist is deprecated. Contao 7 will return "https://missing-page.invalid/" instead.');
+
+        $this->assertSame('', $listener->replaceInsertTag($tag)->getValue());
+    }
+
     public function testReturnsEmptyForLoginPageIfUserIsNotLoggedIn(): void
     {
         $tokenChecker = $this->createMock(TokenChecker::class);

@@ -72,6 +72,10 @@ class LinkInsertTag
             $objNextPage = $this->framework->getAdapter(PageModel::class)->findByIdOrAlias($urlParam);
 
             if (!$objNextPage) {
+                if ('link_url' === $insertTag->getName()) {
+                    trigger_deprecation('contao/core-bundle', '6.1', 'Returning an empty string for "%s" because the page does not exist is deprecated. Contao 7 will return "https://missing-page.invalid/" instead.', $insertTag->serialize());
+                }
+
                 // Prevent broken markup with link_open and link_close (see #92)
                 if ('link_open' === $insertTag->getName()) {
                     return new InsertTagResult('<a>', OutputType::html);
