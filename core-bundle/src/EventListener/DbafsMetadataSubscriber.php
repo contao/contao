@@ -12,13 +12,12 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\EventListener;
 
-use Contao\CoreBundle\File\Metadata;
-use Contao\CoreBundle\File\MetadataBag;
 use Contao\CoreBundle\File\TextTrack;
 use Contao\CoreBundle\File\TextTrackType;
 use Contao\CoreBundle\Filesystem\Dbafs\AbstractDbafsMetadataEvent;
 use Contao\CoreBundle\Filesystem\Dbafs\RetrieveDbafsMetadataEvent;
 use Contao\CoreBundle\Filesystem\Dbafs\StoreDbafsMetadataEvent;
+use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Util\LocaleUtil;
 use Contao\Image\ImportantPart;
 use Contao\PageModel;
@@ -67,13 +66,18 @@ class DbafsMetadataSubscriber implements EventSubscriberInterface
             $event->set('textTrack', $textTrack);
         }
 
-        // Add localized metadata
-        $localizedMetadata = array_map(
-            static fn ($data) => new Metadata([Metadata::VALUE_UUID => $event->getUuid()->toRfc4122(), ...$data]),
-            StringUtil::deserialize($row['meta'] ?? null, true),
-        );
+        $translations = StringUtil::deserialize($row['meta'] ?? null, true);
+        $event->setDefaultLocales($this->getDefaultLocales());
 
-        $event->set('localized', new MetadataBag($localizedMetadata, $this->getDefaultLocales()));
+        foreach (new ExtraMetadata()->withTranslations($translations)->all() as $key => $value) {
+            // TODO: Validate key ownership during mapper registration to prevent
+            // silent overwrites.
+            if ($event->getExtraMetadata()->has($key)) {
+                throw new \LogicException(\sprintf('The metadata key "%s" is already in use.', $key));
+            }
+
+            $event->set($key, $value);
+        }
     }
 
     public function normalizeMetadata(StoreDbafsMetadataEvent $event): void
@@ -85,7 +89,6 @@ class DbafsMetadataSubscriber implements EventSubscriberInterface
         $extraMetadata = $event->getExtraMetadata();
         $importantPart = $extraMetadata['importantPart'] ?? null;
         $textTrack = $extraMetadata['textTrack'] ?? null;
-        $localizedMetadata = $extraMetadata['localized'] ?? null;
 
         if ($importantPart instanceof ImportantPart) {
             $event->set('importantPartX', $importantPart->getX());
@@ -99,19 +102,8 @@ class DbafsMetadataSubscriber implements EventSubscriberInterface
             $event->set('textTrackType', $textTrack->getType()->value);
         }
 
-        if ($localizedMetadata instanceof MetadataBag) {
-            $metadata = array_map(
-                static function (Metadata $metadata) use ($event): array {
-                    if (null !== ($uuid = $metadata->getUuid()) && $uuid !== ($recordUuid = $event->getUuid()->toRfc4122())) {
-                        throw new \LogicException(\sprintf('The UUID stored in the file metadata (%s) does not match the one of the record (%s).', $uuid, $recordUuid));
-                    }
-
-                    return array_diff_key($metadata->all(), [Metadata::VALUE_UUID => null]);
-                },
-                $localizedMetadata->all(),
-            );
-
-            $event->set('meta', serialize($metadata));
+        if ($translations = $extraMetadata->getTranslations()) {
+            $event->set('meta', serialize($translations));
         }
     }
 

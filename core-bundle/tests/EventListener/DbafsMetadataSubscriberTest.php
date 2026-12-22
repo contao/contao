@@ -14,7 +14,6 @@ namespace Contao\CoreBundle\Tests\EventListener;
 
 use Contao\CoreBundle\EventListener\DbafsMetadataSubscriber;
 use Contao\CoreBundle\File\Metadata;
-use Contao\CoreBundle\File\MetadataBag;
 use Contao\CoreBundle\File\TextTrack;
 use Contao\CoreBundle\File\TextTrackType;
 use Contao\CoreBundle\Filesystem\Dbafs\RetrieveDbafsMetadataEvent;
@@ -59,12 +58,8 @@ class DbafsMetadataSubscriberTest extends TestCase
         $this->assertSame(0.3, $importantPart->getWidth());
         $this->assertSame(0.4, $importantPart->getHeight());
 
-        $localizedMetadata = $extraMetadata->getLocalized();
-
-        $this->assertInstanceOf(MetadataBag::class, $localizedMetadata);
-        $this->assertArrayHasKey('de', $localizedMetadata);
-        $this->assertSame('my title', $localizedMetadata['de']->getTitle());
-        $this->assertSame('f372c7d8-5aab-11ec-bf63-0242ac130002', $localizedMetadata['de']->getUuid());
+        $this->assertSame('my title', $extraMetadata->forLocale('de')->getTitle());
+        $this->assertSame(['de' => ['title' => 'my title']], $extraMetadata->getTranslations());
     }
 
     public function testOnlyEnhancesMetadataOnDefaultTable(): void
@@ -81,7 +76,7 @@ class DbafsMetadataSubscriberTest extends TestCase
         $this->assertEmpty($event->getExtraMetadata()->all());
     }
 
-    public function testSetsMetadataBagDefaultLocales(): void
+    public function testResolvesDefaultLocales(): void
     {
         $pageModel = $this->createClassWithPropertiesStub(PageModel::class);
         $pageModel->language = 'fr';
@@ -100,16 +95,7 @@ class DbafsMetadataSubscriberTest extends TestCase
 
         $this->getDbafsMetadataSubscriber($requestStack)->enhanceMetadata($event);
 
-        $localizedMetadata = $event->getExtraMetadata()->get('localized');
-
-        $this->assertInstanceOf(MetadataBag::class, $localizedMetadata);
-
-        $this->assertSame(
-            ['fr', 'de'],
-            new \ReflectionClass(MetadataBag::class)
-                ->getProperty('defaultLocales')
-                ->getValue($localizedMetadata),
-        );
+        $this->assertSame('my title', $event->getExtraMetadata()->getDefault()->getTitle());
     }
 
     public function testNormalizesMetadata(): void
@@ -142,28 +128,23 @@ class DbafsMetadataSubscriberTest extends TestCase
         $this->assertSame($rowData, $event->getRow());
     }
 
-    public function testThrowsIfUuidInFileMetadataDoesNotMatch(): void
+    public function testRoundTripsCustomTranslationsWithoutPersistingFallbacks(): void
     {
-        $rowData = [
-            'uuid' => Uuid::fromRfc4122('f372c7d8-5aab-11ec-bf63-0242ac130002')->toBinary(),
-            'path' => 'foo/bar',
-        ];
+        $row = $this->getDemoRowData();
+        $row['meta'] = serialize(['de' => ['title' => 'München'], 'en' => ['title' => 'Munich', 'custom' => 'Skyline']]);
 
-        $metadata = new ExtraMetadata([
-            'localized' => new MetadataBag([
-                'de' => new Metadata([
-                    Metadata::VALUE_TITLE => 'my title',
-                    Metadata::VALUE_UUID => '64c738b4-5aad-11ec-bf63-0242ac130002',
-                ]),
-            ]),
-        ]);
+        $read = new RetrieveDbafsMetadataEvent('tl_files', $row);
 
-        $event = new StoreDbafsMetadataEvent('tl_files', $rowData, $metadata);
+        $subscriber = $this->getDbafsMetadataSubscriber();
+        $subscriber->enhanceMetadata($read);
 
-        $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('The UUID stored in the file metadata (64c738b4-5aad-11ec-bf63-0242ac130002) does not match the one of the record (f372c7d8-5aab-11ec-bf63-0242ac130002).');
+        $metadata = $read->getExtraMetadata();
+        $this->assertSame('Skyline', $metadata->forLocale('de', 'en')->get('custom'));
 
-        $this->getDbafsMetadataSubscriber()->normalizeMetadata($event);
+        $write = new StoreDbafsMetadataEvent('tl_files', ['uuid' => $row['uuid'], 'path' => $row['path']], $metadata);
+        $subscriber->normalizeMetadata($write);
+
+        $this->assertSame($row, $write->getRow());
     }
 
     private function getDbafsMetadataSubscriber(RequestStack|null $requestStack = null): DbafsMetadataSubscriber
@@ -195,12 +176,6 @@ class DbafsMetadataSubscriberTest extends TestCase
         return new ExtraMetadata([
             'importantPart' => new ImportantPart(0.1, 0.2, 0.3, 0.4),
             'textTrack' => new TextTrack('de', TextTrackType::captions),
-            'localized' => new MetadataBag([
-                'de' => new Metadata([
-                    Metadata::VALUE_TITLE => 'my title',
-                    Metadata::VALUE_UUID => 'f372c7d8-5aab-11ec-bf63-0242ac130002',
-                ]),
-            ]),
-        ]);
+        ])->withLocalized('title', 'de', 'my title');
     }
 }

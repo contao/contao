@@ -12,10 +12,20 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Filesystem\Dbafs;
 
+use Contao\CoreBundle\Filesystem\ExtraMetadata;
+
 class RetrieveDbafsMetadataEvent extends AbstractDbafsMetadataEvent
 {
     public function set(string $metadataKey, mixed $metadataValue): void
     {
-        $this->extraMetadata->set($metadataKey, $metadataValue);
+        $this->extraMetadata = $this->getExtraMetadata()->with($metadataKey, $metadataValue);
+    }
+
+    /**
+     * @param list<string> $locales
+     */
+    public function setDefaultLocales(array $locales): void
+    {
+        $this->extraMetadata = new ExtraMetadata($this->getExtraMetadata()->all(), $locales);
     }
 }

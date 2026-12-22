@@ -20,8 +20,7 @@ use Contao\ApiBundle\Exception\ResourceNotFoundException;
 use Contao\ApiBundle\Serializer\SchemaAwareObjectNormalizer;
 use Contao\ApiBundle\Serializer\VirtualFilesystemMetadataNormalizationHandler;
 use Contao\CoreBundle\Exception\AccessDeniedException;
-use Contao\CoreBundle\File\Metadata;
-use Contao\CoreBundle\File\MetadataBag;
+use Contao\CoreBundle\File\LocalizedValue;
 use Contao\CoreBundle\File\TextTrack;
 use Contao\CoreBundle\File\TextTrackType;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
@@ -101,12 +100,12 @@ final class VirtualFilesystemStateProviderTest extends TestCase
             456,
             'image/jpeg',
             new ExtraMetadata([
-                'uuid' => $uuid,
-                'localized' => new MetadataBag(['en' => new Metadata(['title' => 'Example', 'uuid' => $uuid->toRfc4122()])]),
+                'title' => new LocalizedValue(['en' => 'Example']),
                 'importantPart' => $importantPart,
                 'textTrack' => $textTrack,
                 'custom' => ['enabled' => true],
             ]),
+            $uuid,
         );
 
         $storage = $this->createMock(VirtualFilesystemInterface::class);
