@@ -56,8 +56,8 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['list_sort'] = array
 $GLOBALS['TL_DCA']['tl_module']['fields']['list_info'] = array
 (
 	'inputType'               => 'text',
-	'eval'                    => array('decodeEntities'=>true, 'maxlength'=>255, 'tl_class'=>'w50'),
-	'sql'                     => "tinytext NULL"
+	'eval'                    => array('decodeEntities'=>true, 'tl_class'=>'w50'),
+	'sql'                     => "text NULL"
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['list_info_where'] = array
