@@ -112,7 +112,9 @@ final class DataContainerRecordMapper
                 continue;
             }
 
+            $config = $this->schemaFactory->resolveFieldConfig($table, (string) $field);
             $schema = $this->schemaFactory->createFieldFilterSchema($config, $recordSchema['properties'][$field] ?? []);
+
             $converter = $this->converters->get($config);
 
             try {

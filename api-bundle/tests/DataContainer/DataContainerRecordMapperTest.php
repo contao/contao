@@ -29,6 +29,7 @@ use Contao\ApiBundle\Relation\RelationResolver;
 use Contao\ApiBundle\Relation\RelationResolverInterface;
 use Contao\ApiBundle\Relation\VirtualFilesystemRelationResolver;
 use Contao\ApiBundle\Schema\DataContainerSchemaFactory;
+use Contao\ApiBundle\Widget\FilterableWidgetConverterInterface;
 use Contao\ApiBundle\Widget\RelationAwareWidgetConverterInterface;
 use Contao\ApiBundle\Widget\WidgetConverterInterface;
 use Contao\ApiBundle\Widget\WidgetConverterRegistry;
@@ -631,6 +632,58 @@ final class DataContainerRecordMapperTest extends ContaoTestCase
         yield 'widget date with a null byte' => [['start' => "2024-05-01T00:00:00Z\0"], $start];
         yield 'ID instead of an IRI' => [['jumpTo' => '42'], $relation];
         yield 'IRI of another resource' => [['jumpTo' => '/contao/api/dc/user_group/1'], $relation];
+    }
+
+    public function testPassesTheResolvedFieldConfigurationToTheFilterConverter(): void
+    {
+        $converter = new class implements FilterableWidgetConverterInterface {
+            public function supports(array $config): bool
+            {
+                return true;
+            }
+
+            public function getSchema(array $config, array $schema): array
+            {
+                return $schema;
+            }
+
+            public function convertToApiValue(mixed $value, array $config, array $schema): mixed
+            {
+                return $value;
+            }
+
+            public function convertToFormValue(mixed $value, array $config, array $schema): mixed
+            {
+                return $value;
+            }
+
+            public function getFilterSchema(array $config, array $schema): array
+            {
+                return ['type' => 'string', 'examples' => array_column($config['eval']['options'] ?? [], 'value')];
+            }
+
+            public function convertToFilterValue(string $value, array $config, array $schema): string
+            {
+                return implode(',', array_column($config['eval']['options'] ?? [], 'value')).':'.$value;
+            }
+        };
+
+        $this->converters = new WidgetConverterRegistry([$converter]);
+
+        $GLOBALS['TL_DCA']['tl_news']['fields'] = [
+            'type' => ['inputType' => 'custom', 'filter' => true, 'options_callback' => static fn () => ['a', 'b'], 'sql' => ['type' => 'string']],
+        ];
+
+        $framework = $this->createContaoFrameworkStub([
+            Controller::class => $this->createAdapterStub(['loadDataContainer']),
+            System::class => $this->createAdapterStub(['loadLanguageFile']),
+        ]);
+
+        $factory = new DataContainerSchemaFactory($framework, $this->converters, $this->relationResolver, $this->localeSwitcher, $this->createRelationDefinitionFactory($this->converters), new DataContainerWidgetFactory());
+        $mapper = new DataContainerRecordMapper($factory, $this->converters, $this->relationResolver, $this->createRelationDefinitionFactory($this->converters));
+
+        $this->assertSame(['type' => ['type' => 'string', 'examples' => ['a', 'b']]], $factory->createFilterSchema('tl_news', $factory->create('tl_news')));
+        $this->assertSame(['type' => 'a,b:a'], $mapper->toFilterValues('tl_news', ['type' => 'a']));
     }
 
     public function testDelegatesCompleteValuesToTheWidget(): void

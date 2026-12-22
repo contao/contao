@@ -138,10 +138,17 @@ final class DataContainerSchemaFactory
             // The API layer replaces the identifier of a relation with its IRI
             $filter[$field] = isset(($schema['items'] ?? $schema)['properties']['iri'])
                 ? ['type' => 'string', 'format' => 'iri-reference']
-                : $this->createFieldFilterSchema($config, $schema);
+                : $this->createFieldFilterSchema($this->resolveFieldConfig($table, (string) $field), $schema);
         }
 
         return $filter;
+    }
+
+    public function resolveFieldConfig(string $table, string $field): array
+    {
+        $config = $GLOBALS['TL_DCA'][$table]['fields'][$field] ?? [];
+
+        return $this->widgetFactory->resolve(new DataContainerFieldContext(\is_array($config) ? $config : [], $table, $field))->config;
     }
 
     /**
