@@ -799,12 +799,6 @@ class Newsletter extends Backend
 
 		if ($objUser->numRows)
 		{
-			// Use the submitted e-mail address, as the record is only saved after all fields have been processed
-			if ($dc instanceof DC_Table)
-			{
-				$objUser->email = $dc->getActiveRecord()['email'];
-			}
-
 			$db
 				->prepare("UPDATE tl_newsletter_recipients SET tstamp=?, active=? WHERE email=?")
 				->execute(time(), $blnDisabled ? 0 : 1, $objUser->email);
@@ -836,22 +830,14 @@ class Newsletter extends Backend
 		// If called from the back end, the second argument is a DataContainer object
 		if ($objUser instanceof DataContainer)
 		{
-			$dc = $objUser;
-
 			$objUser = $db
 				->prepare("SELECT * FROM tl_member WHERE id=?")
 				->limit(1)
-				->execute($dc->id);
+				->execute($objUser->id);
 
 			if ($objUser->numRows < 1)
 			{
 				return $varValue;
-			}
-
-			// Use the submitted e-mail address, as the record is only saved after all fields have been processed
-			if ($dc instanceof DC_Table)
-			{
-				$objUser->email = $dc->getActiveRecord()['email'];
 			}
 
 			$blnIsFrontend = false;
@@ -993,25 +979,9 @@ class Newsletter extends Backend
 				$strEmail = Input::post('email', true);
 
 				// E-mail address has changed
-				if (Input::isPost() && $strEmail && $strEmail != $objUser->email)
+				if ($isFrontend && Input::isPost() && $strEmail && $strEmail != $objUser->email)
 				{
-					$objCount = $db
-						->prepare("SELECT COUNT(*) AS count FROM tl_newsletter_recipients WHERE email=?")
-						->execute($strEmail);
-
-					// Delete the old subscription if the new e-mail address exists (see #19)
-					if ($objCount->count > 0)
-					{
-						$db
-							->prepare("DELETE FROM tl_newsletter_recipients WHERE email=?")
-							->execute($objUser->email);
-					}
-					else
-					{
-						$db
-							->prepare("UPDATE tl_newsletter_recipients SET email=? WHERE email=?")
-							->execute($strEmail, $objUser->email);
-					}
+					$this->updateSubscriptionEmail($objUser->email, $strEmail);
 
 					$objUser->email = $strEmail;
 				}
@@ -1065,6 +1035,56 @@ class Newsletter extends Backend
 					->prepare("DELETE FROM tl_newsletter_recipients WHERE email=?")
 					->execute($objUser->email);
 			}
+		}
+	}
+
+	/**
+	 * Update the newsletter recipient e-mail address before saving a member
+	 *
+	 * @param array         $arrValues
+	 * @param DataContainer $dc
+	 *
+	 * @return array
+	 */
+	public function updateRecipientAddress($arrValues, DataContainer $dc)
+	{
+		$strOldEmail = $dc->getCurrentRecord()['email'] ?? '';
+		$strNewEmail = $arrValues['email'] ?? '';
+
+		if ($strOldEmail && $strNewEmail && $strNewEmail != $strOldEmail)
+		{
+			$this->updateSubscriptionEmail($strOldEmail, $strNewEmail);
+		}
+
+		return $arrValues;
+	}
+
+	/**
+	 * Update the newsletter subscriptions e-mail address
+	 *
+	 * @param string $strOldEmail
+	 * @param string $strNewEmail
+	 */
+	private function updateSubscriptionEmail($strOldEmail, $strNewEmail): void
+	{
+		$db = Database::getInstance();
+
+		$objCount = $db
+			->prepare("SELECT COUNT(*) AS count FROM tl_newsletter_recipients WHERE email=?")
+			->execute($strNewEmail);
+
+		// Delete the old subscription if the new e-mail address exists (see #19)
+		if ($objCount->count > 0)
+		{
+			$db
+				->prepare("DELETE FROM tl_newsletter_recipients WHERE email=?")
+				->execute($strOldEmail);
+		}
+		else
+		{
+			$db
+				->prepare("UPDATE tl_newsletter_recipients SET email=? WHERE email=?")
+				->execute($strNewEmail, $strOldEmail);
 		}
 	}
 
