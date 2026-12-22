@@ -19,6 +19,8 @@ use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\MountManager;
+use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -284,6 +286,95 @@ class DbafsManagerTest extends TestCase
             ],
             $manager->getExtraMetadata('files/media/hilarious-cat.mov')->all(),
         );
+    }
+
+    public function testUsesTheBroadestUuidInScopeAndMergesTranslations(): void
+    {
+        $files = $this->getDbafsWithProperties(DbafsInterface::FEATURES_NONE);
+        $photos = $this->getDbafsWithProperties(DbafsInterface::FEATURES_NONE);
+        $fileUuid = Uuid::v4();
+        $photoUuid = Uuid::v4();
+
+        $file = new FilesystemItem(
+            true,
+            'photos/a.jpg',
+            extraMetadata: new ExtraMetadata([], ['de', 'en'])->withLocalized('title', 'de', 'München'),
+            uuid: $fileUuid,
+        );
+
+        $photo = new FilesystemItem(
+            true,
+            'a.jpg',
+            extraMetadata: new ExtraMetadata()->withLocalized('description', 'en', 'Skyline'),
+            uuid: $photoUuid,
+        );
+
+        $files
+            ->method('getRecord')
+            ->willReturnMap([['photos/a.jpg', $file]])
+        ;
+
+        $photos
+            ->method('getRecord')
+            ->willReturnMap([['a.jpg', $photo]])
+        ;
+        $photos
+            ->method('getRecords')
+            ->willReturn([$photo])
+        ;
+
+        $manager = $this->getDbafsManager();
+        $manager->register($files, 'files');
+        $manager->register($photos, 'files/photos');
+
+        $files
+            ->method('getPathFromUuid')
+            ->willReturnMap([[$fileUuid, 'photos/a.jpg']])
+        ;
+
+        $photos
+            ->method('getPathFromUuid')
+            ->willReturnMap([[$photoUuid, 'a.jpg']])
+        ;
+
+        $filesystem = new VirtualFilesystem($this->createStub(MountManager::class), $manager, 'files');
+
+        foreach (['photos/a.jpg', $fileUuid, $photoUuid] as $location) {
+            $this->assertSame($fileUuid, $filesystem->get($location)->getUuid());
+        }
+
+        $photosOnly = new VirtualFilesystem($this->createStub(MountManager::class), $manager, 'files/photos');
+        $this->assertSame($photoUuid, $photosOnly->get('a.jpg')->getUuid());
+        $this->assertSame($photoUuid, $photosOnly->listContents('')->toArray()[0]->getUuid());
+
+        $item = $filesystem->listContents('photos')->toArray()[0];
+        $this->assertSame($fileUuid, $item->getUuid());
+        $this->assertFalse($item->getExtraMetadata()->has('uuid'));
+        $this->assertSame('München', $item->getExtraMetadata()->getDefault()->getTitle());
+        $this->assertSame('Skyline', $item->getExtraMetadata()->getDefault()->getDescription());
+    }
+
+    public function testDoesNotExposeUuidsFromOutsideTheFilesystemScope(): void
+    {
+        $file = new FilesystemItem(true, 'private/a.jpg', uuid: Uuid::v4());
+
+        $files = $this->getDbafsWithProperties(DbafsInterface::FEATURES_NONE);
+        $files
+            ->method('getRecord')
+            ->willReturnMap([['private/a.jpg', $file]])
+        ;
+        $files
+            ->method('getRecords')
+            ->willReturn([$file])
+        ;
+
+        $manager = $this->getDbafsManager();
+        $manager->register($files, 'files');
+
+        $filesystem = new VirtualFilesystem($this->createStub(MountManager::class), $manager, 'files/private');
+
+        $this->assertNull($filesystem->get('a.jpg')->getUuid());
+        $this->assertNull($filesystem->listContents('')->toArray()[0]->getUuid());
     }
 
     public function testValidatesExtraMetadata(): void

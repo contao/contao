@@ -279,7 +279,8 @@ class Dbafs implements DbafsInterface, ResetInterface
             isset($record['lastModified']) ? (int) $record['lastModified'] : null,
             isset($record['fileSize']) ? (int) $record['fileSize'] : null,
             $record['mimeType'],
-            new ExtraMetadata([...$record['extra']->all(), ...['uuid' => Uuid::fromBinary($uuid)]]),
+            $record['extra'],
+            Uuid::fromBinary($uuid),
         );
     }
 

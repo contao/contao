@@ -644,11 +644,24 @@ class VirtualFilesystemTest extends TestCase
             ->with('prefix/foo/bar', $deep)
             ->willReturn($this->getGenerator($listing))
         ;
+        $dbafsManager
+            ->expects($this->once())
+            ->method('getExtraMetadata')
+            ->with('prefix/foo/bar/file')
+            ->willReturn(new ExtraMetadata(['extra' => 'merged']))
+        ;
+        $dbafsManager
+            ->expects($this->once())
+            ->method('getUuid')
+            ->with('prefix/foo/bar/file', 'prefix')
+            ->willReturn($this->defaultUuid)
+        ;
 
         $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
         $listedContents = $filesystem->listContents('foo/bar', $deep)->toArray();
 
-        $this->assertSame(['extra' => 'data'], $listedContents[0]->getExtraMetadata()->all());
+        $this->assertSame(['extra' => 'merged'], $listedContents[0]->getExtraMetadata()->all());
+        $this->assertSame($this->defaultUuid, $listedContents[0]->getUuid());
         $this->assertSame(1024, $listedContents[0]->getFileSize());
 
         // Normalize listing for comparison

@@ -178,6 +178,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
                 fn () => $this->getFileSize($relativePath, $accessFlags),
                 fn () => $this->getMimeType($relativePath, $accessFlags),
                 fn () => $this->getExtraMetadata($relativePath, $accessFlags),
+                $accessFlags & self::BYPASS_DBAFS ? null : fn () => $this->dbafsManager->getUuid($path, $this->prefix),
                 $this,
             );
         }
@@ -190,6 +191,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
                 null,
                 null,
                 fn () => $this->getExtraMetadata($relativePath, $accessFlags),
+                $accessFlags & self::BYPASS_DBAFS ? null : fn () => $this->dbafsManager->getUuid($path, $this->prefix),
                 $this,
             );
         }
@@ -339,6 +341,8 @@ class VirtualFilesystem implements VirtualFilesystemInterface
                 $item = $item
                     ->withPath(Path::makeRelative($path, $this->prefix))
                     ->withStorage($this)
+                    ->withExtraMetadata(fn () => $this->dbafsManager->getExtraMetadata($path))
+                    ->withUuid(fn () => $this->dbafsManager->getUuid($path, $this->prefix))
                 ;
 
                 if (!$item->isFile()) {
@@ -370,6 +374,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
                 ->withPath(Path::makeRelative($path, $this->prefix))
                 ->withStorage($this)
                 ->withExtraMetadata(fn () => $this->dbafsManager->getExtraMetadata($path))
+                ->withUuid($accessFlags & self::BYPASS_DBAFS ? null : fn () => $this->dbafsManager->getUuid($path, $this->prefix))
             ;
         }
     }
