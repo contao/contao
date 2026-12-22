@@ -500,11 +500,11 @@ abstract class DataContainer extends Backend
 			}
 		}
 
-		// Convert insert tags in src attributes (see #5965)
+		// Convert root and file insert tags in href and src attributes (see #5965)
 		if (isset($arrData['eval']['rte']) && str_starts_with($arrData['eval']['rte'], 'tiny') && \is_string($this->varValue))
 		{
-			$this->varValue = StringUtil::removeBasePath($this->varValue);
-			$this->varValue = StringUtil::insertTagToSrc($this->varValue);
+			$strOriginalHtml = $this->varValue;
+			$this->varValue = System::getContainer()->get('contao.insert_tag.rich_text_url_converter')->toEditor($this->varValue);
 		}
 
 		$arrAttributes = $strClass::getAttributesFromDca($arrData, $this->strInputName, $this->varValue, $this->strField, $this->strTable, $this);
@@ -544,11 +544,10 @@ abstract class DataContainer extends Backend
 					$varValue = serialize($varValue);
 				}
 
-				// Convert file paths in src attributes (see #5965)
-				if ($varValue && isset($arrAttributes['rte']) && str_starts_with($arrAttributes['rte'], 'tiny'))
+				// Convert URLs and file paths in href and src attributes (see #5965)
+				if ($varValue && \is_string($varValue) && isset($arrAttributes['rte']) && str_starts_with($arrAttributes['rte'], 'tiny'))
 				{
-					$varValue = StringUtil::srcToInsertTag($varValue);
-					$varValue = StringUtil::addBasePath($varValue);
+					$varValue = System::getContainer()->get('contao.insert_tag.rich_text_url_converter')->toStorage($varValue, $strOriginalHtml ?? '');
 				}
 
 				// Save the current value

@@ -84,7 +84,7 @@ class ImplicitAdminUsers
 
             foreach ($values as $value => $warningMessage) {
                 $queries[] = \sprintf(
-                    'SELECT ? WHERE EXISTS(SELECT * FROM %s WHERE %s%s LIKE ?)',
+                    'SELECT ? FROM DUAL WHERE EXISTS(SELECT * FROM %s WHERE %s%s LIKE ?)',
                     $this->connection->quoteIdentifier($table),
                     $condition,
                     $this->connection->quoteIdentifier($column),

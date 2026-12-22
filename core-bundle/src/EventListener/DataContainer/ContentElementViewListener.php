@@ -18,6 +18,7 @@ use Contao\Controller;
 use Contao\CoreBundle\DataContainer\RecordLabel;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsCallback;
 use Contao\CoreBundle\Framework\ContaoFramework;
+use Contao\CoreBundle\InsertTag\RichTextUrlConverter;
 use Contao\DataContainer;
 use Contao\Date;
 use Contao\DC_Table;
@@ -33,6 +34,7 @@ class ContentElementViewListener
         private readonly ContaoFramework $framework,
         private readonly TranslatorInterface $translator,
         private readonly Environment $twig,
+        private readonly RichTextUrlConverter $urlConverter,
     ) {
     }
 
@@ -80,7 +82,7 @@ class ContentElementViewListener
         $objModel->setRow($row);
 
         try {
-            $preview = StringUtil::insertTagToSrc($this->framework->getAdapter(Controller::class)->getContentElement($objModel));
+            $preview = $this->urlConverter->toEditor($this->framework->getAdapter(Controller::class)->getContentElement($objModel));
         } catch (\Throwable $exception) {
             $preview = $this->twig->createTemplate('<p class="tl_error">{{ message }}</p>')->render(['message' => $exception->getMessage()]);
         }

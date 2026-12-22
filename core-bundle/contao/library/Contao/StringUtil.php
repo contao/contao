@@ -647,9 +647,14 @@ class StringUtil
 	 * @param string $data The markup string
 	 *
 	 * @return string The markup with file paths converted to insert tags
+	 *
+	 * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7.
+	 *             Use toStorage() on the contao.insert_tag.rich_text_url_converter service instead.
 	 */
 	public static function srcToInsertTag($data)
 	{
+		trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "toStorage()" on the "contao.insert_tag.rich_text_url_converter" service instead.', __METHOD__);
+
 		$return = '';
 		$paths = preg_split('/((src|href)="([^"]+)")/i', $data, -1, PREG_SPLIT_DELIM_CAPTURE);
 
@@ -683,9 +688,14 @@ class StringUtil
 	 * @param string $data The markup string
 	 *
 	 * @return string The markup with insert tags converted to file paths
+	 *
+	 * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7.
+	 *             Use toEditor() on the contao.insert_tag.rich_text_url_converter service instead.
 	 */
 	public static function insertTagToSrc($data)
 	{
+		trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "toEditor()" on the "contao.insert_tag.rich_text_url_converter" service instead.', __METHOD__);
+
 		$paths = preg_split('/((src|href)="([^"]*){{file::([^"}|]+)[^"}]*}}")/i', $data, -1, PREG_SPLIT_DELIM_CAPTURE);
 
 		if (!$paths)
@@ -725,9 +735,14 @@ class StringUtil
 	 * @param string $data The markup string
 	 *
 	 * @return string
+	 *
+	 * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7.
+	 *             Use toStorage() on the contao.insert_tag.rich_text_url_converter service instead.
 	 */
 	public static function addBasePath($data)
 	{
+		trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "toStorage()" on the "contao.insert_tag.rich_text_url_converter" service instead.', __METHOD__);
+
 		$return = '';
 		$paths = preg_split('/((src|href)="([^"]+)")/i', $data, -1, PREG_SPLIT_DELIM_CAPTURE);
 
@@ -759,9 +774,14 @@ class StringUtil
 	 * @param string $data The markup string
 	 *
 	 * @return string
+	 *
+	 * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7.
+	 *             Use toEditor() on the contao.insert_tag.rich_text_url_converter service instead.
 	 */
 	public static function removeBasePath($data)
 	{
+		trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "toEditor()" on the "contao.insert_tag.rich_text_url_converter" service instead.', __METHOD__);
+
 		$return = '';
 		$paths = preg_split('/((src|href)="\{\{env::base_path}}\/([^"]+)")/i', $data, -1, PREG_SPLIT_DELIM_CAPTURE);
 
