@@ -1,5 +1,6 @@
 import { Controller } from '@hotwired/stimulus';
 import Sortable from 'sortablejs';
+import { expandOnHover } from '../modules/hover-expand';
 import * as Message from '../modules/message';
 
 export default class extends Controller {
@@ -20,7 +21,7 @@ export default class extends Controller {
         errorMessage: String,
     };
 
-    static targets = ['primaryHandle', 'fallbackHandle'];
+    static targets = ['primaryHandle', 'fallbackHandle', 'toggle'];
 
     connect() {
         // Avoid duplicate if instance still exists (see disconnect())
@@ -36,7 +37,12 @@ export default class extends Controller {
             },
             onStart: (event) => this.#rememberOrigin(event.item),
             onMove: (event) => this.#onMove(event),
-            onEnd: () => this.#highlight(),
+            onChange: (event) => this.#updateLevel(event.item),
+            onEnd: (event) => {
+                expandOnHover();
+                this.#highlight();
+                this.#updateLevel(event.item);
+            },
         };
 
         if (this.hasHandleValue) {
@@ -70,6 +76,8 @@ export default class extends Controller {
     }
 
     disconnect() {
+        expandOnHover();
+
         // Preserve the instance when dragging moves its element within the DOM
         if (this.element.isConnected && this.element.matches(`[data-controller~="${this.identifier}"]`)) {
             return;
@@ -115,6 +123,29 @@ export default class extends Controller {
 
         this.#onSorted(item);
         event.target.focus();
+    }
+
+    dragOver(event) {
+        const dragged = Sortable.dragged;
+        const toggle = this.toggleTargets.find((el) => this.#getItem(el).contains(event.target));
+
+        this.sortable.options.invertSwap = !!toggle;
+
+        const canExpand =
+            dragged &&
+            !this.#isRootPage(dragged) &&
+            !dragged.contains(toggle) &&
+            toggle?.matches(':not(.foldable--open, .foldable--loading)');
+
+        expandOnHover(canExpand ? toggle : null);
+    }
+
+    dragLeave(event) {
+        this.sortable.options.invertSwap = true;
+
+        if (!this.element.contains(event.relatedTarget)) {
+            expandOnHover();
+        }
     }
 
     #updateWrapperLevel() {
@@ -254,8 +285,6 @@ export default class extends Controller {
         if (event.dragged.hasAttribute('data-leaf-record') && targetOwner?.hasAttribute('data-root-page')) {
             return false;
         }
-
-        this.#previewLevel(event.dragged);
 
         this.#highlight(targetOwner);
 

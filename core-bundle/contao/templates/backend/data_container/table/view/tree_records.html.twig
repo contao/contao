@@ -41,6 +41,7 @@
                     .set('data-action', 'contao--toggle-nodes#toggle:prevent')
                     .set('data-contao--toggle-nodes-id-param', id)
                     .set('data-contao--toggle-nodes-level-param', level)
+                    .set('data-contao--sortable-target', 'toggle', is_sortable)
                 %}
                 <a{{ toggler_attributes }}>
                     {{ backend_icon('chevron-right.svg', (is_expanded ? 'MSC.collapseNode' : 'MSC.expandNode')|trans) }}
@@ -60,6 +61,7 @@
         {% set records_attributes = attrs()
             .set('data-id', record_id)
             .set('data-controller', 'contao--sortable', is_sortable)
+            .set('data-action', 'dragover->contao--sortable#dragOver:capture dragleave->contao--sortable#dragLeave', is_sortable)
             .set('data-contao--sortable-handle-value', '.drag-handle', is_sortable)
             .set('data-contao--sortable-parent-mode-value', 'true', is_sortable)
             .set('data-contao--sortable-group-value', records_group, is_sortable)
@@ -81,6 +83,7 @@
             .addStyle({display: 'none'}, toggler_url and not is_expanded)
             .set('data-contao--toggle-nodes-target', 'child' ~ (level == 0 ? ' rootChild' : ''))
             .set('data-controller', 'contao--sortable', is_sortable)
+            .set('data-action', 'dragover->contao--sortable#dragOver:capture dragleave->contao--sortable#dragLeave', is_sortable)
             .set('data-contao--sortable-handle-value', '.drag-handle', is_sortable)
             .set('data-contao--sortable-parent-mode-value', 'true', is_sortable)
             .set('data-contao--sortable-group-value', 'tree', is_sortable)

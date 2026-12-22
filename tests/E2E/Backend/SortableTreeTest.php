@@ -107,6 +107,59 @@ class SortableTreeTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertSame($expected, $this->recordIds($list));
     }
 
+    public function testDragInsertsAboveASiblingWithAnOpenChildList(): void
+    {
+        $backend = $this->openExpandedTree();
+
+        $sibling = $this->record($backend, 'page_main_home');
+        $list = $sibling->locator('..');
+
+        $this->drag($backend, $this->record($backend, 'page_tree_error'), $sibling->locator(':scope > .tl_file'));
+        $this->waitForMove($backend);
+
+        $expected = array_map($this->fixtureId(...), ['page_tree_error', 'page_main_home', 'page_tree_empty']);
+        $this->assertSame($expected, $this->recordIds($list));
+
+        $backend->visit('/contao?do=page');
+
+        $this->expandTree($backend);
+        $this->assertSame($expected, $this->recordIds($list));
+    }
+
+    public function testDragBackToTheOriginRestoresTheLevel(): void
+    {
+        $backend = $this->openExpandedTree();
+
+        $record = $this->record($backend, 'page_tree_error');
+        $list = $record->locator('..');
+        $label = $record->locator(':scope > .tl_file > .tl_left');
+
+        $ids = $this->recordIds($list);
+
+        $this->startDrag($backend, $record);
+
+        $mouse = $backend->page()->mouse();
+        $deeper = $this->record($backend, 'page_tree_second_child')->locator(':scope > .tl_file');
+
+        for ($step = 0; $step < 2; ++$step) {
+            $row = $deeper->boundingBox();
+            $mouse->move($row['x'] + 80 + $step, $row['y'] + $row['height'] / 4, ['steps' => 10]);
+            $backend->page()->evaluate('() => new Promise(resolve => setTimeout(resolve, 150))');
+        }
+
+        $this->assertSame($this->fixtureId('page_main_home'), $record->evaluate('el => el.parentElement.dataset.id'));
+        $this->assertSame('3', $label->evaluate('el => el.style.getPropertyValue("--level")'));
+
+        $origin = $this->record($backend, 'page_tree_empty')->locator(':scope > .tl_file')->boundingBox();
+        $mouse->move($origin['x'] + 80, $origin['y'] + $origin['height'] - 4, ['steps' => 10]);
+        $backend->page()->evaluate('() => new Promise(resolve => setTimeout(resolve, 150))');
+        $mouse->up();
+
+        $this->assertSame($ids, $this->recordIds($list));
+        $this->assertSame([], $backend->page()->evaluate('window.sortingRequests'));
+        $this->assertSame('2', $label->evaluate('el => el.style.getPropertyValue("--level")'));
+    }
+
     public function testChildListRemainsSortableAfterMovingItsParent(): void
     {
         $backend = $this->openExpandedTree();
@@ -131,6 +184,43 @@ class SortableTreeTest extends AbstractContaoMonorepoE2ETestCase
         $this->expandTree($backend);
         $this->assertSame($this->fixtureId('page_tree_empty'), $parent->evaluate('el => el.parentElement.dataset.id'));
         $this->assertSame($expected, $this->recordIds($children));
+    }
+
+    public function testHoverOpensAClosedPageInThePageTree(): void
+    {
+        $this->assertHoverOpensClosedPage('page', 'page_tree_empty', false, 'page_main_home', 'tree');
+    }
+
+    public function testHoverOpensAClosedPageInTheArticleView(): void
+    {
+        $this->assertHoverOpensClosedPage('article', 'article_microsite_home', true, 'page_main_website', 'tl_article');
+    }
+
+    public function testLeavingTheRowKeepsThePageClosed(): void
+    {
+        $backend = $this->openExpandedTree();
+        $toggle = $this->hoverClosedPage($backend, 'page_main_home', $this->record($backend, 'page_tree_empty'), 0.25);
+
+        $header = $backend->page()->locator('.tl_folder_top')->boundingBox();
+        $backend->page()->mouse()->move($header['x'] + 100, $header['y'] + $header['height'] / 2, ['steps' => 10]);
+
+        $this->assertStaysClosed($backend, $toggle);
+
+        $backend->page()->mouse()->up();
+
+        $this->waitForMove($backend);
+    }
+
+    public function testEndingTheDragKeepsThePageClosed(): void
+    {
+        $backend = $this->openExpandedTree();
+        $toggle = $this->hoverClosedPage($backend, 'page_main_home', $this->record($backend, 'page_tree_empty'), 0.25);
+
+        $backend->page()->mouse()->up();
+
+        $this->assertStaysClosed($backend, $toggle);
+
+        $this->waitForMove($backend);
     }
 
     #[DataProvider('forbiddenPageDropProvider')]
@@ -515,6 +605,64 @@ class SortableTreeTest extends AbstractContaoMonorepoE2ETestCase
         $mouse->up();
 
         $this->assertSame($drags + 1, $backend->page()->evaluate('window.sortingDrags'));
+    }
+
+    private function hoverClosedPage(BackendBrowser $backend, string $closed, LocatorInterface $record, float $offset): LocatorInterface
+    {
+        $page = $this->record($backend, $closed);
+
+        $toggle = $page->locator(':scope > div > .tl_left > a.foldable');
+        $toggle->click();
+
+        $this->startDrag($backend, $record);
+
+        $row = $page->locator(':scope > div')->boundingBox();
+
+        $mouse = $backend->page()->mouse();
+        $mouse->move($row['x'] + 100, $row['y'] + $row['height'] * $offset, ['steps' => 10]);
+
+        $backend->page()->evaluate('() => new Promise(resolve => setTimeout(resolve, 250))');
+        $mouse->move($row['x'] + 101, $row['y'] + $row['height'] * $offset);
+
+        return $toggle;
+    }
+
+    private function assertHoverOpensClosedPage(string $module, string $fixture, bool $article, string $closed, string $group): void
+    {
+        $backend = $this->openExpandedTree($module);
+
+        $list = $this->record($backend, 'page_main_home')->locator(':scope > ul[data-contao--sortable-group-value="'.$group.'"]');
+        $expected = [$this->fixtureId($fixture), ...$this->recordIds($list)];
+
+        $toggle = $this->hoverClosedPage($backend, $closed, $this->record($backend, $fixture, $article), 0.5);
+
+        $first = $list->locator(':scope > li > div')->first();
+        $first->waitFor(['state' => 'visible', 'timeout' => 2500]);
+
+        $this->assertTrue($toggle->evaluate('el => el.classList.contains("foldable--open")'));
+
+        $end = $first->boundingBox();
+
+        $mouse = $backend->page()->mouse();
+        $mouse->move($end['x'] + 80, $end['y'] + 8);
+
+        $backend->page()->evaluate('() => new Promise(resolve => setTimeout(resolve, 150))');
+        $mouse->up();
+
+        $this->waitForMove($backend);
+        $this->assertSame($expected, $this->recordIds($list));
+
+        $backend->visit('/contao?do='.$module);
+
+        $this->expandTree($backend);
+        $this->assertSame($expected, $this->recordIds($list));
+    }
+
+    private function assertStaysClosed(BackendBrowser $backend, LocatorInterface $toggle): void
+    {
+        $backend->page()->evaluate('() => new Promise(resolve => setTimeout(resolve, 1100))');
+
+        $this->assertFalse($toggle->evaluate('el => el.classList.contains("foldable--open")'));
     }
 
     private function startDrag(BackendBrowser $backend, LocatorInterface $record): void
