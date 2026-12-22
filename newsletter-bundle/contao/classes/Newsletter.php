@@ -15,6 +15,7 @@ use Contao\CoreBundle\Monolog\ContaoContext;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\DataContainer\CreateAction;
 use Contao\CoreBundle\Security\DataContainer\ReadAction;
+use Contao\CoreBundle\Security\DataContainer\UpdateAction;
 use Contao\CoreBundle\Util\UrlUtil;
 use Contao\Database\Result;
 use Contao\NewsletterBundle\Event\SendNewsletterEvent;
@@ -1048,11 +1049,17 @@ class Newsletter extends Backend
 	 */
 	public function updateRecipientAddress($arrValues, DataContainer $dc)
 	{
-		$strOldEmail = $dc->getCurrentRecord()['email'] ?? '';
+		$currentRecord = $dc->getCurrentRecord() ?? array();
+		$strOldEmail = $currentRecord['email'] ?? '';
 		$strNewEmail = $arrValues['email'] ?? '';
 
 		if ($strOldEmail && $strNewEmail && $strNewEmail != $strOldEmail)
 		{
+			if (!System::getContainer()->get('security.helper')->isGranted(ContaoCorePermissions::DC_PREFIX . $dc->table, new UpdateAction($dc->table, $currentRecord, $arrValues)))
+			{
+				return $arrValues;
+			}
+
 			$this->updateSubscriptionEmail($strOldEmail, $strNewEmail);
 		}
 
@@ -1068,6 +1075,16 @@ class Newsletter extends Backend
 	private function updateSubscriptionEmail($strOldEmail, $strNewEmail): void
 	{
 		$db = Database::getInstance();
+
+		// If the address only differs in case, just update the record
+		if (mb_strtolower($strOldEmail) === mb_strtolower($strNewEmail))
+		{
+			$db
+				->prepare("UPDATE tl_newsletter_recipients SET email=? WHERE email=?")
+				->execute($strNewEmail, $strOldEmail);
+
+			return;
+		}
 
 		$objCount = $db
 			->prepare("SELECT COUNT(*) AS count FROM tl_newsletter_recipients WHERE email=?")
