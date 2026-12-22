@@ -2,6 +2,20 @@
 
 This project adheres to [Semantic Versioning].
 
+## [5.3.57] (2026-12-22)
+
+**Fixed issues:**
+
+- [#10751] Correctly update the newsletter subscriptions in "edit multiple" mode ([leofeyer])
+- [#10747] Allow more than 255 characters in the listing module details fields ([pawell67])
+- [#10720] Remove listeners that rely on the missing search indexer ([bytehead])
+- [#10677] Fix the synchronization of newsletter subscriptions when editing members ([dennisbohn])
+- [#10745] Create the two-factor firewall config with the Scheb factory ([zoglo])
+- [#10717] Fix the MySQL 5.7 compatibility ([ausi])
+- [#10721] Fall back to plain text if the code element language is unknown ([zoglo])
+- [#10706] Respect the configured Doctrine naming strategy ([bytehead])
+- [#10705] Speed up cold frontend search indexing ([Toflar])
+
 ## [5.3.56] (2026-12-15)
 
 **Security fixes:**
@@ -63,8 +77,8 @@ This project adheres to [Semantic Versioning].
 - [GHSA-pc2r-hvrc-f4v6]: Cross-site scripting in the figure insert tag
 - [GHSA-rgq4-cg48-xjxj]: Insufficient CSRF protection for backend login
 - [GHSA-26h3-f97j-vj85]: Contao crawler leaks confidential headers
-- [GHSA-9jfh-v443-w3fj]: Filemount access-control bypass in DC_Folder::editAll
-- [GHSA-r7cf-mfp4-r23h]: Path traversal via decode-after-check in the image insert tag
+- [CVE-2026-126662]: Filemount access-control bypass in DC_Folder::editAll
+- [CVE-2026-126663]: Path traversal via decode-after-check in the image insert tag
 - [GHSA-4mx5-xq7q-77cm]: Server-side request forgery via unvalidated RSS feed URLs in the legacy module
 - [GHSA-58r4-2p86-jp4x]: HTML sanitizer is vulnerable to DOM clobbering
 
@@ -1130,6 +1144,7 @@ This project adheres to [Semantic Versioning].
 - [#6530] Also remove global operations in bundles ([aschempp])
 
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
+[5.3.57]: https://github.com/contao/contao/releases/tag/5.3.57
 [5.3.56]: https://github.com/contao/contao/releases/tag/5.3.56
 [5.3.55]: https://github.com/contao/contao/releases/tag/5.3.55
 [5.3.54]: https://github.com/contao/contao/releases/tag/5.3.54
@@ -1210,8 +1225,8 @@ This project adheres to [Semantic Versioning].
 [GHSA-pc2r-hvrc-f4v6]: https://github.com/contao/contao/security/advisories/GHSA-pc2r-hvrc-f4v6
 [GHSA-rgq4-cg48-xjxj]: https://github.com/contao/contao/security/advisories/GHSA-rgq4-cg48-xjxj
 [GHSA-26h3-f97j-vj85]: https://github.com/contao/contao/security/advisories/GHSA-26h3-f97j-vj85
-[GHSA-9jfh-v443-w3fj]: https://github.com/contao/contao/security/advisories/GHSA-9jfh-v443-w3fj
-[GHSA-r7cf-mfp4-r23h]: https://github.com/contao/contao/security/advisories/GHSA-r7cf-mfp4-r23h
+[CVE-2026-126662]: https://github.com/contao/contao/security/advisories/GHSA-9jfh-v443-w3fj
+[CVE-2026-126663]: https://github.com/contao/contao/security/advisories/GHSA-r7cf-mfp4-r23h
 [GHSA-4mx5-xq7q-77cm]: https://github.com/contao/contao/security/advisories/GHSA-4mx5-xq7q-77cm
 [GHSA-58r4-2p86-jp4x]: https://github.com/contao/contao/security/advisories/GHSA-58r4-2p86-jp4x
 [CVE-2026-107842]: https://github.com/contao/contao/security/advisories/GHSA-x2rp-9qf7-2fmq
@@ -1265,6 +1280,7 @@ This project adheres to [Semantic Versioning].
 [mpitz]: https://github.com/mpitz
 [paragonie-security]: https://github.com/paragonie-security
 [patrickjDE]: https://github.com/patrickjDE
+[pawell67]: https://github.com/pawell67
 [pressi]: https://github.com/pressi
 [qzminski]: https://github.com/qzminski
 [ReneLuecking]: https://github.com/ReneLuecking
@@ -2018,8 +2034,17 @@ This project adheres to [Semantic Versioning].
 [#10666]: https://github.com/contao/contao/pull/10666
 [#10669]: https://github.com/contao/contao/pull/10669
 [#10671]: https://github.com/contao/contao/pull/10671
+[#10677]: https://github.com/contao/contao/pull/10677
 [#10686]: https://github.com/contao/contao/pull/10686
 [#10688]: https://github.com/contao/contao/pull/10688
 [#10690]: https://github.com/contao/contao/pull/10690
 [#10692]: https://github.com/contao/contao/pull/10692
 [#10695]: https://github.com/contao/contao/pull/10695
+[#10705]: https://github.com/contao/contao/pull/10705
+[#10706]: https://github.com/contao/contao/pull/10706
+[#10717]: https://github.com/contao/contao/pull/10717
+[#10720]: https://github.com/contao/contao/pull/10720
+[#10721]: https://github.com/contao/contao/pull/10721
+[#10745]: https://github.com/contao/contao/pull/10745
+[#10747]: https://github.com/contao/contao/pull/10747
+[#10751]: https://github.com/contao/contao/pull/10751

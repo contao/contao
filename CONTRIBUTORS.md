@@ -109,6 +109,7 @@
  * Mirko Wegener ([kuestenweb](https://github.com/kuestenweb))
  * Niels ([Niels](https://github.com/Niels))
  * P.I.E. Security Team ([paragonie-security](https://github.com/paragonie-security))
+ * Paweł Wankiewicz ([pawell67](https://github.com/pawell67))
  * Physiklehrer ([Physiklehrer](https://github.com/Physiklehrer))
  * René Lücking ([ReneLuecking](https://github.com/ReneLuecking))
  * Rory Zünd ([rorych](https://github.com/rorych))
