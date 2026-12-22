@@ -199,7 +199,7 @@ final class CoreWidgetConverter implements RelationAwareWidgetConverterInterface
 
         $choices = array_map(strval(...), array_filter($schema['enum'] ?? [], is_scalar(...)));
 
-        return ['type' => 'string'] + ($choices ? ['enum' => array_values($choices)] : []);
+        return ['type' => 'string'] + ($choices ? ['examples' => array_values($choices)] : []);
     }
 
     public function convertToFilterValue(string $value, array $config, array $schema): string

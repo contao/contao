@@ -92,7 +92,7 @@ class CoreWidgetConverterTest extends TestCase
         $this->assertSame(['type' => 'boolean'], $boolean);
         $this->assertSame(['type' => 'string', 'format' => 'date-time'], $date);
         $this->assertSame(['type' => 'string', 'format' => 'date-time', 'description' => 'ISO 8601 date-time inside the year, or an empty string for records without a date.'], $period);
-        $this->assertSame(['type' => 'string', 'enum' => ['1', '2']], $choice);
+        $this->assertSame(['type' => 'string', 'examples' => ['1', '2']], $choice);
         $this->assertSame(['type' => 'string'], $string);
 
         $this->assertSame('1', $converter->convertToFilterValue('true', [], $boolean));
