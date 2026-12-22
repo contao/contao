@@ -11,11 +11,11 @@
       </trans-unit>
       <trans-unit id="tl_article.alias.0">
         <source>Article alias</source>
-        <target>Yazı kısaltması</target>
+        <target>Yazı adres son eki</target>
       </trans-unit>
       <trans-unit id="tl_article.alias.1">
         <source>The article alias is a unique reference to the article which can be called instead of its numeric ID.</source>
-        <target>Yazı kısaltması yazının sayısal kimliği olarak kullanılacak benzersiz bir belirteçtir.</target>
+        <target>Yazı adres son eki yazının sayısal kimliği olarak kullanılacak benzersiz bir belirteçtir.</target>
       </trans-unit>
       <trans-unit id="tl_article.author.0">
         <source>Author</source>

@@ -117,6 +117,7 @@
  * Mickael Saidi ([MikeFTV](https://github.com/MikeFTV))
  * Mirko Wegener ([kuestenweb](https://github.com/kuestenweb))
  * P.I.E. Security Team ([paragonie-security](https://github.com/paragonie-security))
+ * Paweł Wankiewicz ([pawell67](https://github.com/pawell67))
  * Physiklehrer ([Physiklehrer](https://github.com/Physiklehrer))
  * Randy Fay ([rfay](https://github.com/rfay))
  * Rory Zünd ([rorych](https://github.com/rorych))

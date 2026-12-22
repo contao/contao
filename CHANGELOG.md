@@ -2,6 +2,15 @@
 
 This project adheres to [Semantic Versioning].
 
+## [5.7.20] (2026-12-22)
+
+**Fixed issues:**
+
+- [#10726] Do not show the native tooltip on tooltip targets ([zoglo])
+- [#10723] Use a separate ARIA label for the accessible navigation toggle ([zoglo])
+- [#10719] Fix the show operation modal ([zoglo])
+- [#10708] Keep the configured pagination parameter in canonical URLs ([Toflar])
+
 ## [5.7.19] (2026-12-15)
 
 **Security fixes:**
@@ -65,8 +74,8 @@ This project adheres to [Semantic Versioning].
 - [GHSA-rgq4-cg48-xjxj]: Insufficient CSRF protection for backend login
 - [GHSA-5mw8-wv8h-h6hx]: Insufficient scope validation for passkey authentication
 - [GHSA-26h3-f97j-vj85]: Contao crawler leaks confidential headers
-- [GHSA-9jfh-v443-w3fj]: Filemount access-control bypass in DC_Folder::editAll
-- [GHSA-r7cf-mfp4-r23h]: Path traversal via decode-after-check in the image insert tag
+- [CVE-2026-126662]: Filemount access-control bypass in DC_Folder::editAll
+- [CVE-2026-126663]: Path traversal via decode-after-check in the image insert tag
 - [GHSA-4mx5-xq7q-77cm]: Server-side request forgery via unvalidated RSS feed URLs in the legacy module
 - [GHSA-58r4-2p86-jp4x]: HTML sanitizer is vulnerable to DOM clobbering
 
@@ -743,6 +752,7 @@ This project adheres to [Semantic Versioning].
 - [#8896] Remove a superfluous `"` in the data-action attribute of the `be_main` template ([zoglo])
 
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
+[5.7.20]: https://github.com/contao/contao/releases/tag/5.7.20
 [5.7.19]: https://github.com/contao/contao/releases/tag/5.7.19
 [5.7.18]: https://github.com/contao/contao/releases/tag/5.7.18
 [5.7.17]: https://github.com/contao/contao/releases/tag/5.7.17
@@ -790,8 +800,8 @@ This project adheres to [Semantic Versioning].
 [GHSA-rgq4-cg48-xjxj]: https://github.com/contao/contao/security/advisories/GHSA-rgq4-cg48-xjxj
 [GHSA-5mw8-wv8h-h6hx]: https://github.com/contao/contao/security/advisories/GHSA-5mw8-wv8h-h6hx
 [GHSA-26h3-f97j-vj85]: https://github.com/contao/contao/security/advisories/GHSA-26h3-f97j-vj85
-[GHSA-9jfh-v443-w3fj]: https://github.com/contao/contao/security/advisories/GHSA-9jfh-v443-w3fj
-[GHSA-r7cf-mfp4-r23h]: https://github.com/contao/contao/security/advisories/GHSA-r7cf-mfp4-r23h
+[CVE-2026-126662]: https://github.com/contao/contao/security/advisories/GHSA-9jfh-v443-w3fj
+[CVE-2026-126663]: https://github.com/contao/contao/security/advisories/GHSA-r7cf-mfp4-r23h
 [GHSA-4mx5-xq7q-77cm]: https://github.com/contao/contao/security/advisories/GHSA-4mx5-xq7q-77cm
 [GHSA-58r4-2p86-jp4x]: https://github.com/contao/contao/security/advisories/GHSA-58r4-2p86-jp4x
 [CVE-2026-107842]: https://github.com/contao/contao/security/advisories/GHSA-x2rp-9qf7-2fmq
@@ -1401,3 +1411,7 @@ This project adheres to [Semantic Versioning].
 [#10685]: https://github.com/contao/contao/pull/10685
 [#10689]: https://github.com/contao/contao/pull/10689
 [#10694]: https://github.com/contao/contao/pull/10694
+[#10708]: https://github.com/contao/contao/pull/10708
+[#10719]: https://github.com/contao/contao/pull/10719
+[#10723]: https://github.com/contao/contao/pull/10723
+[#10726]: https://github.com/contao/contao/pull/10726
