@@ -119,6 +119,8 @@ services:
         arguments:
             - '@contao.search.indexer'
             - '@translator'
+        tags:
+            - contao.requires_search_indexer
 
     contao.cron:
         class: Contao\CoreBundle\Cron\Cron
@@ -1108,6 +1110,8 @@ services:
 
     contao.search.delegating_indexer:
         class: Contao\CoreBundle\Search\Indexer\DelegatingIndexer
+        tags:
+            - contao.requires_search_indexer
 
     contao.security.access_denied_handler:
         class: Contao\CoreBundle\Security\Authentication\AccessDeniedHandler
