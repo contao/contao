@@ -870,7 +870,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 		$objSession = $container->get('request_stack')->getSession();
 
 		// Empty the clipboard
-		$container->get('contao.data_container.clipboard_manager')->clear($this->strTable);
+		$container->get('contao.data_container.clipboard_manager')->clearIfNotKeep($this->strTable);
 
 		$this->set['tstamp'] = 0;
 
@@ -988,7 +988,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 		}
 
 		// Empty clipboard
-		System::getContainer()->get('contao.data_container.clipboard_manager')->clear($this->strTable);
+		System::getContainer()->get('contao.data_container.clipboard_manager')->clearIfNotKeep($this->strTable);
 
 		// Check for circular references
 		if (\in_array($this->set['pid'], $cr))
@@ -1087,6 +1087,27 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 		if (!$this->intId)
 		{
 			throw new NotFoundException('Cannot load record "' . $this->strTable . '.id=' . $this->intId . '".');
+		}
+
+		$this->denyAccessUnlessGranted(...$this->getClipboardPermission(ClipboardManager::MODE_COPY, (int) $this->intId));
+
+		// Check source tree child records before copying any records
+		if (
+			self::MODE_TREE === ($GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['mode'] ?? null)
+			&& !($GLOBALS['TL_DCA'][$this->strTable]['config']['ptable'] ?? null)
+			&& !($GLOBALS['TL_DCA'][$this->strTable]['config']['dynamicPtable'] ?? null)
+			&& !($GLOBALS['TL_DCA'][$this->strTable]['config']['doNotCopyRecords'] ?? null)
+			&& (Input::get('childs') ?? Input::get('children'))
+			&& Database::getInstance()->fieldExists('pid', $this->strTable)
+		) {
+			$childIds = Database::getInstance()->getChildRecords($this->intId, $this->strTable);
+			static::preloadCurrentRecords($childIds, $this->strTable);
+
+			foreach ($childIds as $childId)
+			{
+				// Loading the original record checks its ReadAction permission.
+				$this->getCurrentRecord($childId, $this->strTable);
+			}
 		}
 
 		$intPid ??= Input::get('pid');

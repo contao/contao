@@ -108,7 +108,7 @@ class TwoFactorFrontendListener
 
         if ($targetPath) {
             // Redirect to the target path
-            if ($targetPath !== $request->getSchemeAndHttpHost().$request->getRequestUri()) {
+            if ($targetPath !== $request->getUri()) {
                 $event->setResponse(new RedirectResponse($targetPath));
             }
 

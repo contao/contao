@@ -486,6 +486,7 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
             'mode' => ['inputType' => 'select', 'options' => ['a', 'b'], 'sql' => ['type' => 'string', 'notnull' => false]],
             'formats' => ['inputType' => 'select', 'options' => ['a', 'b'], 'eval' => ['multiple' => true], 'sql' => ['type' => 'blob', 'notnull' => false]],
             'width' => ['inputType' => 'text', 'sql' => ['type' => 'integer', 'default' => 0]],
+            'virtual' => ['inputType' => 'select', 'options' => ['a', 'b'], 'targetColumn' => 'styles'],
         ];
 
         $factory = new DataContainerSchemaFactory($this->createStub(ContaoFramework::class), new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))]), $this->relationResolver, $this->createLocaleSwitcher(), $this->createRelationDefinitionFactory(new WidgetConverterRegistry([new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)))])), new DataContainerWidgetFactory());
@@ -496,6 +497,7 @@ final class DataContainerSchemaFactoryTest extends ContaoTestCase
         $this->assertSame(['type' => ['string', 'null'], 'enum' => ['a', 'b', '', null]], $properties['mode']);
         $this->assertSame(['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['a', 'b']]], $properties['formats']);
         $this->assertSame('integer', $properties['width']['type']);
+        $this->assertSame(['string', 'null'], $properties['virtual']['type']);
     }
 
     public function testCreatesDifferentRequestAndResponseSchemas(): void

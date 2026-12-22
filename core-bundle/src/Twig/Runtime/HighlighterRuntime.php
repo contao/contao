@@ -33,7 +33,11 @@ final class HighlighterRuntime implements RuntimeExtensionInterface
             default => strtolower($languageName),
         };
 
-        return new HighlightResult($this->highlighter->highlight($languageName, $code));
+        try {
+            return new HighlightResult($this->highlighter->highlight($languageName, $code));
+        } catch (\DomainException) {
+            return new HighlightResult($this->highlighter->highlight('plaintext', $code));
+        }
     }
 
     /**
