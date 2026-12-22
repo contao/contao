@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Contao;
 
 use Contao\Config;
+use Contao\Controller;
 use Contao\CoreBundle\Csrf\ContaoCsrfTokenManager;
 use Contao\CoreBundle\DataContainer\VirtualFieldsHandler;
 use Contao\CoreBundle\Doctrine\DBAL\Hierarchy;
@@ -52,7 +53,7 @@ class DcTableTest extends TestCase
     {
         unset($GLOBALS['TL_DCA'], $GLOBALS['TL_LANG'], $GLOBALS['TL_MIME']);
 
-        $this->resetStaticProperties([System::class, Config::class, DataContainer::class, Database::class, Input::class, DcaExtractor::class, DcaLoader::class]);
+        $this->resetStaticProperties([System::class, Config::class, Controller::class, DataContainer::class, Database::class, Input::class, DcaExtractor::class, DcaLoader::class]);
 
         parent::tearDown();
     }
