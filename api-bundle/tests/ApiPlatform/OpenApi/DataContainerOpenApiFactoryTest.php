@@ -204,8 +204,11 @@ final class DataContainerOpenApiFactoryTest extends ContaoTestCase
         }
 
         $collectionSchema = $getCollection->getResponses()['200']->getContent()['application/json']->getSchema();
-        $this->assertSame('array', $collectionSchema['type']);
-        $this->assertSame('#/components/schemas/dc_content', $collectionSchema['items']['$ref']);
+        $this->assertSame('object', $collectionSchema['type']);
+        $this->assertSame('#/components/schemas/dc_content', $collectionSchema['properties']['member']['items']['$ref']);
+        $this->assertSame(DataContainer::MODE_TREE === $mode ? ['member', 'totalItems', 'truncated'] : ['member'], $collectionSchema['required']);
+        $this->assertSame(DataContainer::MODE_TREE === $mode ? 'boolean' : null, $collectionSchema['properties']['truncated']['type'] ?? null);
+        $this->assertSame(DataContainer::MODE_TREE === $mode ? 'integer' : null, $collectionSchema['properties']['totalItems']['type'] ?? null);
 
         $post = $collectionPathItem->getPost();
         $this->assertInstanceOf(RequestBody::class, $post->getRequestBody());

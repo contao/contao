@@ -235,8 +235,9 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
         }
 
         $limitNote = '';
+        $tree = \in_array($GLOBALS['TL_DCA'][$table]['list']['sorting']['mode'] ?? null, [DataContainer::MODE_TREE, DataContainer::MODE_TREE_EXTENDED], true);
 
-        if (\in_array($GLOBALS['TL_DCA'][$table]['list']['sorting']['mode'] ?? null, [DataContainer::MODE_TREE, DataContainer::MODE_TREE_EXTENDED], true)) {
+        if ($tree) {
             $limitNote = ' The tree listing is limited to the tree record limit, so totalItems is the number of records that can be read, not the number of matching records. If "truncated" is true, there are more records than the collection returns.'.($searchProperties || $filterProperties ? ' Use filter or search to narrow the result when the limit is reached.' : '');
         }
 
@@ -253,7 +254,7 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
                 new Response(
                     description: 'A collection of '.$shortName.' records.'.$limitNote,
                     content: new \ArrayObject([
-                        'application/json' => new MediaType($this->createCollectionSchema($schemaRef)),
+                        'application/json' => new MediaType($this->createCollectionSchema($schemaRef, $tree)),
                     ]),
                 ),
             )
@@ -432,12 +433,27 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
         return $componentSchema;
     }
 
-    private function createCollectionSchema(string $ref): Schema
+    private function createCollectionSchema(string $ref, bool $hasTotal): Schema
     {
+        $iri = ['type' => 'string', 'format' => 'iri-reference'];
+
+        $properties = [
+            'member' => ['type' => 'array', 'items' => ['$ref' => $ref]],
+            'view' => [
+                'type' => 'object',
+                'properties' => ['@id' => $iri, '@type' => ['type' => 'string'], 'first' => $iri, 'last' => $iri, 'previous' => $iri, 'next' => $iri],
+            ],
+        ];
+
+        if ($hasTotal) {
+            $properties['totalItems'] = ['type' => 'integer', 'minimum' => 0, 'description' => 'The number of records that can be read.'];
+            $properties['truncated'] = ['type' => 'boolean', 'description' => 'Whether there are more matching records than the collection returns.'];
+        }
+
         $schema = new Schema();
-        $schema['type'] = 'array';
-        $schema['items'] = new Schema();
-        $schema['items']['$ref'] = $ref;
+        $schema['type'] = 'object';
+        $schema['required'] = $hasTotal ? ['member', 'totalItems', 'truncated'] : ['member'];
+        $schema['properties'] = $properties;
 
         return $schema;
     }
