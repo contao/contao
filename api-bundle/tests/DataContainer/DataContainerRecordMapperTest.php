@@ -87,7 +87,6 @@ final class DataContainerRecordMapperTest extends ContaoTestCase
             ->method('getAdapter')
             ->willReturn(new Adapter(Date::class))
         ;
-
         $framework
             ->method('createInstance')
             ->willReturnCallback(static fn (string $class, array $arguments): Date => new Date(...$arguments))
@@ -138,7 +137,6 @@ final class DataContainerRecordMapperTest extends ContaoTestCase
             Controller::class => $controller,
             System::class => $this->createAdapterStub(['loadLanguageFile']),
         ]);
-
         $framework
             ->expects($this->once())
             ->method('initialize')
@@ -856,7 +854,6 @@ final class DataContainerRecordMapperTest extends ContaoTestCase
             ->method('generate')
             ->willReturnCallback(static fn (string $route, array $parameters): string => 'files_get_by_uuid' === $route ? '/contao/api/files/by-uuid/'.$parameters['uuid'] : '/contao/api/dc/page/42')
         ;
-
         $router
             ->method('match')
             ->willReturnCallback(

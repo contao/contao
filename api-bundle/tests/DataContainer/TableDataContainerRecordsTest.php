@@ -208,7 +208,6 @@ final class TableDataContainerRecordsTest extends ContaoTestCase
             ->method('getCurrentRecord')
             ->willReturn(['id' => 17, 'tstamp' => 123, 'title' => 'Before'])
         ;
-
         $dc
             ->expects($this->once())
             ->method('edit')
@@ -335,7 +334,6 @@ final class TableDataContainerRecordsTest extends ContaoTestCase
             ->method('create')
             ->willThrowException(new ResponseException(new RedirectResponse('/contao?act=edit&id=47')))
         ;
-
         $dc
             ->method('getCurrentRecord')
             ->willReturn(['id' => 47, 'tstamp' => 0, 'type' => 'text', 'customTpl' => ''])
@@ -505,13 +503,11 @@ final class TableDataContainerRecordsTest extends ContaoTestCase
             ->method('create')
             ->willThrowException(new ResponseException(new RedirectResponse('/contao?act=edit&id=47')))
         ;
-
         $dc
             ->expects($this->once())
             ->method('edit')
             ->willThrowException(new ResponseException(new RedirectResponse('/contao')))
         ;
-
         $dc
             ->method('getCurrentRecord')
             ->willReturn(['id' => 47, 'title' => 'New'])
@@ -560,13 +556,11 @@ final class TableDataContainerRecordsTest extends ContaoTestCase
             ->method('create')
             ->willThrowException(new ResponseException(new RedirectResponse('/contao?act=edit&id=47')))
         ;
-
         $dc
             ->expects($this->once())
             ->method('edit')
             ->willThrowException($deadlock)
         ;
-
         $dc
             ->method('getCurrentRecord')
             ->willReturn(['id' => 47, 'title' => ''])
@@ -629,7 +623,6 @@ final class TableDataContainerRecordsTest extends ContaoTestCase
             ->expects($this->never())
             ->method('executeQuery')
         ;
-
         $connection
             ->expects($this->never())
             ->method('iterateColumn')
@@ -717,18 +710,15 @@ final class TableDataContainerRecordsTest extends ContaoTestCase
             ->method('isTreeRecordLimitReached')
             ->willReturn($limitReached)
         ;
-
         $dc
             ->expects($this->once())
             ->method('setLimit')
             ->with(2, 2)
         ;
-
         $dc
             ->method('showAll')
             ->willReturn([1, 2, 3, 4, 5])
         ;
-
         $dc
             ->method('getCurrentRecord')
             ->willReturnCallback(static fn (int $id): array => 3 === $id ? throw new AccessDeniedException() : ['id' => $id, 'title' => 'Record '.$id])
@@ -839,7 +829,6 @@ final class TableDataContainerRecordsTest extends ContaoTestCase
             ->method('setLimit')
             ->with(PHP_INT_MAX)
         ;
-
         $dc
             ->expects($this->once())
             ->method('showAll')
@@ -918,7 +907,6 @@ final class TableDataContainerRecordsTest extends ContaoTestCase
             ->method('getCurrentRecord')
             ->willReturn(['id' => 7])
         ;
-
         $dc
             ->expects($this->never())
             ->method('create')
@@ -947,7 +935,6 @@ final class TableDataContainerRecordsTest extends ContaoTestCase
             ->method('getCurrentRecord')
             ->willReturn(['id' => 17, 'title' => 'Moved'])
         ;
-
         $dc
             ->expects($this->once())
             ->method('cut')
@@ -970,13 +957,11 @@ final class TableDataContainerRecordsTest extends ContaoTestCase
             ->method('getCurrentRecord')
             ->willReturn(['id' => 17, 'title' => 'Moved'])
         ;
-
         $dc
             ->expects($this->once())
             ->method('cut')
             ->with(true, 42, DataContainer::PASTE_INTO)
         ;
-
         $dc
             ->method('__get')
             ->willReturnCallback(static fn (string $key): string|null => 'parentTable' === $key ? 'tl_page' : null)
@@ -1001,7 +986,6 @@ final class TableDataContainerRecordsTest extends ContaoTestCase
             ->method('getCurrentRecord')
             ->willReturnOnConsecutiveCalls(['id' => 17], null)
         ;
-
         $dc
             ->expects($this->never())
             ->method('cut')
@@ -1030,7 +1014,6 @@ final class TableDataContainerRecordsTest extends ContaoTestCase
             ->method('__get')
             ->willReturnCallback(static fn (string $key): string|null => 'parentTable' === $key ? 'tl_page' : null)
         ;
-
         $dc
             ->expects($this->once())
             ->method('cut')
@@ -1059,7 +1042,6 @@ final class TableDataContainerRecordsTest extends ContaoTestCase
             ->method('__get')
             ->willReturnCallback(static fn (string $key): string|null => 'parentTable' === $key ? 'tl_page' : null)
         ;
-
         $dc
             ->expects($this->never())
             ->method('cut')
@@ -1078,7 +1060,6 @@ final class TableDataContainerRecordsTest extends ContaoTestCase
             ->method('__get')
             ->willReturnMap([['table', 'tl_content']])
         ;
-
         $dc
             ->method('getPalette')
             ->willReturnCallback($palette instanceof \Closure ? $palette : static fn () => $palette)

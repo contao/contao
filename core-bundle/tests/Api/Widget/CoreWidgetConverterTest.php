@@ -83,7 +83,6 @@ class CoreWidgetConverterTest extends TestCase
     public function testConvertsFilterValuesToTheStoredValues(): void
     {
         $converter = new CoreWidgetConverter(new DateValueFormatter($this->createStub(ContaoFramework::class)));
-
         $boolean = $converter->getFilterSchema(['inputType' => 'checkbox'], ['type' => 'boolean']);
         $date = $converter->getFilterSchema(['inputType' => 'text'], ['type' => ['string', 'null'], 'format' => 'date-time']);
         $period = $converter->getFilterSchema(['inputType' => 'text', 'flag' => DataContainer::SORT_YEAR_DESC], ['type' => 'string']);
