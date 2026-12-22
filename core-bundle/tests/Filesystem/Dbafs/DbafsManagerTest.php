@@ -298,7 +298,7 @@ class DbafsManagerTest extends TestCase
         $file = new FilesystemItem(
             true,
             'photos/a.jpg',
-            extraMetadata: new ExtraMetadata([], ['de', 'en'])->withLocalized('title', 'de', 'München'),
+            extraMetadata: new ExtraMetadata()->withLocalized('title', 'de', 'München'),
             uuid: $fileUuid,
         );
 
@@ -350,8 +350,8 @@ class DbafsManagerTest extends TestCase
         $item = $filesystem->listContents('photos')->toArray()[0];
         $this->assertSame($fileUuid, $item->getUuid());
         $this->assertFalse($item->getExtraMetadata()->has('uuid'));
-        $this->assertSame('München', $item->getExtraMetadata()->getDefault()->getTitle());
-        $this->assertSame('Skyline', $item->getExtraMetadata()->getDefault()->getDescription());
+        $this->assertSame('München', $item->getExtraMetadata()->forLocale('de', 'en')->getTitle());
+        $this->assertSame('Skyline', $item->getExtraMetadata()->forLocale('de', 'en')->getDescription());
     }
 
     public function testDoesNotExposeUuidsFromOutsideTheFilesystemScope(): void

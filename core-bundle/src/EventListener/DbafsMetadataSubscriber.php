@@ -18,27 +18,15 @@ use Contao\CoreBundle\Filesystem\Dbafs\AbstractDbafsMetadataEvent;
 use Contao\CoreBundle\Filesystem\Dbafs\RetrieveDbafsMetadataEvent;
 use Contao\CoreBundle\Filesystem\Dbafs\StoreDbafsMetadataEvent;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
-use Contao\CoreBundle\Util\LocaleUtil;
 use Contao\Image\ImportantPart;
-use Contao\PageModel;
 use Contao\StringUtil;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
-use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * @internal
  */
 class DbafsMetadataSubscriber implements EventSubscriberInterface
 {
-    /**
-     * @var array<string>|null
-     */
-    private array|null $defaultLocales = null;
-
-    public function __construct(private readonly RequestStack $requestStack)
-    {
-    }
-
     public function enhanceMetadata(RetrieveDbafsMetadataEvent $event): void
     {
         if (!$this->supports($event)) {
@@ -67,7 +55,6 @@ class DbafsMetadataSubscriber implements EventSubscriberInterface
         }
 
         $translations = StringUtil::deserialize($row['meta'] ?? null, true);
-        $event->setDefaultLocales($this->getDefaultLocales());
 
         foreach (new ExtraMetadata()->withTranslations($translations)->all() as $key => $value) {
             // TODO: Validate key ownership during mapper registration to prevent
@@ -118,26 +105,5 @@ class DbafsMetadataSubscriber implements EventSubscriberInterface
     private function supports(AbstractDbafsMetadataEvent $event): bool
     {
         return 'tl_files' === $event->getTable();
-    }
-
-    private function getDefaultLocales(): array
-    {
-        if (null !== $this->defaultLocales) {
-            return $this->defaultLocales;
-        }
-
-        $page = $this->requestStack->getCurrentRequest()?->attributes->get('pageModel');
-
-        if (!$page instanceof PageModel) {
-            return [];
-        }
-
-        $locales = [LocaleUtil::formatAsLocale($page->language)];
-
-        if (null !== $page->rootFallbackLanguage) {
-            $locales[] = LocaleUtil::formatAsLocale($page->rootFallbackLanguage);
-        }
-
-        return $this->defaultLocales = array_unique(array_filter($locales));
     }
 }

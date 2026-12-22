@@ -39,6 +39,8 @@ final readonly class ExtraMetadata implements \ArrayAccess
 
     /**
      * @var list<string>
+     *
+     * @internal
      */
     public array $defaultLocales;
 
@@ -148,6 +150,16 @@ final readonly class ExtraMetadata implements \ArrayAccess
         trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "getDefault()" or "forLocale()" instead.', __METHOD__);
 
         return $this->createMetadataBag();
+    }
+
+    /**
+     * @param list<string> $locales
+     *
+     * @internal
+     */
+    public function withDefaultLocales(array $locales): self
+    {
+        return $locales === $this->defaultLocales ? $this : new self($this->values, $locales);
     }
 
     public function getDefault(): Metadata

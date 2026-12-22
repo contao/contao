@@ -418,8 +418,6 @@ services:
 
     contao.listener.dbafs_metadata:
         class: Contao\CoreBundle\EventListener\DbafsMetadataSubscriber
-        arguments:
-            - '@request_stack'
 
     contao.listener.dca_switch_request:
         class: Contao\CoreBundle\EventListener\DcaSwitchRequestListener

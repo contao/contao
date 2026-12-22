@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Filesystem;
 
+use Contao\CoreBundle\File\MetadataLocaleProvider;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\PublicUri\Options;
@@ -44,6 +45,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
         private readonly DbafsManager $dbafsManager,
         private readonly string $prefix = '',
         private readonly bool $readonly = false,
+        private readonly MetadataLocaleProvider|null $localeProvider = null,
     ) {
     }
 
@@ -267,14 +269,14 @@ class VirtualFilesystem implements VirtualFilesystemInterface
             return new ExtraMetadata();
         }
 
-        return $this->dbafsManager->getExtraMetadata($path);
+        return $this->loadExtraMetadata($path);
     }
 
     public function setExtraMetadata(Uuid|string $location, ExtraMetadata $metadata): void
     {
         $this->ensureNotReadonly();
 
-        $this->dbafsManager->setExtraMetadata($this->resolve($location), $metadata);
+        $this->dbafsManager->setExtraMetadata($this->resolve($location), $metadata->withDefaultLocales([]));
     }
 
     public function resolveUuid(Uuid $uuid): string
@@ -341,7 +343,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
                 $item = $item
                     ->withPath(Path::makeRelative($path, $this->prefix))
                     ->withStorage($this)
-                    ->withExtraMetadata(fn () => $this->dbafsManager->getExtraMetadata($path))
+                    ->withExtraMetadata(fn () => $this->loadExtraMetadata($path))
                     ->withUuid(fn () => $this->dbafsManager->getUuid($path, $this->prefix))
                 ;
 
@@ -373,10 +375,18 @@ class VirtualFilesystem implements VirtualFilesystemInterface
             yield $item
                 ->withPath(Path::makeRelative($path, $this->prefix))
                 ->withStorage($this)
-                ->withExtraMetadata(fn () => $this->dbafsManager->getExtraMetadata($path))
+                ->withExtraMetadata(fn () => $this->loadExtraMetadata($path))
                 ->withUuid($accessFlags & self::BYPASS_DBAFS ? null : fn () => $this->dbafsManager->getUuid($path, $this->prefix))
             ;
         }
+    }
+
+    private function loadExtraMetadata(string $path): ExtraMetadata
+    {
+        return $this->dbafsManager
+            ->getExtraMetadata($path)
+            ->withDefaultLocales($this->localeProvider?->getLocales() ?? [])
+        ;
     }
 
     private function resolve(Uuid|string $location): string

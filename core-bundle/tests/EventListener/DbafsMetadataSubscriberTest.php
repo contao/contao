@@ -21,23 +21,18 @@ use Contao\CoreBundle\Filesystem\Dbafs\StoreDbafsMetadataEvent;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\Image\ImportantPart;
-use Contao\PageModel;
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Uid\Uuid;
 
 class DbafsMetadataSubscriberTest extends TestCase
 {
     public function testSubscribedEvents(): void
     {
-        $subscriber = $this->getDbafsMetadataSubscriber();
-
         $this->assertSame(
             [
                 RetrieveDbafsMetadataEvent::class => 'enhanceMetadata',
                 StoreDbafsMetadataEvent::class => 'normalizeMetadata',
             ],
-            $subscriber::getSubscribedEvents(),
+            DbafsMetadataSubscriber::getSubscribedEvents(),
         );
     }
 
@@ -47,7 +42,7 @@ class DbafsMetadataSubscriberTest extends TestCase
 
         $this->assertEmpty($event->getExtraMetadata()->all());
 
-        $this->getDbafsMetadataSubscriber()->enhanceMetadata($event);
+        new DbafsMetadataSubscriber()->enhanceMetadata($event);
 
         $extraMetadata = $event->getExtraMetadata();
         $importantPart = $extraMetadata->getImportantPart();
@@ -71,31 +66,9 @@ class DbafsMetadataSubscriberTest extends TestCase
 
         $event = new RetrieveDbafsMetadataEvent('tl_foo', $rowData);
 
-        $this->getDbafsMetadataSubscriber()->enhanceMetadata($event);
+        new DbafsMetadataSubscriber()->enhanceMetadata($event);
 
         $this->assertEmpty($event->getExtraMetadata()->all());
-    }
-
-    public function testResolvesDefaultLocales(): void
-    {
-        $pageModel = $this->createClassWithPropertiesStub(PageModel::class);
-        $pageModel->language = 'fr';
-        $pageModel->rootFallbackLanguage = 'de';
-
-        $request = new Request();
-        $request->attributes->set('pageModel', $pageModel);
-
-        $requestStack = $this->createStub(RequestStack::class);
-        $requestStack
-            ->method('getCurrentRequest')
-            ->willReturn($request)
-        ;
-
-        $event = new RetrieveDbafsMetadataEvent('tl_files', $this->getDemoRowData());
-
-        $this->getDbafsMetadataSubscriber($requestStack)->enhanceMetadata($event);
-
-        $this->assertSame('my title', $event->getExtraMetadata()->getDefault()->getTitle());
     }
 
     public function testNormalizesMetadata(): void
@@ -109,7 +82,7 @@ class DbafsMetadataSubscriberTest extends TestCase
 
         $this->assertSame($rowData, $event->getRow());
 
-        $this->getDbafsMetadataSubscriber()->normalizeMetadata($event);
+        new DbafsMetadataSubscriber()->normalizeMetadata($event);
 
         $this->assertSame($this->getDemoRowData(), $event->getRow());
     }
@@ -123,7 +96,7 @@ class DbafsMetadataSubscriberTest extends TestCase
 
         $event = new StoreDbafsMetadataEvent('tl_foo', $rowData);
 
-        $this->getDbafsMetadataSubscriber()->normalizeMetadata($event);
+        new DbafsMetadataSubscriber()->normalizeMetadata($event);
 
         $this->assertSame($rowData, $event->getRow());
     }
@@ -135,7 +108,7 @@ class DbafsMetadataSubscriberTest extends TestCase
 
         $read = new RetrieveDbafsMetadataEvent('tl_files', $row);
 
-        $subscriber = $this->getDbafsMetadataSubscriber();
+        $subscriber = new DbafsMetadataSubscriber();
         $subscriber->enhanceMetadata($read);
 
         $metadata = $read->getExtraMetadata();
@@ -145,13 +118,6 @@ class DbafsMetadataSubscriberTest extends TestCase
         $subscriber->normalizeMetadata($write);
 
         $this->assertSame($row, $write->getRow());
-    }
-
-    private function getDbafsMetadataSubscriber(RequestStack|null $requestStack = null): DbafsMetadataSubscriber
-    {
-        return new DbafsMetadataSubscriber(
-            $requestStack ?? $this->createStub(RequestStack::class),
-        );
     }
 
     private function getDemoRowData(): array

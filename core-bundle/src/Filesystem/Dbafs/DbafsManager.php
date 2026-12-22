@@ -195,14 +195,11 @@ class DbafsManager
     public function getExtraMetadata(string $path): ExtraMetadata
     {
         $metadataChunks = [];
-        $defaultLocales = [];
         $metadataKeys = [];
 
         foreach ($this->getDbafsForPath($path) as $prefix => $dbafs) {
             if ($record = $dbafs->getRecord(Path::makeRelative($path, $prefix))) {
-                $metadata = $record->getExtraMetadata();
-                $defaultLocales = $defaultLocales ?: $metadata->defaultLocales;
-                $chunk = $metadata->all();
+                $chunk = $record->getExtraMetadata()->all();
                 $keys = array_keys($chunk);
 
                 if ($duplicates = array_intersect($metadataKeys, $keys)) {
@@ -214,7 +211,7 @@ class DbafsManager
             }
         }
 
-        return new ExtraMetadata(array_merge(...array_reverse($metadataChunks)), $defaultLocales);
+        return new ExtraMetadata(array_merge(...array_reverse($metadataChunks)));
     }
 
     /**
