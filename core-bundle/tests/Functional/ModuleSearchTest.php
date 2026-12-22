@@ -31,7 +31,7 @@ class ModuleSearchTest extends FunctionalTestCase
         System::setContainer(static::getContainer());
         System::loadLanguageFile('default', 'en', true);
 
-        static::loadFixtures([__DIR__.'/../Fixtures/Functional/Search/search-module.yaml']);
+        static::loadFixtures([__DIR__.'/../Fixtures/functional/search/search-module.yaml']);
 
         $this->indexPage('csharp', 'C# developer');
         $this->indexPage('phrase', 'foo bar baz');
