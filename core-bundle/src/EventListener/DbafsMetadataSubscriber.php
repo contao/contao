@@ -89,7 +89,9 @@ class DbafsMetadataSubscriber implements EventSubscriberInterface
             $event->set('textTrackType', $textTrack->getType()->value);
         }
 
-        if ($translations = $extraMetadata->getTranslations()) {
+        $translations = $extraMetadata->getTranslations();
+
+        if ($translations || $extraMetadata->replaceTranslations) {
             $event->set('meta', serialize($translations));
         }
     }
