@@ -104,7 +104,9 @@ class MetadataMapperTest extends FunctionalTestCase
 
         $dbafs = $this->createDbafs('tl_photos');
         $dbafs->addMetadataMapper($mapper);
-        $dbafs->setExtraMetadata('a.jpg', new ExtraMetadata(['author' => 'Alice']));
+
+        $changeSet = $dbafs->computeExtraMetadataChangeSet('a.jpg', new ExtraMetadata(['author' => 'Alice']));
+        $dbafs->applyExtraMetadataChangeSet('a.jpg', $changeSet);
 
         $this->assertSame(['Alice', 'jpg', 'a.jpg', null], $this->connection->fetchNumeric('SELECT name, extension, path, found FROM tl_photos'));
     }
@@ -129,12 +131,14 @@ class MetadataMapperTest extends FunctionalTestCase
         $this->assertInstanceOf(Localized::class, $fields['title']->type);
         $this->assertArrayNotHasKey('custom', $fields);
 
-        $files->setExtraMetadata('a.jpg', $metadata->withLocalized('title', 'de', 'München'));
+        $changeSet = $files->computeExtraMetadataChangeSet('a.jpg', $metadata->withLocalized('title', 'de', 'München'));
+        $files->applyExtraMetadataChangeSet('a.jpg', $changeSet);
 
         $updated = $files->getRecord('a.jpg')->getExtraMetadata();
         $this->assertSame(['en' => ['custom' => 'Skyline'], 'de' => ['title' => 'München']], $updated->getTranslations());
 
-        $files->setExtraMetadata('a.jpg', $updated->without('custom'));
+        $changeSet = $files->computeExtraMetadataChangeSet('a.jpg', $updated->without('custom'));
+        $files->applyExtraMetadataChangeSet('a.jpg', $changeSet);
         $this->assertSame(['de' => ['title' => 'München']], $files->getRecord('a.jpg')->getExtraMetadata()->getTranslations());
     }
 
@@ -181,6 +185,37 @@ class MetadataMapperTest extends FunctionalTestCase
         $manager->setExtraMetadata($path, new ExtraMetadata());
 
         $this->assertSame([null, null], $this->connection->fetchNumeric('SELECT location_lat, location_long FROM tl_photos'));
+    }
+
+    public function testRejectsUndeclaredMetadataColumns(): void
+    {
+        $mapper = $this->createStub(MetadataMapperInterface::class);
+        $mapper
+            ->method('getFields')
+            ->willReturn([new MetadataField('author')])
+        ;
+        $mapper
+            ->method('getColumns')
+            ->willReturn(['credit'])
+        ;
+        $mapper
+            ->method('fromDatabase')
+            ->willReturn(new ExtraMetadata())
+        ;
+        $mapper
+            ->method('toDatabase')
+            ->willReturn(['unexpected' => 'Alice'])
+        ;
+
+        $photos = $this->createDbafs('tl_photos');
+        $photos->addMetadataMapper($mapper);
+
+        $changeSet = $photos->computeExtraMetadataChangeSet('a.jpg', new ExtraMetadata(['author' => 'Alice']));
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Undeclared metadata column "unexpected".');
+
+        $photos->applyExtraMetadataChangeSet('a.jpg', $changeSet);
     }
 
     private function createDbafs(string $table): Dbafs

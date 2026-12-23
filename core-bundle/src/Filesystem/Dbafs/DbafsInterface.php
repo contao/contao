@@ -16,6 +16,7 @@ use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataField;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\MetadataChangeSet;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -59,14 +60,19 @@ interface DbafsInterface
     public function getMetadataFields(): array;
 
     /**
-     * Replaces the mapped metadata for a record. Omitted fields are cleared and
-     * unknown fields are ignored.
+     * Compare the record's extra metadata with its replacement without writing
+     * anything. Omitted fields are cleared. The path is relative to the DBAFS root.
      *
-     * The given $path must be relative to the DBAFS root.
-     *
-     * @throws \InvalidArgumentException if provided $path is invalid
+     * @throws \InvalidArgumentException if the record does not exist
      */
-    public function setExtraMetadata(string $path, ExtraMetadata $metadata): void;
+    public function computeExtraMetadataChangeSet(string $path, ExtraMetadata $metadata): MetadataChangeSet;
+
+    /**
+     * Apply the changes computed for the given path by this DBAFS.
+     *
+     * @throws \InvalidArgumentException if the record does not exist
+     */
+    public function applyExtraMetadataChangeSet(string $path, MetadataChangeSet $changeSet): void;
 
     /**
      * Updates the DBAFS database.

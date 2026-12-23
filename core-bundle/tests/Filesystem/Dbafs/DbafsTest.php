@@ -282,7 +282,9 @@ class DbafsTest extends TestCase
 
         $dbafs = $this->getDbafs($connection, null, new EventDispatcher());
         $dbafs->addMetadataMapper(new ImportantPartMapper());
-        $dbafs->setExtraMetadata('a.jpg', new ExtraMetadata(['importantPart' => new ImportantPart(0.1, 0.2, 0.3, 0.4)]));
+
+        $changeSet = $dbafs->computeExtraMetadataChangeSet('a.jpg', new ExtraMetadata(['importantPart' => new ImportantPart(0.1, 0.2, 0.3, 0.4)]));
+        $dbafs->applyExtraMetadataChangeSet('a.jpg', $changeSet);
     }
 
     public function testFieldNormalizationOnlyAffectsComparison(): void
@@ -318,12 +320,15 @@ class DbafsTest extends TestCase
 
         $metadata = new ExtraMetadata(['credit' => ' Alice ']);
 
-        $dbafs->setExtraMetadata('a.jpg', $metadata);
-        $dbafs->setExtraMetadata(
+        $this->assertSame([], $dbafs->computeExtraMetadataChangeSet('a.jpg', $metadata)->changes);
+
+        $changeSet = $dbafs->computeExtraMetadataChangeSet(
             'a.jpg',
             $metadata
                 ->with('title', 'Munich'),
         );
+
+        $dbafs->applyExtraMetadataChangeSet('a.jpg', $changeSet);
     }
 
     public function testMapperWritesWithoutSchemaIntrospection(): void
@@ -365,10 +370,12 @@ class DbafsTest extends TestCase
 
         $dbafs = $this->getDbafs($connection, null, new EventDispatcher());
         $dbafs->addMetadataMapper($mapper);
-        $dbafs->setExtraMetadata('a.jpg', new ExtraMetadata(['credit' => 'Alice']));
+
+        $changeSet = $dbafs->computeExtraMetadataChangeSet('a.jpg', new ExtraMetadata(['credit' => 'Alice']));
+        $dbafs->applyExtraMetadataChangeSet('a.jpg', $changeSet);
     }
 
-    public function testSetExtraMetadata(): void
+    public function testApplyExtraMetadataChangeSet(): void
     {
         $uuid = $this->generateUuid(1);
 
@@ -464,7 +471,7 @@ class DbafsTest extends TestCase
 
         $dbafs = $this->getDbafs($connection, null, $eventDispatcher);
 
-        $dbafs->setExtraMetadata(
+        $changeSet = $dbafs->computeExtraMetadataChangeSet(
             'some/path',
             new ExtraMetadata([
                 'foo' => 'complex a',
@@ -473,6 +480,8 @@ class DbafsTest extends TestCase
             ]),
         );
 
+        $dbafs->applyExtraMetadataChangeSet('some/path', $changeSet);
+
         // Assert internal cache is cleared and file item correctly contains new metadata
         $item = $dbafs->getRecord('some/path');
 
@@ -480,7 +489,7 @@ class DbafsTest extends TestCase
         $this->assertSame('stored c', $item->getExtraMetadata()['baz']);
     }
 
-    public function testSetExtraMetadataThrowsOnInvalidPath(): void
+    public function testComputeExtraMetadataChangeSetThrowsOnInvalidPath(): void
     {
         $connection = $this->createMock(Connection::class);
         $connection
@@ -494,7 +503,7 @@ class DbafsTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Record for path "some/invalid/path" does not exist.');
 
-        $dbafs->setExtraMetadata('some/invalid/path', new ExtraMetadata());
+        $dbafs->computeExtraMetadataChangeSet('some/invalid/path', new ExtraMetadata());
     }
 
     public function testNormalizesPathsIfDatabasePrefixWasSet(): void

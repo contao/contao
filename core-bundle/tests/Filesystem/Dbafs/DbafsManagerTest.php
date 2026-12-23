@@ -20,6 +20,7 @@ use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataField;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\MetadataChangeSet;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
@@ -424,7 +425,7 @@ class DbafsManagerTest extends TestCase
             ;
             $dbafs
                 ->expects($this->never())
-                ->method('setExtraMetadata')
+                ->method('computeExtraMetadataChangeSet')
             ;
 
             $manager->register($dbafs, $prefix);
@@ -440,6 +441,8 @@ class DbafsManagerTest extends TestCase
     {
         $extraMetadata = new ExtraMetadata(['some' => 'value']);
 
+        $changeSet = new MetadataChangeSet(new ExtraMetadata(), $extraMetadata);
+
         $dbafs1 = $this->createMock(DbafsInterface::class);
         $dbafs1
             ->method('getRecord')
@@ -447,20 +450,26 @@ class DbafsManagerTest extends TestCase
         ;
         $dbafs1
             ->expects($this->once())
-            ->method('setExtraMetadata')
+            ->method('computeExtraMetadataChangeSet')
             ->with('bar/baz', $extraMetadata)
+            ->willReturn($changeSet)
+        ;
+        $dbafs1
+            ->expects($this->once())
+            ->method('applyExtraMetadataChangeSet')
+            ->with('bar/baz', $this->identicalTo($changeSet))
         ;
 
         $dbafs2 = $this->createMock(DbafsInterface::class);
         $dbafs2
             ->expects($this->never())
-            ->method('setExtraMetadata')
+            ->method('computeExtraMetadataChangeSet')
         ;
 
         $dbafs3 = $this->createMock(DbafsInterface::class);
         $dbafs3
             ->expects($this->never())
-            ->method('setExtraMetadata')
+            ->method('computeExtraMetadataChangeSet')
         ;
 
         $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
@@ -482,6 +491,72 @@ class DbafsManagerTest extends TestCase
         $manager->setExtraMetadata('foo/bar/baz', $extraMetadata);
     }
 
+    public function testUnchangedMetadataDoesNotDispatchFilesystemChanges(): void
+    {
+        $dispatcher = $this->createMock(EventDispatcherInterface::class);
+        $dispatcher
+            ->expects($this->never())
+            ->method('dispatch')
+        ;
+
+        $manager = $this->getDbafsManager($dispatcher, ['files' => ['prefix' => 'files']]);
+
+        $dbafs = $this->createMock(DbafsInterface::class);
+        $dbafs
+            ->method('getRecord')
+            ->willReturn(new FilesystemItem(true, 'a.jpg'))
+        ;
+        $dbafs
+            ->method('computeExtraMetadataChangeSet')
+            ->willReturn(new MetadataChangeSet(new ExtraMetadata(), new ExtraMetadata()))
+        ;
+        $dbafs
+            ->expects($this->never())
+            ->method('applyExtraMetadataChangeSet')
+        ;
+
+        $manager->register($dbafs, 'files');
+        $manager->setExtraMetadata('files/a.jpg', new ExtraMetadata());
+    }
+
+    public function testComputesAllChangeSetsBeforeApplyingAny(): void
+    {
+        $manager = $this->getDbafsManager();
+
+        $photos = $this->createMock(DbafsInterface::class);
+        $photos
+            ->method('getRecord')
+            ->willReturn(new FilesystemItem(true, 'a.jpg'))
+        ;
+        $photos
+            ->method('computeExtraMetadataChangeSet')
+            ->willReturn(new MetadataChangeSet(new ExtraMetadata(), new ExtraMetadata(['location' => 'Munich'])))
+        ;
+        $photos
+            ->expects($this->never())
+            ->method('applyExtraMetadataChangeSet')
+        ;
+
+        $manager->register($photos, 'files/photos');
+
+        $files = $this->createStub(DbafsInterface::class);
+        $files
+            ->method('getRecord')
+            ->willReturn(new FilesystemItem(true, 'photos/a.jpg'))
+        ;
+        $files
+            ->method('computeExtraMetadataChangeSet')
+            ->willThrowException(new \InvalidArgumentException('Invalid metadata.'))
+        ;
+
+        $manager->register($files, 'files');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid metadata.');
+
+        $manager->setExtraMetadata('files/photos/a.jpg', new ExtraMetadata(['location' => 'Munich']));
+    }
+
     public function testSetExtraMetadataFailsIfNoResourceExists(): void
     {
         $extraMetadata = new ExtraMetadata(['some' => 'value']);
@@ -489,13 +564,13 @@ class DbafsManagerTest extends TestCase
         $dbafs1 = $this->createMock(DbafsInterface::class);
         $dbafs1
             ->expects($this->never())
-            ->method('setExtraMetadata')
+            ->method('computeExtraMetadataChangeSet')
         ;
 
         $dbafs2 = $this->createMock(DbafsInterface::class);
         $dbafs2
             ->expects($this->never())
-            ->method('setExtraMetadata')
+            ->method('computeExtraMetadataChangeSet')
         ;
 
         $manager = $this->getDbafsManager();

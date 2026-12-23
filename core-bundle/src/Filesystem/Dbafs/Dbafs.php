@@ -244,15 +244,22 @@ class Dbafs implements DbafsInterface, ResetInterface
         }
     }
 
-    public function setExtraMetadata(string $path, ExtraMetadata $metadata): void
+    public function computeExtraMetadataChangeSet(string $path, ExtraMetadata $metadata): MetadataChangeSet
     {
         if (!$record = $this->getRecord($path)) {
             throw new \InvalidArgumentException(\sprintf('Record for path "%s" does not exist.', $path));
         }
 
-        $uuid = array_flip($this->pathByUuid)[$path];
+        return new MetadataChangeSet($record->getExtraMetadata(), $metadata, $this->getMetadataFields());
+    }
+
+    public function applyExtraMetadataChangeSet(string $path, MetadataChangeSet $changeSet): void
+    {
+        if (!$uuid = $this->getRecord($path)?->getUuid()?->toBinary()) {
+            throw new \InvalidArgumentException(\sprintf('Record for path "%s" does not exist.', $path));
+        }
+
         $legacyFields = $this->records[$path]['legacyFields'];
-        $changeSet = new MetadataChangeSet($record->getExtraMetadata(), $metadata, $this->getMetadataFields());
         $changed = array_flip(array_column($changeSet->changes, 'field'));
         $data = [];
 
@@ -277,7 +284,7 @@ class Dbafs implements DbafsInterface, ResetInterface
             $data = [...$data, ...$columns];
         }
 
-        $data += $this->getLegacyMetadataUpdates($path, $uuid, $metadata);
+        $data += $this->getLegacyMetadataUpdates($path, $uuid, $changeSet->after);
 
         if ($data) {
             $this->connection->update($this->table, $data, ['uuid' => $uuid]);

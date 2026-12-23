@@ -207,6 +207,9 @@ class DbafsManager
      * Replaces mapped metadata in each DBAFS with a record for the given path. Each
      * DBAFS receives the fields it declares or already stores, plus any unclaimed
      * fields for legacy listeners.
+     *
+     * All change sets are computed before the first write. Each DBAFS persists its
+     * own changes, so earlier writes may remain if a later write fails.
      */
     public function setExtraMetadata(string $path, ExtraMetadata $metadata): void
     {
@@ -222,9 +225,24 @@ class DbafsManager
             $unclaimed = array_diff_key($unclaimed, $record['fields']);
         }
 
+        $updates = [];
+
         foreach ($records as $record) {
             $values = array_intersect_key($metadata->all(), [...$record['fields'], ...$unclaimed]);
-            $record['dbafs']->setExtraMetadata($record['path'], new ExtraMetadata($values, $metadata->defaultLocales));
+            $recordMetadata = new ExtraMetadata($values, $metadata->defaultLocales);
+            $changeSet = $record['dbafs']->computeExtraMetadataChangeSet($record['path'], $recordMetadata);
+
+            if ($changeSet->changes) {
+                $updates[] = [$record['dbafs'], $record['path'], $changeSet];
+            }
+        }
+
+        if (!$updates) {
+            return;
+        }
+
+        foreach ($updates as [$dbafs, $relativePath, $changeSet]) {
+            $dbafs->applyExtraMetadataChangeSet($relativePath, $changeSet);
         }
 
         $changeSet = new ChangeSet([], [$path => []], []);
