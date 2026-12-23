@@ -187,11 +187,11 @@
       </trans-unit>
       <trans-unit id="ERR.aliasExists">
         <source>The alias &quot;%s&quot; already exists!</source>
-        <target>&quot;%s&quot; kısaltması zaten var!</target>
+        <target>&quot;%s&quot; adres son eki zaten var!</target>
       </trans-unit>
       <trans-unit id="ERR.aliasNumeric">
         <source>Numeric aliases are not supported!</source>
-        <target>Sayısal kısaltmalar desteklenmez!</target>
+        <target>Sayısal adres son ekleri desteklenmez!</target>
       </trans-unit>
       <trans-unit id="ERR.urlPrefixExists">
         <source>The URL prefix &quot;%s&quot; is already used by another website root page with the same domain name!</source>
@@ -203,7 +203,7 @@
       </trans-unit>
       <trans-unit id="ERR.pageUrlNameExists">
         <source>This alias leads to a conflict with page &quot;%s&quot; (ID %s)!</source>
-        <target>Kısaltma &quot;%s&quot; sayfasıyla çakışıyor (%s kimlikli)!</target>
+        <target>Adres son eki &quot;%s&quot; sayfasıyla çakışıyor (%s kimlikli)!</target>
       </trans-unit>
       <trans-unit id="ERR.pageUrlSuffix">
         <source>This URL suffix will lead to duplicate URLs (e.g. %s)!</source>
@@ -231,6 +231,7 @@
       </trans-unit>
       <trans-unit id="ERR.fileNotMounted">
         <source>You can only select files or folders within your filemounts!</source>
+        <target>Yalnızca dosya bağlantı noktalarındaki dosyaları veya klasörleri seçebilirsiniz!</target>
       </trans-unit>
       <trans-unit id="ERR.fileExists">
         <source>The file &quot;%s&quot; already exists!</source>
@@ -478,7 +479,7 @@
       </trans-unit>
       <trans-unit id="CTE.text.1">
         <source>Generates a rich text element.</source>
-        <target>Bir zengin yazı ögesi oluşturur.</target>
+        <target>Bir zengin yazı bileşeni oluşturur.</target>
       </trans-unit>
       <trans-unit id="CTE.html.0">
         <source>HTML</source>
@@ -710,7 +711,7 @@
       </trans-unit>
       <trans-unit id="CTE.alias.0">
         <source>Content element</source>
-        <target>İçerik ögesi</target>
+        <target>İçerik bileşeni</target>
       </trans-unit>
       <trans-unit id="CTE.alias.1">
         <source>Includes another content element.</source>
@@ -2218,7 +2219,7 @@
       </trans-unit>
       <trans-unit id="MSC.aliasSelected">
         <source>Generate aliases</source>
-        <target>Kısaltmaları üret</target>
+        <target>Adres son eklerini oluştur</target>
       </trans-unit>
       <trans-unit id="MSC.changeSelected">
         <source>Change selection</source>
@@ -2910,39 +2911,51 @@
       </trans-unit>
       <trans-unit id="MSC.userTemplateEditor">
         <source>There is at least one regular user with access to the template editor. Since templates are PHP files, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <target>Kalıp düzenleyiciye erişimi olan en az bir normal kullanıcı var. Kalıplar PHP dosyaları olduğundan, bu kullanıcı sistem üzerinde dolaylı olarak tam denetime sahip olur. Aynı durum, kullanıcıyı düzenleyebilen veya yerine geçebilen herkes için de geçerli olur.</target>
       </trans-unit>
       <trans-unit id="MSC.groupTemplateEditor">
         <source>There is at least one user group granting access to the template editor. Since templates are PHP files, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <target>Kalıp düzenleyiciye erişimi olan en az bir kullanıcı grubu var. Kalıplar PHP dosyaları olduğundan, bu grubun üyeleri sistem üzerinde dolaylı olarak tam denetime sahip olur. Aynı durum grubu düzenleyebilen veya gruba kendilerini ekleyebilen herkes için de geçerli olur.</target>
       </trans-unit>
       <trans-unit id="MSC.userSettingsModule">
         <source>There is at least one regular user with access to the settings module. Since settings include security-related settings, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <target>Ayarlar modülüne erişimi olan en az bir normal kullanıcı var. Ayarlarda güvenlikle ilgili ayarlar bulunduğundan, bu kullanıcı sistem üzerinde dolaylı olarak tam denetme sahip olur. Aynı durum, kullanıcıyı düzenleyebilen veya yerine geçebilen herkes için de geçerli olur.</target>
       </trans-unit>
       <trans-unit id="MSC.groupSettingsModule">
         <source>There is at least one user group granting access to the settings module. Since settings include security-related settings, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <target>Ayarlar modülüne erişimi olan en az bir kullanıcı grubu var. Ayarlarda güvenlikle ilgili ayarlar bulunduğundan, bu grubun üyeleri sistem üzerinde dolaylı olarak tam denetime sahip olur. Aynı durum grubu düzenleyebilen veya gruba kendilerini ekleyebilen herkes için de geçerli olur.</target>
       </trans-unit>
       <trans-unit id="MSC.userThemeImport">
         <source>There is at least one regular user with permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <target>Temaları içe aktarma erişimi olan en az bir normal kullanıcı var. Temalarda rastgele kalıplar bulunabildiğinden ve kalıplar PHP dosyaları olduğundan, bu kullanıcı sistem üzerinde dolaylı olarak tam denetime sahip olur. Aynı durum, kullanıcıyı düzenleyebilen veya yerine geçebilen herkes için de geçerli olur.</target>
       </trans-unit>
       <trans-unit id="MSC.groupThemeImport">
         <source>There is at least one user group granting permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <target>Temaları içe aktarma erişimi olan en az bir kullanıcı grubu var. Temalarda rastgele kalıplar bulunabildiğinden ve kalıplar PHP dosyaları olduğundan, bu grubun üyeleri sistem üzerinde dolaylı olarak tam denetim sahibi olur. Aynı durum grubu düzenleyebilen veya gruba kendilerini ekleyebilen herkes için de geçerli olur.</target>
       </trans-unit>
       <trans-unit id="MSC.userThemeLayout">
         <source>There is at least one regular user with permission to edit page layouts. Since layouts can contain arbitrary scripts, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <target>Sayfa yerleşimlerini düzenleme erişimi olan en az bir normal kullanıcı var. Yerleşimlerde rastgele betikler bulunabildiğinden, bu kullanıcı sistem üzerinde dolaylı olarak tam denetime sahip olur. Ayn durum, kullanıcıyı düzenleyebilen veya yerine geçebilen herkes için de geçerli olur.</target>
       </trans-unit>
       <trans-unit id="MSC.groupThemeLayout">
         <source>There is at least one user group granting permission to edit page layouts. Since layouts can contain arbitrary scripts, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <target>Sayfa yerleşimlerini düzenleme erişimi olan en az bir kullanıcı grubu var. Yerleşimlerde rastgele betikler bulunabileceğinden, bu grubun üyeleri sistem üzerinde dolaylı olarak tam denetim sahibi olur. Aynı durum grubu düzenleyebilen veya gruba kendilerini ekleyebilen herkes için de geçerli olur.</target>
       </trans-unit>
       <trans-unit id="MSC.userListingModule">
         <source>There is at least one regular user with access to the listing module. Since the module can contain arbitrary SQL queries, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <target>Listeleme modülüne erişimi olan en az bir normal kullanıcı var. Modülde rastgele SQL sorguları bulunabildiğinden, bu kullanıcı sistem üzerinde dolaylı olarak tam denetim sahibi olabilir. Aynı durum, kullanıcıyı düzenleyebilen veya yerine geçebilen herkes için de geçerli olur.</target>
       </trans-unit>
       <trans-unit id="MSC.groupListingModule">
         <source>There is at least one user group granting access to the listing module. Since the module can contain arbitrary SQL queries, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <target>Listeleme modülüne erişimi olan en az bir kullanıcı grubu var. Modülde rastgele SQL sorguları bulunabildiğinden, bu grubun üyeleri sistem üzerinde dolaylı olarak tam denetime sahip olur. Aynı durum grubu düzenleyebilen veya gruba kendilerini ekleyebilen herkes için de geçerli olur.</target>
       </trans-unit>
       <trans-unit id="MSC.groupUnfilteredHtml">
         <source>There is at least one user group that grants access to the unfiltered HTML element. Since the HTML code of this element is not filtered, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <target>Süzülmemiş HTML bileşenine erişimi olan en az bir kullanıcı grubu var. Bu bileşenin HTML kodu süzülmediğinden, bu grubun üyeleri sistem üzerinde dolaylı olarak tam denetime sahip olur. Aynı durum grubu düzenleyebilen veya gruba kendilerini ekleyebilen herkes için de geçerli olur.</target>
       </trans-unit>
       <trans-unit id="MSC.userUnfilteredHtml">
         <source>There is at least one regular user with access to the unfiltered HTML element. Since the HTML code of that element is not filtered, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <target>Süzülmemiş HTML bileşenine erişimi olan en az bir normal kullanıcı var. Bu bileşenin HTML kodu süzülmediğinden, bu kullanıcı sistem üzerinde dolaylı olarak tam denetim sahibi olur. Aynı durum, kullanıcıyı düzenleyebilen veya yerine geçebilen herkes için de geçerli olur.</target>
       </trans-unit>
       <trans-unit id="MSC.enable">
         <source>Enable</source>
@@ -3190,6 +3203,11 @@
       </trans-unit>
       <trans-unit id="MSC.ariaMenuToggle">
         <source>Toggle menu</source>
+        <target>Menüyü aç/kapat</target>
+      </trans-unit>
+      <trans-unit id="MSC.ariaMenuToggleLabel">
+        <source>Toggle menu: %s</source>
+        <target>Menüyü aç/kapat: %s</target>
       </trans-unit>
       <trans-unit id="MSC.skipToContent">
         <source>Skip to content</source>

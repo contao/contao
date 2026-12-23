@@ -11,11 +11,11 @@
       </trans-unit>
       <trans-unit id="tl_form.alias.0">
         <source>Form alias</source>
-        <target>Form kısaltması</target>
+        <target>Form adres son eki</target>
       </trans-unit>
       <trans-unit id="tl_form.alias.1">
         <source>The form alias is a unique reference to the form which can be called instead of its numeric ID.</source>
-        <target>Form kısaltması formun sayısal kimliği olarak kullanılacak benzersiz bir belirteçtir.</target>
+        <target>Form adres son eki formun sayısal kimliği olarak kullanılacak benzersiz bir belirteçtir.</target>
       </trans-unit>
       <trans-unit id="tl_form.jumpTo.0">
         <source>Redirect page</source>

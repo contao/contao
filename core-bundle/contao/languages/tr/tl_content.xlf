@@ -415,7 +415,7 @@
       </trans-unit>
       <trans-unit id="tl_content.perPage.1">
         <source>The number of items per page. Set to 0 to disable pagination.</source>
-        <target>Bir sayfada görüntülenecek öge sayısını yazın. Sayfalamayı etkisizleştirmek için 0 yazın.</target>
+        <target>Bir sayfada görüntülenecek öge sayısını yazın. Sayfalamanın kapatılması için 0 yazın.</target>
       </trans-unit>
       <trans-unit id="tl_content.serverPagination.0">
         <source>Server-side pagination</source>
@@ -1099,7 +1099,7 @@
       </trans-unit>
       <trans-unit id="tl_content.tableLabel">
         <source>Content element</source>
-        <target>İçerik ögesi</target>
+        <target>İçerik bileşeni</target>
       </trans-unit>
     </body>
   </file>

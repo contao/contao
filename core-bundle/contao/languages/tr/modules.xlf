@@ -379,7 +379,7 @@
       </trans-unit>
       <trans-unit id="FMD.articlelist.1">
         <source>Generates a list of articles of a column</source>
-        <target>Bir sutunun yazı listesini oluşturur</target>
+        <target>Bir sütunun yazı listesini oluşturur</target>
       </trans-unit>
       <trans-unit id="FMD.miscellaneous">
         <source>Miscellaneous</source>

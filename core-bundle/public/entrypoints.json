@@ -5,7 +5,7 @@
         "/bundles/contaocore/backend.97402044.css"
       ],
       "js": [
-        "/bundles/contaocore/backend.8c929672.js"
+        "/bundles/contaocore/backend.8eece5db.js"
       ]
     },
     "navigation": {
@@ -18,7 +18,7 @@
     },
     "passkey_login": {
       "js": [
-        "/bundles/contaocore/passkey_login.b02349f0.js"
+        "/bundles/contaocore/passkey_login.92fcd033.js"
       ]
     },
     "passkey_create": {

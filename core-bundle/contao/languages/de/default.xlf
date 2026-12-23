@@ -3203,7 +3203,11 @@
       </trans-unit>
       <trans-unit id="MSC.ariaMenuToggle">
         <source>Toggle menu</source>
-        <target> Menü öffnen/schließen</target>
+        <target>Menü öffnen/schließen</target>
+      </trans-unit>
+      <trans-unit id="MSC.ariaMenuToggleLabel">
+        <source>Toggle menu: %s</source>
+        <target>Menü öffnen/schließen: %s</target>
       </trans-unit>
       <trans-unit id="MSC.skipToContent">
         <source>Skip to content</source>

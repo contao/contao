@@ -3184,6 +3184,9 @@
       <trans-unit id="MSC.ariaMenuToggle">
         <source>Toggle menu</source>
       </trans-unit>
+      <trans-unit id="MSC.ariaMenuToggleLabel">
+        <source>Toggle menu: %s</source>
+      </trans-unit>
       <trans-unit id="MSC.skipToContent">
         <source>Skip to content</source>
         <target>Saltar al contenido</target>
