@@ -463,7 +463,7 @@ class Newsletter extends Backend
 		}
 
 		$objEmail->text($event->getText());
-		$objEmail->html($event->isHtmlAllowed() ? $event->getHtml() : '');
+		$objEmail->html($event->isHtmlAllowed() ? $event->getHtml() : null);
 		$arrRecipient = array_merge($event->getRecipientData(), array('email' => $event->getRecipientAddress()));
 
 		$objSession = System::getContainer()->get('request_stack')->getCurrentRequest()->getSession();
