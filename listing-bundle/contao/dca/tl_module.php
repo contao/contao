@@ -57,8 +57,8 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['list_sort'] = array
 $GLOBALS['TL_DCA']['tl_module']['fields']['list_info'] = array
 (
 	'inputType'               => 'text',
-	'eval'                    => array('maxlength' => 255, 'tl_class' => 'w50'),
-	'sql'                     => array('type' => 'text', 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_TINYTEXT, 'notnull' => false)
+	'eval'                    => array('tl_class' => 'w50'),
+	'sql'                     => array('type' => 'text', 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_TEXT, 'notnull' => false)
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['list_info_where'] = array

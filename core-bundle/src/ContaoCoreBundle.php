@@ -116,9 +116,9 @@ class ContaoCoreBundle extends AbstractBundle
             ),
         );
 
+        $container->addCompilerPass(new SearchIndexerPass()); // Must be before the DataContainerCallbackPass and the CrawlerPass
         $container->addCompilerPass(new DataContainerCallbackPass());
         $container->addCompilerPass(new RegisterHookListenersPass(), PassConfig::TYPE_OPTIMIZE);
-        $container->addCompilerPass(new SearchIndexerPass()); // Must be before the CrawlerPass
         $container->addCompilerPass(new CrawlerPass());
         $container->addCompilerPass(new AddCronJobsPass());
         $container->addCompilerPass(new AddAvailableTransportsPass());

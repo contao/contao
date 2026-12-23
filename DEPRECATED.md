@@ -41,3 +41,8 @@ The Twig filter `|insert_tag_raw` will no longer work in Contao 7. Use `|insert_
 
 The Twig filter `|input_encoded_to_plain_text` and the corresponding `inputEncodedToPlainText()` methods of the
 `StringRuntime` and `HtmlDecoder` classes will no longer work in Contao 7.
+
+## Legacy modules
+
+Legacy modules in the `system/modules` folder will no longer be loaded in Contao 7. Rewrite them as Contao bundles
+instead.
