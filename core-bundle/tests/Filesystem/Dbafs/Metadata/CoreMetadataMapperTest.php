@@ -75,6 +75,16 @@ class CoreMetadataMapperTest extends TestCase
         $this->assertSame('string', $fields[2]->type->valueType);
     }
 
+    public function testRejectsObjectsThatCannotBeReadBackFromTheMetaColumn(): void
+    {
+        $mapper = new LocalizedMetadataMapper($this->createContaoFrameworkStub());
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Cannot store stdClass in tl_files.meta.');
+
+        $mapper->toDatabase(new ExtraMetadata()->withLocalized('credit', 'en', new \stdClass()));
+    }
+
     public function testRoundTripsCustomTranslationsWithoutPersistingFallbacks(): void
     {
         $mapper = new LocalizedMetadataMapper($this->createContaoFrameworkStub());

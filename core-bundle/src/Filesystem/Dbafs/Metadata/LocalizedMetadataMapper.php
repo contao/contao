@@ -18,7 +18,8 @@ use Contao\FilesModel;
 use Contao\StringUtil;
 
 /**
- * Maps the localized fields stored together in tl_files.meta.
+ * Maps the localized fields stored together in tl_files.meta. Use a dedicated
+ * mapper for value objects that need conversion to and from database values.
  *
  * @experimental
  */
@@ -75,6 +76,18 @@ final class LocalizedMetadataMapper implements MetadataMapperInterface
 
     public function toDatabase(ExtraMetadata $metadata): array
     {
-        return ['meta' => serialize($metadata->getTranslations())];
+        $translations = $metadata->getTranslations();
+
+        // StringUtil::deserialize() rejects objects in the entire column.
+        array_walk_recursive(
+            $translations,
+            static function (mixed $value): void {
+                if (null !== $value && !\is_scalar($value)) {
+                    throw new \InvalidArgumentException(\sprintf('Cannot store %s in tl_files.meta.', get_debug_type($value)));
+                }
+            },
+        );
+
+        return ['meta' => serialize($translations)];
     }
 }
