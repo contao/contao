@@ -25,6 +25,7 @@ use Contao\Image\ResizerInterface;
 use Contao\ImageSizeModel;
 use Contao\StringUtil;
 use Imagine\Image\ImagineInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
 
@@ -47,6 +48,7 @@ class ImageFactory implements ImageFactoryInterface
         private readonly array $imagineOptions,
         private readonly array $validExtensions,
         private readonly string $uploadDir,
+        private readonly LoggerInterface|null $logger = null,
     ) {
         $this->preserveMetadataFields = new ResizeOptions()->getPreserveCopyrightMetadata();
     }
@@ -97,6 +99,8 @@ class ImageFactory implements ImageFactoryInterface
         }
 
         $targetPath = $options instanceof ResizeOptions ? $options->getTargetPath() : $options;
+
+        $this->logger?->debug('Create image.', ['path' => $path, 'size' => $size, 'targetPath' => $targetPath]);
 
         // Support arrays in a serialized form
         $size = StringUtil::deserialize($size);
