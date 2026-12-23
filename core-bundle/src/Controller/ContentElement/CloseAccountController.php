@@ -28,6 +28,7 @@ use Contao\PageModel;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -73,7 +74,9 @@ class CloseAccountController extends AbstractContentElementController
                 $homeDir = $filesModelAdapter->findByUuid($member->homeDir);
 
                 if ($model->reg_deleteDir && $member->assignDir && $homeDir) {
-                    $this->storage->deleteDirectory($homeDir->path);
+                    $this->storage->deleteDirectory(
+                        Path::makeRelative($homeDir->path, $this->getParameter('contao.upload_path')),
+                    );
                 }
 
                 $member->delete();

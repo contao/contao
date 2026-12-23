@@ -15,6 +15,9 @@ namespace Contao\CoreBundle\Tests\Controller\ContentElement;
 use Contao\ContentModel;
 use Contao\CoreBundle\Cache\CacheTagManager;
 use Contao\CoreBundle\Controller\ContentElement\CloseAccountController;
+use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
+use Contao\CoreBundle\Filesystem\FileDownloadHelper;
+use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
@@ -24,6 +27,7 @@ use Contao\FrontendUser;
 use Contao\MemberModel;
 use Contao\PageModel;
 use Contao\System;
+use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\LoggerInterface;
@@ -186,7 +190,7 @@ class CloseAccountControllerTest extends ContentElementTestCase
         $memberModel->homeDir = 'f81d4fae-7dec-11d0-a765-00a0c91e6bf6';
 
         $filesModel = $this->createClassWithPropertiesStub(FilesModel::class);
-        $filesModel->path = '/path/to/homedir/';
+        $filesModel->path = 'files/path/to/homedir/';
 
         $contentUrlGenerator = $this->createMock(ContentUrlGenerator::class);
         $contentUrlGenerator
@@ -195,11 +199,10 @@ class CloseAccountControllerTest extends ContentElementTestCase
             ->willReturn('/')
         ;
 
-        $virtualFileSystem = $this->createMock(VirtualFilesystem::class);
-        $virtualFileSystem
-            ->expects($this->once())
-            ->method('deleteDirectory')
-        ;
+        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class))->mount(new InMemoryFilesystemAdapter());
+        $virtualFileSystem = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'files');
+        $virtualFileSystem->createDirectory('path/to/homedir');
+        $virtualFileSystem->write('path/to/homedir/file.txt', 'personal data');
 
         $controller = new CloseAccountController(
             $this->mockFrameworkWithTemplate($memberModel, $filesModel, $this->createClassWithPropertiesStub(PageModel::class)),
@@ -210,6 +213,7 @@ class CloseAccountControllerTest extends ContentElementTestCase
             $virtualFileSystem,
         );
 
+        $container->setParameter('contao.upload_path', 'files');
         $controller->setContainer($container);
 
         $model = $this->createClassWithPropertiesStub(ContentModel::class);
@@ -230,6 +234,10 @@ class CloseAccountControllerTest extends ContentElementTestCase
         $response = $controller($request, $model, 'main');
 
         $this->assertSame(Response::HTTP_FOUND, $response->getStatusCode());
+        $this->assertFalse(
+            $virtualFileSystem->directoryExists('path/to/homedir'),
+            'Home directory files/path/to/homedir was not deleted.',
+        );
     }
 
     private function mockSecurity(): MockObject&Security
