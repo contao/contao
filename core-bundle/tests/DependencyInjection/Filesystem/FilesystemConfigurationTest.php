@@ -54,9 +54,11 @@ class FilesystemConfigurationTest extends TestCase
 
         $this->assertSame($definition, $container->getDefinition('contao.filesystem.virtual.foo'));
         $this->assertSame(VirtualFilesystem::class, $definition->getClass());
-        $this->assertSame('contao.filesystem.virtual_factory', (string) $definition->getFactory()[0]);
-
-        $this->assertSame(['some/prefix', $readOnly], $definition->getArguments());
+        $this->assertNull($definition->getFactory());
+        $this->assertSame('contao.filesystem.mount_manager', (string) $definition->getArgument('$mountManager'));
+        $this->assertSame('contao.filesystem.dbafs_manager', (string) $definition->getArgument('$dbafsManager'));
+        $this->assertSame('some/prefix', $definition->getArgument('$prefix'));
+        $this->assertSame($readOnly, $definition->getArgument('$readonly'));
         $this->assertTrue($definition->hasTag('contao.virtual_filesystem'));
         $this->assertSame([['name' => 'foo', 'prefix' => 'some/prefix']], $definition->getTag('contao.virtual_filesystem'));
     }

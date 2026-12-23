@@ -112,6 +112,17 @@ class DbafsMetadataSubscriberTest extends TestCase
         );
     }
 
+    public function testUpdatesOnlyTheSubmittedTextTrackAndAllowsClearingTheType(): void
+    {
+        $identity = array_intersect_key($this->getDemoRowData(), array_flip(['uuid', 'path']));
+        $metadata = new ExtraMetadata(['textTrack' => new TextTrack('de', null)]);
+        $event = new StoreDbafsMetadataEvent('tl_files', $identity, $metadata);
+
+        $this->getDbafsMetadataSubscriber()->normalizeMetadata($event);
+
+        $this->assertSame($identity + ['textTrackLanguage' => 'de', 'textTrackType' => null], $event->getRow());
+    }
+
     public function testNormalizesMetadata(): void
     {
         $rowData = [

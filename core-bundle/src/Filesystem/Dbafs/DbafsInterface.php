@@ -31,6 +31,15 @@ interface DbafsInterface
     public const FEATURE_MIME_TYPE = 1 << 2;
 
     /**
+     * Returns the stable name of the logical store. Multiple instances can share a
+     * name when they represent the same store and use the same permissions.
+     *
+     * The default implementation uses its table name. Implementations managing
+     * tl_files records must return "tl_files" so file permissions apply.
+     */
+    public function getName(): string;
+
+    /**
      * Resolves a UUID to a path, returns null if it does not exist.
      */
     public function getPathFromUuid(Uuid $uuid): string|null;

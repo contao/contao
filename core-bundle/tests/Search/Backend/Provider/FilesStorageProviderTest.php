@@ -17,6 +17,7 @@ use Contao\CoreBundle\Filesystem\Dbafs\DbafsInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\MetadataValidatorInterface;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Image\Studio\Studio;
@@ -59,6 +60,7 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
         $filesystem = new VirtualFilesystem(
             new MountManager($this->createStub(FileDownloadHelper::class))->mount($adapter),
             $this->createStub(DbafsManager::class),
+            $this->createStub(MetadataValidatorInterface::class),
         );
 
         $provider = new FilesStorageProvider(
@@ -106,6 +108,7 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $dbafsManager,
+            $this->createStub(MetadataValidatorInterface::class),
         );
 
         $provider = new FilesStorageProvider(
@@ -150,6 +153,7 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $dbafsManager,
+            $this->createStub(MetadataValidatorInterface::class),
         );
 
         $provider = new FilesStorageProvider(

@@ -291,6 +291,12 @@ tl_user_group:
         modules:
             - files
         disable: 0
+    group_fields_file_metadata:
+        tstamp: 1704067200
+        name: Fields | File metadata
+        alexf:
+            - tl_files::meta
+        disable: 0
     group_file_mounts_media:
         tstamp: 1704067200
         name: File mounts | Media
@@ -565,6 +571,7 @@ tl_user:
         language: en
         password: backend
         groups:
+            - '@group_fields_file_metadata'
             - '@group_files_module'
             - '@group_file_mounts_private'
             - '@group_file_operations_manage'
@@ -738,7 +745,22 @@ tl_user:
         language: en
         password: backend
         groups:
+            - '@group_fields_file_metadata'
             - '@group_files_module'
+            - '@group_file_mounts_media'
+            - '@group_file_operations_manage'
+        inherit: group
+        disable: 0
+        dateAdded: 1704067200
+    user_file_editor_without_module:
+        tstamp: 1704067200
+        username: file-editor-without-module
+        name: File editor without module access
+        email: file-editor-without-module@example.com
+        language: en
+        password: backend
+        groups:
+            - '@group_fields_file_metadata'
             - '@group_file_mounts_media'
             - '@group_file_operations_manage'
         inherit: group
@@ -851,6 +873,10 @@ personal_access_token:
         <<: *backend_token_defaults
         id: !!binary eOEVHQeFVESaI8NFp7b7rQ==
         userId: '@user_media_file_manager'
+    user_file_editor_without_module_token:
+        <<: *backend_token_defaults
+        id: !!binary RITB8h4SQtuWVB0OCPny4g==
+        userId: '@user_file_editor_without_module'
     user_private_file_uploader_token:
         <<: *backend_token_defaults
         id: !!binary sJoYlqzVXmWRqLeFMbvKNg==

@@ -166,7 +166,7 @@ class ContaoApiExtensionTest extends ContaoTestCase
         $this->assertSame('security.helper', (string) $definition->getArgument('$security'));
         $this->assertSame('%contao.upload_path%', $definition->getArgument('$voterPathPrefix'));
 
-        $tags = $container->getDefinition('contao.filesystem.virtual_registry')->getArgument(1);
+        $tags = $container->getDefinition('contao.filesystem.virtual_registry')->getArgument('$tags');
         $this->assertTrue($tags['api_files']['api_exposure']);
         $this->assertSame('/files', $tags['api_files']['api_path']);
         $this->assertSame('files', $tags['api_files']['api_relation_filesystem']);

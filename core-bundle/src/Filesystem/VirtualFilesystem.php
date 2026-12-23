@@ -37,11 +37,12 @@ use Symfony\Component\Uid\Uuid;
 class VirtualFilesystem implements VirtualFilesystemInterface
 {
     /**
-     * @internal Use the "contao.filesystem.virtual_factory" service to create new instances.
+     * @internal use FilesystemConfiguration::addVirtualFilesystem() to register a filesystem
      */
     public function __construct(
         private readonly MountManager $mountManager,
         private readonly DbafsManager $dbafsManager,
+        private readonly MetadataValidatorInterface $metadataValidator,
         private readonly string $prefix = '',
         private readonly bool $readonly = false,
     ) {
@@ -272,7 +273,15 @@ class VirtualFilesystem implements VirtualFilesystemInterface
     {
         $this->ensureNotReadonly();
 
-        $this->dbafsManager->setExtraMetadata($this->resolve($location), $metadata);
+        $path = $this->resolve($location);
+        $update = new MetadataUpdate($path, $this->dbafsManager->getExtraMetadata($path), $metadata);
+        $violations = $this->metadataValidator->validate($update);
+
+        if (\count($violations) > 0) {
+            throw new InvalidMetadataException($metadata, $violations);
+        }
+
+        $this->dbafsManager->setExtraMetadata($path, $metadata);
     }
 
     public function resolveUuid(Uuid $uuid): string

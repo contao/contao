@@ -69,18 +69,67 @@ class FilesTest extends AbstractContaoMonorepoE2ETestCase
         }
     }
 
-    #[DataProvider('provideUploaders')]
-    public function testUploaderCannotEditMetadataInsideItsMount(string $userFixture, int $file): void
+    #[DataProvider('provideDeniedMetadataUpdates')]
+    public function testRejectsUnauthorizedMetadataInsideTheUsersMount(string $userFixture, int $file, array $metadata): void
     {
-        $this->uploadFiles();
+        $path = $this->uploadFiles()[$file]['iri'];
+        $before = $this->readResource($path, $userFixture);
 
-        $before = $this->readResource('/contao/api/files/by-path/'.self::FILES[$file], $userFixture);
+        $response = $this->updateMetadata(self::FILES[$file], $userFixture, $metadata);
 
-        $response = $this->updateMetadata(self::FILES[$file], $userFixture);
         $this->assertSame(403, $response->getStatusCode(), $response->getContent(false));
+        $this->assertSame($before['metadata'], $this->readResource($path, $userFixture)['metadata']);
+    }
 
-        $data = $this->readResource('/contao/api/files/by-path/'.self::FILES[$file], $userFixture);
-        $this->assertSame($before['metadata'], $data['metadata']);
+    public static function provideDeniedMetadataUpdates(): iterable
+    {
+        $title = ['localized' => ['en' => ['title' => 'Forbidden title']]];
+
+        yield 'media uploader' => ['user_file_uploader', 0, $title];
+        yield 'private uploader' => ['user_private_file_uploader', 1, $title];
+        yield 'missing files module' => ['user_file_editor_without_module', 0, $title];
+        yield 'missing meta field' => ['user_private_files_content_editor', 1, $title];
+        yield 'allowed title with excluded important part' => [
+            'user_media_file_manager',
+            0,
+            $title + [
+                'importantPart' => ['x' => 0.1, 'y' => 0.2, 'width' => 0.3, 'height' => 0.4],
+            ],
+        ];
+        yield 'excluded text track' => [
+            'user_media_file_manager',
+            0,
+            [
+                'textTrack' => ['sourceLanguage' => 'de', 'type' => 'captions'],
+            ],
+        ];
+    }
+
+    public function testRejectsInvalidMetadataForAuthorizedFileManager(): void
+    {
+        $user = 'user_media_file_manager';
+        $path = $this->uploadFiles()[0]['iri'];
+        $before = $this->readResource($path, $user);
+
+        $response = $this->updateMetadata(
+            self::FILES[0],
+            $user,
+            [
+                'localized' => [
+                    'en' => ['license' => 'javascript:alert(1)', 'title' => str_repeat('x', 256)],
+                    'de' => ['alt' => str_repeat('x', 256), 'link' => str_repeat('x', 2049)],
+                ],
+            ],
+        );
+
+        $this->assertSame(400, $response->getStatusCode(), $response->getContent(false));
+
+        $this->assertEqualsCanonicalizing(
+            ['[en][license]', '[en][title]', '[de][alt]', '[de][link]'],
+            array_column($response->toArray(false)['violations'], 'propertyPath'),
+        );
+
+        $this->assertSame($before['metadata'], $this->readResource($path, $user)['metadata']);
     }
 
     #[DataProvider('provideFileManagers')]
@@ -88,11 +137,17 @@ class FilesTest extends AbstractContaoMonorepoE2ETestCase
     {
         $this->uploadFiles();
 
-        $response = $this->updateMetadata(self::FILES[$file], $userFixture);
+        $response = $this->updateMetadata(
+            self::FILES[$file],
+            $userFixture,
+            ['localized' => ['en' => ['title' => 'Updated title', 'license' => 'https://example.org/license']]],
+        );
+
         $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
 
         $data = $this->readResource('/contao/api/files/by-path/'.self::FILES[$file], $userFixture);
         $this->assertSame('Updated title', $data['metadata']['localized']['en']['title']);
+        $this->assertSame('https://example.org/license', $data['metadata']['localized']['en']['license']);
     }
 
     public function testKeepsUuidShapedPathsDistinctFromUuidLookups(): void
@@ -219,14 +274,14 @@ class FilesTest extends AbstractContaoMonorepoE2ETestCase
         ]));
     }
 
-    private function updateMetadata(string $path, string $userFixture): ResponseInterface
+    private function updateMetadata(string $path, string $userFixture, array $metadata): ResponseInterface
     {
         return self::managedEdition()->send(HttpRequest::json('POST', '/contao/api/files_operations/metadata')->withHeaders([
             'Authorization' => 'Bearer '.self::backendAccessToken($userFixture),
             'Accept' => 'application/ld+json',
         ])->withJson([
             'path' => $path,
-            'data' => ['localized' => ['en' => ['title' => 'Updated title']]],
+            'data' => $metadata,
         ]));
     }
 
@@ -236,12 +291,6 @@ class FilesTest extends AbstractContaoMonorepoE2ETestCase
         yield 'media manager' => ['user_media_file_manager', 0, 1];
         yield 'private uploader' => ['user_private_file_uploader', 1, 0];
         yield 'private manager' => ['user_file_manager', 1, 0];
-    }
-
-    public static function provideUploaders(): iterable
-    {
-        yield 'media uploader' => ['user_file_uploader', 0];
-        yield 'private uploader' => ['user_private_file_uploader', 1];
     }
 
     public static function provideFileManagers(): iterable

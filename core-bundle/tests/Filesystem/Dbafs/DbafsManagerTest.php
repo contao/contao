@@ -316,6 +316,42 @@ class DbafsManagerTest extends TestCase
         $manager->getExtraMetadata('assets/images/a.jpg');
     }
 
+    public function testChecksAllMatchingStoresWithTheRequestedName(): void
+    {
+        $nested = $this->createMock(DbafsInterface::class);
+        $nested
+            ->method('getName')
+            ->willReturn('tl_files')
+        ;
+        $nested
+            ->expects($this->once())
+            ->method('getRecord')
+            ->with('image.jpg')
+            ->willReturn(null)
+        ;
+
+        $record = new FilesystemItem(true, 'sub/image.jpg');
+
+        $parent = $this->createMock(DbafsInterface::class);
+        $parent
+            ->method('getName')
+            ->willReturn('tl_files')
+        ;
+        $parent
+            ->expects($this->once())
+            ->method('getRecord')
+            ->with('sub/image.jpg')
+            ->willReturn($record)
+        ;
+
+        $manager = $this->getDbafsManager();
+        $manager->register($parent, 'files');
+        $manager->register($nested, 'files/sub');
+
+        $this->assertSame([], iterator_to_array($manager->getRecordsForPath('files/sub/image.jpg', 'other')));
+        $this->assertSame(['files' => $record], iterator_to_array($manager->getRecordsForPath('files/sub/image.jpg', 'tl_files')));
+    }
+
     public function testSetExtraMetadata(): void
     {
         $extraMetadata = new ExtraMetadata(['some' => 'value']);
