@@ -126,11 +126,10 @@ final readonly class ExtraMetadata implements \ArrayAccess
     }
 
     /**
-     * Replaces all translations of the selected fields. Non-localized values are
-     * preserved.
+     * Replaces all translations of the selected fields. Non-localized values are preserved.
      *
-     * When saving a form, pass the names of the fields it edits. Fields outside
-     * this list remain unchanged, even if the form submits values for them.
+     * When saving a form, pass the names of the fields it edits. Fields outside this
+     * list remain unchanged, even if the form submits values for them.
      *
      *     $updated = $metadata->withTranslations(['de' => ['title' => 'München']], ['title', 'alt']);
      *
