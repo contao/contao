@@ -57,6 +57,36 @@ class ExtraMetadataTest extends TestCase
         $this->assertFalse($metadata->withoutLocalized('alt', 'en')->has('alt'));
     }
 
+    public function testReplacesOnlySelectedTranslations(): void
+    {
+        $metadata = new ExtraMetadata(['rating' => 5], ['de'])
+            ->withLocalized('title', 'en', 'Munich')
+            ->withLocalized('alt', 'de', 'Skyline')
+            ->withLocalized('credit', 'en', 'Alice')
+        ;
+
+        $updated = $metadata->withTranslations(
+            ['de' => ['title' => 'München', 'credit' => 'Bob', 'caption' => 'Ignored']],
+            ['title', 'alt'],
+        );
+
+        $this->assertSame(['de' => 'München'], $updated->get('title')->all());
+        $this->assertSame('München', $updated->getDefault()->getTitle());
+        $this->assertFalse($updated->has('alt'));
+        $this->assertSame($metadata->get('credit'), $updated->get('credit'));
+        $this->assertFalse($updated->has('caption'));
+        $this->assertSame(5, $updated->get('rating'));
+    }
+
+    public function testEmptyFieldListPreservesAllTranslations(): void
+    {
+        $metadata = new ExtraMetadata()->withLocalized('title', 'en', 'Munich');
+
+        $this->assertSame($metadata->all(), $metadata->withTranslations(['de' => ['title' => 'München']], [])->all());
+        $this->assertSame([], $metadata->withTranslations([], ['title'])->all());
+        $this->assertSame([], $metadata->withTranslations([])->all());
+    }
+
     public static function provideDeprecatedKeys(): iterable
     {
         yield ['metadata', '5.5'];

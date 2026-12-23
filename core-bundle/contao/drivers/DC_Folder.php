@@ -2670,7 +2670,10 @@ class DC_Folder extends DataContainer implements ListableDataContainerInterface,
 					$dbafsManager = System::getContainer()->get('contao.filesystem.dbafs_manager');
 					$path = $this->objActiveRecord->path;
 
-					$metadata = $dbafsManager->getExtraMetadata($path)->withTranslations(StringUtil::deserialize($varValue, true));
+					$metadata = $dbafsManager->getExtraMetadata($path)->withTranslations(
+						StringUtil::deserialize($varValue, true),
+						FilesModel::getMetaFields(),
+					);
 
 					$dbafsManager->setExtraMetadata($path, $metadata);
 				}

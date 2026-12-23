@@ -12,11 +12,13 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Contao;
 
+use Contao\Controller;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\Database;
 use Contao\DC_Folder;
+use Contao\DcaLoader;
 use Contao\Image\ImportantPart;
 use Contao\Input;
 use Contao\System;
@@ -26,26 +28,29 @@ class DcFolderTest extends TestCase
 {
     protected function tearDown(): void
     {
-        $this->resetStaticProperties([Database::class, Input::class, System::class]);
+        unset($GLOBALS['TL_DCA']);
+        $this->resetStaticProperties([Database::class, DcaLoader::class, Input::class, System::class]);
 
         parent::tearDown();
     }
 
-    public function testSavingTranslationsPreservesTheImportantPart(): void
+    public function testSavingTranslationsOnlyReplacesFieldsInTheWidget(): void
     {
         $path = 'files/photo.jpg';
         $translations = ['de' => ['title' => 'München']];
+
         $metadata = new ExtraMetadata(['importantPart' => new ImportantPart(0.1, 0.2, 0.3, 0.4)]);
+        $metadata = $metadata->withLocalized('credit', 'en', 'Alice');
 
         $manager = $this->createMock(DbafsManager::class);
         $manager
             ->method('getExtraMetadata')
-            ->willReturn($metadata->withLocalized('title', 'en', 'Munich'))
+            ->willReturn($metadata->withLocalized('title', 'en', 'Munich')->withLocalized('alt', 'de', 'Skyline'))
         ;
         $manager
             ->expects($this->once())
             ->method('setExtraMetadata')
-            ->with($path, $metadata->withTranslations($translations))
+            ->with($path, $metadata->withLocalized('title', 'de', 'München'))
         ;
 
         $container = $this->getContainerWithFixtures();
@@ -54,6 +59,9 @@ class DcFolderTest extends TestCase
         $container->get('request_stack')->push(Request::create('/contao', 'POST', ['FORM_SUBMIT' => 'tl_files']));
 
         System::setContainer($container);
+        Controller::loadDataContainer('tl_files');
+
+        $GLOBALS['TL_DCA']['tl_files']['fields']['meta']['eval']['metaFields'] = ['title' => '', 'alt' => ''];
 
         $dc = new \ReflectionClass(DC_Folder::class)->newInstanceWithoutConstructor();
         new \ReflectionProperty($dc, 'strTable')->setValue($dc, 'tl_files');
