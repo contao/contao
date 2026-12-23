@@ -138,6 +138,12 @@ interface VirtualFilesystemInterface
     public function getExtraMetadata(Uuid|string $location, int $accessFlags = self::NONE): ExtraMetadata;
 
     /**
+     * Replaces all mapped metadata. Omitted fields are cleared. To change one field
+     * and preserve the others, start with the current metadata:
+     *
+     *     $metadata = $filesystem->getExtraMetadata($location);
+     *     $filesystem->setExtraMetadata($location, $metadata->with('importantPart', $part));
+     *
      * @throws VirtualFilesystemException
      * @throws UnableToResolveUuidException
      */

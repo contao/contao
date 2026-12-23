@@ -19,6 +19,7 @@ use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\Context;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\HashGenerator;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\HashGeneratorInterface;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\ImportantPartMapper;
 use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataField;
 use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataMapperInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\RetrieveDbafsMetadataEvent;
@@ -30,6 +31,7 @@ use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Tests\TestCase;
+use Contao\Image\ImportantPart;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
@@ -255,6 +257,73 @@ class DbafsTest extends TestCase
         foreach (['id', 'pid', 'uuid', 'path', 'hash', 'lastModified', 'type', 'extension', 'found', 'name', 'tstamp', 'UUID'] as $column) {
             yield $column => [$column];
         }
+    }
+
+    public function testEquivalentImportantPartDoesNotTriggerAnUpdate(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->method('fetchAssociative')
+            ->willReturn([
+                'id' => 1,
+                'uuid' => $this->generateUuid(1)->toBinary(),
+                'path' => 'a.jpg',
+                'type' => 'file',
+                'importantPartX' => '0.1',
+                'importantPartY' => '0.2',
+                'importantPartWidth' => '0.3',
+                'importantPartHeight' => '0.4',
+            ])
+        ;
+        $connection
+            ->expects($this->never())
+            ->method('update')
+        ;
+
+        $dbafs = $this->getDbafs($connection, null, new EventDispatcher());
+        $dbafs->addMetadataMapper(new ImportantPartMapper());
+        $dbafs->setExtraMetadata('a.jpg', new ExtraMetadata(['importantPart' => new ImportantPart(0.1, 0.2, 0.3, 0.4)]));
+    }
+
+    public function testFieldNormalizationOnlyAffectsComparison(): void
+    {
+        $connection = $this->createStub(Connection::class);
+        $connection
+            ->method('fetchAssociative')
+            ->willReturn(['id' => 1, 'uuid' => $this->generateUuid(1)->toBinary(), 'path' => 'a.jpg', 'type' => 'file'])
+        ;
+
+        $mapper = $this->createMock(MetadataMapperInterface::class);
+        $mapper
+            ->method('getFields')
+            ->willReturn([new MetadataField('credit', normalizeForComparison: trim(...)), new MetadataField('title')])
+        ;
+        $mapper
+            ->method('getColumns')
+            ->willReturn(['credit', 'title'])
+        ;
+        $mapper
+            ->method('fromDatabase')
+            ->willReturn(new ExtraMetadata(['credit' => 'Alice']))
+        ;
+        $mapper
+            ->expects($this->once())
+            ->method('toDatabase')
+            ->with(new ExtraMetadata(['credit' => ' Alice ', 'title' => 'Munich']))
+            ->willReturn(['credit' => 'Alice', 'title' => 'Munich'])
+        ;
+
+        $dbafs = $this->getDbafs($connection, null, new EventDispatcher());
+        $dbafs->addMetadataMapper($mapper);
+
+        $metadata = new ExtraMetadata(['credit' => ' Alice ']);
+
+        $dbafs->setExtraMetadata('a.jpg', $metadata);
+        $dbafs->setExtraMetadata(
+            'a.jpg',
+            $metadata
+                ->with('title', 'Munich'),
+        );
     }
 
     public function testMapperWritesWithoutSchemaIntrospection(): void

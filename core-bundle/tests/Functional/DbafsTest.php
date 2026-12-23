@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Functional;
 
+use Contao\CoreBundle\File\TextTrack;
+use Contao\CoreBundle\File\TextTrackType;
 use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\Dbafs\Dbafs;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
@@ -80,19 +82,62 @@ class DbafsTest extends FunctionalTestCase
         $this->assertSame([], $this->filesystem->getExtraMetadata('photo.jpg')->getTranslations());
     }
 
-    public function testPartialWritePreservesTranslations(): void
+    public function testReplacementRemovesOmittedFields(): void
+    {
+        $this->filesystem->write('photo.jpg', 'image');
+
+        $metadata = new ExtraMetadata(['textTrack' => new TextTrack('de', TextTrackType::captions)])
+            ->withLocalized('title', 'de', 'München')
+        ;
+
+        $this->filesystem->setExtraMetadata('photo.jpg', $metadata);
+        $this->filesystem->setExtraMetadata('photo.jpg', new ExtraMetadata(['importantPart' => new ImportantPart()]));
+
+        $this->dbafs->reset();
+        $metadata = $this->filesystem->getExtraMetadata('photo.jpg');
+        $this->assertSame(['importantPart'], array_keys($metadata->all()));
+
+        $this->filesystem->setExtraMetadata('photo.jpg', new ExtraMetadata());
+
+        $this->dbafs->reset();
+        $this->assertSame([], $this->filesystem->getExtraMetadata('photo.jpg')->all());
+    }
+
+    public function testUpdatingRetrievedMetadataPreservesOtherFields(): void
     {
         $this->filesystem->write('photo.jpg', 'image');
         $this->filesystem->setExtraMetadata('photo.jpg', new ExtraMetadata()->withLocalized('title', 'de', 'München'));
-        $this->filesystem->setExtraMetadata('photo.jpg', new ExtraMetadata(['importantPart' => new ImportantPart()]));
 
-        $this->assertSame('München', $this->filesystem->getExtraMetadata('photo.jpg')->forLocale('de')->getTitle());
+        $metadata = $this->filesystem->getExtraMetadata('photo.jpg');
+        $updated = $metadata->with('importantPart', new ImportantPart());
+
+        $this->filesystem->setExtraMetadata('photo.jpg', $updated);
 
         $this->dbafs->reset();
-
         $metadata = $this->filesystem->getExtraMetadata('photo.jpg');
         $this->assertSame('München', $metadata->forLocale('de')->getTitle());
         $this->assertNotNull($metadata->getImportantPart());
+    }
+
+    public function testChangingOneTranslationPreservesOtherFieldsInTheSameColumn(): void
+    {
+        $this->filesystem->write('photo.jpg', 'image');
+
+        $metadata = new ExtraMetadata()
+            ->withLocalized('title', 'de', 'München')
+            ->withLocalized('title', 'en', 'Munich')
+            ->withLocalized('alt', 'de', 'Skyline')
+        ;
+
+        $this->filesystem->setExtraMetadata('photo.jpg', $metadata);
+        $this->filesystem->setExtraMetadata('photo.jpg', $metadata->withLocalized('title', 'de', 'München bei Nacht'));
+
+        $this->dbafs->reset();
+
+        $this->assertSame(
+            ['de' => ['title' => 'München bei Nacht', 'alt' => 'Skyline'], 'en' => ['title' => 'Munich']],
+            $this->filesystem->getExtraMetadata('photo.jpg')->getTranslations(),
+        );
     }
 
     public function testAlterFilesystemAndSync(): void

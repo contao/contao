@@ -173,10 +173,14 @@ class MetadataMapperTest extends FunctionalTestCase
         $this->assertSame($location->longitude, $stored->longitude);
         $this->assertSame(['en' => ['title' => 'Munich', 'credit' => 'Alice']], $manager->getExtraMetadata($path)->getTranslations());
 
-        $manager->setExtraMetadata($path, new ExtraMetadata()->withTranslations([]));
+        $manager->setExtraMetadata($path, new ExtraMetadata(['location' => $location]));
 
         $this->assertSame([], $manager->getExtraMetadata($path)->getTranslations());
         $this->assertSame([48.137154, 11.576124, null], $this->connection->fetchNumeric('SELECT location_lat, location_long, credit FROM tl_photos'));
+
+        $manager->setExtraMetadata($path, new ExtraMetadata());
+
+        $this->assertSame([null, null], $this->connection->fetchNumeric('SELECT location_lat, location_long FROM tl_photos'));
     }
 
     private function createDbafs(string $table): Dbafs

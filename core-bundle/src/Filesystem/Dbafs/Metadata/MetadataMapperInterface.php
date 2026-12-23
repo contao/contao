@@ -70,9 +70,10 @@ interface MetadataMapperInterface
     public function fromDatabase(array $row): ExtraMetadata;
 
     /**
-     * Convert this mapper's fields to database values. Return only columns declared
-     * in getColumns(). Omitting a column leaves it unchanged, so explicitly return
-     * the appropriate empty value to clear it.
+     * Convert the complete set of values for this mapper to database columns. Clear
+     * fields missing from $metadata by returning the appropriate empty values for
+     * their columns. Omitting a column leaves it unchanged. Only return columns
+     * declared in getColumns().
      *
      *     $location = $metadata->get('location');
      *

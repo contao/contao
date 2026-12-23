@@ -59,9 +59,8 @@ interface DbafsInterface
     public function getMetadataFields(): array;
 
     /**
-     * Sets extra metadata for a record.
-     *
-     * Metadata keys, that do not match the internal data structure, will be ignored.
+     * Replaces the mapped metadata for a record. Omitted fields are cleared and
+     * unknown fields are ignored.
      *
      * The given $path must be relative to the DBAFS root.
      *

@@ -41,6 +41,7 @@ class CoreMetadataMapperTest extends TestCase
         $this->assertInstanceOf(ImportantPart::class, $metadata->getImportantPart());
         $this->assertSame($row, $mapper->toDatabase($metadata));
         $this->assertFalse($mapper->fromDatabase(['importantPartX' => 0.1])->has('importantPart'));
+        $this->assertSame([], $mapper->fromDatabase($mapper->toDatabase(new ExtraMetadata()))->all());
     }
 
     public function testTextTrack(): void

@@ -32,7 +32,11 @@ final class ImportantPartMapper implements MetadataMapperInterface
 
     public function fromDatabase(array $row): ExtraMetadata
     {
-        if (!isset($row['importantPartX'], $row['importantPartY'], $row['importantPartWidth'], $row['importantPartHeight'])) {
+        if (
+            !isset($row['importantPartX'], $row['importantPartY'], $row['importantPartWidth'], $row['importantPartHeight'])
+            || 0.0 === (float) $row['importantPartWidth']
+            || 0.0 === (float) $row['importantPartHeight']
+        ) {
             return new ExtraMetadata();
         }
 

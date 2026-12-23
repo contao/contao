@@ -73,6 +73,7 @@ class MetadataMapperTest extends TestCase
 
         $dbafs->reset();
         $dbafs->addMetadataMapper(new TextTrackMapper());
+
         $this->assertArrayHasKey('textTrack', $dbafs->getMetadataFields());
     }
 

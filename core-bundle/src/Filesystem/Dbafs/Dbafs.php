@@ -21,6 +21,7 @@ use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataField;
 use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataMapperInterface;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\MetadataChangeSet;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Tests\Filesystem\Dbafs\DbafsTest;
 use Doctrine\DBAL\Connection;
@@ -250,8 +251,10 @@ class Dbafs implements DbafsInterface, ResetInterface
         }
 
         $uuid = array_flip($this->pathByUuid)[$path];
-        $data = [];
         $legacyFields = $this->records[$path]['legacyFields'];
+        $changeSet = new MetadataChangeSet($record->getExtraMetadata(), $metadata, $this->getMetadataFields());
+        $changed = array_flip(array_column($changeSet->changes, 'field'));
+        $data = [];
 
         foreach ($this->metadataMappers as $mapping) {
             $fields = $mapping['fields'];
@@ -260,23 +263,12 @@ class Dbafs implements DbafsInterface, ResetInterface
                 $fields = [...$fields, ...$legacyFields];
             }
 
-            $current = array_intersect_key($record->getExtraMetadata()->all(), $fields);
-            $values = $current;
-
-            // TODO: Remove the merge once setExtraMetadata() replaces all metadata.
-            foreach ($fields as $name => $field) {
-                if ($metadata->has($name)) {
-                    $values[$name] = $metadata->get($name);
-                } elseif ($metadata->replaceTranslations && $field->type instanceof Localized) {
-                    unset($values[$name]);
-                }
-            }
-
-            if ($values === $current) {
+            if (!array_intersect_key($fields, $changed)) {
                 continue;
             }
 
-            $columns = $mapping['mapper']->toDatabase(new ExtraMetadata($values, replaceTranslations: $metadata->replaceTranslations));
+            $values = array_intersect_key($changeSet->after->all(), $fields);
+            $columns = $mapping['mapper']->toDatabase(new ExtraMetadata($values));
 
             if ($unknown = array_diff_key($columns, $mapping['columns'])) {
                 throw new \LogicException(\sprintf('Undeclared metadata column "%s".', array_key_first($unknown)));
@@ -290,7 +282,7 @@ class Dbafs implements DbafsInterface, ResetInterface
         if ($data) {
             $this->connection->update($this->table, $data, ['uuid' => $uuid]);
 
-            // Partial writes and storage conversions can change the resulting metadata.
+            // Reload the values after storage conversions.
             unset($this->records[$path]);
         }
     }
@@ -1154,7 +1146,7 @@ class Dbafs implements DbafsInterface, ResetInterface
     {
         if ($this->metadataMappers) {
             $values = array_diff_key($metadata->all(), $this->getMetadataFields(), $this->records[$path]['legacyFields']);
-            $metadata = new ExtraMetadata($values, $metadata->defaultLocales, $metadata->replaceTranslations);
+            $metadata = new ExtraMetadata($values, $metadata->defaultLocales);
         }
 
         $event = new StoreDbafsMetadataEvent($this->table, ['uuid' => $uuid, 'path' => $path], $metadata);
