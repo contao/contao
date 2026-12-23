@@ -12,6 +12,7 @@ namespace Contao;
 
 use Contao\CoreBundle\DataContainer\Palette;
 use Contao\CoreBundle\Exception\ResponseException;
+use Contao\CoreBundle\InsertTag\OutputType;
 use Contao\CoreBundle\Routing\ResponseContext\HtmlHeadBag\HtmlHeadBag;
 use Contao\CoreBundle\Session\Attribute\AutoExpiringAttribute;
 use Symfony\Component\HttpFoundation\Response;
@@ -499,7 +500,7 @@ class Form extends Hybrid
 			// Fallback to default subject
 			if (!$email->getSubject())
 			{
-				$email->subject(System::getContainer()->get('contao.insert_tag.parser')->replaceInline($this->subject));
+				$email->subject(System::getContainer()->get('contao.insert_tag.parser')->replaceInline($this->subject, OutputType::text));
 			}
 
 			// Send copy to sender
