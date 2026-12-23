@@ -82,6 +82,41 @@ class DbafsTest extends FunctionalTestCase
         $this->assertSame([], $this->filesystem->getExtraMetadata('photo.jpg')->getTranslations());
     }
 
+    public function testSupportsMetaFieldsConfiguredAsAList(): void
+    {
+        $this->dbafs->getMetadataFields();
+        $original = $GLOBALS['TL_DCA']['tl_files']['fields']['meta']['eval']['metaFields'];
+
+        try {
+            $GLOBALS['TL_DCA']['tl_files']['fields']['meta']['eval']['metaFields'] = ['title', 'credit'];
+            $this->dbafs->reset();
+            $this->assertArrayHasKey('credit', $this->dbafs->getMetadataFields());
+        } finally {
+            $GLOBALS['TL_DCA']['tl_files']['fields']['meta']['eval']['metaFields'] = $original;
+        }
+    }
+
+    public function testRejectsTranslationsForNonLocalizedFields(): void
+    {
+        $this->filesystem->write('photo.jpg', 'image');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The metadata field "importantPart" is not localized.');
+
+        $this->filesystem->setExtraMetadata('photo.jpg', new ExtraMetadata()->withLocalized('importantPart', 'en', new ImportantPart()));
+    }
+
+    public function testRejectsPlainValuesForLocalizedFieldsBeforeWriting(): void
+    {
+        $this->filesystem->write('photo.jpg', 'image');
+        $this->filesystem->setExtraMetadata('photo.jpg', new ExtraMetadata()->withLocalized('title', 'de', 'München'));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The metadata field "title" requires a LocalizedValue.');
+
+        $this->filesystem->setExtraMetadata('photo.jpg', new ExtraMetadata(['title' => 'Munich']));
+    }
+
     public function testReplacementRemovesOmittedFields(): void
     {
         $this->filesystem->write('photo.jpg', 'image');

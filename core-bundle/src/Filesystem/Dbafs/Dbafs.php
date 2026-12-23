@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Filesystem\Dbafs;
 
+use Contao\CoreBundle\File\LocalizedValue;
 use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\Context;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\HashGeneratorInterface;
@@ -250,7 +251,19 @@ class Dbafs implements DbafsInterface, ResetInterface
             throw new \InvalidArgumentException(\sprintf('Record for path "%s" does not exist.', $path));
         }
 
-        return new MetadataChangeSet($record->getExtraMetadata(), $metadata, $this->getMetadataFields());
+        $fields = $this->getMetadataFields() + $this->records[$path]['legacyFields'];
+
+        foreach (array_intersect_key($metadata->all(), $fields) as $name => $value) {
+            if ($fields[$name]->type instanceof Localized && !$value instanceof LocalizedValue) {
+                throw new \InvalidArgumentException(\sprintf('The metadata field "%s" requires a LocalizedValue.', $name));
+            }
+
+            if (!$fields[$name]->type instanceof Localized && $value instanceof LocalizedValue) {
+                throw new \InvalidArgumentException(\sprintf('The metadata field "%s" is not localized.', $name));
+            }
+        }
+
+        return new MetadataChangeSet($record->getExtraMetadata(), $metadata, $fields);
     }
 
     public function applyExtraMetadataChangeSet(string $path, MetadataChangeSet $changeSet): void
@@ -1151,11 +1164,6 @@ class Dbafs implements DbafsInterface, ResetInterface
      */
     private function getLegacyMetadataUpdates(string $path, string $uuid, ExtraMetadata $metadata): array
     {
-        if ($this->metadataMappers) {
-            $values = array_diff_key($metadata->all(), $this->getMetadataFields(), $this->records[$path]['legacyFields']);
-            $metadata = new ExtraMetadata($values, $metadata->defaultLocales);
-        }
-
         $event = new StoreDbafsMetadataEvent($this->table, ['uuid' => $uuid, 'path' => $path], $metadata);
         $this->eventDispatcher->dispatch($event);
 

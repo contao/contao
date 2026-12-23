@@ -79,7 +79,7 @@ class MetadataMapperTest extends FunctionalTestCase
             static function (StoreDbafsMetadataEvent $event): void {
                 $event->set('name', 'overwritten');
                 $event->set('found', 1);
-                $event->set('extension', 'jpg');
+                $event->set('extension', $event->getExtraMetadata()->get('author'));
                 $event->set('path', 'invalid');
             },
         );
@@ -108,7 +108,7 @@ class MetadataMapperTest extends FunctionalTestCase
         $changeSet = $dbafs->computeExtraMetadataChangeSet('a.jpg', new ExtraMetadata(['author' => 'Alice']));
         $dbafs->applyExtraMetadataChangeSet('a.jpg', $changeSet);
 
-        $this->assertSame(['Alice', 'jpg', 'a.jpg', null], $this->connection->fetchNumeric('SELECT name, extension, path, found FROM tl_photos'));
+        $this->assertSame(['Alice', 'Alice', 'a.jpg', null], $this->connection->fetchNumeric('SELECT name, extension, path, found FROM tl_photos'));
     }
 
     public function testFilesDbafsPreservesHistoricalTranslationsWithoutDeclaringThemGlobally(): void
