@@ -171,6 +171,25 @@ class DbafsManager
     }
 
     /**
+     * Prefer the broadest store that resolveUuid() can query, so moving a file out of
+     * a nested store can preserve its UUID.
+     */
+    public function getUuid(string $path, string $prefix = ''): Uuid|null
+    {
+        foreach (array_reverse(iterator_to_array($this->getCandidatesForPrefix($prefix)), true) as $dbafsPrefix => $dbafs) {
+            if (!Path::isBasePath("/$dbafsPrefix", "/$path")) {
+                continue;
+            }
+
+            if ($uuid = $dbafs->getRecord(Path::makeRelative($path, (string) $dbafsPrefix))?->getUuid()) {
+                return $uuid;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Returns merged extra metadata from all DBAFS that are able to serve the given $path.
      */
     public function getExtraMetadata(string $path): ExtraMetadata
@@ -379,7 +398,7 @@ class DbafsManager
     }
 
     /**
-     * @return \Generator<string, DbafsInterface|null>
+     * @return \Generator<string, DbafsInterface>
      */
     private function getDbafsForPath(string $path): \Generator
     {

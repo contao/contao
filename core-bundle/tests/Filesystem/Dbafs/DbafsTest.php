@@ -237,11 +237,13 @@ class DbafsTest extends TestCase
     {
         $uuid = $this->generateUuid(1);
 
+        $row = ['id' => 1, 'uuid' => $uuid->toBinary(), 'path' => 'some/path', 'type' => 'file'];
+
         $connection = $this->createMock(Connection::class);
         $connection
-            ->expects($this->once())
+            ->expects($this->exactly(2))
             ->method('fetchAssociative')
-            ->willReturn(['id' => 1, 'uuid' => $uuid->toBinary(), 'path' => 'some/path', 'type' => 'file'])
+            ->willReturn($row, $row + ['foo' => 'stored a', 'baz' => 'stored c'])
         ;
 
         $schemaManager = $this->createMock(AbstractSchemaManager::class);
@@ -288,6 +290,11 @@ class DbafsTest extends TestCase
             ->method('dispatch')
             ->willReturnCallback(
                 function ($event) use ($uuid) {
+                    if ($event instanceof RetrieveDbafsMetadataEvent && isset($event->getRow()['foo'])) {
+                        $event->set('foo', $event->getRow()['foo']);
+                        $event->set('baz', $event->getRow()['baz']);
+                    }
+
                     if (!$event instanceof StoreDbafsMetadataEvent) {
                         return $event;
                     }
@@ -332,8 +339,8 @@ class DbafsTest extends TestCase
         // Assert internal cache is cleared and file item correctly contains new metadata
         $item = $dbafs->getRecord('some/path');
 
-        $this->assertSame('complex a', $item->getExtraMetadata()['foo']);
-        $this->assertSame('complex c', $item->getExtraMetadata()['baz']);
+        $this->assertSame('stored a', $item->getExtraMetadata()['foo']);
+        $this->assertSame('stored c', $item->getExtraMetadata()['baz']);
     }
 
     public function testSetExtraMetadataThrowsOnInvalidPath(): void

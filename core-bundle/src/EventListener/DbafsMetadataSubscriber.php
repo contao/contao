@@ -12,34 +12,21 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\EventListener;
 
-use Contao\CoreBundle\File\Metadata;
-use Contao\CoreBundle\File\MetadataBag;
 use Contao\CoreBundle\File\TextTrack;
 use Contao\CoreBundle\File\TextTrackType;
 use Contao\CoreBundle\Filesystem\Dbafs\AbstractDbafsMetadataEvent;
 use Contao\CoreBundle\Filesystem\Dbafs\RetrieveDbafsMetadataEvent;
 use Contao\CoreBundle\Filesystem\Dbafs\StoreDbafsMetadataEvent;
-use Contao\CoreBundle\Util\LocaleUtil;
+use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\Image\ImportantPart;
-use Contao\PageModel;
 use Contao\StringUtil;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
-use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * @internal
  */
 class DbafsMetadataSubscriber implements EventSubscriberInterface
 {
-    /**
-     * @var array<string>|null
-     */
-    private array|null $defaultLocales = null;
-
-    public function __construct(private readonly RequestStack $requestStack)
-    {
-    }
-
     public function enhanceMetadata(RetrieveDbafsMetadataEvent $event): void
     {
         if (!$this->supports($event)) {
@@ -67,13 +54,17 @@ class DbafsMetadataSubscriber implements EventSubscriberInterface
             $event->set('textTrack', $textTrack);
         }
 
-        // Add localized metadata
-        $localizedMetadata = array_map(
-            static fn ($data) => new Metadata([Metadata::VALUE_UUID => $event->getUuid()->toRfc4122(), ...$data]),
-            StringUtil::deserialize($row['meta'] ?? null, true),
-        );
+        $translations = StringUtil::deserialize($row['meta'] ?? null, true);
 
-        $event->set('localized', new MetadataBag($localizedMetadata, $this->getDefaultLocales()));
+        foreach (new ExtraMetadata()->withTranslations($translations)->all() as $key => $value) {
+            // TODO: Validate key ownership during mapper registration to prevent
+            // silent overwrites.
+            if ($event->getExtraMetadata()->has($key)) {
+                throw new \LogicException(\sprintf('The metadata key "%s" is already in use.', $key));
+            }
+
+            $event->set($key, $value);
+        }
     }
 
     public function normalizeMetadata(StoreDbafsMetadataEvent $event): void
@@ -85,7 +76,6 @@ class DbafsMetadataSubscriber implements EventSubscriberInterface
         $extraMetadata = $event->getExtraMetadata();
         $importantPart = $extraMetadata['importantPart'] ?? null;
         $textTrack = $extraMetadata['textTrack'] ?? null;
-        $localizedMetadata = $extraMetadata['localized'] ?? null;
 
         if ($importantPart instanceof ImportantPart) {
             $event->set('importantPartX', $importantPart->getX());
@@ -99,19 +89,10 @@ class DbafsMetadataSubscriber implements EventSubscriberInterface
             $event->set('textTrackType', $textTrack->getType()->value);
         }
 
-        if ($localizedMetadata instanceof MetadataBag) {
-            $metadata = array_map(
-                static function (Metadata $metadata) use ($event): array {
-                    if (null !== ($uuid = $metadata->getUuid()) && $uuid !== ($recordUuid = $event->getUuid()->toRfc4122())) {
-                        throw new \LogicException(\sprintf('The UUID stored in the file metadata (%s) does not match the one of the record (%s).', $uuid, $recordUuid));
-                    }
+        $translations = $extraMetadata->getTranslations();
 
-                    return array_diff_key($metadata->all(), [Metadata::VALUE_UUID => null]);
-                },
-                $localizedMetadata->all(),
-            );
-
-            $event->set('meta', serialize($metadata));
+        if ($translations || $extraMetadata->replaceTranslations) {
+            $event->set('meta', serialize($translations));
         }
     }
 
@@ -126,26 +107,5 @@ class DbafsMetadataSubscriber implements EventSubscriberInterface
     private function supports(AbstractDbafsMetadataEvent $event): bool
     {
         return 'tl_files' === $event->getTable();
-    }
-
-    private function getDefaultLocales(): array
-    {
-        if (null !== $this->defaultLocales) {
-            return $this->defaultLocales;
-        }
-
-        $page = $this->requestStack->getCurrentRequest()?->attributes->get('pageModel');
-
-        if (!$page instanceof PageModel) {
-            return [];
-        }
-
-        $locales = [LocaleUtil::formatAsLocale($page->language)];
-
-        if (null !== $page->rootFallbackLanguage) {
-            $locales[] = LocaleUtil::formatAsLocale($page->rootFallbackLanguage);
-        }
-
-        return $this->defaultLocales = array_unique(array_filter($locales));
     }
 }

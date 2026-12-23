@@ -20,8 +20,8 @@ use Contao\CoreBundle\Cache\CacheTagManager;
 use Contao\CoreBundle\Config\ResourceFinder;
 use Contao\CoreBundle\Controller\ContentElement\AbstractContentElementController;
 use Contao\CoreBundle\Csp\WysiwygStyleProcessor;
+use Contao\CoreBundle\File\LocalizedValue;
 use Contao\CoreBundle\File\Metadata;
-use Contao\CoreBundle\File\MetadataBag;
 use Contao\CoreBundle\File\TextTrack;
 use Contao\CoreBundle\File\TextTrackType;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
@@ -398,12 +398,10 @@ abstract class ContentElementTestCase extends TestCase
                             123456,
                             1024,
                             'image/jpeg',
-                            new ExtraMetadata([
-                                'localized' => new MetadataBag(
-                                    ['en' => new Metadata([Metadata::VALUE_TITLE => 'image1 title'])],
-                                    ['en'],
-                                ),
-                            ]),
+                            new ExtraMetadata(
+                                ['title' => new LocalizedValue(['en' => 'image1 title'])],
+                                ['en'],
+                            ),
                         ),
                         self::FILE_IMAGE2 => new FilesystemItem(true, 'image2.jpg', null, null, 'image/jpeg'),
                         self::FILE_IMAGE3 => new FilesystemItem(true, 'image3.jpg', null, null, 'image/jpeg'),
@@ -417,16 +415,16 @@ abstract class ContentElementTestCase extends TestCase
                             null,
                             null,
                             'text/vtt',
-                            new ExtraMetadata([
-                                'localized' => new MetadataBag(
-                                    ['en' => new Metadata([Metadata::VALUE_TITLE => 'English'])],
-                                    ['en'],
-                                ),
-                                'textTrack' => new TextTrack(
-                                    'en',
-                                    null,
-                                ),
-                            ]),
+                            new ExtraMetadata(
+                                [
+                                    'title' => new LocalizedValue(['en' => 'English']),
+                                    'textTrack' => new TextTrack(
+                                        'en',
+                                        null,
+                                    ),
+                                ],
+                                ['en'],
+                            ),
                         ),
                         self::FILE_SUBTITLES_DE_VTT => new FilesystemItem(
                             true,
@@ -434,16 +432,16 @@ abstract class ContentElementTestCase extends TestCase
                             null,
                             null,
                             'text/vtt',
-                            new ExtraMetadata([
-                                'localized' => new MetadataBag(
-                                    ['en' => new Metadata([Metadata::VALUE_TITLE => 'Deutsch'])],
-                                    ['en'],
-                                ),
-                                'textTrack' => new TextTrack(
-                                    'de',
-                                    TextTrackType::captions,
-                                ),
-                            ]),
+                            new ExtraMetadata(
+                                [
+                                    'title' => new LocalizedValue(['en' => 'Deutsch']),
+                                    'textTrack' => new TextTrack(
+                                        'de',
+                                        TextTrackType::captions,
+                                    ),
+                                ],
+                                ['en'],
+                            ),
                         ),
                     ];
 

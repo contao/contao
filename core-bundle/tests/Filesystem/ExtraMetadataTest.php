@@ -17,69 +17,104 @@ use Contao\CoreBundle\File\MetadataBag;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\Image\ImportantPart;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Twig\Environment;
+use Twig\Loader\ArrayLoader;
 
 class ExtraMetadataTest extends TestCase
 {
-    public function testGetValues(): void
+    public function testChangesDoNotAffectTheOriginal(): void
     {
-        $data = [
-            'foo' => 42,
-            'localized' => new MetadataBag([
-                'en' => new Metadata(['bar' => 'baz']),
-            ]),
-            'importantPart' => new ImportantPart(x: 0.5, width: .5),
-        ];
+        $part = new ImportantPart(x: 0.5, width: .5);
 
-        $extraMetadata = new ExtraMetadata($data);
+        $original = new ExtraMetadata(['importantPart' => $part, 'custom' => 42]);
+        $updated = $original
+            ->with('custom', 0)->without('importantPart')
+        ;
 
-        $this->assertSame(42, $extraMetadata->get('foo'));
-        $this->assertSame(42, $extraMetadata['foo']);
-        $this->assertTrue(isset($extraMetadata['foo']));
-
-        $this->assertSame('baz', $extraMetadata->get('localized')->get('en')->get('bar'));
-        $this->assertSame('baz', $extraMetadata->getLocalized()->get('en')->get('bar'));
-
-        $this->assertSame(0.5, $extraMetadata->get('importantPart')->getX());
-        $this->assertSame(0.5, $extraMetadata->getImportantPart()->getX());
-
-        $this->assertNull($extraMetadata->get('non-existent'));
-        $this->assertFalse(isset($extraMetadata['non-existent']));
-
-        $this->assertSame($data, $extraMetadata->all());
+        $this->assertSame($part, $original->getImportantPart());
+        $this->assertSame(42, $original['custom']);
+        $this->assertTrue(isset($updated['custom']));
+        $this->assertFalse($updated->has('importantPart'));
+        $this->assertNull($updated->getImportantPart());
+        $this->assertSame(['custom' => 0], $updated->all());
     }
 
-    public function testSetLocalizedMetadata(): void
+    public function testResolvesFallbackPerField(): void
     {
-        $extraMetadata = new ExtraMetadata(['foo' => 42]);
-        $extraMetadata->setLocalized(new MetadataBag(['en' => new Metadata(['bar' => 'baz'])]));
+        $metadata = new ExtraMetadata(['custom' => 42])
+            ->withLocalized('title', 'de', 'München')
+            ->withLocalized('title', 'en', 'Munich')
+            ->withLocalized('alt', 'en', 'Skyline')
+        ;
 
-        $this->assertSame(42, $extraMetadata->get('foo'));
-        $this->assertSame('baz', $extraMetadata->getLocalized()->get('en')->get('bar'));
+        $resolved = $metadata->forLocale('de', 'en');
+
+        $this->assertSame('München', $resolved->getTitle());
+        $this->assertSame('Skyline', $resolved->getAlt());
+        $this->assertSame(42, $resolved->get('custom'));
+        $this->assertFalse($metadata->get('alt')->has('de'));
+        $this->assertFalse($metadata->withoutLocalized('alt', 'en')->has('alt'));
     }
 
-    public function testTriggersDeprecationWhenInitializingWithMetadataKey(): void
+    public static function provideDeprecatedKeys(): iterable
     {
-        $localizedMetadata = new MetadataBag([]);
-
-        $this->expectUserDeprecationMessageMatches('/Using the key "metadata" to set localized metadata is deprecated/');
-
-        $extraMetadata = new ExtraMetadata([
-            'metadata' => $localizedMetadata,
-        ]);
-
-        $this->assertSame($localizedMetadata, $extraMetadata->getLocalized());
+        yield ['metadata', '5.5'];
+        yield ['localized', '6.1'];
     }
 
-    public function testTriggersDeprecationWhenAccessingMetadataKey(): void
+    #[DataProvider('provideDeprecatedKeys')]
+    public function testConvertsDeprecatedConstructorInput(string $key, string $version): void
     {
-        $localizedMetadata = new MetadataBag([]);
+        $bag = new MetadataBag(['en' => new Metadata(['title' => 'Munich', 'uuid' => 'reference'])], ['de', 'en']);
 
-        $extraMetadata = new ExtraMetadata([
-            'localized' => $localizedMetadata,
-        ]);
+        $this->expectUserDeprecationMessageMatches('/'.$version.'.*Using the key "'.$key.'" to set localized metadata is deprecated/');
 
-        $this->expectUserDeprecationMessageMatches('/Using the key "metadata" to get localized metadata is deprecated/');
+        $metadata = new ExtraMetadata([$key => $bag, 'custom' => 42]);
 
-        $this->assertSame($localizedMetadata, $extraMetadata->get('metadata'));
+        $this->assertSame('Munich', $metadata->getDefault()->getTitle());
+        $this->assertSame(['en' => 'Munich'], $metadata->get('title')->all());
+        $this->assertSame(42, $metadata->get('custom'));
+        $this->assertArrayNotHasKey($key, $metadata->all());
+        $this->assertFalse($metadata->has('uuid'));
+    }
+
+    #[DataProvider('provideDeprecatedKeys')]
+    public function testDeprecatedKeyAccess(string $key, string $version): void
+    {
+        $metadata = new ExtraMetadata()->withLocalized('title', 'en', 'Munich');
+
+        $this->expectUserDeprecationMessageMatches('/'.$version.'.*Using the key "'.$key.'" to get localized metadata is deprecated.*getDefault.*forLocale/');
+
+        $this->assertSame('Munich', $metadata->get($key)->get('en')->getTitle());
+    }
+
+    public function testDeprecatedGetter(): void
+    {
+        $metadata = new ExtraMetadata()->withLocalized('title', 'en', 'Munich');
+
+        $this->expectUserDeprecationMessageMatches('/ExtraMetadata::getLocalized\(\).*is deprecated/');
+
+        $this->assertSame('Munich', $metadata->getLocalized()->get('en')->getTitle());
+    }
+
+    #[DataProvider('provideDeprecatedKeys')]
+    public function testDeprecatedLocalizedAccessInTwig(string $key, string $version): void
+    {
+        $metadata = new ExtraMetadata([], ['de', 'en'])->withLocalized('title', 'en', 'Munich');
+        $twig = new Environment(new ArrayLoader(['test' => '{{ metadata.'.$key.'.default.title }}']));
+
+        $this->expectUserDeprecationMessageMatches('/'.$version.'.*Using the key "'.$key.'" to get localized metadata is deprecated/');
+
+        $this->assertSame('Munich', $twig->render('test', ['metadata' => $metadata]));
+    }
+
+    public function testCannotOverwriteAnUnrelatedFieldWithATranslation(): void
+    {
+        $metadata = new ExtraMetadata(['custom' => 42]);
+
+        $this->expectException(\LogicException::class);
+
+        $metadata->withLocalized('custom', 'de', 'Text');
     }
 }

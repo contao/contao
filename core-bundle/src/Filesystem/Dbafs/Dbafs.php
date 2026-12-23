@@ -186,10 +186,10 @@ class Dbafs implements DbafsInterface, ResetInterface
         // Filter columns again before performing the query
         if ($data = array_intersect_key($event->getRow(), $columnFilter)) {
             $this->connection->update($this->table, $data, ['uuid' => $uuid]);
-        }
 
-        // Update the cache
-        $this->records[$path]['extra'] = $event->getExtraMetadata();
+            // Partial writes and storage conversions can change the resulting metadata.
+            unset($this->records[$path]);
+        }
     }
 
     /**
@@ -279,7 +279,8 @@ class Dbafs implements DbafsInterface, ResetInterface
             isset($record['lastModified']) ? (int) $record['lastModified'] : null,
             isset($record['fileSize']) ? (int) $record['fileSize'] : null,
             $record['mimeType'],
-            new ExtraMetadata([...$record['extra']->all(), ...['uuid' => Uuid::fromBinary($uuid)]]),
+            $record['extra'],
+            Uuid::fromBinary($uuid),
         );
     }
 

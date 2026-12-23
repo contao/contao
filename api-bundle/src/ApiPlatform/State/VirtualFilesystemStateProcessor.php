@@ -93,8 +93,12 @@ final class VirtualFilesystemStateProcessor implements ProcessorInterface
 
         $metadata = $item->getExtraMetadata();
 
+        if (isset($data['localized'])) {
+            $metadata = $metadata->withTranslations([]);
+        }
+
         foreach ($update->all() as $key => $value) {
-            $metadata->set($key, $value);
+            $metadata = $metadata->with($key, $value);
         }
 
         $filesystem->setExtraMetadata($location, $metadata);

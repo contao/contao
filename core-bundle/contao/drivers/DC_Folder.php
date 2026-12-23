@@ -15,8 +15,6 @@ use Contao\CoreBundle\EventListener\BackendRebuildCacheMessageListener;
 use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Exception\BadRequestException;
 use Contao\CoreBundle\Exception\ResponseException;
-use Contao\CoreBundle\File\Metadata;
-use Contao\CoreBundle\File\MetadataBag;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Picker\PickerInterface;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
@@ -2672,15 +2670,7 @@ class DC_Folder extends DataContainer implements ListableDataContainerInterface,
 					$dbafsManager = System::getContainer()->get('contao.filesystem.dbafs_manager');
 					$path = $this->objActiveRecord->path;
 
-					$metadata = $dbafsManager->getExtraMetadata($path);
-					$metadata->setLocalized(
-						new MetadataBag(
-							array_map(
-								static fn ($values) => new Metadata($values),
-								StringUtil::deserialize($varValue, true)
-							)
-						)
-					);
+					$metadata = $dbafsManager->getExtraMetadata($path)->withTranslations(StringUtil::deserialize($varValue, true));
 
 					$dbafsManager->setExtraMetadata($path, $metadata);
 				}
