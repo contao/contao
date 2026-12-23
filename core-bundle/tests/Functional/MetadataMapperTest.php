@@ -53,6 +53,7 @@ class MetadataMapperTest extends FunctionalTestCase
                     name VARCHAR(255),
                     extension VARCHAR(16),
                     tstamp INT,
+                    lastModified INT,
                     found INT,
                     location_lat DOUBLE,
                     location_long DOUBLE,
@@ -108,11 +109,40 @@ class MetadataMapperTest extends FunctionalTestCase
         $this->assertSame(['Alice', 'jpg', 'a.jpg', null], $this->connection->fetchNumeric('SELECT name, extension, path, found FROM tl_photos'));
     }
 
+    public function testFilesDbafsPreservesHistoricalTranslationsWithoutDeclaringThemGlobally(): void
+    {
+        $this->connection->insert('tl_files', [
+            'uuid' => Uuid::v4()->toBinary(),
+            'path' => 'files/a.jpg',
+            'type' => 'file',
+            'meta' => serialize(['en' => ['custom' => 'Skyline']]),
+        ]);
+
+        $files = self::getContainer()->get('contao.filesystem.dbafs.files');
+        $metadata = $files->getRecord('a.jpg')->getExtraMetadata();
+
+        $this->assertSame('Skyline', $metadata->forLocale('de', 'en')->get('custom'));
+
+        $fields = $files->getMetadataFields();
+        $this->assertArrayHasKey('importantPart', $fields);
+        $this->assertArrayHasKey('textTrack', $fields);
+        $this->assertInstanceOf(Localized::class, $fields['title']->type);
+        $this->assertArrayNotHasKey('custom', $fields);
+
+        $files->setExtraMetadata('a.jpg', $metadata->withLocalized('title', 'de', 'München'));
+
+        $updated = $files->getRecord('a.jpg')->getExtraMetadata();
+        $this->assertSame(['en' => ['custom' => 'Skyline'], 'de' => ['title' => 'München']], $updated->getTranslations());
+
+        $files->setExtraMetadata('a.jpg', $updated->without('custom'));
+        $this->assertSame(['de' => ['title' => 'München']], $files->getRecord('a.jpg')->getExtraMetadata()->getTranslations());
+    }
+
     public function testOverlappingStoresWriteOnlyTheirOwnFields(): void
     {
         $this->connection->insert('tl_files', [
             'uuid' => Uuid::v4()->toBinary(),
-            'path' => 'photos/a.jpg',
+            'path' => 'files/photos/a.jpg',
             'type' => 'file',
             'meta' => serialize(['en' => ['title' => 'Munich']]),
         ]);
@@ -121,7 +151,7 @@ class MetadataMapperTest extends FunctionalTestCase
         $photos->addMetadataMapper(new PhotoMapper());
 
         $manager = new DbafsManager($this->dispatcher);
-        $manager->register($this->createDbafs('tl_files'), 'files');
+        $manager->register(self::getContainer()->get('contao.filesystem.dbafs.files'), 'files');
         $manager->register($photos, 'files/photos');
 
         $path = 'files/photos/a.jpg';
@@ -151,10 +181,7 @@ class MetadataMapperTest extends FunctionalTestCase
 
     private function createDbafs(string $table): Dbafs
     {
-        $dbafs = new Dbafs(new HashGenerator('md5'), $this->connection, $this->dispatcher, $this->createStub(VirtualFilesystemInterface::class), $table);
-        $dbafs->useLastModified(false);
-
-        return $dbafs;
+        return new Dbafs(new HashGenerator('md5'), $this->connection, $this->dispatcher, $this->createStub(VirtualFilesystemInterface::class), $table);
     }
 }
 

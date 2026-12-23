@@ -16,6 +16,7 @@ use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\Context;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\HashGeneratorInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\Metadata\Localized;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\LocalizedMetadataMapper;
 use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataField;
 use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataMapperInterface;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
@@ -32,7 +33,7 @@ use Symfony\Contracts\Service\ResetInterface;
 /**
  * @phpstan-type DatabasePaths array<string|int, self::RESOURCE_FILE|self::RESOURCE_DIRECTORY>
  * @phpstan-type FilesystemPaths \Generator<string, self::RESOURCE_*>
- * @phpstan-type Record array{isFile: bool, path: string, lastModified: ?int, fileSize: ?int, mimeType: ?string, extra: ExtraMetadata}
+ * @phpstan-type Record array{isFile: bool, path: string, lastModified: ?int, fileSize: ?int, mimeType: ?string, extra: ExtraMetadata, legacyFields: array<string, MetadataField>}
  *
  * @phpstan-import-type CreateItemDefinition from ChangeSet
  * @phpstan-import-type UpdateItemDefinition from ChangeSet
@@ -82,9 +83,9 @@ class Dbafs implements DbafsInterface, ResetInterface
     private array $pathById = [];
 
     /**
-     * @var array<string, MetadataField>
+     * @var array<string, MetadataField>|null
      */
-    private array $metadataFields = [];
+    private array|null $metadataFields = null;
 
     /**
      * @var array<string, true>
@@ -110,14 +111,8 @@ class Dbafs implements DbafsInterface, ResetInterface
 
     public function addMetadataMapper(MetadataMapperInterface $mapper): void
     {
-        $fields = [];
-
-        foreach ($mapper->getFields() as $field) {
-            if (isset($this->metadataFields[$field->name]) || isset($fields[$field->name])) {
-                throw new \LogicException(\sprintf('The metadata field "%s" is already mapped.', $field->name));
-            }
-
-            $fields[$field->name] = $field;
+        if (null !== $this->metadataFields) {
+            throw new \LogicException('Cannot register a metadata mapper after the metadata fields have been resolved.');
         }
 
         $columns = $mapper->getColumns();
@@ -138,13 +133,33 @@ class Dbafs implements DbafsInterface, ResetInterface
         }
 
         $this->mappedColumns = $mappedColumns;
-        $this->metadataFields = [...$this->metadataFields, ...$fields];
-        $this->metadataMappers[] = ['mapper' => $mapper, 'fields' => $fields, 'columns' => array_flip($columns)];
+        $this->metadataMappers[] = ['mapper' => $mapper, 'fields' => [], 'columns' => array_flip($columns)];
     }
 
     public function getMetadataFields(): array
     {
-        return $this->metadataFields;
+        if (null !== $this->metadataFields) {
+            return $this->metadataFields;
+        }
+
+        // Resolving DCA fields can initialize the Contao framework. Defer this until
+        // metadata is needed so the filesystem can be constructed safely.
+        $fields = [];
+
+        foreach ($this->metadataMappers as $index => $mapping) {
+            $this->metadataMappers[$index]['fields'] = [];
+
+            foreach ($mapping['mapper']->getFields() as $field) {
+                if (isset($fields[$field->name])) {
+                    throw new \LogicException(\sprintf('The metadata field "%s" is already mapped.', $field->name));
+                }
+
+                $fields[$field->name] = $field;
+                $this->metadataMappers[$index]['fields'][$field->name] = $field;
+            }
+        }
+
+        return $this->metadataFields = $fields;
     }
 
     public function setDatabasePathPrefix(string $prefix): void
@@ -236,13 +251,20 @@ class Dbafs implements DbafsInterface, ResetInterface
 
         $uuid = array_flip($this->pathByUuid)[$path];
         $data = [];
+        $legacyFields = $this->records[$path]['legacyFields'];
 
         foreach ($this->metadataMappers as $mapping) {
-            $current = array_intersect_key($record->getExtraMetadata()->all(), $mapping['fields']);
+            $fields = $mapping['fields'];
+
+            if ($mapping['mapper'] instanceof LocalizedMetadataMapper) {
+                $fields = [...$fields, ...$legacyFields];
+            }
+
+            $current = array_intersect_key($record->getExtraMetadata()->all(), $fields);
             $values = $current;
 
             // TODO: Remove the merge once setExtraMetadata() replaces all metadata.
-            foreach ($mapping['fields'] as $name => $field) {
+            foreach ($fields as $name => $field) {
                 if ($metadata->has($name)) {
                     $values[$name] = $metadata->get($name);
                 } elseif ($metadata->replaceTranslations && $field->type instanceof Localized) {
@@ -274,10 +296,11 @@ class Dbafs implements DbafsInterface, ResetInterface
     }
 
     /**
-     * Reset the internal record cache.
+     * Clear cached records and resolved metadata fields.
      */
     public function reset(): void
     {
+        $this->metadataFields = null;
         $this->records = [];
         $this->pathByUuid = [];
         $this->pathById = [];
@@ -587,13 +610,22 @@ class Dbafs implements DbafsInterface, ResetInterface
         $path = $this->convertToFilesystemPath($row['path']);
         $isFile = 'file' === $row['type'];
 
+        $declared = $this->getMetadataFields();
         $values = [];
+        $legacyFields = [];
 
         foreach ($this->metadataMappers as $mapping) {
             $fields = $mapping['mapper']->fromDatabase(array_intersect_key($row, $mapping['columns']))->all();
 
             if ($unknown = array_diff_key($fields, $mapping['fields'])) {
-                throw new \LogicException(\sprintf('Undeclared metadata field "%s".', array_key_first($unknown)));
+                // Older tl_files.meta entries may outlive their DCA definition.
+                if (!$mapping['mapper'] instanceof LocalizedMetadataMapper || array_intersect_key($unknown, $declared)) {
+                    throw new \LogicException(\sprintf('Undeclared metadata field "%s".', array_key_first($unknown)));
+                }
+
+                foreach (array_keys($unknown) as $name) {
+                    $legacyFields[$name] = new MetadataField($name, Localized::of('string'));
+                }
             }
 
             $values = [...$values, ...$fields];
@@ -610,6 +642,7 @@ class Dbafs implements DbafsInterface, ResetInterface
             'fileSize' => null,
             'mimeType' => null,
             'extra' => $event->getExtraMetadata(),
+            'legacyFields' => $legacyFields,
         ];
 
         if ($this->useLastModified) {
@@ -1119,8 +1152,9 @@ class Dbafs implements DbafsInterface, ResetInterface
      */
     private function getLegacyMetadataUpdates(string $path, string $uuid, ExtraMetadata $metadata): array
     {
-        if ($this->metadataFields) {
-            $metadata = new ExtraMetadata(array_diff_key($metadata->all(), $this->metadataFields), $metadata->defaultLocales, $metadata->replaceTranslations);
+        if ($this->metadataMappers) {
+            $values = array_diff_key($metadata->all(), $this->getMetadataFields(), $this->records[$path]['legacyFields']);
+            $metadata = new ExtraMetadata($values, $metadata->defaultLocales, $metadata->replaceTranslations);
         }
 
         $event = new StoreDbafsMetadataEvent($this->table, ['uuid' => $uuid, 'path' => $path], $metadata);
