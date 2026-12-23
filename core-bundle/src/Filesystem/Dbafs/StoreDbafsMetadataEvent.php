@@ -13,10 +13,11 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Filesystem\Dbafs;
 
 /**
- * Dispatched when applying metadata changes. Writes to columns reserved by
- * the DBAFS or managed by a metadata mapper are ignored.
+ * Dispatched when applying metadata changes. Writes to columns reserved by the
+ * DBAFS or managed by a metadata mapper are ignored.
  *
- * @experimental
+ * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7;
+ *             use \Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataMapperInterface::toDatabase() instead.
  */
 class StoreDbafsMetadataEvent extends AbstractDbafsMetadataEvent
 {

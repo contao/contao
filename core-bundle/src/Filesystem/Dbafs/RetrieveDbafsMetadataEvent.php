@@ -15,7 +15,8 @@ namespace Contao\CoreBundle\Filesystem\Dbafs;
 /**
  * Dispatched after the metadata mappers have read the record.
  *
- * @experimental
+ * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7;
+ *             use \Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataMapperInterface::fromDatabase() instead.
  */
 class RetrieveDbafsMetadataEvent extends AbstractDbafsMetadataEvent
 {

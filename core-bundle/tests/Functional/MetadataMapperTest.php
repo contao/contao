@@ -74,6 +74,8 @@ class MetadataMapperTest extends FunctionalTestCase
 
     public function testLegacyListenersCanOnlyWriteUnclaimedColumnsOnCustomTables(): void
     {
+        $this->expectUserDeprecationMessageMatches('/6.1.*StoreDbafsMetadataEvent.*deprecated.*toDatabase/');
+
         $this->dispatcher->addListener(
             StoreDbafsMetadataEvent::class,
             static function (StoreDbafsMetadataEvent $event): void {

@@ -16,6 +16,10 @@ $filesystem->setExtraMetadata($path, $metadata->withLocalized('title', 'en', 'Mu
 Declare new localized fields for `tl_files.meta` in the DCA's `metaFields` configuration or register them with
 `LocalizedMetadataMapper::addField()`. Undeclared fields can only be updated on files that already contain them.
 
+`RetrieveDbafsMetadataEvent` and `StoreDbafsMetadataEvent` are deprecated and will be removed in Contao 7.
+Move the conversion logic to `MetadataMapperInterface::fromDatabase()` and `toDatabase()`, respectively.
+Tag the mapper service with `contao.filesystem.dbafs_metadata_mapper` and specify the target DBAFS (e.g. `dbafs: files`).
+
 `StoreDbafsMetadataEvent` is skipped for unchanged records. Listeners can still write custom columns, but writes
 to mapped columns such as `meta` and `importantPartX` are ignored. Set translations and the important part on
 the `ExtraMetadata` object before calling `setExtraMetadata()`.

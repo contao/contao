@@ -219,6 +219,7 @@ class DbafsManager
             throw new \InvalidArgumentException(\sprintf('No resource exists for the given path "%s".', $path));
         }
 
+        // TODO: Stop forwarding unclaimed fields to legacy listeners in Contao 7.
         $unclaimed = $metadata->all();
 
         foreach ($records as $record) {

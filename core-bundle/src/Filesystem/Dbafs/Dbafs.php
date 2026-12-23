@@ -297,7 +297,12 @@ class Dbafs implements DbafsInterface, ResetInterface
             $data = [...$data, ...$columns];
         }
 
-        $data += $this->getLegacyMetadataUpdates($path, $uuid, $changeSet->after);
+        // TODO: Remove in Contao 7
+        if ($this->eventDispatcher->hasListeners(StoreDbafsMetadataEvent::class)) {
+            trigger_deprecation('contao/core-bundle', '6.1', 'Listening to the "%s" event is deprecated and will no longer work in Contao 7. Use "%s::toDatabase()" instead.', StoreDbafsMetadataEvent::class, MetadataMapperInterface::class);
+
+            $data += $this->getLegacyMetadataUpdates($path, $uuid, $changeSet->after);
+        }
 
         if ($data) {
             $this->connection->update($this->table, $data, ['uuid' => $uuid]);
@@ -643,8 +648,16 @@ class Dbafs implements DbafsInterface, ResetInterface
             $values = [...$values, ...$fields];
         }
 
-        $event = new RetrieveDbafsMetadataEvent($this->table, $row, new ExtraMetadata($values));
-        $this->eventDispatcher->dispatch($event);
+        $metadata = new ExtraMetadata($values);
+
+        // TODO: Remove in Contao 7
+        if ($this->eventDispatcher->hasListeners(RetrieveDbafsMetadataEvent::class)) {
+            trigger_deprecation('contao/core-bundle', '6.1', 'Listening to the "%s" event is deprecated and will no longer work in Contao 7. Use "%s::fromDatabase()" instead.', RetrieveDbafsMetadataEvent::class, MetadataMapperInterface::class);
+
+            $event = new RetrieveDbafsMetadataEvent($this->table, $row, $metadata);
+            $this->eventDispatcher->dispatch($event);
+            $metadata = $event->getExtraMetadata();
+        }
 
         /** @phpstan-var Record $record */
         $record = [
@@ -653,7 +666,7 @@ class Dbafs implements DbafsInterface, ResetInterface
             'lastModified' => null,
             'fileSize' => null,
             'mimeType' => null,
-            'extra' => $event->getExtraMetadata(),
+            'extra' => $metadata,
             'legacyFields' => $legacyFields,
         ];
 

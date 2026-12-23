@@ -141,7 +141,17 @@ class DbafsTest extends TestCase
             ])
         ;
 
-        $dbafs = $this->getDbafs($connection);
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(
+            RetrieveDbafsMetadataEvent::class,
+            static function (RetrieveDbafsMetadataEvent $event): void {
+                $event->set('foo', 'bar');
+            },
+        );
+
+        $this->expectUserDeprecationMessageMatches('/6.1.*RetrieveDbafsMetadataEvent.*deprecated.*fromDatabase/');
+
+        $dbafs = $this->getDbafs($connection, null, $dispatcher);
         $record = $dbafs->getRecord('foo/bar');
 
         $this->assertNotNull($record);
@@ -427,47 +437,47 @@ class DbafsTest extends TestCase
             )
         ;
 
-        $eventDispatcher = $this->createStub(EventDispatcherInterface::class);
-        $eventDispatcher
-            ->method('dispatch')
-            ->willReturnCallback(
-                function ($event) use ($uuid) {
-                    if ($event instanceof RetrieveDbafsMetadataEvent && isset($event->getRow()['foo'])) {
-                        $event->set('foo', $event->getRow()['foo']);
-                        $event->set('baz', $event->getRow()['baz']);
-                    }
+        $eventDispatcher = new EventDispatcher();
+        $eventDispatcher->addListener(
+            RetrieveDbafsMetadataEvent::class,
+            static function (RetrieveDbafsMetadataEvent $event): void {
+                if (isset($event->getRow()['foo'])) {
+                    $event->set('foo', $event->getRow()['foo']);
+                    $event->set('baz', $event->getRow()['baz']);
+                }
+            },
+        );
 
-                    if (!$event instanceof StoreDbafsMetadataEvent) {
-                        return $event;
-                    }
+        $eventDispatcher->addListener(
+            StoreDbafsMetadataEvent::class,
+            function (StoreDbafsMetadataEvent $event) use ($uuid): void {
+                $this->assertSame(
+                    [
+                        'uuid' => $uuid->toBinary(),
+                        'path' => 'some/path',
+                    ],
+                    $event->getRow(),
+                );
 
-                    $this->assertSame(
-                        [
-                            'uuid' => $uuid->toBinary(),
-                            'path' => 'some/path',
-                        ],
-                        $event->getRow(),
-                    );
+                $this->assertSame(
+                    [
+                        'foo' => 'complex a',
+                        'bar' => 'complex b',
+                        'baz' => 'complex c',
+                    ],
+                    $event->getExtraMetadata()->all(),
+                );
 
-                    $this->assertSame(
-                        [
-                            'foo' => 'complex a',
-                            'bar' => 'complex b',
-                            'baz' => 'complex c',
-                        ],
-                        $event->getExtraMetadata()->all(),
-                    );
+                $event->set('foo', 'normalized a');
+                $event->set('baz', 'normalized c');
+                $event->set('invalid', 'something');
+                $event->set('hash', 'invalid');
+                $event->set('name', 'invalid');
+            },
+        );
 
-                    $event->set('foo', 'normalized a');
-                    $event->set('baz', 'normalized c');
-                    $event->set('invalid', 'something');
-                    $event->set('hash', 'invalid');
-                    $event->set('name', 'invalid');
-
-                    return $event;
-                },
-            )
-        ;
+        $this->expectUserDeprecationMessageMatches('/6.1.*RetrieveDbafsMetadataEvent.*deprecated.*fromDatabase/');
+        $this->expectUserDeprecationMessageMatches('/6.1.*StoreDbafsMetadataEvent.*deprecated.*toDatabase/');
 
         $dbafs = $this->getDbafs($connection, null, $eventDispatcher);
 
@@ -1652,20 +1662,7 @@ class DbafsTest extends TestCase
             ;
         }
 
-        if (!$eventDispatcher) {
-            $eventDispatcher = $this->createStub(EventDispatcherInterface::class);
-            $eventDispatcher
-                ->method('dispatch')
-                ->willReturnCallback(
-                    static function (RetrieveDbafsMetadataEvent $event) {
-                        $event->set('foo', 'bar');
-
-                        return $event;
-                    },
-                )
-            ;
-        }
-
+        $eventDispatcher ??= new EventDispatcher();
         $filesystem ??= $this->createStub(VirtualFilesystemInterface::class);
 
         $dbafs = new Dbafs(new HashGenerator('md5'), $connection, $eventDispatcher, $filesystem, 'tl_files');
