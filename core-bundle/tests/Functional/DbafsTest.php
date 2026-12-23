@@ -23,6 +23,7 @@ use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\Image\ImportantPart;
+use Contao\System;
 use Contao\TestCase\FunctionalTestCase;
 use League\Flysystem\Config;
 use League\Flysystem\FilesystemAdapter;
@@ -47,6 +48,7 @@ class DbafsTest extends FunctionalTestCase
         );
 
         $container = $this->createClient()->getContainer();
+        System::setContainer($container);
 
         $this->dbafs = new Dbafs(
             new HashGenerator('md5', true),

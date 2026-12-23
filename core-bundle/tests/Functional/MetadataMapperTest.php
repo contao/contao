@@ -22,6 +22,7 @@ use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataMapperInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\StoreDbafsMetadataEvent;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\System;
 use Contao\TestCase\FunctionalTestCase;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
@@ -38,6 +39,8 @@ class MetadataMapperTest extends FunctionalTestCase
         parent::setUp();
 
         $container = self::createClient()->getContainer();
+        System::setContainer($container);
+
         $this->connection = $container->get('database_connection');
         $this->dispatcher = $container->get('event_dispatcher');
 
