@@ -12,6 +12,11 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Filesystem\Dbafs;
 
+/**
+ * Dispatched after the metadata mappers have read the record.
+ *
+ * @experimental
+ */
 class RetrieveDbafsMetadataEvent extends AbstractDbafsMetadataEvent
 {
     public function set(string $metadataKey, mixed $metadataValue): void
