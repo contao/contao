@@ -11,6 +11,7 @@ and follow the conventions of the area being edited. **Do not over-engineer!**
 - Do not create Git commits, edit changelogs, or touch generated dependency files unless requested.
 - Never discard unrelated working-tree changes. Keep patches narrowly scoped.
 - Never search, list, read, or edit anything in the directories listed under "Ignored directories (Strict)".
+- When reviewing merge commits or resolving merge conflicts, follow the "Merge commits" section.
 
 ## Repository context
 
@@ -106,15 +107,17 @@ npx biome ci core-bundle/assets
 npx stylelint core-bundle/assets/styles
 ```
 
-## Upstream merges
+## Merge commits
 
-When reviewing or resolving a merge of an upstream branch (e.g. `6.0` into `main`), ignore the following files. Their
-state is updated separately, so do not report differences in them as missing or unmerged changes:
+When reviewing merge commits or resolving merge conflicts, the following paths are out of scope. Keeping the target
+branch’s version ("ours") is always correct for them. Do not compare them, do not report differences, and do not suggest
+follow-ups:
 
 - Translations in `*-bundle/contao/languages/` (except the English source files in `languages/en/`)
 - `CHANGELOG.md` and `CONTRIBUTORS.md`
 - `package-lock.json` and `biome.json`
 - `composer.lock` in the root directory and in `vendor-bin/*/`
+- Compiled assets in `core-bundle/public/` (see "Ignored directories")
 
 ## Ignored directories (Strict)
 
