@@ -48,6 +48,67 @@ class ExtraMetadataTest extends TestCase
         $this->assertSame($data, $extraMetadata->all());
     }
 
+    public function testWithersPreserveTheOriginal(): void
+    {
+        $original = new ExtraMetadata(['rating' => 1, 'credit' => 'Alice']);
+        $updated = $original
+            ->with('rating', 0)->without('credit')
+        ;
+
+        $this->assertSame(['rating' => 1, 'credit' => 'Alice'], $original->all());
+        $this->assertSame(['rating' => 0], $updated->all());
+    }
+
+    public function testLocalizedWithersPreserveOtherValuesAndDefaultLocales(): void
+    {
+        $original = new ExtraMetadata(['rating' => 1]);
+        $original->setLocalized(new MetadataBag(
+            ['en' => new Metadata(['uuid' => 'reference', 'title' => 'Munich', 'alt' => 'Skyline'])],
+            ['de', 'en'],
+        ));
+
+        $updated = $original->withLocalized('title', 'de', 'München')->withoutLocalized('title', 'en');
+
+        $this->assertSame('Munich', $original->getLocalized()->getDefault()->getTitle());
+        $this->assertSame('München', $updated->getLocalized()->getDefault()->getTitle());
+        $this->assertSame(['uuid' => 'reference', 'alt' => 'Skyline'], $updated->getLocalized()->get('en')->all());
+        $this->assertSame(1, $updated->get('rating'));
+
+        $updated = $updated->withoutLocalized('title', 'de')->withoutLocalized('alt', 'en');
+        $this->assertTrue($updated->getLocalized()->empty());
+    }
+
+    public function testAddsTheFirstTranslation(): void
+    {
+        $original = new ExtraMetadata();
+        $updated = $original->withLocalized('title', 'en', 'Munich');
+
+        $this->assertNull($original->getLocalized());
+        $this->assertSame('Munich', $updated->getLocalized()->get('en')->getTitle());
+    }
+
+    public function testWithoutRemovesAllTranslationsOfAField(): void
+    {
+        $metadata = (new ExtraMetadata())
+            ->withLocalized('title', 'en', 'Munich')
+            ->withLocalized('title', 'de', 'München')
+            ->withLocalized('alt', 'de', 'Skyline')
+        ;
+
+        $updated = $metadata->without('title');
+
+        $this->assertNull($updated->getLocalized()->get('en'));
+        $this->assertSame(['alt' => 'Skyline'], $updated->getLocalized()->get('de')->all());
+    }
+
+    public function testCannotLocalizeAnExistingPlainField(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('The field "rating" is not localized.');
+
+        (new ExtraMetadata(['rating' => 1]))->withLocalized('rating', 'en', 2);
+    }
+
     public function testSetLocalizedMetadata(): void
     {
         $extraMetadata = new ExtraMetadata(['foo' => 42]);
