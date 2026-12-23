@@ -106,6 +106,9 @@ final class ResponseContext
         }
     }
 
+    /**
+     * @return list<class-string>
+     */
     private function getAliases(string $classname): array
     {
         $aliases = [];

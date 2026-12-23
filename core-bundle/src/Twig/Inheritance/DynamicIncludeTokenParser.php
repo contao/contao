@@ -56,6 +56,9 @@ final class DynamicIncludeTokenParser extends AbstractTokenParser
         return 'include';
     }
 
+    /**
+     * @return array{AbstractExpression|null, bool, bool}
+     */
     private function parseArguments(): array
     {
         $stream = $this->parser->getStream();

@@ -762,6 +762,8 @@ class FigureBuilder
 
     /**
      * Defines link attributes on demand.
+     *
+     * @return array<string, string|null>
      */
     private function onDefineLinkAttributes(Figure $result): array
     {

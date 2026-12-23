@@ -127,6 +127,9 @@ class MaintenanceModeCommand extends Command
         }
     }
 
+    /**
+     * @return array<string, non-empty-array<string, string>>
+     */
     private function generateDefaultLabels(): array
     {
         $labels = [];

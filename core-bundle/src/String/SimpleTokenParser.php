@@ -143,6 +143,9 @@ class SimpleTokenParser implements LoggerAwareInterface
         }
     }
 
+    /**
+     * @return list<float|int|string|null>
+     */
     private function getVariables(string $expression): array
     {
         $tokens = [];

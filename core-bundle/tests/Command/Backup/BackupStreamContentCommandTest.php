@@ -67,6 +67,9 @@ class BackupStreamContentCommandTest extends TestCase
         $this->assertSame(Command::FAILURE, $code);
     }
 
+    /**
+     * @return array{int, CommandTester}
+     */
     private function runCommand(): array
     {
         $backupManager = new BackupManager(

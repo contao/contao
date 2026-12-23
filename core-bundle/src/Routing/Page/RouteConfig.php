@@ -65,6 +65,9 @@ final class RouteConfig
         return $this->defaults;
     }
 
+    /**
+     * @return array<string>
+     */
     public function getMethods(): array
     {
         return $this->methods;

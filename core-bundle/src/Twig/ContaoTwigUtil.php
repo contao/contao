@@ -22,6 +22,8 @@ final class ContaoTwigUtil
      *
      * If parsing fails - i.e. if the given name does not describe a "Contao" or
      * "Contao_*" namespace - null is returned instead.
+     *
+     * @return array{string, string|null}|null
      */
     public static function parseContaoName(string $logicalNameOrNamespace): array|null
     {

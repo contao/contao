@@ -71,6 +71,9 @@ final class RowWizardConverter implements WidgetConverterInterface
         return $schema;
     }
 
+    /**
+     * @return list<\stdClass>
+     */
     public function convertToApiValue(mixed $value, array $config, array $schema): array
     {
         $rows = match (true) {
@@ -150,11 +153,17 @@ final class RowWizardConverter implements WidgetConverterInterface
         return $config['fields'] ?? $config['eval']['fields'] ?? [];
     }
 
+    /**
+     * @return array<WidgetConverterInterface|null>
+     */
     private function getConverters(array $config): array
     {
         return array_map($this->converters->get(...), $this->getFields($config));
     }
 
+    /**
+     * @return array<object|null>
+     */
     private function getRelations(array $config): array
     {
         return array_map(

@@ -306,6 +306,9 @@ final class DataContainerSchemaFactory
         return $schema;
     }
 
+    /**
+     * @return array{maxLength?: int, minLength?: int, contentMediaType?: string}
+     */
     private function createStringSchema(array $config, array $sql): array
     {
         $schema = [];
