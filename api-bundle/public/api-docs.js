@@ -1,4 +1,4 @@
-'use strict';
+const { init } = await import(document.getElementById('redoc-standalone').src);
 
 const colorPreference = window.matchMedia('(prefers-color-scheme: dark)');
 const colorSchemeToggle = document.getElementById('color-scheme-toggle');
@@ -104,7 +104,7 @@ const renderDocumentation = () => {
 
     const fontFamily = getComputedStyle(document.body).fontFamily;
 
-    Redoc.init(data.spec, {
+    init(data.spec, {
         theme: {
             spacing: { sectionHorizontal: 20, sectionVertical: 32 },
             colors: {

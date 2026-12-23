@@ -38,7 +38,7 @@ class VirtualFieldTest extends AbstractContaoMonorepoE2ETestCase
         $existing = $response->toArray(false);
 
         $this->assertSame(200, $response->getStatusCode(), json_encode($existing, JSON_PRETTY_PRINT));
-        $this->assertArrayNotHasKey('virtual_width', $existing);
+        $this->assertNull($existing['virtual_width']);
 
         $request = HttpRequest::json('POST', '/contao/api/dc/article')
             ->withHeaders([
@@ -69,7 +69,7 @@ class VirtualFieldTest extends AbstractContaoMonorepoE2ETestCase
         $data = $response->toArray(false);
 
         $this->assertSame(200, $response->getStatusCode(), json_encode($data, JSON_PRETTY_PRINT));
-        $this->assertNull($data['virtual_width'] ?? null, 'The create stored a value for a field it was not sent.');
+        $this->assertNull($data['virtual_width'], 'The create stored a value for a field it was not sent.');
     }
 
     protected static function createApplicationConfig(): ManagedEditionConfig

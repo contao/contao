@@ -34,6 +34,7 @@ class ApiVersionTest extends AbstractContaoMonorepoE2ETestCase
             $backend->page()->locator('#api-version')->fill($date);
             $backend->page()->locator('#api-version-form button')->click();
             $backend->page()->getByRole('heading', ['name' => 'Contao API ('.$date.')', 'exact' => true])->waitFor(['state' => 'visible']);
+            $backend->page()->locator('#swagger-ui')->getByText('/contao/api/versioned-example', ['exact' => true])->first()->click();
             $backend->page()->locator('#swagger-ui')->getByText('"'.$property.'"', ['exact' => true])->first()->waitFor(['state' => 'visible']);
 
             $headers = ['Authorization' => 'Bearer '.self::backendAccessToken('kevin_jones'), 'Contao-Api-Version' => $date];
