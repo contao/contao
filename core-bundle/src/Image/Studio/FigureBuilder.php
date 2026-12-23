@@ -22,12 +22,10 @@ use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Framework\Adapter;
 use Contao\CoreBundle\InsertTag\InsertTag;
 use Contao\CoreBundle\String\HtmlAttributes;
-use Contao\CoreBundle\Util\LocaleUtil;
 use Contao\FilesModel;
 use Contao\Image\ImageInterface;
 use Contao\Image\PictureConfiguration;
 use Contao\Image\ResizeOptions;
-use Contao\PageModel;
 use Contao\StringUtil;
 use Contao\Validator;
 use Nyholm\Psr7\Uri;
@@ -729,7 +727,7 @@ class FigureBuilder
         }
 
         // Get fallback locale list or use without fallbacks if explicitly set
-        $locales = null !== $this->locale ? [$this->locale] : $this->getFallbackLocaleList();
+        $locales = null !== $this->locale ? [$this->locale] : $this->locator->get('contao.file.metadata_locale_provider')->getLocales();
         $metadata = $this->filesModel->getMetadata(...$locales);
         $overwriteMetadata = $this->overwriteMetadata ? $this->overwriteMetadata->all() : [];
 
@@ -876,27 +874,5 @@ class FigureBuilder
         $framework->initialize();
 
         return $framework->getAdapter(Validator::class);
-    }
-
-    /**
-     * Returns a list of locales (if available) in the following order:
-     *  1. language of current page,
-     *  2. root page fallback language.
-     */
-    private function getFallbackLocaleList(): array
-    {
-        $page = $this->locator->get('contao.routing.page_finder')->getCurrentPage();
-
-        if (!$page instanceof PageModel) {
-            return [];
-        }
-
-        $locales = [LocaleUtil::formatAsLocale($page->language)];
-
-        if (null !== $page->rootFallbackLanguage) {
-            $locales[] = LocaleUtil::formatAsLocale($page->rootFallbackLanguage);
-        }
-
-        return array_unique(array_filter($locales));
     }
 }

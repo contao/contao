@@ -14,7 +14,7 @@ namespace Contao\ApiBundle\Tests\Serializer;
 
 use Contao\ApiBundle\Serializer\SchemaAwareObjectNormalizer;
 use Contao\ApiBundle\Serializer\VirtualFilesystemMetadataNormalizationHandler;
-use Contao\CoreBundle\File\MetadataBag;
+use Contao\CoreBundle\File\LocalizedValue;
 use Contao\CoreBundle\File\TextTrack;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\Image\ImportantPart;
@@ -37,7 +37,7 @@ final class SchemaAwareObjectNormalizerTest extends TestCase
         $metadata = $normalizer->fromArray(ExtraMetadata::class, $data);
 
         $this->assertInstanceOf(ExtraMetadata::class, $metadata);
-        $this->assertInstanceOf(MetadataBag::class, $metadata->getLocalized());
+        $this->assertInstanceOf(LocalizedValue::class, $metadata->get('title'));
         $this->assertInstanceOf(ImportantPart::class, $metadata->getImportantPart());
         $this->assertInstanceOf(TextTrack::class, $metadata->getTextTrack());
         $this->assertSame($data, $normalizer->toArray($metadata));

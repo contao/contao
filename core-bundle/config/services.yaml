@@ -386,6 +386,11 @@ services:
         arguments:
             - !service { class: Symfony\Component\HttpClient\Psr18Client, arguments: ['@contao.http_client.no_private_network_except_root_pages'] }
 
+    contao.file.metadata_locale_provider:
+        class: Contao\CoreBundle\File\MetadataLocaleProvider
+        arguments:
+            - '@contao.routing.page_finder'
+
     contao.file.upload_size_provider:
         class: Contao\CoreBundle\File\UploadSizeProvider
         public: true
@@ -439,6 +444,7 @@ services:
         arguments:
             - '@contao.filesystem.mount_manager'
             - '@contao.filesystem.dbafs_manager'
+            - '@contao.file.metadata_locale_provider'
 
     contao.filesystem.virtual_registry:
         class: Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry
@@ -634,6 +640,7 @@ services:
               contao.image.factory: '@contao.image.factory'
               contao.image.resizer: '@contao.image.resizer'
               contao.assets.files_context: '@contao.assets.files_context'
+              contao.file.metadata_locale_provider: '@contao.file.metadata_locale_provider'
               contao.routing.page_finder: '@contao.routing.page_finder'
               contao.framework: '@contao.framework'
               contao.filesystem.virtual.files: '@contao.filesystem.virtual.files'
