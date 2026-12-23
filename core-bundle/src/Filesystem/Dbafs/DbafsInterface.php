@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Filesystem\Dbafs;
 
 use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataField;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Symfony\Component\Uid\Uuid;
@@ -51,6 +52,11 @@ interface DbafsInterface
      * @return iterable<FilesystemItem>
      */
     public function getRecords(string $path, bool $deep = false): iterable;
+
+    /**
+     * @return array<string, MetadataField> Declared fields keyed by name
+     */
+    public function getMetadataFields(): array;
 
     /**
      * Sets extra metadata for a record.

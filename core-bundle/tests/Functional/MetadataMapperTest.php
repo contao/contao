@@ -1,0 +1,208 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of Contao.
+ *
+ * (c) Leo Feyer
+ *
+ * @license LGPL-3.0-or-later
+ */
+
+namespace Contao\CoreBundle\Tests\Functional;
+
+use Contao\CoreBundle\File\LocalizedValue;
+use Contao\CoreBundle\Filesystem\Dbafs\Dbafs;
+use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
+use Contao\CoreBundle\Filesystem\Dbafs\Hashing\HashGenerator;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\Localized;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataField;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataMapperInterface;
+use Contao\CoreBundle\Filesystem\Dbafs\StoreDbafsMetadataEvent;
+use Contao\CoreBundle\Filesystem\ExtraMetadata;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\TestCase\FunctionalTestCase;
+use Doctrine\DBAL\Connection;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Uid\Uuid;
+
+class MetadataMapperTest extends FunctionalTestCase
+{
+    private Connection $connection;
+
+    private EventDispatcherInterface $dispatcher;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $container = self::createClient()->getContainer();
+        $this->connection = $container->get('database_connection');
+        $this->dispatcher = $container->get('event_dispatcher');
+
+        self::resetDatabaseSchema();
+
+        $this->connection->executeStatement(
+            <<<'SQL'
+                CREATE TABLE tl_photos (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    uuid BINARY(16) NOT NULL,
+                    path VARCHAR(255) NOT NULL,
+                    type VARCHAR(16) NOT NULL,
+                    name VARCHAR(255),
+                    extension VARCHAR(16),
+                    tstamp INT,
+                    found INT,
+                    location_lat DOUBLE,
+                    location_long DOUBLE,
+                    credit TEXT
+                )
+                SQL,
+        );
+
+        $this->connection->insert('tl_photos', ['uuid' => Uuid::v4()->toBinary(), 'path' => 'a.jpg', 'type' => 'file']);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->connection->executeStatement('DROP TABLE tl_photos');
+
+        parent::tearDown();
+    }
+
+    public function testLegacyListenersCanOnlyWriteUnclaimedColumnsOnCustomTables(): void
+    {
+        $this->dispatcher->addListener(
+            StoreDbafsMetadataEvent::class,
+            static function (StoreDbafsMetadataEvent $event): void {
+                $event->set('name', 'overwritten');
+                $event->set('found', 1);
+                $event->set('extension', 'jpg');
+                $event->set('path', 'invalid');
+            },
+        );
+
+        $mapper = $this->createStub(MetadataMapperInterface::class);
+        $mapper
+            ->method('getFields')
+            ->willReturn([new MetadataField('author')])
+        ;
+        $mapper
+            ->method('getColumns')
+            ->willReturn(['name', 'found', 'tstamp'])
+        ;
+        $mapper
+            ->method('fromDatabase')
+            ->willReturn(new ExtraMetadata())
+        ;
+        $mapper
+            ->method('toDatabase')
+            ->willReturn(['name' => 'Alice'])
+        ;
+
+        $dbafs = $this->createDbafs('tl_photos');
+        $dbafs->addMetadataMapper($mapper);
+        $dbafs->setExtraMetadata('a.jpg', new ExtraMetadata(['author' => 'Alice']));
+
+        $this->assertSame(['Alice', 'jpg', 'a.jpg', null], $this->connection->fetchNumeric('SELECT name, extension, path, found FROM tl_photos'));
+    }
+
+    public function testOverlappingStoresWriteOnlyTheirOwnFields(): void
+    {
+        $this->connection->insert('tl_files', [
+            'uuid' => Uuid::v4()->toBinary(),
+            'path' => 'photos/a.jpg',
+            'type' => 'file',
+            'meta' => serialize(['en' => ['title' => 'Munich']]),
+        ]);
+
+        $photos = $this->createDbafs('tl_photos');
+        $photos->addMetadataMapper(new PhotoMapper());
+
+        $manager = new DbafsManager($this->dispatcher);
+        $manager->register($this->createDbafs('tl_files'), 'files');
+        $manager->register($photos, 'files/photos');
+
+        $path = 'files/photos/a.jpg';
+        $location = new Location(48.137154, 11.576124);
+
+        $metadata = $manager->getExtraMetadata($path)
+            ->with('location', $location)
+            ->withLocalized('credit', 'en', 'Alice')
+        ;
+
+        $manager->setExtraMetadata($path, $metadata);
+
+        $this->assertSame(serialize(['en' => ['title' => 'Munich']]), $this->connection->fetchOne('SELECT meta FROM tl_files'));
+        $this->assertSame([48.137154, 11.576124, '{"en":"Alice"}'], $this->connection->fetchNumeric('SELECT location_lat, location_long, credit FROM tl_photos'));
+
+        $stored = $manager->getExtraMetadata($path)->get('location');
+        $this->assertInstanceOf(Location::class, $stored);
+        $this->assertSame($location->latitude, $stored->latitude);
+        $this->assertSame($location->longitude, $stored->longitude);
+        $this->assertSame(['en' => ['title' => 'Munich', 'credit' => 'Alice']], $manager->getExtraMetadata($path)->getTranslations());
+
+        $manager->setExtraMetadata($path, new ExtraMetadata()->withTranslations([]));
+
+        $this->assertSame([], $manager->getExtraMetadata($path)->getTranslations());
+        $this->assertSame([48.137154, 11.576124, null], $this->connection->fetchNumeric('SELECT location_lat, location_long, credit FROM tl_photos'));
+    }
+
+    private function createDbafs(string $table): Dbafs
+    {
+        $dbafs = new Dbafs(new HashGenerator('md5'), $this->connection, $this->dispatcher, $this->createStub(VirtualFilesystemInterface::class), $table);
+        $dbafs->useLastModified(false);
+
+        return $dbafs;
+    }
+}
+
+final readonly class Location
+{
+    public function __construct(
+        public float $latitude,
+        public float $longitude,
+    ) {
+    }
+}
+
+final class PhotoMapper implements MetadataMapperInterface
+{
+    public function getFields(): iterable
+    {
+        yield new MetadataField('location', Location::class);
+        yield new MetadataField('credit', Localized::of('string'));
+    }
+
+    public function getColumns(): array
+    {
+        return ['location_lat', 'location_long', 'credit'];
+    }
+
+    public function fromDatabase(array $row): ExtraMetadata
+    {
+        $metadata = new ExtraMetadata();
+
+        if (isset($row['location_lat'], $row['location_long'])) {
+            $metadata = $metadata->with('location', new Location((float) $row['location_lat'], (float) $row['location_long']));
+        }
+
+        if (isset($row['credit'])) {
+            $metadata = $metadata->with('credit', new LocalizedValue(json_decode($row['credit'], true, flags: JSON_THROW_ON_ERROR)));
+        }
+
+        return $metadata;
+    }
+
+    public function toDatabase(ExtraMetadata $metadata): array
+    {
+        $location = $metadata->get('location');
+
+        return [
+            'location_lat' => $location?->latitude,
+            'location_long' => $location?->longitude,
+            'credit' => $metadata->has('credit') ? json_encode($metadata->get('credit')->all(), JSON_THROW_ON_ERROR) : null,
+        ];
+    }
+}

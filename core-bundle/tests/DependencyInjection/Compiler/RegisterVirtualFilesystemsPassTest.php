@@ -31,6 +31,34 @@ use Symfony\Component\DependencyInjection\Reference;
 
 class RegisterVirtualFilesystemsPassTest extends TestCase
 {
+    public function testRegistersMapperOnSelectedDbafs(): void
+    {
+        $container = new ContainerBuilder();
+        $container->register('contao.filesystem.virtual_registry', VirtualFilesystemRegistry::class);
+        $container->register('contao.filesystem.dbafs_manager', DbafsManager::class);
+
+        $config = new FilesystemConfiguration($container);
+        $config->addVirtualFilesystem('photos', 'files/photos');
+
+        $dbafs = $config->addDefaultDbafs('photos', 'tl_photos');
+        $container->register('photo_mapper')->addTag('contao.filesystem.dbafs_metadata_mapper', ['dbafs' => 'photos']);
+
+        new RegisterVirtualFilesystemsPass()->process($container);
+
+        $this->assertContainsEquals(['addMetadataMapper', [new Reference('photo_mapper')]], $dbafs->getMethodCalls());
+    }
+
+    public function testRejectsMapperForUnknownDbafs(): void
+    {
+        $container = new ContainerBuilder();
+        $container->register('photo_mapper')->addTag('contao.filesystem.dbafs_metadata_mapper', ['dbafs' => 'unknown']);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('The metadata mapper "photo_mapper" must reference an existing DBAFS');
+
+        new RegisterVirtualFilesystemsPass()->process($container);
+    }
+
     public function testRegistersPrivateFactoryServices(): void
     {
         $container = new ContainerBuilder();

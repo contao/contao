@@ -19,6 +19,8 @@ use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\Context;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\HashGenerator;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\HashGeneratorInterface;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataField;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataMapperInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\RetrieveDbafsMetadataEvent;
 use Contao\CoreBundle\Filesystem\Dbafs\StoreDbafsMetadataEvent;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
@@ -233,6 +235,70 @@ class DbafsTest extends TestCase
         $this->assertTrue($record4->isFile());
     }
 
+    #[DataProvider('provideReservedColumns')]
+    public function testRejectsReservedColumns(string $column): void
+    {
+        $mapper = $this->createStub(MetadataMapperInterface::class);
+        $mapper
+            ->method('getColumns')
+            ->willReturn([$column])
+        ;
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(\sprintf('The metadata column "%s" is a reserved name.', $column));
+
+        $this->getDbafs()->addMetadataMapper($mapper);
+    }
+
+    public static function provideReservedColumns(): iterable
+    {
+        foreach (['id', 'pid', 'uuid', 'path', 'hash', 'lastModified', 'type', 'extension', 'found', 'name', 'tstamp', 'UUID'] as $column) {
+            yield $column => [$column];
+        }
+    }
+
+    public function testMapperWritesWithoutSchemaIntrospection(): void
+    {
+        $uuid = $this->generateUuid(1)->toBinary();
+
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->method('fetchAssociative')
+            ->willReturn(['id' => 1, 'uuid' => $uuid, 'path' => 'a.jpg', 'type' => 'file', 'credit' => null])
+        ;
+        $connection
+            ->expects($this->never())
+            ->method('createSchemaManager')
+        ;
+        $connection
+            ->expects($this->once())
+            ->method('update')
+            ->with('tl_files', ['credit' => 'Alice'], ['uuid' => $uuid])
+        ;
+
+        $mapper = $this->createStub(MetadataMapperInterface::class);
+        $mapper
+            ->method('getFields')
+            ->willReturn([new MetadataField('credit')])
+        ;
+        $mapper
+            ->method('getColumns')
+            ->willReturn(['credit'])
+        ;
+        $mapper
+            ->method('fromDatabase')
+            ->willReturn(new ExtraMetadata())
+        ;
+        $mapper
+            ->method('toDatabase')
+            ->willReturn(['credit' => 'Alice'])
+        ;
+
+        $dbafs = $this->getDbafs($connection, null, new EventDispatcher());
+        $dbafs->addMetadataMapper($mapper);
+        $dbafs->setExtraMetadata('a.jpg', new ExtraMetadata(['credit' => 'Alice']));
+    }
+
     public function testSetExtraMetadata(): void
     {
         $uuid = $this->generateUuid(1);
@@ -319,6 +385,8 @@ class DbafsTest extends TestCase
                     $event->set('foo', 'normalized a');
                     $event->set('baz', 'normalized c');
                     $event->set('invalid', 'something');
+                    $event->set('hash', 'invalid');
+                    $event->set('name', 'invalid');
 
                     return $event;
                 },

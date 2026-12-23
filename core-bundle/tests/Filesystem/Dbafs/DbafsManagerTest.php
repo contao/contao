@@ -16,6 +16,7 @@ use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsChangeEvent;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataField;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
@@ -407,11 +408,43 @@ class DbafsManagerTest extends TestCase
         $manager->getExtraMetadata('assets/images/a.jpg');
     }
 
+    public function testRejectsOverlappingDeclarationsBeforeWriting(): void
+    {
+        $manager = $this->getDbafsManager();
+
+        foreach (['files', 'files/photos'] as $prefix) {
+            $dbafs = $this->createMock(DbafsInterface::class);
+            $dbafs
+                ->method('getRecord')
+                ->willReturn(new FilesystemItem(true, 'a.jpg'))
+            ;
+            $dbafs
+                ->method('getMetadataFields')
+                ->willReturn(['location' => new MetadataField('location')])
+            ;
+            $dbafs
+                ->expects($this->never())
+                ->method('setExtraMetadata')
+            ;
+
+            $manager->register($dbafs, $prefix);
+        }
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('The metadata key(s) "location" appeared in more than one matching DBAFS');
+
+        $manager->setExtraMetadata('files/photos/a.jpg', new ExtraMetadata(['location' => 'Munich']));
+    }
+
     public function testSetExtraMetadata(): void
     {
         $extraMetadata = new ExtraMetadata(['some' => 'value']);
 
         $dbafs1 = $this->createMock(DbafsInterface::class);
+        $dbafs1
+            ->method('getRecord')
+            ->willReturn(new FilesystemItem(true, 'bar/baz'))
+        ;
         $dbafs1
             ->expects($this->once())
             ->method('setExtraMetadata')
@@ -420,10 +453,8 @@ class DbafsManagerTest extends TestCase
 
         $dbafs2 = $this->createMock(DbafsInterface::class);
         $dbafs2
-            ->expects($this->once())
+            ->expects($this->never())
             ->method('setExtraMetadata')
-            ->with('baz', $extraMetadata)
-            ->willThrowException(new \InvalidArgumentException()) // should be ignored
         ;
 
         $dbafs3 = $this->createMock(DbafsInterface::class);
@@ -457,18 +488,14 @@ class DbafsManagerTest extends TestCase
 
         $dbafs1 = $this->createMock(DbafsInterface::class);
         $dbafs1
-            ->expects($this->once())
+            ->expects($this->never())
             ->method('setExtraMetadata')
-            ->with('bar/baz', $extraMetadata)
-            ->willThrowException(new \InvalidArgumentException())
         ;
 
         $dbafs2 = $this->createMock(DbafsInterface::class);
         $dbafs2
-            ->expects($this->once())
+            ->expects($this->never())
             ->method('setExtraMetadata')
-            ->with('baz', $extraMetadata)
-            ->willThrowException(new \InvalidArgumentException())
         ;
 
         $manager = $this->getDbafsManager();
