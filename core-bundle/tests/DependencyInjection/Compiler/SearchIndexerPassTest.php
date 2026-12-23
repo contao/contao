@@ -35,7 +35,7 @@ class SearchIndexerPassTest extends TestCase
         $container->setDefinition('contao.listener.data_container.disable_search_index', new Definition());
         $container->setDefinition('contao.listener.search_index', new Definition());
         $container->setDefinition('contao.crawl.escargot.search_index_subscriber', new Definition());
-        $container->setDefinition('contao.listener.page_search', (new Definition())->addTag('contao.requires_search_indexer'));
+        $container->setDefinition('contao.listener.page_search', new Definition()->addTag('contao.requires_search_indexer'));
 
         $pass = new SearchIndexerPass();
         $pass->process($container);
@@ -65,8 +65,8 @@ class SearchIndexerPassTest extends TestCase
         $container->setDefinition('contao.search.delegating_indexer', $delegatingDefinition);
         $container->setDefinition('contao.listener.data_container.disable_search_index', new Definition());
         $container->setDefinition('contao.listener.search_index', new Definition());
-        $container->setDefinition('contao.listener.search_index', (new Definition())->addTag('contao.requires_search_indexer'));
-        $container->setDefinition('contao.crawl.escargot.search_index_subscriber', (new Definition())->addTag('contao.requires_search_indexer'));
+        $container->setDefinition('contao.listener.search_index', new Definition()->addTag('contao.requires_search_indexer'));
+        $container->setDefinition('contao.crawl.escargot.search_index_subscriber', new Definition()->addTag('contao.requires_search_indexer'));
 
         $pass = new SearchIndexerPass();
         $pass->process($container);
