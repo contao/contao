@@ -12,8 +12,9 @@
             let accessibleNavBreakpoint = parseInt(window.getComputedStyle(document.body).getPropertyValue('--nav-breakpoint')) || 1024;
             if (typeof accessibleNavObserver === 'undefined') {
                 const accessibleNavObserver = new ResizeObserver(() => {
-                    document.body.classList.toggle('nav-is-desktop', window.innerWidth >= accessibleNavBreakpoint)
-                    document.body.classList.toggle('nav-is-mobile', window.innerWidth < accessibleNavBreakpoint)
+                    const isDesktop = window.matchMedia(`(min-width: ${accessibleNavBreakpoint}px)`).matches;
+                    document.body.classList.toggle('nav-is-desktop', isDesktop)
+                    document.body.classList.toggle('nav-is-mobile', !isDesktop)
                 }).observe(document.body);
             }
         </script>
