@@ -141,8 +141,6 @@ export default class extends Controller {
     }
 
     dragLeave(event) {
-        this.sortable.options.invertSwap = true;
-
         if (!this.element.contains(event.relatedTarget)) {
             expandOnHover();
         }

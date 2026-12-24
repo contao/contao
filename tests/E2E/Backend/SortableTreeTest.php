@@ -196,6 +196,25 @@ class SortableTreeTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertHoverOpensClosedPage('article', 'article_microsite_home', true, 'page_main_website', 'tl_article');
     }
 
+    public function testHoverOpensAClosedPageAfterHoveringALeafPage(): void
+    {
+        $backend = $this->openExpandedTree();
+        $closed = $this->record($backend, 'page_main_home');
+
+        $toggle = $closed->locator(':scope > div > .tl_left > a.foldable');
+        $toggle->click();
+
+        $this->startDrag($backend, $this->record($backend, 'page_tree_error'));
+        $this->hoverRow($backend, $this->record($backend, 'page_tree_empty'), 0.5, 5);
+        $this->hoverRow($backend, $closed, 0.5, 25);
+
+        $this->assertTrue($toggle->evaluate('el => el.classList.contains("foldable--open")'));
+
+        $backend->page()->mouse()->up();
+
+        $this->waitForMove($backend);
+    }
+
     public function testLeavingTheRowKeepsThePageClosed(): void
     {
         $backend = $this->openExpandedTree();
