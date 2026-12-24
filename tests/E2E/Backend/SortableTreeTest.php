@@ -621,10 +621,23 @@ class SortableTreeTest extends AbstractContaoMonorepoE2ETestCase
         $mouse = $backend->page()->mouse();
         $mouse->move($row['x'] + 100, $row['y'] + $row['height'] * $offset, ['steps' => 10]);
 
-        $backend->page()->evaluate('() => new Promise(resolve => setTimeout(resolve, 250))');
-        $mouse->move($row['x'] + 101, $row['y'] + $row['height'] * $offset);
+        $this->hoverRow($backend, $page, $offset, 5);
 
         return $toggle;
+    }
+
+    /**
+     * Keeps moving the mouse, because browsers fire "dragover" continuously while
+     * Playwright only does on a move.
+     */
+    private function hoverRow(BackendBrowser $backend, LocatorInterface $record, float $offset, int $moves): void
+    {
+        $row = $record->locator(':scope > div')->boundingBox();
+
+        for ($i = 0; $i < $moves; ++$i) {
+            $backend->page()->mouse()->move($row['x'] + 100 + $i % 2, $row['y'] + $row['height'] * $offset);
+            $backend->page()->evaluate('() => new Promise(resolve => setTimeout(resolve, 50))');
+        }
     }
 
     private function assertHoverOpensClosedPage(string $module, string $fixture, bool $article, string $closed, string $group): void
@@ -635,6 +648,8 @@ class SortableTreeTest extends AbstractContaoMonorepoE2ETestCase
         $expected = [$this->fixtureId($fixture), ...$this->recordIds($list)];
 
         $toggle = $this->hoverClosedPage($backend, $closed, $this->record($backend, $fixture, $article), 0.5);
+
+        $this->hoverRow($backend, $this->record($backend, $closed), 0.5, 20);
 
         $first = $list->locator(':scope > li > div')->first();
         $first->waitFor(['state' => 'visible', 'timeout' => 2500]);
