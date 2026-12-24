@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Contao;
 
+use Contao\Config;
 use Contao\Controller;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
@@ -28,8 +29,8 @@ class DcFolderTest extends TestCase
 {
     protected function tearDown(): void
     {
-        unset($GLOBALS['TL_DCA']);
-        $this->resetStaticProperties([Database::class, DcaLoader::class, Input::class, System::class]);
+        unset($GLOBALS['TL_DCA'], $GLOBALS['TL_MIME'], $GLOBALS['TL_TEST']);
+        $this->resetStaticProperties([Config::class, Database::class, DcaLoader::class, Input::class, System::class]);
 
         parent::tearDown();
     }
