@@ -125,12 +125,18 @@ export default class extends Controller {
         event.target.focus();
     }
 
+    /**
+     * Sortable reorders on "dragenter" and "dragover", so both have to update invertSwap. Stimulus only invokes the
+     * innermost list, so the outer lists do not reset the hover timer.
+     */
     dragOver(event) {
         const dragged = Sortable.dragged;
         const toggle = this.toggleTargets.find((el) => this.#getItem(el).contains(event.target));
 
+        // Only swap at the edges of rows with children and keep the middle for expanding them
         this.sortable.options.invertSwap = !!toggle;
 
+        // Leaf records can expand root pages as well, otherwise their subpages could not be reached
         const canExpand =
             dragged &&
             !this.#isRootPage(dragged) &&
@@ -141,6 +147,7 @@ export default class extends Controller {
     }
 
     dragLeave(event) {
+        // Always null before Safari 26.5, which only restarts the timer (see https://webkit.org/b/66547)
         if (!this.element.contains(event.relatedTarget)) {
             expandOnHover();
         }
