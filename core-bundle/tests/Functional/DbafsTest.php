@@ -16,9 +16,11 @@ use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\Dbafs\Dbafs;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\HashGenerator;
+use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\Image\ImportantPart;
 use Contao\TestCase\FunctionalTestCase;
 use League\Flysystem\Config;
 use League\Flysystem\FilesystemAdapter;
@@ -56,6 +58,37 @@ class DbafsTest extends FunctionalTestCase
         $this->dbafs->useLastModified();
 
         static::resetDatabaseSchema();
+    }
+
+    public function testRemovesLastTranslationAfterReload(): void
+    {
+        $this->filesystem->write('photo.jpg', 'image');
+        $this->filesystem->setExtraMetadata('photo.jpg', new ExtraMetadata()->withLocalized('title', 'de', 'München'));
+
+        $this->dbafs->reset();
+
+        $metadata = $this->filesystem->getExtraMetadata('photo.jpg');
+        $this->assertSame('München', $metadata->forLocale('de')->getTitle());
+
+        $this->filesystem->setExtraMetadata('photo.jpg', $metadata->withoutLocalized('title', 'de'));
+        $this->dbafs->reset();
+
+        $this->assertSame([], $this->filesystem->getExtraMetadata('photo.jpg')->getTranslations());
+    }
+
+    public function testPartialWritePreservesTranslations(): void
+    {
+        $this->filesystem->write('photo.jpg', 'image');
+        $this->filesystem->setExtraMetadata('photo.jpg', new ExtraMetadata()->withLocalized('title', 'de', 'München'));
+        $this->filesystem->setExtraMetadata('photo.jpg', new ExtraMetadata(['importantPart' => new ImportantPart()]));
+
+        $this->assertSame('München', $this->filesystem->getExtraMetadata('photo.jpg')->forLocale('de')->getTitle());
+
+        $this->dbafs->reset();
+
+        $metadata = $this->filesystem->getExtraMetadata('photo.jpg');
+        $this->assertSame('München', $metadata->forLocale('de')->getTitle());
+        $this->assertNotNull($metadata->getImportantPart());
     }
 
     public function testAlterFilesystemAndSync(): void
