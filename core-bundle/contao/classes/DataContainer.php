@@ -580,44 +580,14 @@ abstract class DataContainer extends Backend
 		if ($arrAttributes['datepicker'] ?? null)
 		{
 			$rgxp = $arrAttributes['rgxp'] ?? 'date';
-			$format = Date::formatToJs(Config::get($rgxp . 'Format'));
 
-			switch ($rgxp)
-			{
-				case 'datim':
-					$time = ",\n        timePicker: true";
-					break;
-
-				case 'time':
-					$time = ",\n        pickOnly: \"time\"";
-					break;
-
-				default:
-					$time = '';
-					break;
-			}
-
-			$strOnSelect = '';
-
-			// Trigger the auto-submit function (see #8603)
-			if ($arrAttributes['submitOnChange'] ?? null)
-			{
-				$strOnSelect = ",\n        onSelect: function() { Backend.autoSubmit(\"" . $this->strTable . "\"); }";
-			}
-
-			$wizard .= ' ' . Image::getHtml('assets/datepicker/images/icon.svg', $GLOBALS['TL_LANG']['MSC']['datepicker'], 'id="toggle_' . $objWidget->id . '" style="cursor:pointer" data-contao--tooltips-target="tooltip"') . '
-  <script>
-    new Picker.Date($("ctrl_' . $objWidget->id . '"), {
-      draggable: false,
-      toggle: $("toggle_' . $objWidget->id . '"),
-      format: "' . $format . '",
-      positionOffset: {x:-211,y:-209}' . $time . ',
-      pickerClass: "datepicker_bootstrap",
-      useFadeInOut: !Browser.ie' . $strOnSelect . ',
-      startDay: ' . $GLOBALS['TL_LANG']['MSC']['weekOffset'] . ',
-      titleFormat: "' . $GLOBALS['TL_LANG']['MSC']['titleFormat'] . '"
-    });
-  </script>';
+			$wizard .= ' ' . System::getContainer()->get('twig')->render('@Contao/backend/widget/wizard/date_picker.html.twig', array(
+				'id' => $objWidget->id,
+				'table' => $this->strTable,
+				'field' => $this->strField,
+				'type' => $rgxp,
+				'format' => Date::getFormatFromRgxp($rgxp) ?? Config::get($rgxp . 'Format'),
+			));
 		}
 
 		// Color picker
