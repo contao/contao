@@ -13,10 +13,10 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Filesystem\Dbafs;
 
 use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataChangeSet;
 use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataField;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
-use Contao\CoreBundle\Filesystem\MetadataChangeSet;
 use Symfony\Component\Uid\Uuid;
 
 /**
