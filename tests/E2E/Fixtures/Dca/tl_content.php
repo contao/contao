@@ -155,7 +155,32 @@ $GLOBALS['TL_DCA']['tl_content']['fields']['picker_pages'] = [
     'eval' => ['multiple' => true, 'fieldType' => 'checkbox', 'isSortable' => true, 'tl_class' => 'clr'],
 ];
 
+$GLOBALS['TL_DCA']['tl_content']['fields']['picker_file'] = [
+    'label' => ['Picker file', ''],
+    'inputType' => 'fileTree',
+    'eval' => ['fieldType' => 'radio', 'submitOnChange' => true, 'tl_class' => 'clr'],
+];
+
+$GLOBALS['TL_DCA']['tl_content']['fields']['picker_form'] = [
+    'label' => ['Picker form', ''],
+    'inputType' => 'picker',
+    'eval' => ['context' => 'dc.tl_form', 'tl_class' => 'clr'],
+];
+
+$GLOBALS['TL_DCA']['tl_content']['fields']['picker_row_wizard'] = [
+    'label' => ['Picker row wizard', ''],
+    'inputType' => 'rowWizard',
+    'fields' => [
+        'page' => [
+            'label' => ['Page', ''],
+            'inputType' => 'pageTree',
+            'eval' => ['fieldType' => 'radio'],
+        ],
+    ],
+    'eval' => ['min' => 2, 'tl_class' => 'clr'],
+];
+
 PaletteManipulator::create()
-    ->addField('picker_pages', 'list_legend', PaletteManipulator::POSITION_APPEND)
+    ->addField(['picker_pages', 'picker_file', 'picker_form', 'picker_row_wizard'], 'list_legend', PaletteManipulator::POSITION_APPEND)
     ->applyToPalette('list', 'tl_content')
 ;
