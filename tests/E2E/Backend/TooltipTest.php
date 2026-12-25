@@ -74,7 +74,7 @@ class TooltipTest extends AbstractContaoMonorepoE2ETestCase
         $backend->waitFor('.operations-menu.show');
 
         $page = $backend->page();
-        $toggle = $page->locator('.operations-menu.show a[onclick*="toggleField"]');
+        $toggle = $page->locator('.operations-menu.show a[data-controller~="contao--toggle-field"]');
         $title = $toggle->getAttribute('title');
 
         $this->assertNotEmpty($title);

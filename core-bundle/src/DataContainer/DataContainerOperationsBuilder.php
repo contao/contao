@@ -379,8 +379,9 @@ class DataContainerOperationsBuilder extends AbstractDataContainerOperationsBuil
             ->set('data-label-disabled', $labelDisabled)
             ->set('data-title', $config['title'])
             ->set('data-title-disabled', $titleDisabled)
-            ->set('data-action', 'contao--scroll-offset#store')
-            ->set('onclick', 'return AjaxRequest.toggleField(this,'.('visible.svg' === $icon ? 'true' : 'false').')')
+            ->add('data-controller', 'contao--toggle-field')
+            ->set('data-action', 'contao--scroll-offset#store contao--toggle-field#toggle:prevent')
+            ->set('data-contao--toggle-field-row-icon-value', 'visible.svg' === $icon ? 'true' : 'false')
         ;
 
         $iconAttributes = new HtmlAttributes()
