@@ -194,50 +194,91 @@ class DbafsManager
      */
     public function getExtraMetadata(string $path): ExtraMetadata
     {
-        $metadataChunks = [];
-        $metadataKeys = [];
+        $values = [];
 
-        foreach ($this->getDbafsForPath($path) as $prefix => $dbafs) {
-            if ($record = $dbafs->getRecord(Path::makeRelative($path, $prefix))) {
-                $chunk = $record->getExtraMetadata()->all();
-                $keys = array_keys($chunk);
-
-                if ($duplicates = array_intersect($metadataKeys, $keys)) {
-                    throw new \LogicException(\sprintf('The metadata key(s) "%s" appeared in more than one matching DBAFS for path "%s".', implode('", "', $duplicates), $path));
-                }
-
-                $metadataChunks[] = $chunk;
-                $metadataKeys = [...$metadataKeys, ...$keys];
-            }
+        foreach ($this->getMetadataRecords($path) as $record) {
+            $values = [...$record['values'], ...$values];
         }
 
-        return new ExtraMetadata(array_merge(...array_reverse($metadataChunks)));
+        return new ExtraMetadata($values);
     }
 
     /**
-     * Sets extra metadata to all DBAFS that are able to serve the given $path.
+     * Replaces mapped metadata in each DBAFS with a record for the given path. Each
+     * DBAFS receives the fields it declares or already stores, plus any unclaimed
+     * fields for legacy listeners.
+     *
+     * All change sets are computed before the first write. Each DBAFS persists its
+     * own changes, so earlier writes may remain if a later write fails.
      */
     public function setExtraMetadata(string $path, ExtraMetadata $metadata): void
     {
-        $success = false;
+        $records = $this->getMetadataRecords($path);
 
-        foreach ($this->getDbafsForPath($path) as $prefix => $dbafs) {
-            $resolvedPath = Path::makeRelative($path, $prefix);
+        if (!$records) {
+            throw new \InvalidArgumentException(\sprintf('No resource exists for the given path "%s".', $path));
+        }
 
-            try {
-                $dbafs->setExtraMetadata($resolvedPath, $metadata);
-                $success = true;
-            } catch (\InvalidArgumentException) {
-                // ignore
+        // TODO: Stop forwarding unclaimed fields to legacy listeners in Contao 7.
+        $unclaimed = $metadata->all();
+
+        foreach ($records as $record) {
+            $unclaimed = array_diff_key($unclaimed, $record['fields']);
+        }
+
+        $updates = [];
+
+        foreach ($records as $record) {
+            $values = array_intersect_key($metadata->all(), [...$record['fields'], ...$unclaimed]);
+            $recordMetadata = new ExtraMetadata($values, $metadata->defaultLocales);
+            $changeSet = $record['dbafs']->computeExtraMetadataChangeSet($record['path'], $recordMetadata);
+
+            if ($changeSet->changes) {
+                $updates[] = [$record['dbafs'], $record['path'], $changeSet];
             }
         }
 
-        if (!$success) {
-            throw new \InvalidArgumentException(\sprintf('No resource exists for the given path "%s".', $path));
+        if (!$updates) {
+            return;
+        }
+
+        foreach ($updates as [$dbafs, $relativePath, $changeSet]) {
+            $dbafs->applyExtraMetadataChangeSet($relativePath, $changeSet);
         }
 
         $changeSet = new ChangeSet([], [$path => []], []);
         $this->dispatchFilesystemChanges($changeSet);
+    }
+
+    /**
+     * Resolve ownership before the first write, including fields without a value yet.
+     *
+     * @return list<array{dbafs: DbafsInterface, path: string, values: array<string, mixed>, fields: array<string, mixed>}>
+     */
+    private function getMetadataRecords(string $path): array
+    {
+        $records = [];
+        $claimed = [];
+
+        foreach ($this->getDbafsForPath($path) as $prefix => $dbafs) {
+            $relativePath = Path::makeRelative($path, $prefix);
+
+            if (!$record = $dbafs->getRecord($relativePath)) {
+                continue;
+            }
+
+            $values = $record->getExtraMetadata()->all();
+            $fields = $dbafs->getMetadataFields() + $values;
+
+            if ($duplicates = array_intersect_key($claimed, $fields)) {
+                throw new \LogicException(\sprintf('The metadata key(s) "%s" appeared in more than one matching DBAFS for path "%s".', implode('", "', array_keys($duplicates)), $path));
+            }
+
+            $claimed = [...$claimed, ...$fields];
+            $records[] = ['dbafs' => $dbafs, 'path' => $relativePath, 'values' => $values, 'fields' => $fields];
+        }
+
+        return $records;
     }
 
     /**

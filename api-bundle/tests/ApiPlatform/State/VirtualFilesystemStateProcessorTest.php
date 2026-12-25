@@ -280,6 +280,33 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
         $this->assertSame('kept', $result->metadata['custom']);
     }
 
+    public function testReplacingTranslationsPreservesFieldsHiddenFromTheApi(): void
+    {
+        $metadata = new ExtraMetadata()->withTranslations([
+            'en' => ['location' => new \stdClass(), 'credit' => [new \stdClass()]],
+            'fr' => ['credit' => [], 'title' => 'Ancien titre'],
+        ]);
+
+        $expected = $metadata->without('title')->withLocalized('alt', 'en', 'Skyline');
+
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
+        $storage
+            ->method('get')
+            ->willReturn(new FilesystemItem(true, 'photo.jpg', 123, 7, 'image/jpeg', $metadata))
+        ;
+        $storage
+            ->expects($this->once())
+            ->method('setExtraMetadata')
+            ->with('photo.jpg', $expected)
+        ;
+
+        $this->createProcessor($storage)->process(
+            null,
+            $this->createMetadataOperation(),
+            context: ['request' => Request::create('/', 'POST', content: '{"path":"photo.jpg","data":{"localized":{"en":{"alt":"Skyline"}}}}')],
+        );
+    }
+
     public function testUpdatesMetadataByUuid(): void
     {
         $uuid = Uuid::fromString('171bb68d-0094-4f6c-88f5-9b83c0d01521');

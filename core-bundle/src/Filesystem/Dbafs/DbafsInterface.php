@@ -13,8 +13,10 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Filesystem\Dbafs;
 
 use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataField;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\MetadataChangeSet;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -53,15 +55,24 @@ interface DbafsInterface
     public function getRecords(string $path, bool $deep = false): iterable;
 
     /**
-     * Sets extra metadata for a record.
-     *
-     * Metadata keys, that do not match the internal data structure, will be ignored.
-     *
-     * The given $path must be relative to the DBAFS root.
-     *
-     * @throws \InvalidArgumentException if provided $path is invalid
+     * @return array<string, MetadataField> Declared fields keyed by name
      */
-    public function setExtraMetadata(string $path, ExtraMetadata $metadata): void;
+    public function getMetadataFields(): array;
+
+    /**
+     * Compare the record's extra metadata with its replacement without writing
+     * anything. Omitted fields are cleared. The path is relative to the DBAFS root.
+     *
+     * @throws \InvalidArgumentException if the record does not exist
+     */
+    public function computeExtraMetadataChangeSet(string $path, ExtraMetadata $metadata): MetadataChangeSet;
+
+    /**
+     * Apply the changes computed for the given path by this DBAFS.
+     *
+     * @throws \InvalidArgumentException if the record does not exist
+     */
+    public function applyExtraMetadataChangeSet(string $path, MetadataChangeSet $changeSet): void;
 
     /**
      * Updates the DBAFS database.

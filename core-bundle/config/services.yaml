@@ -397,6 +397,23 @@ services:
         arguments:
             - '%contao.max_file_upload_size%'
 
+    contao.filesystem.dbafs.localized_metadata_mapper:
+        class: Contao\CoreBundle\Filesystem\Dbafs\Metadata\LocalizedMetadataMapper
+        arguments:
+            - '@contao.framework'
+        tags:
+            - { name: contao.filesystem.dbafs_metadata_mapper, dbafs: files }
+
+    contao.filesystem.dbafs.metadata.important_part_mapper:
+        class: Contao\CoreBundle\Filesystem\Dbafs\Metadata\ImportantPartMapper
+        tags:
+            - { name: contao.filesystem.dbafs_metadata_mapper, dbafs: files }
+
+    contao.filesystem.dbafs.metadata.text_track_mapper:
+        class: Contao\CoreBundle\Filesystem\Dbafs\Metadata\TextTrackMapper
+        tags:
+            - { name: contao.filesystem.dbafs_metadata_mapper, dbafs: files }
+
     contao.filesystem.dbafs_factory:
         class: Contao\CoreBundle\Filesystem\Dbafs\DbafsFactory
         arguments:

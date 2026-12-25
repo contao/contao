@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Functional;
 
+use Contao\CoreBundle\File\TextTrack;
+use Contao\CoreBundle\File\TextTrackType;
 use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\Dbafs\Dbafs;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
@@ -21,6 +23,7 @@ use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\Image\ImportantPart;
+use Contao\System;
 use Contao\TestCase\FunctionalTestCase;
 use League\Flysystem\Config;
 use League\Flysystem\FilesystemAdapter;
@@ -45,6 +48,7 @@ class DbafsTest extends FunctionalTestCase
         );
 
         $container = $this->createClient()->getContainer();
+        System::setContainer($container);
 
         $this->dbafs = new Dbafs(
             new HashGenerator('md5', true),
@@ -53,6 +57,10 @@ class DbafsTest extends FunctionalTestCase
             $this->filesystem,
             'tl_files',
         );
+
+        $this->dbafs->addMetadataMapper($container->get('contao.filesystem.dbafs.metadata.important_part_mapper'));
+        $this->dbafs->addMetadataMapper($container->get('contao.filesystem.dbafs.localized_metadata_mapper'));
+        $this->dbafs->addMetadataMapper($container->get('contao.filesystem.dbafs.metadata.text_track_mapper'));
 
         $dbafsManager->register($this->dbafs, '');
         $this->dbafs->useLastModified();
@@ -76,19 +84,97 @@ class DbafsTest extends FunctionalTestCase
         $this->assertSame([], $this->filesystem->getExtraMetadata('photo.jpg')->getTranslations());
     }
 
-    public function testPartialWritePreservesTranslations(): void
+    public function testSupportsMetaFieldsConfiguredAsAList(): void
+    {
+        $this->dbafs->getMetadataFields();
+        $original = $GLOBALS['TL_DCA']['tl_files']['fields']['meta']['eval']['metaFields'];
+
+        try {
+            $GLOBALS['TL_DCA']['tl_files']['fields']['meta']['eval']['metaFields'] = ['title', 'credit'];
+            $this->dbafs->reset();
+            $this->assertArrayHasKey('credit', $this->dbafs->getMetadataFields());
+        } finally {
+            $GLOBALS['TL_DCA']['tl_files']['fields']['meta']['eval']['metaFields'] = $original;
+        }
+    }
+
+    public function testRejectsTranslationsForNonLocalizedFields(): void
+    {
+        $this->filesystem->write('photo.jpg', 'image');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The metadata field "importantPart" is not localized.');
+
+        $this->filesystem->setExtraMetadata('photo.jpg', new ExtraMetadata()->withLocalized('importantPart', 'en', new ImportantPart()));
+    }
+
+    public function testRejectsPlainValuesForLocalizedFieldsBeforeWriting(): void
     {
         $this->filesystem->write('photo.jpg', 'image');
         $this->filesystem->setExtraMetadata('photo.jpg', new ExtraMetadata()->withLocalized('title', 'de', 'München'));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('The metadata field "title" requires a LocalizedValue.');
+
+        $this->filesystem->setExtraMetadata('photo.jpg', new ExtraMetadata(['title' => 'Munich']));
+    }
+
+    public function testReplacementRemovesOmittedFields(): void
+    {
+        $this->filesystem->write('photo.jpg', 'image');
+
+        $metadata = new ExtraMetadata(['textTrack' => new TextTrack('de', TextTrackType::captions)])
+            ->withLocalized('title', 'de', 'München')
+        ;
+
+        $this->filesystem->setExtraMetadata('photo.jpg', $metadata);
         $this->filesystem->setExtraMetadata('photo.jpg', new ExtraMetadata(['importantPart' => new ImportantPart()]));
 
-        $this->assertSame('München', $this->filesystem->getExtraMetadata('photo.jpg')->forLocale('de')->getTitle());
+        $this->dbafs->reset();
+        $metadata = $this->filesystem->getExtraMetadata('photo.jpg');
+        $this->assertSame(['importantPart'], array_keys($metadata->all()));
+
+        $this->filesystem->setExtraMetadata('photo.jpg', new ExtraMetadata());
 
         $this->dbafs->reset();
+        $this->assertSame([], $this->filesystem->getExtraMetadata('photo.jpg')->all());
+    }
 
+    public function testUpdatingRetrievedMetadataPreservesOtherFields(): void
+    {
+        $this->filesystem->write('photo.jpg', 'image');
+        $this->filesystem->setExtraMetadata('photo.jpg', new ExtraMetadata()->withLocalized('title', 'de', 'München'));
+
+        $metadata = $this->filesystem->getExtraMetadata('photo.jpg');
+        $updated = $metadata->with('importantPart', new ImportantPart());
+
+        $this->filesystem->setExtraMetadata('photo.jpg', $updated);
+
+        $this->dbafs->reset();
         $metadata = $this->filesystem->getExtraMetadata('photo.jpg');
         $this->assertSame('München', $metadata->forLocale('de')->getTitle());
         $this->assertNotNull($metadata->getImportantPart());
+    }
+
+    public function testChangingOneTranslationPreservesOtherFieldsInTheSameColumn(): void
+    {
+        $this->filesystem->write('photo.jpg', 'image');
+
+        $metadata = new ExtraMetadata()
+            ->withLocalized('title', 'de', 'München')
+            ->withLocalized('title', 'en', 'Munich')
+            ->withLocalized('alt', 'de', 'Skyline')
+        ;
+
+        $this->filesystem->setExtraMetadata('photo.jpg', $metadata);
+        $this->filesystem->setExtraMetadata('photo.jpg', $metadata->withLocalized('title', 'de', 'München bei Nacht'));
+
+        $this->dbafs->reset();
+
+        $this->assertSame(
+            ['de' => ['title' => 'München bei Nacht', 'alt' => 'Skyline'], 'en' => ['title' => 'Munich']],
+            $this->filesystem->getExtraMetadata('photo.jpg')->getTranslations(),
+        );
     }
 
     public function testAlterFilesystemAndSync(): void

@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\ApiBundle\Serializer;
 
+use Contao\CoreBundle\File\LocalizedValue;
 use Contao\CoreBundle\File\Metadata;
 use Contao\CoreBundle\File\MetadataBag;
 use Contao\CoreBundle\File\TextTrack;
@@ -103,15 +104,20 @@ final readonly class VirtualFilesystemMetadataNormalizationHandler implements Sc
     {
         $data = [];
 
-        foreach ($metadata->getTranslations() as $locale => $fields) {
-            foreach ($fields as $key => $value) {
-                if ($this->isNormalizable($value)) {
-                    $data['localized'][$locale][$key] = $this->normalizeValue($value);
-                }
-            }
-        }
-
         foreach ($metadata->all() as $key => $value) {
+            if ($value instanceof LocalizedValue) {
+                // Updates replace all translations of each exposed field.
+                if (!$this->isNormalizable($value->all())) {
+                    continue;
+                }
+
+                foreach ($value->all() as $locale => $translation) {
+                    $data['localized'][$locale][$key] = $this->normalizeValue($translation);
+                }
+
+                continue;
+            }
+
             // ExtraMetadata can be extended by filesystem adapters. Preserve portable values
             // but do not guess how an unknown object is shaped.
             if ($this->isNormalizable($value)) {

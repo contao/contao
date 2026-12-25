@@ -44,6 +44,18 @@ class RegisterVirtualFilesystemsPass implements CompilerPassInterface
             }
         }
 
+        foreach ($container->findTaggedServiceIds('contao.filesystem.dbafs_metadata_mapper') as $serviceId => $tags) {
+            foreach ($tags as $attributes) {
+                $name = $container->getParameterBag()->resolveValue($attributes['dbafs'] ?? null);
+
+                if (!\is_string($name) || '' === $name || !$container->hasDefinition("contao.filesystem.dbafs.$name")) {
+                    throw new InvalidConfigurationException(\sprintf('The metadata mapper "%s" must reference an existing DBAFS via the "dbafs" tag attribute.', $serviceId));
+                }
+
+                $container->getDefinition("contao.filesystem.dbafs.$name")->addMethodCall('addMetadataMapper', [new Reference($serviceId)]);
+            }
+        }
+
         $container->getDefinition('contao.filesystem.virtual_registry')->setArguments([
             ServiceLocatorTagPass::register($container, $filesystems),
             $metadata,

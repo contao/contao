@@ -19,6 +19,9 @@ use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\Context;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\HashGenerator;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\HashGeneratorInterface;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\ImportantPartMapper;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataField;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataMapperInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\RetrieveDbafsMetadataEvent;
 use Contao\CoreBundle\Filesystem\Dbafs\StoreDbafsMetadataEvent;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
@@ -28,6 +31,7 @@ use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Tests\TestCase;
+use Contao\Image\ImportantPart;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
@@ -137,7 +141,17 @@ class DbafsTest extends TestCase
             ])
         ;
 
-        $dbafs = $this->getDbafs($connection);
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(
+            RetrieveDbafsMetadataEvent::class,
+            static function (RetrieveDbafsMetadataEvent $event): void {
+                $event->set('foo', 'bar');
+            },
+        );
+
+        $this->expectUserDeprecationMessageMatches('/6.1.*RetrieveDbafsMetadataEvent.*deprecated.*fromDatabase/');
+
+        $dbafs = $this->getDbafs($connection, null, $dispatcher);
         $record = $dbafs->getRecord('foo/bar');
 
         $this->assertNotNull($record);
@@ -233,7 +247,145 @@ class DbafsTest extends TestCase
         $this->assertTrue($record4->isFile());
     }
 
-    public function testSetExtraMetadata(): void
+    #[DataProvider('provideReservedColumns')]
+    public function testRejectsReservedColumns(string $column): void
+    {
+        $mapper = $this->createStub(MetadataMapperInterface::class);
+        $mapper
+            ->method('getColumns')
+            ->willReturn([$column])
+        ;
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(\sprintf('The metadata column "%s" is a reserved name.', $column));
+
+        $this->getDbafs()->addMetadataMapper($mapper);
+    }
+
+    public static function provideReservedColumns(): iterable
+    {
+        foreach (['id', 'pid', 'uuid', 'path', 'hash', 'lastModified', 'type', 'extension', 'found', 'name', 'tstamp', 'UUID'] as $column) {
+            yield $column => [$column];
+        }
+    }
+
+    public function testEquivalentImportantPartDoesNotTriggerAnUpdate(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->method('fetchAssociative')
+            ->willReturn([
+                'id' => 1,
+                'uuid' => $this->generateUuid(1)->toBinary(),
+                'path' => 'a.jpg',
+                'type' => 'file',
+                'importantPartX' => '0.1',
+                'importantPartY' => '0.2',
+                'importantPartWidth' => '0.3',
+                'importantPartHeight' => '0.4',
+            ])
+        ;
+        $connection
+            ->expects($this->never())
+            ->method('update')
+        ;
+
+        $dbafs = $this->getDbafs($connection, null, new EventDispatcher());
+        $dbafs->addMetadataMapper(new ImportantPartMapper());
+
+        $changeSet = $dbafs->computeExtraMetadataChangeSet('a.jpg', new ExtraMetadata(['importantPart' => new ImportantPart(0.1, 0.2, 0.3, 0.4)]));
+        $dbafs->applyExtraMetadataChangeSet('a.jpg', $changeSet);
+    }
+
+    public function testFieldNormalizationOnlyAffectsComparison(): void
+    {
+        $connection = $this->createStub(Connection::class);
+        $connection
+            ->method('fetchAssociative')
+            ->willReturn(['id' => 1, 'uuid' => $this->generateUuid(1)->toBinary(), 'path' => 'a.jpg', 'type' => 'file'])
+        ;
+
+        $mapper = $this->createMock(MetadataMapperInterface::class);
+        $mapper
+            ->method('getFields')
+            ->willReturn([new MetadataField('credit', normalizeForComparison: trim(...)), new MetadataField('title')])
+        ;
+        $mapper
+            ->method('getColumns')
+            ->willReturn(['credit', 'title'])
+        ;
+        $mapper
+            ->method('fromDatabase')
+            ->willReturn(new ExtraMetadata(['credit' => 'Alice']))
+        ;
+        $mapper
+            ->expects($this->once())
+            ->method('toDatabase')
+            ->with(new ExtraMetadata(['credit' => ' Alice ', 'title' => 'Munich']))
+            ->willReturn(['credit' => 'Alice', 'title' => 'Munich'])
+        ;
+
+        $dbafs = $this->getDbafs($connection, null, new EventDispatcher());
+        $dbafs->addMetadataMapper($mapper);
+
+        $metadata = new ExtraMetadata(['credit' => ' Alice ']);
+
+        $this->assertSame([], $dbafs->computeExtraMetadataChangeSet('a.jpg', $metadata)->changes);
+
+        $changeSet = $dbafs->computeExtraMetadataChangeSet(
+            'a.jpg',
+            $metadata
+                ->with('title', 'Munich'),
+        );
+
+        $dbafs->applyExtraMetadataChangeSet('a.jpg', $changeSet);
+    }
+
+    public function testMapperWritesWithoutSchemaIntrospection(): void
+    {
+        $uuid = $this->generateUuid(1)->toBinary();
+
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->method('fetchAssociative')
+            ->willReturn(['id' => 1, 'uuid' => $uuid, 'path' => 'a.jpg', 'type' => 'file', 'credit' => null])
+        ;
+        $connection
+            ->expects($this->never())
+            ->method('createSchemaManager')
+        ;
+        $connection
+            ->expects($this->once())
+            ->method('update')
+            ->with('tl_files', ['credit' => 'Alice'], ['uuid' => $uuid])
+        ;
+
+        $mapper = $this->createStub(MetadataMapperInterface::class);
+        $mapper
+            ->method('getFields')
+            ->willReturn([new MetadataField('credit')])
+        ;
+        $mapper
+            ->method('getColumns')
+            ->willReturn(['credit'])
+        ;
+        $mapper
+            ->method('fromDatabase')
+            ->willReturn(new ExtraMetadata())
+        ;
+        $mapper
+            ->method('toDatabase')
+            ->willReturn(['credit' => 'Alice'])
+        ;
+
+        $dbafs = $this->getDbafs($connection, null, new EventDispatcher());
+        $dbafs->addMetadataMapper($mapper);
+
+        $changeSet = $dbafs->computeExtraMetadataChangeSet('a.jpg', new ExtraMetadata(['credit' => 'Alice']));
+        $dbafs->applyExtraMetadataChangeSet('a.jpg', $changeSet);
+    }
+
+    public function testApplyExtraMetadataChangeSet(): void
     {
         $uuid = $this->generateUuid(1);
 
@@ -285,49 +437,51 @@ class DbafsTest extends TestCase
             )
         ;
 
-        $eventDispatcher = $this->createStub(EventDispatcherInterface::class);
-        $eventDispatcher
-            ->method('dispatch')
-            ->willReturnCallback(
-                function ($event) use ($uuid) {
-                    if ($event instanceof RetrieveDbafsMetadataEvent && isset($event->getRow()['foo'])) {
-                        $event->set('foo', $event->getRow()['foo']);
-                        $event->set('baz', $event->getRow()['baz']);
-                    }
+        $eventDispatcher = new EventDispatcher();
+        $eventDispatcher->addListener(
+            RetrieveDbafsMetadataEvent::class,
+            static function (RetrieveDbafsMetadataEvent $event): void {
+                if (isset($event->getRow()['foo'])) {
+                    $event->set('foo', $event->getRow()['foo']);
+                    $event->set('baz', $event->getRow()['baz']);
+                }
+            },
+        );
 
-                    if (!$event instanceof StoreDbafsMetadataEvent) {
-                        return $event;
-                    }
+        $eventDispatcher->addListener(
+            StoreDbafsMetadataEvent::class,
+            function (StoreDbafsMetadataEvent $event) use ($uuid): void {
+                $this->assertSame(
+                    [
+                        'uuid' => $uuid->toBinary(),
+                        'path' => 'some/path',
+                    ],
+                    $event->getRow(),
+                );
 
-                    $this->assertSame(
-                        [
-                            'uuid' => $uuid->toBinary(),
-                            'path' => 'some/path',
-                        ],
-                        $event->getRow(),
-                    );
+                $this->assertSame(
+                    [
+                        'foo' => 'complex a',
+                        'bar' => 'complex b',
+                        'baz' => 'complex c',
+                    ],
+                    $event->getExtraMetadata()->all(),
+                );
 
-                    $this->assertSame(
-                        [
-                            'foo' => 'complex a',
-                            'bar' => 'complex b',
-                            'baz' => 'complex c',
-                        ],
-                        $event->getExtraMetadata()->all(),
-                    );
+                $event->set('foo', 'normalized a');
+                $event->set('baz', 'normalized c');
+                $event->set('invalid', 'something');
+                $event->set('hash', 'invalid');
+                $event->set('name', 'invalid');
+            },
+        );
 
-                    $event->set('foo', 'normalized a');
-                    $event->set('baz', 'normalized c');
-                    $event->set('invalid', 'something');
-
-                    return $event;
-                },
-            )
-        ;
+        $this->expectUserDeprecationMessageMatches('/6.1.*RetrieveDbafsMetadataEvent.*deprecated.*fromDatabase/');
+        $this->expectUserDeprecationMessageMatches('/6.1.*StoreDbafsMetadataEvent.*deprecated.*toDatabase/');
 
         $dbafs = $this->getDbafs($connection, null, $eventDispatcher);
 
-        $dbafs->setExtraMetadata(
+        $changeSet = $dbafs->computeExtraMetadataChangeSet(
             'some/path',
             new ExtraMetadata([
                 'foo' => 'complex a',
@@ -336,6 +490,8 @@ class DbafsTest extends TestCase
             ]),
         );
 
+        $dbafs->applyExtraMetadataChangeSet('some/path', $changeSet);
+
         // Assert internal cache is cleared and file item correctly contains new metadata
         $item = $dbafs->getRecord('some/path');
 
@@ -343,7 +499,7 @@ class DbafsTest extends TestCase
         $this->assertSame('stored c', $item->getExtraMetadata()['baz']);
     }
 
-    public function testSetExtraMetadataThrowsOnInvalidPath(): void
+    public function testComputeExtraMetadataChangeSetThrowsOnInvalidPath(): void
     {
         $connection = $this->createMock(Connection::class);
         $connection
@@ -357,7 +513,7 @@ class DbafsTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Record for path "some/invalid/path" does not exist.');
 
-        $dbafs->setExtraMetadata('some/invalid/path', new ExtraMetadata());
+        $dbafs->computeExtraMetadataChangeSet('some/invalid/path', new ExtraMetadata());
     }
 
     public function testNormalizesPathsIfDatabasePrefixWasSet(): void
@@ -1506,20 +1662,7 @@ class DbafsTest extends TestCase
             ;
         }
 
-        if (!$eventDispatcher) {
-            $eventDispatcher = $this->createStub(EventDispatcherInterface::class);
-            $eventDispatcher
-                ->method('dispatch')
-                ->willReturnCallback(
-                    static function (RetrieveDbafsMetadataEvent $event) {
-                        $event->set('foo', 'bar');
-
-                        return $event;
-                    },
-                )
-            ;
-        }
-
+        $eventDispatcher ??= new EventDispatcher();
         $filesystem ??= $this->createStub(VirtualFilesystemInterface::class);
 
         $dbafs = new Dbafs(new HashGenerator('md5'), $connection, $eventDispatcher, $filesystem, 'tl_files');

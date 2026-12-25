@@ -45,21 +45,13 @@ final readonly class ExtraMetadata implements \ArrayAccess
     public array $defaultLocales;
 
     /**
-     * Distinguishes clearing translations from omitting them in a partial write.
-     * TODO: Remove this flag once setExtraMetadata() replaces all metadata.
-     *
-     * @internal
-     */
-    public bool $replaceTranslations;
-
-    /**
      * Create a collection of metadata. Localized fields use a LocalizedValue, e.g.
      * ['title' => new LocalizedValue(['de' => 'München', 'en' => 'Munich'])].
      *
      * @param array<string, mixed> $values         Values keyed by field name
      * @param list<string>         $defaultLocales Locales in fallback order, e.g. ['de_CH', 'de', 'en']
      */
-    public function __construct(array $values = [], array $defaultLocales = [], bool $replaceTranslations = false)
+    public function __construct(array $values = [], array $defaultLocales = [])
     {
         foreach (array_intersect_key($values, self::DEPRECATED_KEYS) as $key => $bag) {
             // TODO: remove reserved keys in Contao 7
@@ -71,8 +63,6 @@ final readonly class ExtraMetadata implements \ArrayAccess
 
             unset($values[$key]);
 
-            $replaceTranslations = true;
-
             $defaultLocales = $defaultLocales ?: $bag->getDefaultLocales();
             $translations = array_map(static fn (Metadata $metadata) => array_diff_key($metadata->all(), [Metadata::VALUE_UUID => null]), $bag->all());
             $values = self::addTranslations($values, $translations);
@@ -80,7 +70,6 @@ final readonly class ExtraMetadata implements \ArrayAccess
 
         $this->values = $values;
         $this->defaultLocales = $defaultLocales;
-        $this->replaceTranslations = $replaceTranslations;
     }
 
     public function get(string $key): mixed
@@ -101,7 +90,7 @@ final readonly class ExtraMetadata implements \ArrayAccess
 
     public function with(string $key, mixed $value): self
     {
-        return new self([...$this->values, $key => $value], $this->defaultLocales, $this->replaceTranslations);
+        return new self([...$this->values, $key => $value], $this->defaultLocales);
     }
 
     public function without(string $key): self
@@ -109,7 +98,7 @@ final readonly class ExtraMetadata implements \ArrayAccess
         $values = $this->values;
         unset($values[$key]);
 
-        return new self($values, $this->defaultLocales, $this->replaceTranslations || ($this->values[$key] ?? null) instanceof LocalizedValue);
+        return new self($values, $this->defaultLocales);
     }
 
     public function withLocalized(string $key, string $locale, mixed $value): self
@@ -137,19 +126,41 @@ final readonly class ExtraMetadata implements \ArrayAccess
     }
 
     /**
-     * Replaces all localized fields, retaining the non-localized values. Each locale
-     * maps to its translated fields, e.g. ['de' => ['title' => 'München'], 'en' =>
-     * ['title' => 'Munich']].
+     * Replaces all translations of the selected fields. Non-localized values are preserved.
+     *
+     * When saving a form, pass the names of the fields it edits. Fields outside this
+     * list remain unchanged, even if the form submits values for them.
+     *
+     *     $updated = $metadata->withTranslations(['de' => ['title' => 'München']], ['title', 'alt']);
+     *
+     * This keeps only the German title and removes all translations of "alt" because
+     * the submission omits it.
      *
      * @param array<string, array<string, mixed>> $translations Fields grouped by locale
+     * @param list<string>|null                   $fields       Field names to replace. Null selects all localized fields, [] selects none.
      *
      * @internal
      */
-    public function withTranslations(array $translations): self
+    public function withTranslations(array $translations, array|null $fields = null): self
     {
-        $values = array_filter($this->values, static fn ($value) => !$value instanceof LocalizedValue);
+        if ([] === $fields) {
+            return $this;
+        }
 
-        return new self(self::addTranslations($values, $translations), $this->defaultLocales, true);
+        $values = $this->values;
+        $selected = null === $fields ? null : array_flip($fields);
+
+        foreach ($values as $name => $value) {
+            if ($value instanceof LocalizedValue && (null === $selected || isset($selected[$name]))) {
+                unset($values[$name]);
+            }
+        }
+
+        if (null !== $selected) {
+            $translations = array_map(static fn (array $translation) => array_intersect_key($translation, $selected), $translations);
+        }
+
+        return new self(self::addTranslations($values, $translations), $this->defaultLocales);
     }
 
     /**
@@ -170,7 +181,7 @@ final readonly class ExtraMetadata implements \ArrayAccess
      */
     public function withDefaultLocales(array $locales): self
     {
-        return $locales === $this->defaultLocales ? $this : new self($this->values, $locales, $this->replaceTranslations);
+        return $locales === $this->defaultLocales ? $this : new self($this->values, $locales);
     }
 
     public function getDefault(): Metadata
