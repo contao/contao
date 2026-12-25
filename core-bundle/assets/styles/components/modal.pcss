@@ -1,24 +1,62 @@
 /* Modal window */
 dialog.modal {
+    --modal-offset: max(0px, (100vw - var(--backend-width, 100vw)) / 2);
+
+    position: fixed;
+    inset: 0 var(--modal-offset) 0 auto;
     flex-direction: column;
     width: min(var(--modal-width), 100vw);
     max-width: none;
     height: 100dvh;
     max-height: none;
+    margin: 0;
     padding: 0;
     border: 0;
+    border-radius: 0;
     box-sizing: border-box;
     background: var(--content-bg);
+    box-shadow: 0 0 24px rgb(0 0 0 / 25%);
     color: var(--text);
     line-height: 1;
     overflow: hidden;
+    transform: translateX(calc(100% + var(--modal-offset)));
+    transition: transform 0.2s ease-out, display 0.2s allow-discrete, overlay 0.2s allow-discrete;
 
     &[open] {
         display: flex;
+        transform: none;
+
+        @starting-style {
+            transform: translateX(calc(100% + var(--modal-offset)));
+        }
     }
 
     &::backdrop {
+        background: transparent;
+        transition: background-color 0.2s, display 0.2s allow-discrete, overlay 0.2s allow-discrete;
+    }
+
+    &[open]::backdrop {
         background: rgb(51 51 51 / 50%);
+
+        @starting-style {
+            background: transparent;
+        }
+    }
+
+    &[open] ~ &[open]::backdrop {
+        background: transparent;
+    }
+
+    @media (width < 768px) {
+        width: 100vw;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        &,
+        &::backdrop {
+            transition: none;
+        }
     }
 
     .modal-header h1 {
