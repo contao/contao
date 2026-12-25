@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\Database\Result;
 use Doctrine\DBAL\Types\Types;
 use Symfony\Component\Validator\ConstraintViolation;
@@ -1265,8 +1266,10 @@ abstract class Widget extends Controller
 		$arrAttributes['dataContainer'] = $objDca;
 		$arrAttributes['value'] = StringUtil::deserialize($varValue);
 
+		$blnToggleSubpalette = ($arrData['inputType'] ?? null) == 'checkbox' && ($arrData['eval']['submitOnChange'] ?? null) && \is_array($GLOBALS['TL_DCA'][$strTable]['subpalettes'] ?? null) && \array_key_exists($strField, $GLOBALS['TL_DCA'][$strTable]['subpalettes']);
+
 		// Internet Explorer does not support onchange for checkboxes and radio buttons
-		if ($arrData['eval']['submitOnChange'] ?? null)
+		if (($arrData['eval']['submitOnChange'] ?? null) && !$blnToggleSubpalette)
 		{
 			if (($arrData['inputType'] ?? null) == 'checkbox' || ($arrData['inputType'] ?? null) == 'checkboxWizard' || ($arrData['inputType'] ?? null) == 'radio' || ($arrData['inputType'] ?? null) == 'radioTable')
 			{
@@ -1295,9 +1298,17 @@ abstract class Widget extends Controller
 		}
 
 		// Add Ajax event
-		if (($arrData['inputType'] ?? null) == 'checkbox' && ($arrData['eval']['submitOnChange'] ?? null) && \is_array($GLOBALS['TL_DCA'][$strTable]['subpalettes'] ?? null) && \array_key_exists($strField, $GLOBALS['TL_DCA'][$strTable]['subpalettes']))
+		if ($blnToggleSubpalette)
 		{
-			$arrAttributes['onclick'] = "AjaxRequest.toggleSubpalette(this, 'sub_" . $strName . "', '" . $strField . "')";
+			$attributes = (new HtmlAttributes(array_intersect_key($arrAttributes, array('data-controller' => true, 'data-action' => true))))
+				->add('data-controller', 'contao--toggle-subpalette')
+				->add('data-action', 'contao--toggle-subpalette#toggle submit@document->contao--toggle-subpalette#preventSubmit:capture')
+				->set('data-contao--toggle-subpalette-id-value', 'sub_' . $strName)
+				->set('data-contao--toggle-subpalette-field-value', $strField)
+				->set('data-contao--toggle-subpalette-loading-class', 'tl_checkbox--loading')
+			;
+
+			$arrAttributes = array_replace($arrAttributes, iterator_to_array($attributes));
 		}
 
 		// Options callback

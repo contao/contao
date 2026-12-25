@@ -10,6 +10,8 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\String\HtmlAttributes;
+
 /**
  * Provide methods to handle check boxes.
  *
@@ -235,14 +237,20 @@ class CheckBox extends Widget
 	 */
 	protected function generateCheckbox($arrOption, $i)
 	{
+		$action = (new HtmlAttributes())
+			->set('data-action', 'focus->contao--scroll-offset#store')
+			->add('data-action', 'contao--check-all#toggleInput', $this->multiple)
+			->add('data-action', $this->arrAttributes['data-action'] ?? null)
+		;
+
 		return \sprintf(
-			'<span><input type="checkbox" name="%s" id="opt_%s" class="tl_checkbox" value="%s"%s%s data-action="focus->contao--scroll-offset#store%s"%s> <label for="opt_%s">%s%s%s</label>%s</span>',
+			'<span><input type="checkbox" name="%s" id="opt_%s" class="tl_checkbox" value="%s"%s%s%s%s> <label for="opt_%s">%s%s%s</label>%s</span>',
 			$this->strName . ($this->multiple ? '[]' : ''),
 			$this->strId . '_' . $i,
 			$this->multiple ? self::specialcharsValue($arrOption['value']) : 1,
 			$this->isChecked($arrOption),
-			$this->getAttributes(),
-			$this->multiple ? ' contao--check-all#toggleInput' : '',
+			$this->getAttributes(array('data-action')),
+			$action,
 			$this->multiple ? ' data-contao--check-all-target="input"' : '',
 			$this->strId . '_' . $i,
 			$this->mandatory && !$this->multiple ? '<span class="invisible">' . $GLOBALS['TL_LANG']['MSC']['mandatory'] . ' </span>' : '',
