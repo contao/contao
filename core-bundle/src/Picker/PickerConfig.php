@@ -95,7 +95,7 @@ class PickerConfig implements \JsonSerializable
             $data = $encoded;
         }
 
-        return strtr(base64_encode($data), '+/=', '-_,');
+        return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
     }
 
     /**

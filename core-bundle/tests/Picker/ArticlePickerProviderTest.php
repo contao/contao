@@ -67,7 +67,7 @@ class ArticlePickerProviderTest extends ContaoTestCase
 
         $picker = $this->getPicker(null, $translator);
         $item = $picker->createMenuItem(new PickerConfig('link', [], '', 'articlePicker'));
-        $uri = 'contao_backend?do=article&popup=1&picker='.strtr(base64_encode($config), '+/=', '-_,');
+        $uri = 'contao_backend?do=article&popup=1&picker='.rtrim(strtr(base64_encode($config), '+/', '-_'), '=');
 
         $this->assertSame('Article picker', $item->getLabel());
         $this->assertSame(['class' => 'articlePicker'], $item->getLinkAttributes());
