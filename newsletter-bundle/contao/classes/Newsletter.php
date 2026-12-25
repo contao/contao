@@ -800,9 +800,18 @@ class Newsletter extends Backend
 
 		if ($objUser->numRows)
 		{
-			$db
-				->prepare("UPDATE tl_newsletter_recipients SET tstamp=?, active=? WHERE email=?")
-				->execute(time(), $blnDisabled ? 0 : 1, $objUser->email);
+			// Use the submitted e-mail address if the record has not been saved yet (e.g. new member)
+			if (!$objUser->email && $dc instanceof DC_Table)
+			{
+				$objUser->email = $dc->getActiveRecord()['email'] ?? '';
+			}
+
+			if ($objUser->email)
+			{
+				$db
+					->prepare("UPDATE tl_newsletter_recipients SET tstamp=?, active=? WHERE email=?")
+					->execute(time(), $blnDisabled ? 0 : 1, $objUser->email);
+			}
 		}
 
 		return $blnDisabled;
@@ -811,9 +820,9 @@ class Newsletter extends Backend
 	/**
 	 * Synchronize newsletter subscription of existing users
 	 *
-	 * @param mixed       $varValue
-	 * @param MemberModel $objUser
-	 * @param ModuleModel $objModule
+	 * @param mixed                           $varValue
+	 * @param DataContainer|FrontendUser|null $objUser
+	 * @param Module|null                     $objModule
 	 *
 	 * @return mixed
 	 */
@@ -826,11 +835,14 @@ class Newsletter extends Backend
 		}
 
 		$db = Database::getInstance();
+		$dc = null;
 		$blnIsFrontend = true;
 
 		// If called from the back end, the second argument is a DataContainer object
 		if ($objUser instanceof DataContainer)
 		{
+			$dc = $objUser;
+
 			$objUser = $db
 				->prepare("SELECT * FROM tl_member WHERE id=?")
 				->limit(1)
@@ -842,6 +854,12 @@ class Newsletter extends Backend
 			}
 
 			$blnIsFrontend = false;
+		}
+
+		// Use the submitted e-mail address if the record has not been saved yet (e.g. new member, see #8458)
+		if (!$objUser->email && $dc instanceof DC_Table)
+		{
+			$objUser->email = $dc->getActiveRecord()['email'] ?? '';
 		}
 
 		// E-mail address is empty
@@ -908,8 +926,8 @@ class Newsletter extends Backend
 	 * Load the newsletter subscriptions from the recipients table, as the value
 	 * stored in the member record might be outdated (e.g. in "edit multiple" mode)
 	 *
-	 * @param mixed $varValue
-	 * @param mixed $dc
+	 * @param mixed                      $varValue
+	 * @param DataContainer|FrontendUser $dc
 	 *
 	 * @return mixed
 	 */
