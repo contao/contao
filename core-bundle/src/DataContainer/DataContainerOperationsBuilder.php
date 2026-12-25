@@ -137,10 +137,12 @@ class DataContainerOperationsBuilder extends AbstractDataContainerOperationsBuil
             }
 
             if ('edit' === $k) {
-                $v['attributes'] = new HtmlAttributes($v['attributes'] ?? null)->set(
-                    'onclick',
-                    "Backend.openModalIframe({title:'".str_replace(['\\', "'"], ['\\\\', "\\'"], \sprintf($v['label'][1] ?? '%s', $record['id']))."', url:this.href+'&popup=1&nb=1'});return false",
-                );
+                $v['attributes'] = new HtmlAttributes($v['attributes'] ?? null)
+                    ->add('data-controller', 'contao--modal-selector')
+                    ->add('data-action', 'contao--modal-selector#open:prevent')
+                    ->set('data-contao--modal-selector-title-value', \sprintf($v['label'][1] ?? '%s', $record['id']))
+                    ->set('data-contao--modal-selector-query-value', 'popup=1&nb=1')
+                ;
             }
 
             $v = \is_array($v) ? $v : [$v];
@@ -254,16 +256,12 @@ class DataContainerOperationsBuilder extends AbstractDataContainerOperationsBuil
         }
 
         if ($href && 'show' === $name) {
-            $config['attributes']->set(
-                'onclick',
-                \sprintf(
-                    'Backend.openModalIframe(%s);return false',
-                    json_encode([
-                        'title' => $config['title'],
-                        'url' => $href.(str_contains($href, '?') ? '&' : '?').'popup=1',
-                    ]),
-                ),
-            );
+            $config['attributes'] = new HtmlAttributes($config['attributes'])
+                ->add('data-controller', 'contao--modal-selector')
+                ->add('data-action', 'contao--modal-selector#open:prevent')
+                ->set('data-contao--modal-selector-title-value', $config['title'])
+                ->set('data-contao--modal-selector-query-value', 'popup=1')
+            ;
         }
 
         if (null !== ($config['prefetch'] ?? null)) {

@@ -4,7 +4,18 @@ import * as Modal from '../modules/modal';
 export default class extends Controller {
     static values = {
         title: String,
+        query: String,
     };
+
+    open() {
+        const url = new URL(this.element.href);
+
+        for (const [name, value] of new URLSearchParams(this.queryValue)) {
+            url.searchParams.set(name, value);
+        }
+
+        Modal.open({ title: this.titleValue, url });
+    }
 
     dcapicker(e) {
         const input = document.getElementById(`ctrl_${this.element.id.substring(3)}`);

@@ -21,8 +21,8 @@ use Contao\CoreBundle\Security\DataContainer\CreateAction;
 use Contao\CoreBundle\Security\DataContainer\DeleteAction;
 use Contao\CoreBundle\Security\DataContainer\ReadAction;
 use Contao\CoreBundle\Security\DataContainer\UpdateAction;
+use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\DataContainer;
-use Contao\StringUtil;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\SecurityBundle\Security;
 
@@ -319,7 +319,13 @@ class DefaultOperationsListener
             );
 
             $title = \sprintf($GLOBALS['TL_LANG']['MSC']['recordOfTable'], $operation->getRecord()['id'], $table);
-            $operation['attributes'] = 'onclick="Backend.openModalIframe({title:\''.StringUtil::specialchars(str_replace(['\\', "'"], ['\\\\', "\\'"], $title), false, true).'\', url:this.href+\'&popup=1&nb=1\'});return false"';
+
+            $operation['attributes'] = new HtmlAttributes()
+                ->set('data-controller', 'contao--modal-selector')
+                ->set('data-action', 'contao--modal-selector#open:prevent')
+                ->set('data-contao--modal-selector-title-value', $title)
+                ->set('data-contao--modal-selector-query-value', 'popup=1&nb=1')
+            ;
 
             if (
                 !\in_array($operation->getRecord()['id'], $versionIds, false)

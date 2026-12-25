@@ -14,6 +14,7 @@ namespace Contao\CoreBundle\EventListener\Widget;
 
 use Contao\CoreBundle\DataContainer\RecordLabeler;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsCallback;
+use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\DataContainer;
 use Contao\Image;
 use Contao\StringUtil;
@@ -101,12 +102,14 @@ class RootPageDependentSelectListener
             $title = $this->translator->trans('tl_content.editalias', [$id], 'contao_content');
             $href = $this->router->generate('contao_backend', ['do' => 'themes', 'table' => $table, 'act' => 'edit', 'id' => $id, 'popup' => '1', 'nb' => '1']);
 
-            $wizards[$rootPage] = \sprintf(
-                ' <a href="%s" onclick="Backend.openModalIframe({\'title\':\'%s\',\'url\':this.href});return false">%s</a>',
-                StringUtil::specialcharsUrl($href),
-                StringUtil::specialchars(str_replace(['\\', "'"], ['\\\\', "\\'"], $title)),
-                Image::getHtml('edit.svg', $title),
-            );
+            $attributes = new HtmlAttributes()
+                ->set('href', $href)
+                ->set('data-controller', 'contao--modal-selector')
+                ->set('data-action', 'contao--modal-selector#open:prevent')
+                ->set('data-contao--modal-selector-title-value', $title)
+            ;
+
+            $wizards[$rootPage] = \sprintf(' <a%s>%s</a>', $attributes, Image::getHtml('edit.svg', $title));
         }
 
         return serialize($wizards);

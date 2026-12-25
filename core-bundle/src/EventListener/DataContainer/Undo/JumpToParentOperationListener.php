@@ -19,6 +19,7 @@ use Contao\CoreBundle\DependencyInjection\Attribute\AsCallback;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\DataContainer\CreateAction;
+use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\DataContainer;
 use Contao\StringUtil;
 use Doctrine\DBAL\Connection;
@@ -74,7 +75,12 @@ class JumpToParentOperationListener
 
         $operation->setUrl($backend->addToUrl($parentLinkParameters.'&popup=1'));
         $operation['title'] = $newTitle;
-        $operation['attributes'] = ' onclick="Backend.openModalIframe({\'title\':\''.StringUtil::specialchars(str_replace(['\\', "'"], ['\\\\', "\\'"], $newTitle), false, true).'\',\'url\': this.href });return false"';
+
+        $operation['attributes'] = new HtmlAttributes()
+            ->set('data-controller', 'contao--modal-selector')
+            ->set('data-action', 'contao--modal-selector#open:prevent')
+            ->set('data-contao--modal-selector-title-value', $newTitle)
+        ;
     }
 
     private function getParentLinkParameters(array $parent, string $table): string

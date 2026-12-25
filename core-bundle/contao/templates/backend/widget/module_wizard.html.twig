@@ -85,7 +85,9 @@
                     {% set title = row.is_content_element ? 'MSC.editElement'|trans : 'tl_layout.edit_module'|trans(domain: 'contao_layout') %}
                     {% set edit_anchor_attributes = attrs()
                         .set('href', path('contao_backend', {do: 'themes', table: row.is_content_element ? 'tl_content' : 'tl_module', act: 'edit', id: row.id, popup: '1'}))
-                        .set('onclick', "Backend.openModalIframe({'title': '#{'tl_layout.edit_module'|trans(domain: 'contao_layout')|e('js')}' , 'url': this.href});return false")
+                        .set('data-controller', 'contao--modal-selector')
+                        .set('data-action', 'contao--modal-selector#open:prevent')
+                        .set('data-contao--modal-selector-title-value', 'tl_layout.edit_module'|trans(domain: 'contao_layout'))
                         .set('title', title)
                         .set('data-contao--tooltips-target', 'tooltip')
                         .addClass('module_link')
