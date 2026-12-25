@@ -45,7 +45,7 @@ class FaqPickerProviderTest extends ContaoTestCase
         $picker = $this->getPicker();
         $item = $picker->createMenuItem(new PickerConfig('link', [], '', 'faqPicker'));
 
-        $uri = 'contao_backend?do=faq&popup=1&picker='.urlencode(strtr(base64_encode($config), '+/=', '-_,'));
+        $uri = 'contao_backend?do=faq&popup=1&picker='.rtrim(strtr(base64_encode($config), '+/', '-_'), '=');
 
         $this->assertSame('Faq picker', $item->getLabel());
         $this->assertSame(['class' => 'faqPicker'], $item->getLinkAttributes());

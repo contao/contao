@@ -93,7 +93,7 @@ class PickerConfigTest extends TestCase
             $data = $encoded;
         }
 
-        $this->assertSame(strtr(base64_encode($data), '+/=', '-_,'), $this->config->urlEncode());
+        $this->assertSame(rtrim(strtr(base64_encode($data), '+/', '-_'), '='), $this->config->urlEncode());
     }
 
     public function testDecodesAnEncodedJsonString(): void
@@ -112,7 +112,7 @@ class PickerConfigTest extends TestCase
             $data = $encoded;
         }
 
-        $config = $this->config->urlDecode(base64_encode(strtr($data, '-_,', '+/=')));
+        $config = $this->config->urlDecode(strtr(base64_encode($data), '+/=', '-_,'));
 
         $this->assertSame('link', $config->getContext());
         $this->assertSame(['fieldType' => 'radio'], $config->getExtras());

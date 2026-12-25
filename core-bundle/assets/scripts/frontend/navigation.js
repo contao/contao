@@ -301,7 +301,7 @@ export class Navigation {
     }
 
     #isDesktop() {
-        return window.innerWidth >= this.options.minWidth;
+        return window.matchMedia(`(min-width: ${this.options.minWidth}px)`).matches;
     }
 
     #samePage(link) {
