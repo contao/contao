@@ -1,0 +1,102 @@
+/* Modal window */
+dialog.modal {
+    flex-direction: column;
+    width: min(var(--modal-width), 100vw);
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    box-sizing: border-box;
+    background: var(--content-bg);
+    color: var(--text);
+    line-height: 1;
+    overflow: hidden;
+
+    &[open] {
+        display: flex;
+    }
+
+    &::backdrop {
+        background: rgb(51 51 51 / 50%);
+    }
+
+    .modal-header h1 {
+        margin: 0;
+        padding: 18px 48px 18px 12px;
+        border-bottom: 1px solid var(--content-border);
+        font-size: 1rem;
+        font-weight: 600;
+    }
+
+    .close {
+        position: absolute;
+        top: 10px;
+        right: 5px;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--gray);
+        font-size: 30px;
+        font-weight: 300;
+        line-height: 28px;
+        cursor: pointer;
+    }
+
+    .modal-body {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+
+        iframe {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border: 0;
+        }
+
+        img {
+            max-width: 100%;
+            height: auto;
+        }
+    }
+
+    .modal-footer {
+        display: flex;
+        gap: 4px;
+        padding: 10px 12px;
+        border-top: 1px solid var(--content-border);
+        background: var(--panel-bg);
+    }
+
+    .modal-footer[hidden] {
+        display: none;
+    }
+
+    .btn {
+        padding: 7px 12px;
+        border: 1px solid var(--form-border);
+        border-radius: var(--border-radius);
+        background: var(--content-bg);
+        color: var(--text);
+        line-height: 1;
+        cursor: pointer;
+
+        &:hover {
+            background: var(--form-button-hover);
+        }
+
+        &:disabled {
+            border-color: var(--form-border-disabled);
+            background: var(--form-button-disabled);
+            color: var(--gray);
+            cursor: not-allowed;
+        }
+    }
+}
+
+body:has(.modal[open]) {
+    overflow: hidden;
+}
