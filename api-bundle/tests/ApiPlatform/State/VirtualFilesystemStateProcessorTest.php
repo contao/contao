@@ -283,11 +283,11 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
     public function testReplacingTranslationsPreservesFieldsHiddenFromTheApi(): void
     {
         $metadata = new ExtraMetadata()->withTranslations([
-            'en' => ['location' => new \stdClass(), 'credit' => 'Old credit'],
-            'de' => ['credit' => new \stdClass(), 'title' => 'Alter Titel'],
+            'en' => ['location' => new \stdClass(), 'credit' => [new \stdClass()]],
+            'fr' => ['credit' => [], 'title' => 'Ancien titre'],
         ]);
 
-        $expected = $metadata->without('credit')->without('title')->withLocalized('alt', 'en', 'Skyline');
+        $expected = $metadata->without('title')->withLocalized('alt', 'en', 'Skyline');
 
         $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
