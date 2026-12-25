@@ -25,17 +25,7 @@
                 },
 
                 {% block picker %}
-                file_picker_callback: function (callback, value, meta) {
-                    Backend.openModalSelector({
-                        'id': 'tl_listing',
-                        'title': document.getElement('.tox-dialog__title').get('text'),
-                        'url': Contao.routes.backend_picker + '?context=' + (meta.filetype === 'file' ? 'link' : 'file') + '&extras[fieldType]=radio&extras[filesOnly]=true&extras[urlEncoded]=1&extras[source]={{ source|url_encode|e('js') }}&value=' + encodeURIComponent(value) + '&popup=1',
-                        'callback': function (table, val) {
-                            document.getElement('.tox-dialog input')?.focus();
-                            callback(val.join(','));
-                        }
-                    });
-                },
+                file_picker_url: Contao.routes.backend_picker + '?extras[fieldType]=radio&extras[filesOnly]=true&extras[urlEncoded]=1&extras[source]={{ source|url_encode|e('js') }}&popup=1',
                 file_picker_types: '{{ fileBrowserTypes|e('js') }}',
                 {% endblock %}
 
