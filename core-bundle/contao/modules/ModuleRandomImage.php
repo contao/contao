@@ -60,12 +60,13 @@ class ModuleRandomImage extends Module
 	{
 		$images = array();
 		$objFiles = $this->objFiles;
+		$projectDir = System::getContainer()->getParameter('kernel.project_dir');
 
 		// Get all images
 		while ($objFiles->next())
 		{
 			// Continue if the files has been processed or does not exist
-			if (isset($images[$objFiles->path]) || !file_exists(System::getContainer()->getParameter('kernel.project_dir') . '/' . $objFiles->path))
+			if (isset($images[$objFiles->path]) || !file_exists($projectDir . '/' . $objFiles->path))
 			{
 				continue;
 			}
@@ -96,8 +97,8 @@ class ModuleRandomImage extends Module
 
 				while ($objSubfiles->next())
 				{
-					// Skip subfolders
-					if ($objSubfiles->type == 'folder')
+					// Skip subfolders and files that do not exist
+					if ($objSubfiles->type == 'folder' || !file_exists($projectDir . '/' . $objSubfiles->path))
 					{
 						continue;
 					}
