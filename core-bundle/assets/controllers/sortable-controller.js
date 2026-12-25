@@ -76,13 +76,12 @@ export default class extends Controller {
     }
 
     disconnect() {
-        expandOnHover();
-
-        // Preserve the instance when dragging moves its element within the DOM
+        // Keep the Sortable instance if the element has only been moved in the DOM (e.g. as part of a dragged item)
         if (this.element.isConnected && this.element.matches(`[data-controller~="${this.identifier}"]`)) {
             return;
         }
 
+        expandOnHover();
         this.sortable?.destroy();
         this.sortable = undefined;
     }
@@ -147,7 +146,7 @@ export default class extends Controller {
     }
 
     dragLeave(event) {
-        // Always null before Safari 26.5, which only restarts the timer (see https://webkit.org/b/66547)
+        // event.relatedTarget is always null before Safari 26.5, which only restarts the timer (see https://webkit.org/b/66547)
         if (!this.element.contains(event.relatedTarget)) {
             expandOnHover();
         }
