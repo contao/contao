@@ -30,6 +30,7 @@
         .set('data-controller', 'contao--sortable', sortable)
         .set('data-contao--sortable-handle-value', '.drag-handle', sortable)
         .set('data-action', 'contao--sortable:update->contao--row-wizard#updateSorting', sortable)
+        .add('data-action', 'contao--modal-selector:reload->contao--row-wizard#updateSorting')
         .set('data-contao--row-wizard-target', 'body')
     %}
     <tbody{{ table_body_attributes }}>
