@@ -65,7 +65,6 @@ abstract class Controller extends System
 		}
 
 		$arrTemplates = array();
-		$arrBundleTemplates = array();
 
 		$arrMapper = array_merge
 		(
@@ -105,31 +104,11 @@ abstract class Controller extends System
 
 				if (isset($arrMapper[$k]) && \in_array($strKey, $arrMapper[$k]))
 				{
-					$arrBundleTemplates[] = $strTemplate;
 					continue;
 				}
 			}
 
-			$arrTemplates[$strTemplate][] = 'root';
-		}
-
-		$arrDefaultPlaces = array();
-
-		// Show the template sources (see #6875)
-		foreach ($arrTemplates as $k=>$v)
-		{
-			$v = array_filter($v, static function ($a) {
-				return $a != 'root';
-			});
-
-			if (empty($v))
-			{
-				$arrTemplates[$k] = $k;
-			}
-			else
-			{
-				$arrTemplates[$k] = $k . ' (' . implode(', ', $v) . ')';
-			}
+			$arrTemplates[$strTemplate] = $strTemplate;
 		}
 
 		// Sort the template names
@@ -137,11 +116,6 @@ abstract class Controller extends System
 
 		if ($strDefaultTemplate)
 		{
-			if (!empty($arrDefaultPlaces))
-			{
-				$strDefaultTemplate .= ' (' . implode(', ', $arrDefaultPlaces) . ')';
-			}
-
 			$arrTemplates = array('' => $strDefaultTemplate) + $arrTemplates;
 		}
 
