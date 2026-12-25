@@ -92,6 +92,9 @@ class UserAccessVoter extends AbstractDataContainerVoter implements ResetInterfa
         return !\in_array((int) $action->getCurrentId(), $this->getAdminIds(), true);
     }
 
+    /**
+     * @return array<int>
+     */
     private function getAdminIds(): array
     {
         if (null === $this->adminIds) {

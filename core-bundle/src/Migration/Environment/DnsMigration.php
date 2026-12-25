@@ -132,6 +132,9 @@ class DnsMigration extends AbstractMigration
         return $this->createResult(true);
     }
 
+    /**
+     * @return array{host: string|null, scheme: string|null}
+     */
     private function parseHost(string $host): array
     {
         [$host, $scheme] = array_reverse(explode('//', $host)) + [null, null];

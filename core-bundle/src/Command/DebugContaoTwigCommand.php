@@ -244,6 +244,9 @@ class DebugContaoTwigCommand extends Command
         return trim($shortened);
     }
 
+    /**
+     * @return non-empty-list<array{string, TableCell}>
+     */
     private function formatMultiline(string $attribute, string $multilineValue, TableCellStyle $style): array
     {
         $lines = explode("\n", $multilineValue);

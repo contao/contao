@@ -371,6 +371,9 @@ class PreviewFactory
         return min($newSize, $this->maxSize);
     }
 
+    /**
+     * @return list<string>|null
+     */
     private function getCachedPreviews(string $targetPath, int $firstPage, int $lastPage): array|null
     {
         $globPattern = preg_replace('/[*?[{\\\\]/', '\\\\$0', $targetPath).'*.*';

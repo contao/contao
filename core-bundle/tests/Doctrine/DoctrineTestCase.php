@@ -133,6 +133,9 @@ abstract class DoctrineTestCase extends TestCase
         return new EntityManager(DriverManager::getConnection($params), $config);
     }
 
+    /**
+     * @return array{charset: string, collate: string}
+     */
     private function getDefaultTableOptions(): array
     {
         return [

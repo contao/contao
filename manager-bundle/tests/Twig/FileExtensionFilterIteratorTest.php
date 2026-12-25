@@ -32,6 +32,9 @@ class FileExtensionFilterIteratorTest extends TestCase
         $this->assertSame($input, $this->applyFilter($input));
     }
 
+    /**
+     * @return list<string>
+     */
     private function applyFilter(array $input): array
     {
         $iterator = new FileExtensionFilterIterator(new IteratorAggregateStub($input));

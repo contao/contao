@@ -263,6 +263,9 @@ class Factory
         }
     }
 
+    /**
+     * @return non-empty-array<string>
+     */
     private function validateSubscribers(array $selectedSubscribers): array
     {
         $selectedSubscribers = array_intersect($this->getSubscriberNames(), $selectedSubscribers);

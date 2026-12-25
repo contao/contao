@@ -1615,6 +1615,9 @@ class FigureBuilderTest extends TestCase
         return new FigureBuilder($locator, $projectDir, $uploadPath, $webDir, $validExtensions);
     }
 
+    /**
+     * @return array{string, string, string, string, string}
+     */
     private static function getTestFilePaths(): array
     {
         $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures');
@@ -1626,6 +1629,9 @@ class FigureBuilderTest extends TestCase
         return [$absoluteFilePath, $relativeFilePath, $projectDir, $uploadPath, $webDir];
     }
 
+    /**
+     * @return array{string, string}
+     */
     private static function getTestFileExtensions(): array
     {
         return ['jpg', 'png'];

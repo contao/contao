@@ -25,6 +25,7 @@ use Contao\TestCase\ContaoTestCase;
 use FeedIo\Feed\Item;
 use FeedIo\Specification;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\Log\NullLogger;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
@@ -228,6 +229,9 @@ class NewsFeedControllerTest extends ContaoTestCase
         return new NewsFeedController($contaoContext, $specification, 'UTF-8', $isDebug);
     }
 
+    /**
+     * @return list<NewsModel&Stub>
+     */
     private function getArticlesAsArray(int $count = 1): array
     {
         $articles = [];

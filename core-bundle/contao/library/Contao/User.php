@@ -408,6 +408,7 @@ abstract class User extends System implements UserInterface, EquatableInterface,
 	/**
 	 * {@inheritdoc}
 	 */
+	#[\Deprecated('backwards compatibility with symfony/security-core <8.0')]
 	public function eraseCredentials(): void
 	{
 	}

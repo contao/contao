@@ -66,6 +66,8 @@ final class RetentionPolicy implements RetentionPolicyInterface
     }
 
     /**
+     * @return array<\DateInterval>
+     *
      * @throws \Exception when an interval cannot be parsed
      */
     public static function validateAndSortIntervals(array $keepIntervals): array

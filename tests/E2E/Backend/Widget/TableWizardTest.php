@@ -753,6 +753,8 @@ class TableWizardTest extends AbstractContaoMonorepoE2ETestCase
 
     /**
      * Returns the cell values and makes sure the input names match their position.
+     *
+     * @return array<array<string>>
      */
     private function grid(BackendBrowser $backend, string $field = self::RTE): array
     {
