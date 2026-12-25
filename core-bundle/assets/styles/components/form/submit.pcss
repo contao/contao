@@ -26,6 +26,12 @@
     cursor: not-allowed;
 }
 
+.tl_submit[aria-busy="true"] {
+    color: transparent;
+    background: var(--form-button-disabled) var(--icon-loading) center/16px no-repeat;
+    pointer-events: none;
+}
+
 .tl_panel .tl_submit,
 .tl_version_panel .tl_submit,
 .tl_formbody_submit .tl_submit {
