@@ -31,6 +31,8 @@
         "@symfony/webpack-encore": "^6.0",
         "@web-auth/webauthn-stimulus": "^5.3",
         "ace-builds": "^1.43.3",
+        "air-datepicker": "^3.6.0",
+        "date-fns": "^4.4.0",
         "file-loader": "^6.2",
         "focus-trap": "^8.0",
         "image-minimizer-webpack-plugin": "^5.0",
