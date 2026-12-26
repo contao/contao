@@ -27,7 +27,7 @@ use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemDecoratorTrait;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
-use Contao\CoreBundle\Security\Filesystem\MetadataUpdate;
+use Contao\CoreBundle\Security\Filesystem\MetadataFieldReference;
 use Contao\CoreBundle\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -460,7 +460,7 @@ class VirtualFilesystemPermissionsTest extends TestCase
     {
         $uuid = Uuid::v4();
         $manager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
-        $location = new MetadataChangeSet(new ExtraMetadata(), new ExtraMetadata(['location' => 'Munich']));
+        $location = new MetadataChangeSet(new ExtraMetadata(), new ExtraMetadata()->withLocalized('location', 'en', 'Munich')->withLocalized('location', 'de', 'München'));
         $deletion = new MetadataChangeSet(new ExtraMetadata()->withLocalized('title', 'en', 'Title'), new ExtraMetadata());
 
         foreach (['uploads/photos' => $location, 'uploads' => $deletion] as $prefix => $changes) {
@@ -500,7 +500,7 @@ class VirtualFilesystemPermissionsTest extends TestCase
             ->method('isGrantedForUser')
             ->with($user)
             ->willReturnCallback(
-                function (UserInterface $user, string $attribute, mixed $subject) use ($location, $deletion, &$reference): bool {
+                function (UserInterface $user, string $attribute, mixed $subject) use (&$reference): bool {
                     if (ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_PATH === $attribute) {
                         $this->assertInstanceOf(PathReference::class, $subject);
                         $this->assertSame('files', $subject->identity);
@@ -511,15 +511,15 @@ class VirtualFilesystemPermissionsTest extends TestCase
                         return true;
                     }
 
-                    $this->assertSame(ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA, $attribute);
-                    $this->assertInstanceOf(MetadataUpdate::class, $subject);
+                    $this->assertSame(ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA_FIELD, $attribute);
+                    $this->assertInstanceOf(MetadataFieldReference::class, $subject);
                     $this->assertSame($reference, $subject->reference);
 
-                    if ($location === $subject->changeSet) {
+                    if ('location' === $subject->field) {
                         return true;
                     }
 
-                    $this->assertSame($deletion, $subject->changeSet);
+                    $this->assertSame('title', $subject->field);
 
                     return false;
                 },
@@ -534,7 +534,7 @@ class VirtualFilesystemPermissionsTest extends TestCase
         );
 
         $this->expectException(AccessDeniedException::class);
-        $this->expectExceptionMessage(\sprintf('Access denied to edit file metadata at location "%s".', $uuid));
+        $this->expectExceptionMessage(\sprintf('Access denied to edit file metadata field at location "%s".', $uuid));
 
         $filesystem->setExtraMetadata($uuid, $location->after);
     }

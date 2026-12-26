@@ -19,7 +19,7 @@ use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\PublicUri\Options;
 use Contao\CoreBundle\Filesystem\Reference\PathReference;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
-use Contao\CoreBundle\Security\Filesystem\MetadataUpdate;
+use Contao\CoreBundle\Security\Filesystem\MetadataFieldReference;
 use Psr\Http\Message\UriInterface;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Uid\Uuid;
@@ -300,11 +300,13 @@ class VirtualFilesystem implements VirtualFilesystemInterface
 
         if (null !== $reference) {
             $beforeApply = function (MetadataChangeSet $changeSet) use ($reference, $location): void {
-                $this->permissionChecker->denyAccessUnlessGranted(
-                    ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA,
-                    new MetadataUpdate($reference, $changeSet),
-                    $location,
-                );
+                foreach (array_unique(array_column($changeSet->changes, 'field')) as $field) {
+                    $this->permissionChecker->denyAccessUnlessGranted(
+                        ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA_FIELD,
+                        new MetadataFieldReference($reference, $field),
+                        $location,
+                    );
+                }
             };
         }
 

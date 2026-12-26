@@ -23,9 +23,18 @@ On permission-checked views of `files`, metadata writes require the general file
 and a grant for each changed logical field, including deletions. Core maps the MetaWizard fields to
 `tl_files::meta` and checks all associated DCA fields for `importantPart` and `textTrack`.
 
-For custom fields outside these mappings, implement a voter for `ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA_FIELD`.
-The `MetadataFieldReference` subject exposes `$subject->reference` (filesystem identity and relative path)
-and `$subject->field` (logical key). Core abstains for these fields, so without a grant the default decision is denial.
+Use `ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA_FIELD` to check a field before editing.
+Core abstains for fields outside the legacy mappings. Implement a voter for the same permission
+and limit it to the filesystem identities and logical fields your extension handles.
+
+Before granting access, check `USER_CAN_EDIT_FILE_METADATA` with the supplied token and path reference.
+This includes file mount access and the general editing permissions. For example, in `voteOnAttribute()`:
+
+```php
+if (!$this->accessDecisionManager->decide($token, [ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA], $subject->reference)) {
+    return false;
+}
+```
 
 ### File metadata
 

@@ -13,10 +13,10 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Security\Voter;
 
 use Contao\Controller;
+use Contao\CoreBundle\Filesystem\Reference\PathReference;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\Filesystem\MetadataFieldReference;
-use Contao\CoreBundle\Security\Filesystem\MetadataUpdate;
 use Contao\DataContainer;
 use Contao\FilesModel;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
@@ -32,7 +32,7 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
  *
  * @internal
  *
- * @extends Voter<string, MetadataFieldReference|MetadataUpdate>
+ * @extends Voter<string, MetadataFieldReference|PathReference>
  */
 class FilesMetadataVoter extends Voter
 {
@@ -50,7 +50,7 @@ class FilesMetadataVoter extends Voter
     protected function supports(string $attribute, mixed $subject): bool
     {
         if (ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA === $attribute) {
-            return $subject instanceof MetadataUpdate && 'files' === $subject->reference->identity;
+            return $subject instanceof PathReference && 'files' === $subject->identity;
         }
 
         return ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA_FIELD === $attribute
@@ -61,8 +61,23 @@ class FilesMetadataVoter extends Voter
 
     protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, Vote|null $vote = null): bool
     {
+        if ($subject instanceof MetadataFieldReference) {
+            if (!$this->accessDecisionManager->decide($token, [ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA], $subject->reference)) {
+                return false;
+            }
+
+            foreach (self::LEGACY_FIELDS[$subject->field] ?? ['meta'] as $field) {
+                if (DataContainer::isFieldExcluded('tl_files', $field) && !$this->accessDecisionManager->decide($token, [ContaoCorePermissions::USER_CAN_EDIT_FIELD_OF_TABLE], 'tl_files::'.$field)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         if (
-            !$this->accessDecisionManager->decide($token, [ContaoCorePermissions::USER_CAN_RENAME_FILE])
+            !$this->accessDecisionManager->decide($token, [ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_PATH], $subject)
+            || !$this->accessDecisionManager->decide($token, [ContaoCorePermissions::USER_CAN_RENAME_FILE])
             || !$this->accessDecisionManager->decide($token, [ContaoCorePermissions::USER_CAN_ACCESS_MODULE], 'files')
         ) {
             return false;
@@ -77,29 +92,7 @@ class FilesMetadataVoter extends Voter
             return false;
         }
 
-        if (\in_array('update', $config['permissions'] ?? [], true) && !$this->accessDecisionManager->decide($token, [ContaoCorePermissions::USER_CAN_OPERATE_ON_TABLE], 'tl_files::update')) {
-            return false;
-        }
-
-        if ($subject instanceof MetadataUpdate) {
-            foreach (array_unique(array_column($subject->changeSet->changes, 'field')) as $field) {
-                $reference = new MetadataFieldReference($subject->reference, $field);
-
-                if (!$this->accessDecisionManager->decide($token, [ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA_FIELD], $reference)) {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        foreach (self::LEGACY_FIELDS[$subject->field] ?? ['meta'] as $field) {
-            if (DataContainer::isFieldExcluded('tl_files', $field) && !$this->accessDecisionManager->decide($token, [ContaoCorePermissions::USER_CAN_EDIT_FIELD_OF_TABLE], 'tl_files::'.$field)) {
-                return false;
-            }
-        }
-
-        return true;
+        return !(\in_array('update', $config['permissions'] ?? [], true) && !$this->accessDecisionManager->decide($token, [ContaoCorePermissions::USER_CAN_OPERATE_ON_TABLE], 'tl_files::update'));
     }
 
     /**
