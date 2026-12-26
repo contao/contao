@@ -16,6 +16,8 @@ use Contao\CoreBundle\File\MetadataLocaleProvider;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\PublicUri\Options;
+use Contao\CoreBundle\Filesystem\Reference\PathReference;
+use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Psr\Http\Message\UriInterface;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Uid\Uuid;
@@ -25,6 +27,9 @@ use Symfony\Component\Uid\Uuid;
  * registered DBAFS instances. The class can be instantiated with a path prefix
  * (e.g. "assets/images") to get a different root and/or as a readonly view to
  * prevent accidental mutations.
+ *
+ * Pass a permission checker to enforce access checks for the current user or a
+ * specific user. Voters receive paths relative to the filesystem root.
  *
  * In each method you can either pass in a path (string) or an Uuid object to
  * target resources. For operations that can be short-circuited via a DBAFS, you
@@ -46,6 +51,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
         private readonly string $prefix = '',
         private readonly bool $readonly = false,
         private readonly MetadataLocaleProvider|null $localeProvider = null,
+        private readonly FilesystemPermissionChecker|null $permissionChecker = null,
     ) {
     }
 
@@ -92,7 +98,8 @@ class VirtualFilesystem implements VirtualFilesystemInterface
     {
         $this->ensureNotReadonly();
 
-        $path = $this->resolve($location);
+        $path = $this->resolve($location, ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_SUBPATH);
+        $this->permissionChecker?->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_UPLOAD_FILES);
 
         $this->mountManager->write($path, $contents, $options);
         $this->dbafsManager->sync($path);
@@ -104,7 +111,8 @@ class VirtualFilesystem implements VirtualFilesystemInterface
 
         FilesystemUtil::assertIsResource($contents);
 
-        $path = $this->resolve($location);
+        $path = $this->resolve($location, ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_SUBPATH);
+        $this->permissionChecker?->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_UPLOAD_FILES);
 
         $this->mountManager->writeStream($path, $contents, $options);
         $this->dbafsManager->sync($path);
@@ -114,7 +122,8 @@ class VirtualFilesystem implements VirtualFilesystemInterface
     {
         $this->ensureNotReadonly();
 
-        $path = $this->resolve($location);
+        $path = $this->resolve($location, ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_SUBPATH);
+        $this->permissionChecker?->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_DELETE_FILE);
 
         $this->mountManager->delete($path);
         $this->dbafsManager->sync($path);
@@ -124,7 +133,8 @@ class VirtualFilesystem implements VirtualFilesystemInterface
     {
         $this->ensureNotReadonly();
 
-        $path = $this->resolve($location);
+        $path = $this->resolve($location, ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_SUBPATH);
+        $this->permissionChecker?->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_DELETE_RECURSIVELY);
 
         $this->mountManager->deleteDirectory($path);
         $this->dbafsManager->sync($path);
@@ -134,7 +144,8 @@ class VirtualFilesystem implements VirtualFilesystemInterface
     {
         $this->ensureNotReadonly();
 
-        $path = $this->resolve($location);
+        $path = $this->resolve($location, ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_SUBPATH);
+        $this->permissionChecker?->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_UPLOAD_FILES);
 
         $this->mountManager->createDirectory($path, $options);
         $this->dbafsManager->sync($path);
@@ -146,6 +157,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
 
         $pathFrom = $this->resolve($source);
         $pathTo = $this->resolve($destination);
+        $this->permissionChecker?->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_UPLOAD_FILES);
 
         $this->mountManager->copy($pathFrom, $pathTo, $options);
         $this->dbafsManager->sync($pathFrom, $pathTo);
@@ -155,8 +167,9 @@ class VirtualFilesystem implements VirtualFilesystemInterface
     {
         $this->ensureNotReadonly();
 
-        $pathFrom = $this->resolve($source);
-        $pathTo = $this->resolve($destination);
+        $pathFrom = $this->resolve($source, ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_SUBPATH);
+        $pathTo = $this->resolve($destination, ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_SUBPATH);
+        $this->permissionChecker?->denyAccessUnlessGranted(ContaoCorePermissions::USER_CAN_RENAME_FILE);
 
         $this->mountManager->move($pathFrom, $pathTo, $options);
         $this->dbafsManager->sync($pathFrom, $pathTo);
@@ -172,7 +185,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
             $accessFlags &= ~self::FORCE_SYNC;
         }
 
-        if ($this->fileExists($relativePath, $accessFlags)) {
+        if ($this->existsAtPath($path, $accessFlags, 'fileExists')) {
             return new FilesystemItem(
                 true,
                 $relativePath,
@@ -185,7 +198,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
             );
         }
 
-        if ($this->directoryExists($relativePath, $accessFlags)) {
+        if ($this->existsAtPath($path, $accessFlags, 'directoryExists')) {
             return new FilesystemItem(
                 false,
                 $relativePath,
@@ -269,7 +282,10 @@ class VirtualFilesystem implements VirtualFilesystemInterface
             return new ExtraMetadata();
         }
 
-        return $this->loadExtraMetadata($path);
+        return $this->dbafsManager
+            ->getExtraMetadata($path)
+            ->withDefaultLocales($this->localeProvider?->getLocales() ?? [])
+        ;
     }
 
     public function setExtraMetadata(Uuid|string $location, ExtraMetadata $metadata): void
@@ -281,7 +297,13 @@ class VirtualFilesystem implements VirtualFilesystemInterface
 
     public function resolveUuid(Uuid $uuid): string
     {
-        return $this->dbafsManager->resolveUuid($uuid, $this->prefix);
+        $path = $this->dbafsManager->resolveUuid($uuid, $this->prefix);
+
+        if ($this->permissionChecker) {
+            $this->checkPathPermission(ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_PATH, $path, $uuid);
+        }
+
+        return $path;
     }
 
     public function generatePublicUri(Uuid|string $location, Options|null $options = null): UriInterface|null
@@ -304,7 +326,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
             }
 
             try {
-                $this->dbafsManager->resolveUuid($location, $this->prefix);
+                $this->resolveUuid($location);
             } catch (UnableToResolveUuidException) {
                 return false;
             }
@@ -315,8 +337,14 @@ class VirtualFilesystem implements VirtualFilesystemInterface
             return true;
         }
 
-        $path = $this->resolve($location);
+        return $this->existsAtPath($this->resolve($location), $accessFlags, $method);
+    }
 
+    /**
+     * @param 'fileExists'|'directoryExists'|'has' $method
+     */
+    private function existsAtPath(string $path, int $accessFlags, string $method): bool
+    {
         if ($accessFlags & self::FORCE_SYNC) {
             $this->dbafsManager->sync($path);
         }
@@ -341,9 +369,9 @@ class VirtualFilesystem implements VirtualFilesystemInterface
                 $path = $item->getPath();
 
                 $item = $item
-                    ->withPath(Path::makeRelative($path, $this->prefix))
+                    ->withPath($relativePath = Path::makeRelative($path, $this->prefix))
                     ->withStorage($this)
-                    ->withExtraMetadata(fn () => $this->loadExtraMetadata($path))
+                    ->withExtraMetadata(fn () => $this->getExtraMetadata($relativePath))
                     ->withUuid(fn () => $this->dbafsManager->getUuid($path, $this->prefix))
                 ;
 
@@ -373,27 +401,25 @@ class VirtualFilesystem implements VirtualFilesystemInterface
             }
 
             yield $item
-                ->withPath(Path::makeRelative($path, $this->prefix))
+                ->withPath($relativePath = Path::makeRelative($path, $this->prefix))
                 ->withStorage($this)
-                ->withExtraMetadata(fn () => $this->loadExtraMetadata($path))
+                ->withExtraMetadata(fn () => $this->getExtraMetadata($relativePath))
                 ->withUuid($accessFlags & self::BYPASS_DBAFS ? null : fn () => $this->dbafsManager->getUuid($path, $this->prefix))
             ;
         }
     }
 
-    private function loadExtraMetadata(string $path): ExtraMetadata
+    private function resolve(Uuid|string $location, string $permission = ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_PATH): string
     {
-        return $this->dbafsManager
-            ->getExtraMetadata($path)
-            ->withDefaultLocales($this->localeProvider?->getLocales() ?? [])
-        ;
-    }
+        $path = $location instanceof Uuid ? $this->dbafsManager->resolveUuid($location, $this->prefix) : $location;
 
-    private function resolve(Uuid|string $location): string
-    {
-        $path = $location instanceof Uuid
-            ? Path::canonicalize($this->dbafsManager->resolveUuid($location, $this->prefix))
-            : Path::canonicalize($location);
+        if ($this->permissionChecker) {
+            $reference = $this->checkPathPermission($permission, $path, $location);
+
+            return Path::join($this->prefix, $reference->path);
+        }
+
+        $path = Path::canonicalize($path);
 
         if (Path::isAbsolute($path)) {
             throw new \OutOfBoundsException(\sprintf('Virtual filesystem path "%s" cannot be absolute.', $path));
@@ -404,6 +430,19 @@ class VirtualFilesystem implements VirtualFilesystemInterface
         }
 
         return Path::join($this->prefix, $path);
+    }
+
+    private function checkPathPermission(string $permission, string $path, Uuid|string $location): PathReference
+    {
+        try {
+            $reference = new PathReference($this->permissionChecker->identity, Path::canonicalize($path));
+        } catch (\InvalidArgumentException) {
+            $this->permissionChecker->denyAccess($permission, $location);
+        }
+
+        $this->permissionChecker->denyAccessUnlessGranted($permission, $reference, $location);
+
+        return $reference;
     }
 
     private function ensureNotReadonly(): void

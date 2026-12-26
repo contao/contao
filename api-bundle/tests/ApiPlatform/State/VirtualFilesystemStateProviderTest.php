@@ -23,11 +23,14 @@ use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\File\LocalizedValue;
 use Contao\CoreBundle\File\TextTrack;
 use Contao\CoreBundle\File\TextTrackType;
+use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
-use Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystem;
+use Contao\CoreBundle\Filesystem\FilesystemPermissionChecker;
+use Contao\CoreBundle\Filesystem\MountManager;
+use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\Image\ImportantPart;
@@ -60,7 +63,7 @@ final class VirtualFilesystemStateProviderTest extends TestCase
         $provider = new VirtualFilesystemStateProvider(
             new VirtualFilesystemRegistry(
                 new ServiceLocator([
-                    'files' => fn () => new PermissionCheckingVirtualFilesystem($files, $this->createSecurityStub(), 'files'),
+                    'files' => static fn () => $files,
                     'test_files' => static fn () => $testFilesystem,
                 ]),
                 ['files' => [], 'test_files' => []],
@@ -74,13 +77,20 @@ final class VirtualFilesystemStateProviderTest extends TestCase
 
     public function testChecksPermissionsBeforeReadingTheFilesystem(): void
     {
-        $filesystem = $this->createMock(VirtualFilesystemInterface::class);
-        $filesystem
+        $mounts = $this->createMock(MountManager::class);
+        $mounts
             ->expects($this->never())
-            ->method('get')
+            ->method('fileExists')
         ;
 
-        $provider = new VirtualFilesystemStateProvider($this->createRegistry(new PermissionCheckingVirtualFilesystem($filesystem, $this->createStub(Security::class), 'files')), $this->createItemFactory());
+        $filesystem = new VirtualFilesystem(
+            $mounts,
+            $this->createStub(DbafsManager::class),
+            'files',
+            permissionChecker: new FilesystemPermissionChecker($this->createStub(Security::class), 'files'),
+        );
+
+        $provider = new VirtualFilesystemStateProvider($this->createRegistry($filesystem), $this->createItemFactory());
 
         $this->expectException(AccessDeniedException::class);
 
@@ -189,12 +199,6 @@ final class VirtualFilesystemStateProviderTest extends TestCase
         $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->once())
-            ->method('resolveUuid')
-            ->with($uuid)
-            ->willReturn('images/example.jpg')
-        ;
-        $storage
-            ->expects($this->once())
             ->method('get')
             ->with($uuid)
             ->willReturn($item)
@@ -211,12 +215,6 @@ final class VirtualFilesystemStateProviderTest extends TestCase
         $items = new FilesystemItemIterator([new FilesystemItem(true, 'documents/example.txt', 123, 7, 'text/plain')]);
 
         $storage = $this->createMock(VirtualFilesystemInterface::class);
-        $storage
-            ->expects($this->once())
-            ->method('resolveUuid')
-            ->with($uuid)
-            ->willReturn('documents')
-        ;
         $storage
             ->expects($this->once())
             ->method('listContents')
@@ -239,7 +237,7 @@ final class VirtualFilesystemStateProviderTest extends TestCase
         $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->once())
-            ->method('resolveUuid')
+            ->method('get')
             ->with($uuid)
             ->willThrowException(new UnableToResolveUuidException($uuid))
         ;
@@ -260,23 +258,12 @@ final class VirtualFilesystemStateProviderTest extends TestCase
 
     private function createProvider(VirtualFilesystemInterface $storage): VirtualFilesystemStateProvider
     {
-        return new VirtualFilesystemStateProvider($this->createRegistry(new PermissionCheckingVirtualFilesystem($storage, $this->createSecurityStub(), 'files')), $this->createItemFactory());
+        return new VirtualFilesystemStateProvider($this->createRegistry($storage), $this->createItemFactory());
     }
 
     private function createRegistry(VirtualFilesystemInterface $filesystem): VirtualFilesystemRegistry
     {
         return new VirtualFilesystemRegistry(new ServiceLocator(['files' => static fn () => $filesystem]), ['files' => []]);
-    }
-
-    private function createSecurityStub(): Security
-    {
-        $security = $this->createStub(Security::class);
-        $security
-            ->method('isGranted')
-            ->willReturn(true)
-        ;
-
-        return $security;
     }
 
     private function createItemFactory(): VirtualFilesystemItemFactory

@@ -200,13 +200,17 @@ services:
         arguments:
             $objectNormalizer: '@contao_api.serializer.schema_aware_object_normalizer'
 
+    # This storage shares the upload root with "files". Decorators of "files"
+    # must be applied separately here if they should also affect the API.
     contao_api.filesystem.files:
         autoconfigure: false
-        class: Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystem
+        class: Contao\CoreBundle\Filesystem\VirtualFilesystemInterface
+        factory: ['@contao.filesystem.virtual_factory', '__invoke']
         arguments:
-            $virtualFilesystem: '@contao.filesystem.virtual.files'
-            $security: '@security.helper'
-            $voterPathPrefix: '%contao.upload_path%'
+            $prefix: '%contao.upload_path%'
+            $permissionChecker: !service
+                class: Contao\CoreBundle\Filesystem\FilesystemPermissionChecker
+                arguments: ['@security.helper', 'files']
         tags:
             - contao.virtual_filesystem:
                   name: api_files
