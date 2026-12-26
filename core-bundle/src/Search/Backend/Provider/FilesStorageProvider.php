@@ -13,13 +13,15 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Search\Backend\Provider;
 
 use Contao\CoreBundle\Filesystem\FilesystemItem;
-use Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystem;
+use Contao\CoreBundle\Filesystem\Reference\PathReference;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Image\Studio\Studio;
 use Contao\CoreBundle\Search\Backend\Document;
 use Contao\CoreBundle\Search\Backend\Hit;
 use Contao\CoreBundle\Search\Backend\ReindexConfig;
+use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -130,14 +132,13 @@ class FilesStorageProvider implements ProviderInterface, TagProvidingProviderInt
 
     public function isDocumentGranted(UserInterface $user, Document $document): bool
     {
-        $permissionCheckingFilesStorage = new PermissionCheckingVirtualFilesystem(
-            $this->filesStorage,
-            $this->security,
-            $this->uploadPath,
-            $user,
-        );
+        try {
+            $reference = new PathReference('files', Path::canonicalize($document->getMetadata()['path'] ?? ''));
+        } catch (\InvalidArgumentException) {
+            return false;
+        }
 
-        return $permissionCheckingFilesStorage->canAccessLocation($document->getMetadata()['path'] ?? '');
+        return $this->security->isGrantedForUser($user, ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_PATH, $reference);
     }
 
     public function convertTypeToVisibleType(string $type): string

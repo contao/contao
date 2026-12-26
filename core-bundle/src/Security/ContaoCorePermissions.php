@@ -180,6 +180,16 @@ final class ContaoCorePermissions
     public const USER_CAN_ACCESS_PAGE = 'contao_user.pagemounts';
 
     /**
+     * The subject is a PathReference relative to the named filesystem.
+     */
+    public const USER_CAN_ACCESS_FILESYSTEM_PATH = 'contao_filesystem.access_path';
+
+    /**
+     * Like USER_CAN_ACCESS_FILESYSTEM_PATH, but excludes the mount root itself.
+     */
+    public const USER_CAN_ACCESS_FILESYSTEM_SUBPATH = 'contao_filesystem.access_subpath';
+
+    /**
      * Access is granted if the given path is mounted for the current user. Subject
      * must be a path as string (e.g. "files/content/foo").
      */

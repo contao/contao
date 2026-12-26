@@ -1455,6 +1455,12 @@ services:
         tags:
             - { name: security.voter, priority: -1024 } # Should always come last
 
+    contao.security.files_path_voter:
+        class: Contao\CoreBundle\Security\Voter\FilesPathVoter
+        arguments:
+            - '@security.access.decision_manager'
+            - '%contao.upload_path%'
+
     contao.security.frontend_preview_authenticator:
         class: Contao\CoreBundle\Security\Authentication\FrontendPreviewAuthenticator
         public: true
