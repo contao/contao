@@ -294,12 +294,12 @@
     }
 
     /* Backwards compatibility */
-    :not(.widget-group) > .m12 {
+    :not(.widget-group, .field-group) > .m12 {
         margin: 0 15px;
         padding: 16px 0;
     }
 
-    :not(.widget-group) > .w50 {
+    :not(.widget-group, .field-group) > .w50 {
         width: calc(50% - 30px);
         float: left;
         min-height: 80px;
@@ -309,11 +309,11 @@
         float: none;
     }
 
-    :not(.widget-group) > .cbx {
+    :not(.widget-group, .field-group) > .cbx {
         min-height: 46px;
     }
 
-    :not(.widget-group) > .cbx.m12 {
+    :not(.widget-group, .field-group) > .cbx.m12 {
         min-height: 80px;
         box-sizing: border-box;
     }

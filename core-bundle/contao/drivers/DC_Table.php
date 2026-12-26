@@ -2228,7 +2228,8 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 		$intLatestVersion = $objVersions->getLatestVersion();
 
 		$this->strPalette = $this->getPalette();
-		$boxes = System::getContainer()->get('contao.data_container.palette_builder')->getBoxes($this->strPalette, $this->strTable);
+		$paletteBuilder = System::getContainer()->get('contao.data_container.palette_builder');
+		$boxes = $paletteBuilder->getBoxes($this->strPalette, $this->strTable);
 
 		$parameters = array(
 			'version_number' => $intLatestVersion,
@@ -2240,6 +2241,8 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			foreach ($boxes as $box)
 			{
 				$thisId = '';
+				$parentIds = array();
+				$fieldGroups = array();
 
 				// Generate the box's tree of widget groups. When edit() was called in
 				// AJAX mode, we return early and only render the matching subtree.
@@ -2255,17 +2258,25 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 							return $this->render('edit/ajax', array(
 								'version_number' => $intLatestVersion,
 								'widget_groups_tree' => $ajaxWidgetGroupTree,
+								'field_groups' => $fieldGroups,
 							));
 						}
 
 						$widgetGroupTree->up();
+						$thisId = array_pop($parentIds);
 
 						continue;
 					}
 
 					if (preg_match('/^\[.*]$/', $vv))
 					{
+						$parentIds[] = $thisId;
 						$thisId = 'sub_' . substr($vv, 1, -1);
+
+						if (null !== ($fieldGroup = $paletteBuilder->getFieldGroup($vv, $this->strTable)))
+						{
+							$fieldGroups[$thisId] = $fieldGroup;
+						}
 
 						$widgetGroupTree->enterChildNode($thisId);
 
@@ -2315,6 +2326,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 					'class' => $box['class'],
 					'label' => $GLOBALS['TL_LANG'][$this->strTable][$box['key']] ??  $box['key'],
 					'widget_groups_tree' => $widgetGroupTree,
+					'field_groups' => $fieldGroups,
 				);
 			}
 
@@ -2586,7 +2598,8 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 					$this->blnCreateNewVersion = false;
 					$this->strPalette = $this->getPalette();
 
-					$boxes = System::getContainer()->get('contao.data_container.palette_builder')->getBoxes($this->strPalette, $this->strTable, true);
+					$paletteBuilder = System::getContainer()->get('contao.data_container.palette_builder');
+					$boxes = $paletteBuilder->getBoxes($this->strPalette, $this->strTable, true, $fields);
 					$paletteFields = array_merge(...array_column($boxes, 'fields'));
 
 					// Reset the "noReload" state but remember it for the final handling
@@ -2598,6 +2611,8 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 
 					// Begin current row
 					$thisId = '';
+					$parentIds = array();
+					$fieldGroups = array();
 
 					// Store the active record (backwards compatibility)
 					$this->objActiveRecord = (object) $currentRecord;
@@ -2616,17 +2631,25 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 								return $this->render('edit/ajax', array(
 									'version_number' => $objVersions->getLatestVersion(),
 									'widget_groups_tree' => $ajaxWidgetGroupTree,
+									'field_groups' => $fieldGroups,
 								));
 							}
 
 							$widgetGroupTree->up();
+							$thisId = array_pop($parentIds);
 
 							continue;
 						}
 
 						if (preg_match('/^\[.*]$/', $v))
 						{
+							$parentIds[] = $thisId;
 							$thisId = 'sub_' . substr($v, 1, -1) . '_' . $id;
+
+							if (null !== ($fieldGroup = $paletteBuilder->getFieldGroup($v, $this->strTable)))
+							{
+								$fieldGroups[$thisId] = $fieldGroup;
+							}
 
 							$widgetGroupTree->enterChildNode($thisId);
 
@@ -2636,11 +2659,6 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 								$ajaxWidgetGroupTree = $widgetGroupTree->current();
 							}
 
-							continue;
-						}
-
-						if (!\in_array($v, $fields))
-						{
 							continue;
 						}
 
@@ -2709,6 +2727,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 							->get('contao.data_container.record_labeler')
 							->getLabel('contao.db.' . $this->strTable . '.' . $currentRecord['id'], $currentRecord),
 						'widget_groups_tree' => $widgetGroupTree,
+						'field_groups' => $fieldGroups,
 						'message' => Message::generateUnwrapped(),
 					);
 				}

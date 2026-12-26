@@ -16,6 +16,7 @@ use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\DataContainer;
+use Contao\DC_Table;
 use Contao\StringUtil;
 use Contao\System;
 use Doctrine\DBAL\Connection;
@@ -119,6 +120,8 @@ class PaletteBuilder
                 }
             }
 
+            $palette = self::addFieldGroups($palette, $table);
+
             // Include sub-palettes
             foreach ($subpalettes as $k => $v) {
                 $palette = preg_replace('/\b'.preg_quote($k, '/').'\b/i', $k.',['.$k.'],'.$v.',[EOF]', $palette);
@@ -138,7 +141,7 @@ class PaletteBuilder
             }
         }
 
-        return $palette;
+        return self::addFieldGroups($palette, $table);
     }
 
     /**
@@ -148,7 +151,7 @@ class PaletteBuilder
      *     fields: array<int, string>
      * }>
      */
-    public function getBoxes(string $palette, string $table, bool $addMetaFields = false): array
+    public function getBoxes(string $palette, string $table, bool $addMetaFields = false, array|null $selectedFields = null): array
     {
         $boxes = [];
         $fieldsetStates = $this->getFieldsetStates($table);
@@ -156,6 +159,10 @@ class PaletteBuilder
         // Add meta fields if the current user is an administrator
         if ($addMetaFields && $this->security->isGranted('ROLE_ADMIN')) {
             $adminFields = $this->getAdminFields($table);
+
+            if (null !== $selectedFields) {
+                $adminFields = array_values(array_intersect($adminFields, $selectedFields));
+            }
 
             if ([] !== $adminFields) {
                 $boxes[-1] = [
@@ -201,6 +208,7 @@ class PaletteBuilder
                     ++$emptyCount;
                 } elseif (
                     !\is_array($GLOBALS['TL_DCA'][$table]['fields'][$vv] ?? null)
+                    || (null !== $selectedFields && !\in_array($vv, $selectedFields, true))
                     || (
                         DataContainer::isFieldExcluded($table, $vv)
                         && !$this->security->isGranted(ContaoCorePermissions::USER_CAN_EDIT_FIELD_OF_TABLE, $table.'::'.$vv)
@@ -216,10 +224,67 @@ class PaletteBuilder
             // Unset a box if it does not contain any fields
             if (\count($boxes[$k]['fields']) < $emptyCount) {
                 unset($boxes[$k]);
+
+                continue;
             }
+
+            $boxes[$k]['fields'] = $this->addFieldGroupMarkers($boxes[$k]['fields'], $table);
         }
 
         return $boxes;
+    }
+
+    public static function addFieldGroups(string $palette, string $table): string
+    {
+        $fields = $GLOBALS['TL_DCA'][$table]['fields'] ?? [];
+        $names = StringUtil::trimsplit('[,;]', $palette);
+        $parents = [];
+
+        foreach ($names as $name) {
+            $parents[(string) ($fields[$name]['eval']['group'] ?? '')] = $name;
+        }
+
+        unset($parents['']);
+
+        if ([] === $parents) {
+            return $palette;
+        }
+
+        $palette = new Palette($palette);
+
+        foreach (array_diff_key($fields, array_flip($names)) as $name => $config) {
+            $group = (string) ($config['eval']['group'] ?? '');
+
+            if (isset($parents[$group])) {
+                $palette->addField((string) $name, $parents[$group]);
+                $parents[$group] = (string) $name;
+            }
+        }
+
+        return $palette->toString();
+    }
+
+    /**
+     * @return array{label: string, class: string}|null
+     */
+    public function getFieldGroup(string $marker, string $table): array|null
+    {
+        if (!preg_match('/^\[group_(.+)]$/', $marker, $matches)) {
+            return null;
+        }
+
+        $config = $GLOBALS['TL_DCA'][$table]['fields'][$matches[1]] ?? null;
+
+        if (!isset($config['eval']['group'])) {
+            return null;
+        }
+
+        $classes = StringUtil::trimsplit(' ', $config['eval']['tl_class'] ?? '');
+
+        return [
+            'label' => ((array) ($config['label'] ?? null))[0] ?? $matches[1],
+            'class' => implode(' ', preg_grep('/^(w\d+|clr|long)$/', $classes)),
+        ];
     }
 
     /**
@@ -243,6 +308,29 @@ class PaletteBuilder
         }
 
         return array_filter($return);
+    }
+
+    private function addFieldGroupMarkers(array $fields, string $table): array
+    {
+        if (!is_a(DataContainer::getDriverForTable($table) ?? '', DC_Table::class, true)) {
+            return $fields;
+        }
+
+        $groups = [];
+
+        foreach (array_unique($fields) as $name) {
+            $groups[(string) ($GLOBALS['TL_DCA'][$table]['fields'][$name]['eval']['group'] ?? '')][] = $name;
+        }
+
+        unset($groups['']);
+
+        foreach (array_filter($groups, static fn (array $group) => \count($group) > 1) as $group) {
+            $position = array_search($group[0], $fields, true);
+            $fields = array_values(array_diff($fields, $group));
+            array_splice($fields, $position, 0, ['[group_'.$group[0].']', ...$group, '[EOF]']);
+        }
+
+        return $fields;
     }
 
     private function getFieldsetStates(string $table): array

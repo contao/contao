@@ -1,7 +1,14 @@
 {% block widget_groups_tree %}
     {% for key, node in root %}
         {% if node is iterable %}
-            <div id="{{ key }}" class="subpal widget-group">
+            {% set field_group = field_groups[key]|default %}
+            {% set widget_group_attributes = attrs()
+                .set('id', key)
+                .addClass(field_group ? ['field-group', field_group.class] : ['subpal', 'widget-group'])
+                .set('role', 'group', field_group)
+                .set('aria-label', field_group.label|default, field_group)
+            %}
+            <div{{ widget_group_attributes }}>
                 {% with {root: node} %}{{ block('widget_groups_tree') }}{% endwith %}
             </div>
         {% else %}
