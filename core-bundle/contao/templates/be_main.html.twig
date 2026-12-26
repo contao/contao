@@ -2,8 +2,8 @@
 
 {% set rootAttributes = attrs()
     .set('lang', app.locale|language_tag)
-    .set('data-controller', 'contao--scroll-offset')
-    .set('data-action', 'store-scroll-offset@window->contao--scroll-offset#store contao--hugerte:editor-loaded->contao--scroll-offset#scrollToWidgetError turbo:render@document->contao--scroll-offset#restore')
+    .set('data-controller', 'contao--scroll-offset contao--auto-submit')
+    .set('data-action', 'store-scroll-offset@window->contao--scroll-offset#store contao--hugerte:editor-loaded->contao--scroll-offset#scrollToWidgetError turbo:render@document->contao--scroll-offset#restore change->contao--auto-submit#submit')
     .set('data-turbo-prefetch', 'false', isDebug)
     .mergeWith(rootAttributes|default)
 -%}
