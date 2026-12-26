@@ -16,6 +16,7 @@ use Contao\CoreBundle\Altcha\Altcha;
 use Contao\CoreBundle\Altcha\Exception\InvalidAlgorithmException;
 use Contao\CoreBundle\Repository\AltchaRepository;
 use Contao\CoreBundle\Tests\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class AltchaTest extends TestCase
 {
@@ -78,6 +79,32 @@ class AltchaTest extends TestCase
         $this->expectExceptionMessage('Invalid payload given.');
 
         $altcha->validate(base64_encode(json_encode($challenge->toArray(), JSON_THROW_ON_ERROR)));
+    }
+
+    #[DataProvider('provideMalformedPayloads')]
+    public function testFailsToValidateAMalformedPayload(string $payload, string $exception): void
+    {
+        $repository = $this->createMock(AltchaRepository::class);
+        $repository
+            ->expects($this->never())
+            ->method('consume')
+        ;
+
+        $this->expectException($exception);
+
+        $this->getAltcha($repository)->validate($payload);
+    }
+
+    public static function provideMalformedPayloads(): iterable
+    {
+        $valid = ['challenge' => 'a', 'salt' => 'b', 'algorithm' => 'SHA-256', 'signature' => 'c', 'number' => 1];
+
+        yield 'not base64' => ['!!!', \InvalidArgumentException::class];
+        yield 'not JSON' => [base64_encode('foo'), \InvalidArgumentException::class];
+        yield 'scalar JSON' => [base64_encode('5'), \InvalidArgumentException::class];
+        yield 'empty object' => [base64_encode('{}'), \InvalidArgumentException::class];
+        yield 'salt is not a string' => [base64_encode(json_encode([...$valid, 'salt' => ['x']], JSON_THROW_ON_ERROR)), \InvalidArgumentException::class];
+        yield 'number is not an integer' => [base64_encode(json_encode([...$valid, 'number' => 'x'], JSON_THROW_ON_ERROR)), \InvalidArgumentException::class];
     }
 
     public function testDoesNotValidateThePayloadIfTheChallengeWasAlreadyConsumed(): void
