@@ -456,6 +456,12 @@ services:
         tags:
             - { name: contao.public_file_uri_provider }
 
+    contao.filesystem.reference_serializer:
+        class: Contao\CoreBundle\Filesystem\Reference\FilesystemReferenceSerializer
+        arguments:
+            - '@contao.filesystem.virtual_registry'
+            - '@contao.filesystem.dbafs_manager'
+
     contao.filesystem.virtual_factory:
         class: Contao\CoreBundle\Filesystem\VirtualFilesystemFactory
         arguments:
@@ -1832,6 +1838,7 @@ services:
     Contao\CoreBundle\Doctrine\DBAL\Hierarchy: '@contao.doctrine.dbal.hierarchy'
     Contao\CoreBundle\File\UploadSizeProvider: '@contao.file.upload_size_provider'
     Contao\CoreBundle\Filesystem\FileDownloadHelper: '@contao.filesystem.file_download_helper'
+    Contao\CoreBundle\Filesystem\Reference\FilesystemReferenceSerializer: '@contao.filesystem.reference_serializer'
     Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry: '@contao.filesystem.virtual_registry'
     Contao\CoreBundle\Fragment\FragmentCompositor: '@contao.fragment.compositor'
     Contao\CoreBundle\Framework\ContaoFramework: '@contao.framework'
