@@ -50,9 +50,15 @@ class RichTextEditorTest extends AbstractContaoMonorepoE2ETestCase
         );
 
         $page->locator('.tox-browse-url')->click();
-        $page->waitForFunction('() => document.querySelector("iframe[name=simple-modal-iframe]")?.contentDocument?.querySelector("input[name=picker]")');
+        $page->waitForFunction('() => document.querySelector(".modal iframe")?.contentDocument?.querySelector("input[name=picker]")');
 
-        $this->assertSame($expected, $page->evaluate('() => document.querySelector("iframe[name=simple-modal-iframe]").contentDocument.querySelector("input[name=picker]:checked")?.value'));
+        $this->assertSame($expected, $page->evaluate('() => document.querySelector(".modal iframe").contentDocument.querySelector("input[name=picker]:checked")?.value'));
+
+        $page->locator('.modal .btn.primary')->click();
+        $page->locator('.modal')->waitFor(['state' => 'detached']);
+
+        $this->assertSame($expected, $page->locator('.tox-dialog input')->first()->inputValue());
+        $this->assertTrue($page->evaluate('() => document.activeElement.matches(".tox-dialog input")'));
     }
 
     public static function provideImageSources(): iterable
@@ -60,6 +66,26 @@ class RichTextEditorTest extends AbstractContaoMonorepoE2ETestCase
         yield 'managed file' => [self::DUMMY_IMAGE, '{{file::%uuid%|urlattr}}'];
         yield 'managed file with a space' => ['files/images/picker image.jpg', '{{file::%uuid%|urlattr}}'];
         yield 'legacy image' => [self::DUMMY_IMAGE, '{{env::base_path}}/'.self::DUMMY_IMAGE];
+    }
+
+    public function testInlineEditorInsertsAPickedLink(): void
+    {
+        $fixtures = self::managedEdition()->database()->fixtures();
+
+        $backend = $this->login(path: $fixtures->interpolate('/contao?do=article&table=tl_content&act=edit&id={content_list}'));
+
+        $page = $backend->page();
+        $page->locator('#pal_list_legend [data-contao--inline-rte-target="editor"]')->first()->click();
+        $page->locator('button[data-mce-name="link"]')->first()->click();
+        $page->locator('.tox-browse-url')->click();
+
+        $frame = $page->frameLocator('.modal iframe');
+        $frame->locator('#tl_listing input[value*="link_url::"]')->first()->click();
+
+        $page->locator('.modal-footer .primary')->click();
+        $page->locator('.modal')->waitFor(['state' => 'detached']);
+
+        $this->assertStringContainsString('{{link_url::', $page->locator('.tox-dialog input')->first()->inputValue());
     }
 
     public function testSameOriginLinkKeepsItsDomainOnAnotherWebsite(): void

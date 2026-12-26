@@ -1,0 +1,22 @@
+{% trans_default_domain 'contao_default' %}
+
+{% set modal_attributes = attrs()
+    .addClass('modal')
+    .set('data-controller', 'contao--modal')
+    .set('data-action', 'click->contao--modal#dismiss close->contao--modal#remove')
+    .set('data-turbo-temporary')
+    .mergeWith(modal_attributes|default)
+%}
+<dialog{{ modal_attributes }}>
+    <div class="modal-header">
+        <h1 data-contao--modal-target="title"></h1>
+        <button type="button" class="close" aria-label="{{ 'MSC.close'|trans }}" data-action="contao--modal#close">×</button>
+    </div>
+    <div class="modal-body" data-contao--modal-target="body">
+        <iframe data-contao--modal-target="iframe" data-action="load->contao--modal#iframeLoaded"></iframe>
+    </div>
+    <div class="modal-footer" data-contao--modal-target="footer">
+        <button type="button" class="btn primary" data-contao--modal-target="apply" data-action="contao--modal#apply" disabled>{{ 'MSC.apply'|trans }}</button>
+        <button type="button" class="btn" data-action="contao--modal#close">{{ 'MSC.cancelBT'|trans }}</button>
+    </div>
+</dialog>

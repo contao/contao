@@ -154,15 +154,7 @@
     </div>
 {% endblock %}
 
-{% if isPopup %}
-    <script>
-        if (!document.location.search.test('act=select') && $$('.tl_tree_checkbox,.tl_tree_radio').length > 0) {
-            parent.document.getElements('.simple-modal-footer a.primary').removeClass('btn-disabled');
-        } else {
-            parent.document.getElements('.simple-modal-footer a.primary').addClass('btn-disabled');
-        }
-    </script>
-{% endif %}
+{{ include('@Contao/backend/component/modal/_outlet.html.twig') }}
 
 {{ mootools|default|raw }}
 

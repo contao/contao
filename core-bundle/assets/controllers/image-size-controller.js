@@ -1,4 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
+import * as Modal from '../modules/modal';
 
 export default class extends Controller {
     static targets = ['select', 'button', 'image', 'width', 'height'];
@@ -26,7 +27,7 @@ export default class extends Controller {
     }
 
     openModal() {
-        Backend.openModalIframe({
+        Modal.open({
             title: this.configValue.title,
             url: `${this.configValue.href}&id=${this.selectTarget.value}`,
         });

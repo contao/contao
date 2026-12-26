@@ -306,7 +306,7 @@ class FileTree extends Widget
 		// Convert the binary UUIDs
 		$strSet = implode(',', array_map('\Contao\StringUtil::binToUuid', $arrSet));
 
-		$return = '<input type="hidden" name="' . $this->strName . '" id="ctrl_' . $this->strId . '" value="' . $strSet . '"' . ($this->onchange ? ' onchange="' . $this->onchange . '"' : '') . ' data-contao--input-map-target="input">
+		$return = '<input type="hidden" name="' . $this->strName . '" id="ctrl_' . $this->strId . '" value="' . $strSet . '"' . ($this->onchange ? ' onchange="' . $this->onchange . '"' : '') . ' data-contao--input-map-target="input" data-contao--modal-selector-target="input">
   <div class="selector_container">' . (($this->isSortable && \count($arrValues) > 1) ? '
     <p class="sort_hint">' . $GLOBALS['TL_LANG']['MSC']['dragItemsHint'] . '</p>' : '') . '
     <ul id="sort_' . $this->strId . '" class="' . trim(($this->isSortable ? 'sortable ' : '') . ($this->isGallery ? 'sgallery' : '')) . '"' . ($this->isSortable ? ' data-controller="contao--sortable" data-action="contao--sortable:update->contao--input-map#update"' : '') . '>';
@@ -328,37 +328,10 @@ class FileTree extends Widget
 			$extras = $this->getPickerUrlExtras($arrValues);
 
 			$return .= '
-    <p><a href="' . StringUtil::ampersand(System::getContainer()->get('contao.picker.builder')->getUrl('file', $extras)) . '" class="tl_submit" id="ft_' . $this->strName . '">' . $GLOBALS['TL_LANG']['MSC']['changeSelection'] . '</a></p>
-    <script>
-      $("ft_' . $this->strName . '").addEvent("click", function(e) {
-        e.preventDefault();
-        Backend.openModalSelector({
-          "id": "tl_listing",
-          "title": ' . json_encode($GLOBALS['TL_DCA'][$this->strTable]['fields'][$this->strField]['label'][0] ?? '') . ',
-          "url": this.href + encodeURIComponent(document.getElementById("ctrl_' . $this->strId . '").value),
-          "callback": function(table, value) {
-            AjaxRequest.displayBox(Contao.lang.loading + \' …\');
-            new Request.Contao({
-              evalScripts: false,
-              onSuccess: function(txt, json) {
-                var parent = $("ctrl_' . $this->strId . '").getParent("div");
-                parent.set("html", json.content);
-                if (json.javascript) {
-                    new Element("script", {text: json.javascript}).inject(parent.getElement(".selector_container"));
-                }
-                var evt = document.createEvent("HTMLEvents");
-                evt.initEvent("change", true, true);
-                $("ctrl_' . $this->strId . '").dispatchEvent(evt);
-                AjaxRequest.hideBox();
-              }
-            }).post({"action":"reloadFiletree", "name":"' . $this->strName . '", "value":value.join("\t"), "REQUEST_TOKEN":"' . System::getContainer()->get('contao.csrf.token_manager')->getDefaultTokenValue() . '"});
-          }
-        });
-      });
-    </script>';
+    <p><a href="' . StringUtil::ampersand(System::getContainer()->get('contao.picker.builder')->getUrl('file', $extras)) . '" class="tl_submit" id="ft_' . $this->strName . '" data-contao--modal-selector-target="button" data-action="contao--modal-selector#pick:prevent">' . $GLOBALS['TL_LANG']['MSC']['changeSelection'] . '</a></p>';
 		}
 
-		$return = '<div data-controller="contao--input-map" data-contao--input-map-attribute-value="data-id">' . $return . '</div></div>';
+		$return = '<div data-controller="contao--input-map contao--modal-selector" data-contao--input-map-attribute-value="data-id" data-contao--modal-selector-reload-action-value="reloadFiletree" data-contao--modal-selector-title-value="' . StringUtil::specialchars($GLOBALS['TL_DCA'][$this->strTable]['fields'][$this->strField]['label'][0] ?? '') . '">' . $return . '</div></div>';
 
 		return $return;
 	}

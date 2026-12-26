@@ -30,7 +30,7 @@ class ShowOperationTest extends AbstractContaoMonorepoE2ETestCase
         $backend->waitFor('.operations-menu.show');
         $backend->page()->locator('.operations-menu.show a.show')->click();
 
-        $frame = $backend->page()->frameLocator('.simple-modal iframe');
+        $frame = $backend->page()->frameLocator('.modal iframe');
         $frame->locator('table.tl_show, .tl_listing_container')->first()->waitFor();
 
         $this->assertSame(1, $frame->locator('table.tl_show')->count(), $frame->locator('body')->innerText());

@@ -1,0 +1,11 @@
+{% set modal_outlet_attributes = attrs()
+    .set('id', 'modals')
+    .set('data-controller', 'contao--modal-outlet')
+    .set('data-action', 'contao--modal:open@document->contao--modal-outlet#open contao--modal:apply->contao--modal-outlet#apply')
+    .mergeWith(modal_outlet_attributes|default)
+%}
+<div{{ modal_outlet_attributes }}>
+    <template data-contao--modal-outlet-target="template">
+        {{ include('@Contao/backend/component/modal/_modal.html.twig') }}
+    </template>
+</div>

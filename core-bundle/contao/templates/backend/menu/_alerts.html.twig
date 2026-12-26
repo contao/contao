@@ -4,7 +4,9 @@
     .set('title', label)
     .set('data-turbo-prefetch', 'false')
     .set('data-contao--tooltips-target', 'tooltip')
-    .set('onclick', "Backend.openModalIframe({'title': '#{label|e('js')}', 'url': this.href});return false")
+    .set('data-controller', 'contao--modal-selector')
+    .set('data-action', 'contao--modal-selector#open:prevent')
+    .set('data-contao--modal-selector-title-value', label)
 %}
 <a{{ alert_attributes }}>{{ backend_icon('alert.svg', attributes: attrs().addClass('icon')) }}<span class="invisible">{{ label }}</span></a>
 {% if item.extra('alerts_count', 0) > 0 %}
