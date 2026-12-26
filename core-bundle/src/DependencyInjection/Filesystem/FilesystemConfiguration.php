@@ -55,9 +55,9 @@ class FilesystemConfiguration
     }
 
     /**
-     * Creates a separate service with the same root and identity. The view does
-     * not inherit decorators, permission checks or the readonly flag. By default
-     * it allows writes if the underlying adapter permits them.
+     * Creates a separate service with the same root and identity. The view does not
+     * inherit decorators, permission checks or the readonly flag. By default it
+     * allows writes if the underlying adapter permits them.
      */
     public function addVirtualFilesystemView(string $name, string $filesystem, bool $readonly = false): Definition
     {

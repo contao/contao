@@ -205,12 +205,12 @@ services:
     contao_api.filesystem.files:
         autoconfigure: false
         class: Contao\CoreBundle\Filesystem\VirtualFilesystemInterface
-        factory: ['@contao.filesystem.virtual_factory', '__invoke']
+        factory: ['@contao.filesystem.virtual_factory', __invoke]
         arguments:
             $prefix: '%contao.upload_path%'
             $permissionChecker: !service
                 class: Contao\CoreBundle\Filesystem\FilesystemPermissionChecker
-                arguments: ['@security.helper', 'files']
+                arguments: ['@security.helper', files]
         tags:
             - contao.virtual_filesystem:
                   name: api_files
