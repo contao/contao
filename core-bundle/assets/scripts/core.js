@@ -1906,6 +1906,26 @@ window.Backend =
 	}
 };
 
+if (window.SimpleModal) {
+	const initialize = SimpleModal.prototype.initialize;
+
+	SimpleModal.prototype.initialize = function(...args) {
+		console.warn('SimpleModal is deprecated. Please use the Stimulus controller instead.');
+
+		return initialize.apply(this, args);
+	};
+}
+
+if (window.Picker?.Date) {
+	const initialize = Picker.Date.prototype.initialize;
+
+	Picker.Date.prototype.initialize = function(...args) {
+		console.warn('Picker.Date is deprecated. Please use the Stimulus controller instead.');
+
+		return initialize.apply(this, args);
+	};
+}
+
 // Set the classes on the root element, which Turbo does not replace
 document.documentElement.classList.add('js');
 
