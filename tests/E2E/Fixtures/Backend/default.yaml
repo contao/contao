@@ -320,6 +320,10 @@ tl_user_group:
             - f5
             - f6
         disable: 0
+    group_fields_file_metadata:
+        name: Fields | File metadata
+        alexf:
+            - tl_files::meta
     group_content_elements_basic:
         tstamp: 1704067200
         name: Content elements | Basic
@@ -568,6 +572,7 @@ tl_user:
             - '@group_files_module'
             - '@group_file_mounts_private'
             - '@group_file_operations_manage'
+            - '@group_fields_file_metadata'
         inherit: group
         disable: 0
         dateAdded: 1704067200
@@ -741,6 +746,7 @@ tl_user:
             - '@group_files_module'
             - '@group_file_mounts_media'
             - '@group_file_operations_manage'
+            - '@group_fields_file_metadata'
         inherit: group
         disable: 0
         dateAdded: 1704067200

@@ -2,6 +2,40 @@
 
 ## Version 6.0 to 6.1
 
+### Virtual filesystems
+
+If you call `FilesystemConfiguration::addVirtualFilesystem()` with named arguments, replace `name:` with `identity:`.
+
+Register the canonical filesystem before its DBAFS. Pass the filesystem name as the second argument to
+`FilesystemConfiguration::registerDbafs()` (previously the mount prefix). If you call `DbafsManager::register()`
+directly, pass the canonical filesystem instance as the third argument. Calls to `addDefaultDbafs()` stay unchanged.
+
+Use `addVirtualFilesystemView()` to register another view of the same filesystem. Views share the root and identity.
+Configure decorators, permission checks and `readonly` separately for each view. A new view allows writes by
+default even when the canonical service is read-only, provided the adapter permits writes.
+
+The File API now uses a separate permission-checked view. Decorate that service too if your decorator must
+also apply to API requests.
+When deserializing a filesystem reference for a user, pass the intended view explicitly. Without a view,
+the serializer selects the canonical filesystem. Stored references carry no permissions.
+
+On permission-checked views of `files`, metadata writes require the general file, module and table permissions
+and a grant for each changed logical field, including deletions. Core maps the MetaWizard fields to
+`tl_files::meta` and checks all associated DCA fields for `importantPart` and `textTrack`.
+
+Use `ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA_FIELD` to check a field before editing.
+Core abstains for fields outside the legacy mappings. Implement a voter for the same permission
+and limit it to the filesystem identities and logical fields your extension handles.
+
+Before granting access, check `USER_CAN_EDIT_FILE_METADATA` with the supplied token and path reference.
+This includes file mount access and the general editing permissions. For example, in `voteOnAttribute()`:
+
+```php
+if (!$this->accessDecisionManager->decide($token, [ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA], $subject->reference)) {
+    return false;
+}
+```
+
 ### File metadata
 
 `VirtualFilesystemInterface::setExtraMetadata()` now replaces all mapped metadata for a file across all matching

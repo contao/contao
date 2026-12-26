@@ -23,8 +23,11 @@ use Contao\ApiBundle\Relation\RelationReference;
 use Contao\ApiBundle\Relation\VirtualFilesystemRelationDefinition;
 use Contao\ApiBundle\Relation\VirtualFilesystemRelationResolver;
 use Contao\CoreBundle\Exception\AccessDeniedException;
+use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
-use Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystem;
+use Contao\CoreBundle\Filesystem\FilesystemPermissionChecker;
+use Contao\CoreBundle\Filesystem\MountManager;
+use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -79,11 +82,18 @@ final class VirtualFilesystemRelationResolverTest extends TestCase
     #[DataProvider('provideIdentifierTypes')]
     public function testResolvesRelationsThroughTheExposedPermissionCheckingFilesystem(VirtualFilesystemRelationDefinition $relation): void
     {
-        $filesystem = $this->createMock(VirtualFilesystemInterface::class);
-        $filesystem
+        $mounts = $this->createMock(MountManager::class);
+        $mounts
             ->expects($this->never())
-            ->method('get')
+            ->method('fileExists')
         ;
+
+        $filesystem = new VirtualFilesystem(
+            $mounts,
+            $this->createStub(DbafsManager::class),
+            'files',
+            permissionChecker: new FilesystemPermissionChecker($this->createStub(Security::class), 'files'),
+        );
 
         $router = $this->createStub(RouterInterface::class);
         $router
@@ -99,7 +109,7 @@ final class VirtualFilesystemRelationResolverTest extends TestCase
             ),
         ]);
 
-        $resolver = $this->createResolver([$resource], new PermissionCheckingVirtualFilesystem($filesystem, $this->createStub(Security::class), 'files'), $router);
+        $resolver = $this->createResolver([$resource], $filesystem, $router);
 
         $this->assertTrue($resolver->supports($relation));
         $this->expectException(AccessDeniedException::class);

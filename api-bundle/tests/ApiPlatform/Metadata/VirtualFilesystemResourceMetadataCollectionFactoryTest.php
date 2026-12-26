@@ -324,28 +324,12 @@ final class VirtualFilesystemResourceMetadataCollectionFactoryTest extends TestC
         $this->assertSame('uuid', $metadataSchema['properties']['uuid']['format']);
         $this->assertSame('object', $metadataSchema['properties']['data']['type']);
         $this->assertSame(200, $metadata->getStatus());
-        $this->assertSame("is_granted('contao_user.fop.f2')", $metadata->getSecurity());
+        $this->assertNull($metadata->getSecurity());
         $this->assertSame('contao_api.api_platform.virtual_filesystem_state_processor', $metadata->getProcessor());
 
         $this->assertInstanceOf(Post::class, $move);
         $this->assertSame(VirtualFilesystemMove::class, $move->getInput());
         $this->assertSame(200, $move->getStatus());
-    }
-
-    public function testOnlyFileMetadataRequiresTheRenamePermission(): void
-    {
-        $factory = $this->createFactory($this->createEmptyMetadataFactory());
-        $operations = $factory->create(VirtualFilesystemItem::class)[0]->getOperations();
-
-        foreach ($operations as $name => $operation) {
-            $expected = null;
-
-            if ('contao_api_api_files_metadata' === $name) {
-                $expected = "is_granted('contao_user.fop.f2')";
-            }
-
-            $this->assertSame($expected, $operation->getSecurity());
-        }
     }
 
     public function testDocumentsLiteralPathsAndMapsThemToTheFileIdentifier(): void
@@ -529,10 +513,7 @@ final class VirtualFilesystemResourceMetadataCollectionFactoryTest extends TestC
                     'api_files' => [
                         'api_exposure' => true,
                         'api_path' => '/files',
-                        'api_relation_filesystem' => 'files',
-                        'api_operation_attributes' => [
-                            'metadata' => ['security' => "is_granted('contao_user.fop.f2')"],
-                        ],
+                        'identity' => 'files',
                     ],
                 ] + $tags,
             ),

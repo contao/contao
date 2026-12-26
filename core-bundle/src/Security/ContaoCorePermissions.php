@@ -180,6 +180,27 @@ final class ContaoCorePermissions
     public const USER_CAN_ACCESS_PAGE = 'contao_user.pagemounts';
 
     /**
+     * Checks path access and general metadata editing permissions for a PathReference.
+     */
+    public const USER_CAN_EDIT_FILE_METADATA = 'contao_filesystem.edit_metadata';
+
+    /**
+     * Checks whether a logical field identified by a MetadataFieldReference can be
+     * edited. Voters must also check USER_CAN_EDIT_FILE_METADATA.
+     */
+    public const USER_CAN_EDIT_FILE_METADATA_FIELD = 'contao_filesystem.edit_metadata_field';
+
+    /**
+     * The subject is a PathReference relative to the named filesystem.
+     */
+    public const USER_CAN_ACCESS_FILESYSTEM_PATH = 'contao_filesystem.access_path';
+
+    /**
+     * Like USER_CAN_ACCESS_FILESYSTEM_PATH, but excludes the mount root itself.
+     */
+    public const USER_CAN_ACCESS_FILESYSTEM_SUBPATH = 'contao_filesystem.access_subpath';
+
+    /**
      * Access is granted if the given path is mounted for the current user. Subject
      * must be a path as string (e.g. "files/content/foo").
      */

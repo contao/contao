@@ -108,6 +108,11 @@ interface VirtualFilesystemInterface
     public function get(Uuid|string $location, int $accessFlags = self::NONE): FilesystemItem|null;
 
     /**
+     * Listing a directory exposes the names and basic attributes of all entries
+     * visible in this view, including descendants when $deep is true. Contao checks
+     * access to the requested directory once. Views must filter entries that should
+     * remain hidden. Reading extra metadata checks access separately.
+     *
      * @throws VirtualFilesystemException
      * @throws UnableToResolveUuidException
      */

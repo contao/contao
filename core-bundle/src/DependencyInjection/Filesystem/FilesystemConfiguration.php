@@ -41,34 +41,33 @@ class FilesystemConfiguration
     }
 
     /**
-     * Adds another new VirtualFilesystem service.
+     * Registers the canonical filesystem using its identity as the registry key.
      *
-     * Setting the name to "foo" will create a "contao.filesystem.virtual.foo" service
-     * and additionally enable constructor injection with an argument
-     * "VirtualFilesystemInterface $fooStorage" if autowiring is available.
+     * The identity "foo" creates the service "contao.filesystem.virtual.foo" and
+     * enables autowiring via "VirtualFilesystemInterface $fooStorage".
      *
-     * @return Definition the newly created definition
+     * The prefix selects the root in the virtual hierarchy and defaults to the
+     * identity. The readonly flag applies only to this service.
      */
-    public function addVirtualFilesystem(string $name, string $prefix, bool $readonly = false): Definition
+    public function addVirtualFilesystem(string $identity, string|null $prefix = null, bool $readonly = false): Definition
     {
-        if ('' === $name || str_contains($name, '/')) {
-            throw new InvalidConfigurationException(\sprintf('The virtual filesystem name "%s" must be non-empty and must not contain "/".', $name));
+        return $this->registerVirtualFilesystem($identity, $prefix ?? $identity, $readonly, $identity);
+    }
+
+    /**
+     * Creates a separate service with the same root and identity. The view does not
+     * inherit decorators, permission checks or the readonly flag. By default it
+     * allows writes if the underlying adapter permits them.
+     */
+    public function addVirtualFilesystemView(string $name, string $filesystem, bool $readonly = false): Definition
+    {
+        $source = $this->getVirtualFilesystem($filesystem);
+
+        if (null === $source || null === $source['prefix'] || null === $source['identity']) {
+            throw new InvalidConfigurationException(\sprintf('Cannot create a view of "%s" without a filesystem root and identity.', $filesystem));
         }
 
-        if (null !== $this->getVirtualFilesystem($name)) {
-            throw new InvalidConfigurationException(\sprintf('A virtual filesystem with the name "%s" is already defined.', $name));
-        }
-
-        $definition = new Definition(VirtualFilesystem::class, [$prefix, $readonly]);
-        $definition->setFactory(new Reference('contao.filesystem.virtual_factory'));
-        $definition->addTag('contao.virtual_filesystem', ['name' => $name, 'prefix' => $prefix]);
-
-        $aliasName = lcfirst(Container::camelize($name));
-
-        $this->container->setDefinition($id = "contao.filesystem.virtual.$name", $definition);
-        $this->container->registerAliasForArgument($id, VirtualFilesystemInterface::class, "{$aliasName}Storage");
-
-        return $definition;
+        return $this->registerVirtualFilesystem($name, $source['prefix'], $readonly, $source['identity']);
     }
 
     /**
@@ -163,16 +162,19 @@ class FilesystemConfiguration
     }
 
     /**
-     * Registers a custom DBAFS service definition.
+     * Registers a custom DBAFS on a canonical filesystem. Pass the filesystem's name
+     * even if its root has a different path.
      *
      * This is advanced stuff. If you want to use the default implementation, please
      * use addDefaultDbafs() instead.
      */
-    public function registerDbafs(Definition $dbafs, string $pathPrefix): self
+    public function registerDbafs(Definition $dbafs, string $virtualFilesystemName): self
     {
+        $filesystem = $this->getCanonicalFilesystem($virtualFilesystemName);
+
         $this->container
             ->getDefinition('contao.filesystem.dbafs_manager')
-            ->addMethodCall('register', [$dbafs, $pathPrefix])
+            ->addMethodCall('register', [$dbafs, $filesystem['prefix'], new Reference($filesystem['id'])])
         ;
 
         return $this;
@@ -188,9 +190,7 @@ class FilesystemConfiguration
      */
     public function addDefaultDbafs(string $virtualFilesystemName, string $table, string $hashFunction = 'xxh128', bool $useLastModified = true): Definition
     {
-        if (null === ($virtualFilesystem = $this->getVirtualFilesystem($virtualFilesystemName))) {
-            throw new InvalidConfigurationException(\sprintf('A virtual filesystem with the name "%s" does not exist.', $virtualFilesystemName));
-        }
+        $virtualFilesystem = $this->getCanonicalFilesystem($virtualFilesystemName);
 
         // Add an individual hash generator
         $this->container->setDefinition(
@@ -199,11 +199,9 @@ class FilesystemConfiguration
         );
 
         // Add the DBAFS service
-        [$virtualFilesystemId, $prefix] = $virtualFilesystem;
-
         $definition = new Definition(
             Dbafs::class,
-            [new Reference($virtualFilesystemId), new Reference($hashGeneratorId), $table],
+            [new Reference($virtualFilesystem['id']), new Reference($hashGeneratorId), $table],
         );
 
         $definition->setFactory(new Reference('contao.filesystem.dbafs_factory'));
@@ -214,7 +212,7 @@ class FilesystemConfiguration
 
         // Register the DBAFS in the DbafsManager using the same prefix as the associated
         // virtual filesystem
-        $this->registerDbafs($definition, $prefix);
+        $this->registerDbafs($definition, $virtualFilesystemName);
 
         return $definition;
     }
@@ -235,7 +233,7 @@ class FilesystemConfiguration
         // Add the storage package service
         $definition = new Definition(
             VirtualFilesystemStoragePackage::class,
-            [new Reference($virtualFilesystem[0])],
+            [new Reference($virtualFilesystem['id'])],
         );
 
         $identifier ??= $virtualFilesystemName;
@@ -248,14 +246,55 @@ class FilesystemConfiguration
     }
 
     /**
-     * @return array{0: string, 1: string}|null
+     * @return array{id: string, prefix: string, identity: string|null}
+     */
+    private function getCanonicalFilesystem(string $name): array
+    {
+        $filesystem = $this->getVirtualFilesystem($name);
+
+        if (null === $filesystem || null === $filesystem['prefix']) {
+            throw new InvalidConfigurationException(\sprintf('A virtual filesystem with the name "%s" does not exist.', $name));
+        }
+
+        if (null !== $filesystem['identity'] && $filesystem['identity'] !== $name) {
+            throw new InvalidConfigurationException(\sprintf('Register the DBAFS on the canonical filesystem "%s" instead of the view "%s".', $filesystem['identity'], $name));
+        }
+
+        return $filesystem;
+    }
+
+    private function registerVirtualFilesystem(string $name, string $prefix, bool $readonly, string $identity): Definition
+    {
+        if ('' === $name || str_contains($name, '/')) {
+            throw new InvalidConfigurationException(\sprintf('The virtual filesystem name "%s" must be non-empty and must not contain "/".', $name));
+        }
+
+        if (null !== $this->getVirtualFilesystem($name)) {
+            throw new InvalidConfigurationException(\sprintf('A virtual filesystem with the name "%s" is already defined.', $name));
+        }
+
+        $definition = new Definition(VirtualFilesystem::class, [$prefix, $readonly]);
+        $definition->setFactory(new Reference('contao.filesystem.virtual_factory'));
+
+        $definition->addTag('contao.virtual_filesystem', ['name' => $name, 'prefix' => $prefix, 'identity' => $identity]);
+
+        $aliasName = lcfirst(Container::camelize($name));
+
+        $this->container->setDefinition($id = "contao.filesystem.virtual.$name", $definition);
+        $this->container->registerAliasForArgument($id, VirtualFilesystemInterface::class, "{$aliasName}Storage");
+
+        return $definition;
+    }
+
+    /**
+     * @return array{id: string, prefix: string|null, identity: string|null}|null
      */
     private function getVirtualFilesystem(string $name): array|null
     {
         foreach ($this->container->findTaggedServiceIds('contao.virtual_filesystem') as $id => $tags) {
             foreach ($tags as $tag) {
                 if (($tag['name'] ?? null) === $name) {
-                    return [$id, $tag['prefix']];
+                    return ['id' => $id, 'prefix' => $tag['prefix'] ?? null, 'identity' => $tag['identity'] ?? null];
                 }
             }
         }
