@@ -160,8 +160,8 @@ class MetadataMapperTest extends FunctionalTestCase
         $photos->addMetadataMapper(new PhotoMapper());
 
         $manager = new DbafsManager($this->dispatcher);
-        $manager->register(self::getContainer()->get('contao.filesystem.dbafs.files'), 'files');
-        $manager->register($photos, 'files/photos');
+        $manager->register(self::getContainer()->get('contao.filesystem.dbafs.files'), 'files', self::getContainer()->get('contao.filesystem.virtual.files'));
+        $manager->register($photos, 'files/photos', $this->createStub(VirtualFilesystemInterface::class));
 
         $path = 'files/photos/a.jpg';
         $location = new Location(48.137154, 11.576124);

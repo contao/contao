@@ -15,6 +15,8 @@ namespace Contao\CoreBundle\Tests\DependencyInjection\Compiler;
 use Contao\CoreBundle\DependencyInjection\Compiler\RegisterVirtualFilesystemsPass;
 use Contao\CoreBundle\DependencyInjection\Filesystem\FilesystemConfiguration;
 use Contao\CoreBundle\File\MetadataLocaleProvider;
+use Contao\CoreBundle\Filesystem\Dbafs\Dbafs;
+use Contao\CoreBundle\Filesystem\Dbafs\DbafsFactory;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
@@ -28,6 +30,8 @@ use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\Uid\Uuid;
 
 class RegisterVirtualFilesystemsPassTest extends TestCase
 {
@@ -57,6 +61,61 @@ class RegisterVirtualFilesystemsPassTest extends TestCase
         $this->expectExceptionMessage('The metadata mapper "photo_mapper" must reference an existing DBAFS');
 
         new RegisterVirtualFilesystemsPass()->process($container);
+    }
+
+    #[DataProvider('provideEntryPoints')]
+    public function testResolvesTheCanonicalFilesystemRegardlessOfInitializationOrder(string $firstService): void
+    {
+        $container = new ContainerBuilder();
+        $container->register('contao.filesystem.virtual_registry', VirtualFilesystemRegistry::class);
+        $container->register('contao.filesystem.dbafs_manager', DbafsManager::class)
+            ->setArguments([new Definition(EventDispatcher::class), new Reference('contao.filesystem.virtual_registry')])
+            ->setPublic(true)
+        ;
+        $container->register('contao.filesystem.virtual_factory', VirtualFilesystemFactory::class)
+            ->setArguments([new Reference('mounts'), new Reference('contao.filesystem.dbafs_manager'), new Reference('locales')])
+        ;
+
+        $container->register('mounts', MountManager::class)->setSynthetic(true)->setPublic(true);
+        $container->register('locales', MetadataLocaleProvider::class)->setSynthetic(true)->setPublic(true);
+        $container->register('contao.filesystem.dbafs_factory', DbafsFactory::class)->setSynthetic(true)->setPublic(true);
+
+        $config = new FilesystemConfiguration($container);
+        $config->addVirtualFilesystem('photos', 'uploads/photos')->setPublic(true);
+        $config->addDefaultDbafs('photos', 'tl_photos');
+
+        $container->addCompilerPass(new RegisterVirtualFilesystemsPass());
+        $container->compile();
+
+        $uuid = Uuid::v4();
+
+        $dbafs = $this->createStub(Dbafs::class);
+        $dbafs
+            ->method('getPathFromUuid')
+            ->willReturn('zebra.jpg')
+        ;
+
+        $factory = $this->createStub(DbafsFactory::class);
+        $factory
+            ->method('__invoke')
+            ->willReturn($dbafs)
+        ;
+
+        $container->set('contao.filesystem.dbafs_factory', $factory);
+        $container->set('mounts', $this->createStub(MountManager::class));
+        $container->set('locales', new MetadataLocaleProvider($this->createStub(PageFinder::class)));
+
+        $container->get($firstService);
+
+        $manager = $container->get('contao.filesystem.dbafs_manager');
+
+        $this->assertSame($container->get('contao.filesystem.virtual.photos'), $manager->getFilesystem($uuid));
+    }
+
+    public static function provideEntryPoints(): iterable
+    {
+        yield 'filesystem first' => ['contao.filesystem.virtual.photos'];
+        yield 'manager first' => ['contao.filesystem.dbafs_manager'];
     }
 
     public function testRegistersPrivateFactoryServices(): void

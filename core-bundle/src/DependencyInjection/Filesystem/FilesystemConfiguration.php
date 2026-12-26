@@ -162,16 +162,19 @@ class FilesystemConfiguration
     }
 
     /**
-     * Registers a custom DBAFS service definition.
+     * Registers a custom DBAFS on a canonical filesystem. Pass the filesystem's name
+     * even if its root has a different path.
      *
      * This is advanced stuff. If you want to use the default implementation, please
      * use addDefaultDbafs() instead.
      */
-    public function registerDbafs(Definition $dbafs, string $pathPrefix): self
+    public function registerDbafs(Definition $dbafs, string $virtualFilesystemName): self
     {
+        $filesystem = $this->getCanonicalFilesystem($virtualFilesystemName);
+
         $this->container
             ->getDefinition('contao.filesystem.dbafs_manager')
-            ->addMethodCall('register', [$dbafs, $pathPrefix])
+            ->addMethodCall('register', [$dbafs, $filesystem['prefix'], new Reference($filesystem['id'])])
         ;
 
         return $this;
@@ -187,9 +190,7 @@ class FilesystemConfiguration
      */
     public function addDefaultDbafs(string $virtualFilesystemName, string $table, string $hashFunction = 'xxh128', bool $useLastModified = true): Definition
     {
-        if (null === ($virtualFilesystem = $this->getVirtualFilesystem($virtualFilesystemName))) {
-            throw new InvalidConfigurationException(\sprintf('A virtual filesystem with the name "%s" does not exist.', $virtualFilesystemName));
-        }
+        $virtualFilesystem = $this->getCanonicalFilesystem($virtualFilesystemName);
 
         // Add an individual hash generator
         $this->container->setDefinition(
@@ -198,11 +199,9 @@ class FilesystemConfiguration
         );
 
         // Add the DBAFS service
-        ['id' => $virtualFilesystemId, 'prefix' => $prefix] = $virtualFilesystem;
-
         $definition = new Definition(
             Dbafs::class,
-            [new Reference($virtualFilesystemId), new Reference($hashGeneratorId), $table],
+            [new Reference($virtualFilesystem['id']), new Reference($hashGeneratorId), $table],
         );
 
         $definition->setFactory(new Reference('contao.filesystem.dbafs_factory'));
@@ -213,7 +212,7 @@ class FilesystemConfiguration
 
         // Register the DBAFS in the DbafsManager using the same prefix as the associated
         // virtual filesystem
-        $this->registerDbafs($definition, $prefix);
+        $this->registerDbafs($definition, $virtualFilesystemName);
 
         return $definition;
     }
@@ -244,6 +243,24 @@ class FilesystemConfiguration
         $this->container->setDefinition("contao.assets.package.vfs.$identifier", $definition);
 
         return $definition;
+    }
+
+    /**
+     * @return array{id: string, prefix: string, identity: string|null}
+     */
+    private function getCanonicalFilesystem(string $name): array
+    {
+        $filesystem = $this->getVirtualFilesystem($name);
+
+        if (null === $filesystem || null === $filesystem['prefix']) {
+            throw new InvalidConfigurationException(\sprintf('A virtual filesystem with the name "%s" does not exist.', $name));
+        }
+
+        if (null !== $filesystem['identity'] && $filesystem['identity'] !== $name) {
+            throw new InvalidConfigurationException(\sprintf('Register the DBAFS on the canonical filesystem "%s" instead of the view "%s".', $filesystem['identity'], $name));
+        }
+
+        return $filesystem;
     }
 
     private function registerVirtualFilesystem(string $name, string $prefix, bool $readonly, string $identity): Definition

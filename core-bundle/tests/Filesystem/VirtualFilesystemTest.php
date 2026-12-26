@@ -495,9 +495,9 @@ class VirtualFilesystemTest extends TestCase
         ;
 
         $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
-        $dbafsManager->register($dbafs, 'foo');
-
         $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'foo');
+
+        $dbafsManager->register($dbafs, 'foo', $filesystem);
 
         // Read from the MountManager
         $this->assertNull($filesystem->get('non-existing', VirtualFilesystemInterface::BYPASS_DBAFS));

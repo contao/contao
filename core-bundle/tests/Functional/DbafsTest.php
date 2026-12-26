@@ -62,7 +62,7 @@ class DbafsTest extends FunctionalTestCase
         $this->dbafs->addMetadataMapper($container->get('contao.filesystem.dbafs.localized_metadata_mapper'));
         $this->dbafs->addMetadataMapper($container->get('contao.filesystem.dbafs.metadata.text_track_mapper'));
 
-        $dbafsManager->register($this->dbafs, '');
+        $dbafsManager->register($this->dbafs, '', $this->filesystem);
         $this->dbafs->useLastModified();
 
         static::resetDatabaseSchema();

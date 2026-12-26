@@ -263,18 +263,34 @@ class FilesystemConfigurationTest extends TestCase
         ];
     }
 
+    public function testRejectsDbafsForViews(): void
+    {
+        $config = new FilesystemConfiguration($this->getContainerBuilder());
+        $config->addVirtualFilesystem('foo');
+        $config->addVirtualFilesystemView('readonly', 'foo', readonly: true);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('canonical filesystem "foo"');
+
+        $config->addDefaultDbafs('readonly', 'tl_foo');
+    }
+
     public function testRegisterDbafs(): void
     {
         $container = $this->getContainerBuilder();
         $dbafsDefinition = $this->createStub(Definition::class);
 
         $config = new FilesystemConfiguration($container);
-        $config->registerDbafs($dbafsDefinition, 'foo/bar');
+        $config->addVirtualFilesystem('foo', 'foo/bar');
+        $config->registerDbafs($dbafsDefinition, 'foo');
 
         $calls = $container->getDefinition('contao.filesystem.dbafs_manager')->getMethodCalls();
 
         $this->assertCount(1, $calls);
-        $this->assertSame(['register', [$dbafsDefinition, 'foo/bar']], $calls[0]);
+        $this->assertSame('register', $calls[0][0]);
+        $this->assertSame($dbafsDefinition, $calls[0][1][0]);
+        $this->assertSame('foo/bar', $calls[0][1][1]);
+        $this->assertSame('contao.filesystem.virtual.foo', (string) $calls[0][1][2]);
     }
 
     #[DataProvider('provideUseLastModifiedValues')]
@@ -311,10 +327,12 @@ class FilesystemConfigurationTest extends TestCase
         );
 
         // Registered at DbafsManager
-        $this->assertSame(
-            ['register', [$definition, 'some/prefix']],
-            $container->getDefinition('contao.filesystem.dbafs_manager')->getMethodCalls()[0],
-        );
+        [$method, $arguments] = $container->getDefinition('contao.filesystem.dbafs_manager')->getMethodCalls()[0];
+
+        $this->assertSame('register', $method);
+        $this->assertSame($definition, $arguments[0]);
+        $this->assertSame('some/prefix', $arguments[1]);
+        $this->assertSame('contao.filesystem.virtual.foo', (string) $arguments[2]);
     }
 
     public static function provideUseLastModifiedValues(): iterable

@@ -16,6 +16,7 @@ use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Filesystem\Path;
@@ -35,7 +36,7 @@ use Symfony\Component\Uid\Uuid;
 class DbafsManager
 {
     /**
-     * @var array<string|int, DbafsInterface>
+     * @var array<array-key, array{dbafs: DbafsInterface, filesystem: VirtualFilesystemInterface}>
      */
     private array $dbafs = [];
 
@@ -45,9 +46,13 @@ class DbafsManager
     ) {
     }
 
-    public function register(DbafsInterface $dbafs, string $pathPrefix): void
+    public function register(DbafsInterface $dbafs, string $pathPrefix, VirtualFilesystemInterface $filesystem): void
     {
-        $this->dbafs[$pathPrefix] = $dbafs;
+        if (isset($this->dbafs[$pathPrefix])) {
+            throw new \LogicException(\sprintf('A DBAFS is already registered at "%s".', $pathPrefix));
+        }
+
+        $this->dbafs[$pathPrefix] = ['dbafs' => $dbafs, 'filesystem' => $filesystem];
 
         krsort($this->dbafs, SORT_NATURAL);
 
@@ -89,13 +94,8 @@ class DbafsManager
     }
 
     /**
-     * Resolves a UUID to a path.
-     *
-     * All registered DBAFS are queried until the request can be fulfilled, otherwise
-     * an UnableToResolveUuidException will be thrown. You can constrain querying only
-     * a subset by providing a path $prefix.
-     *
-     * The returned path will always be relative to the provided prefix:
+     * Resolves a UUID to a path relative to the requested root. An ancestor DBAFS can
+     * own the UUID as long as the resource itself lies inside that root.
      *
      *     resolveUuid($uuid); // returns "files/foo/bar"
      *     resolveUuid($uuid, 'files/foo'); // returns "bar"
@@ -104,13 +104,19 @@ class DbafsManager
      */
     public function resolveUuid(Uuid $uuid, string $prefix = ''): string
     {
-        foreach ($this->getCandidatesForPrefix($prefix) as $dbafsPrefix => $dbafs) {
-            if (null !== ($path = $dbafs->getPathFromUuid($uuid))) {
-                return Path::makeRelative(Path::join($dbafsPrefix, $path), $prefix);
-            }
-        }
+        [, $path] = $this->locateUuid($uuid, $prefix);
 
-        throw new UnableToResolveUuidException($uuid);
+        return Path::makeRelative($path, $prefix);
+    }
+
+    /**
+     * @internal
+     */
+    public function getFilesystem(Uuid $uuid): VirtualFilesystemInterface
+    {
+        [$prefix] = $this->locateUuid($uuid, '');
+
+        return $this->dbafs[$prefix]['filesystem'];
     }
 
     /**
@@ -171,8 +177,8 @@ class DbafsManager
     }
 
     /**
-     * Prefer the broadest store that resolveUuid() can query, so moving a file out of
-     * a nested store can preserve its UUID.
+     * Prefer the broadest store rooted within the view, so moving a file out of a
+     * nested store can preserve its UUID.
      */
     public function getUuid(string $path, string $prefix = ''): Uuid|null
     {
@@ -318,7 +324,7 @@ class DbafsManager
         // Sync all DBAFS if no paths are supplied, otherwise individually match paths
         // according to the configured DBAFS prefixes
         if (!$paths) {
-            foreach ($this->dbafs as $prefix => $dbafs) {
+            foreach ($this->dbafs as $prefix => ['dbafs' => $dbafs]) {
                 $dbafsAndPathsByPrefix[$prefix] = [$dbafs, []];
             }
         } else {
@@ -427,11 +433,43 @@ class DbafsManager
     }
 
     /**
+     * @return array{string, string} The owning DBAFS prefix and root-relative path
+     */
+    private function locateUuid(Uuid $uuid, string $prefix): array
+    {
+        $match = null;
+
+        foreach ($this->dbafs as $dbafsPrefix => ['dbafs' => $dbafs]) {
+            if (!Path::isBasePath("/$prefix", "/$dbafsPrefix") && !Path::isBasePath("/$dbafsPrefix", "/$prefix")) {
+                continue;
+            }
+
+            if (null === ($path = $dbafs->getPathFromUuid($uuid))) {
+                continue;
+            }
+
+            $path = Path::join((string) $dbafsPrefix, $path);
+
+            if (!Path::isBasePath("/$prefix", "/$path") || !Path::isBasePath("/$dbafsPrefix", "/$path")) {
+                continue;
+            }
+
+            if (null !== $match) {
+                throw new \LogicException(\sprintf('The UUID "%s" belongs to multiple DBAFS instances.', $uuid));
+            }
+
+            $match = [(string) $dbafsPrefix, $path];
+        }
+
+        return $match ?? throw new UnableToResolveUuidException($uuid);
+    }
+
+    /**
      * @return \Generator<string, DbafsInterface>
      */
     private function getCandidatesForPrefix(string $prefix): \Generator
     {
-        foreach ($this->dbafs as $dbafsPrefix => $dbafs) {
+        foreach ($this->dbafs as $dbafsPrefix => ['dbafs' => $dbafs]) {
             if (Path::isBasePath("/$prefix", "/$dbafsPrefix")) {
                 yield (string) $dbafsPrefix => $dbafs;
             }
@@ -443,7 +481,7 @@ class DbafsManager
      */
     private function getDbafsForPath(string $path): \Generator
     {
-        foreach ($this->dbafs as $dbafsPrefix => $dbafs) {
+        foreach ($this->dbafs as $dbafsPrefix => ['dbafs' => $dbafs]) {
             if (Path::isBasePath("/$dbafsPrefix", "/$path")) {
                 yield (string) $dbafsPrefix => $dbafs;
             }
@@ -463,7 +501,7 @@ class DbafsManager
         $currentPrefix = '';
         $supportedFeatures = DbafsInterface::FEATURES_NONE;
 
-        foreach (array_reverse($this->dbafs, true) as $prefix => $dbafs) {
+        foreach (array_reverse($this->dbafs, true) as $prefix => ['dbafs' => $dbafs]) {
             if (Path::isBasePath("/$currentPrefix", "/$prefix")) {
                 // Find all feature flags that are required but not supported
                 $nonTransitive = $supportedFeatures & ~$dbafs->getSupportedFeatures();

@@ -101,12 +101,13 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
         ;
 
         $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
-        $dbafsManager->register($dbafs, '');
 
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $dbafsManager,
         );
+
+        $dbafsManager->register($dbafs, '', $filesystem);
 
         $provider = new FilesStorageProvider(
             $filesystem,
@@ -145,12 +146,13 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
         ;
 
         $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
-        $dbafsManager->register($dbafs, '');
 
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $dbafsManager,
         );
+
+        $dbafsManager->register($dbafs, '', $filesystem);
 
         $provider = new FilesStorageProvider(
             $filesystem,
