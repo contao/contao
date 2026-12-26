@@ -34,6 +34,17 @@ $GLOBALS['TL_DCA']['tl_content']['fields']['row_wizard_basic'] = [
     'eval' => ['actions' => ['copy', 'delete', 'enable'], 'tl_class' => 'clr'],
 ];
 
+$GLOBALS['TL_DCA']['tl_content']['fields']['color_picker'] = [
+    'label' => ['Color picker', ''],
+    'inputType' => 'text',
+    'eval' => ['maxlength' => 6, 'colorpicker' => true, 'isHexColor' => true, 'tl_class' => 'clr w25'],
+];
+
+PaletteManipulator::create()
+    ->addField('color_picker', 'list_legend', PaletteManipulator::POSITION_APPEND)
+    ->applyToPalette('list', 'tl_content')
+;
+
 $GLOBALS['TL_DCA']['tl_content']['fields']['row_wizard_with_min'] = [
     'label' => ['Row wizard with min', ''],
     'inputType' => 'rowWizard',

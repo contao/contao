@@ -620,12 +620,6 @@ abstract class DataContainer extends Backend
   </script>';
 		}
 
-		// Color picker
-		if ($blnColorPicker)
-		{
-			$wizard .= '<div data-contao--color-picker-target="button"></div>';
-		}
-
 		$arrClasses = StringUtil::trimsplit(' ', $arrAttributes['tl_class'] ?? '');
 
 		// DCA picker
@@ -653,7 +647,9 @@ abstract class DataContainer extends Backend
 
 		$hasWizardClass = \in_array('wizard', $arrClasses);
 
-		if ($wizard && !($arrAttributes['disabled'] ?? false) && !($arrAttributes['readonly'] ?? false))
+		$blnWizardEnabled = !($arrAttributes['disabled'] ?? false) && !($arrAttributes['readonly'] ?? false);
+
+		if ($wizard && $blnWizardEnabled)
 		{
 			$objWidget->wizard = $wizard;
 
@@ -691,6 +687,7 @@ abstract class DataContainer extends Backend
 		}
 
 		$updateMode = '';
+		$blnUpdateMultiple = false;
 
 		// Replace the textarea with an RTE instance
 		if (!empty($arrAttributes['rte']))
@@ -727,20 +724,22 @@ abstract class DataContainer extends Backend
 		// Handle multi-select fields in "override all" mode
 		elseif (($arrAttributes['multiple'] ?? null) && (($arrData['inputType'] ?? null) == 'checkbox' || ($arrData['inputType'] ?? null) == 'checkboxWizard' || ($arrData['inputType'] ?? null) == 'pageTree' || ($arrData['inputType'] ?? null) == 'fileTree') && Input::get('act') == 'overrideAll')
 		{
-			$updateMode = '
-</div>
-<div class="widget">
-  <fieldset class="tl_radio_container">
-  <legend>' . $GLOBALS['TL_LANG']['MSC']['updateMode'] . '</legend>
-    <input type="radio" name="' . $this->strInputName . '_update" id="opt_' . $this->strInputName . '_update_1" class="tl_radio" value="add" data-action="focus->contao--scroll-offset#store"> <label for="opt_' . $this->strInputName . '_update_1">' . $GLOBALS['TL_LANG']['MSC']['updateAdd'] . '</label><br>
-    <input type="radio" name="' . $this->strInputName . '_update" id="opt_' . $this->strInputName . '_update_2" class="tl_radio" value="remove" data-action="focus->contao--scroll-offset#store"> <label for="opt_' . $this->strInputName . '_update_2">' . $GLOBALS['TL_LANG']['MSC']['updateRemove'] . '</label><br>
-    <input type="radio" name="' . $this->strInputName . '_update" id="opt_' . $this->strInputName . '_update_0" class="tl_radio" value="replace" checked="checked" data-action="focus->contao--scroll-offset#store"> <label for="opt_' . $this->strInputName . '_update_0">' . $GLOBALS['TL_LANG']['MSC']['updateReplace'] . '</label>
-  </fieldset>';
+			$blnUpdateMultiple = true;
 		}
 
-		return '
-<div' . (!empty($arrAttributes['tl_class']) ? ' class="' . trim($arrAttributes['tl_class']) . '"' : '') . ($objWidget->hasErrors() ? ' data-contao--scroll-offset-target="widgetError"' : '') . ($blnColorPicker ? ' data-controller="contao--color-picker" data-contao--color-picker-theme-value="monolith"' : '') . '>' . $objWidget->parse() . $updateMode . (!$objWidget->hasErrors() ? $this->help($strHelpClass, $objWidget->description) : '') . '
-</div>';
+		return System::getContainer()->get('twig')->render($blnColorPicker ? '@Contao/backend/widget/wizard/color_picker.html.twig' : '@Contao/backend/data_container/widget.html.twig', array(
+			'table' => $this->strTable,
+			'field' => $this->strField,
+			'input_name' => $this->strInputName,
+			'input_type' => $arrData['inputType'] ?? null,
+			'class' => trim($arrAttributes['tl_class'] ?? ''),
+			'has_errors' => $objWidget->hasErrors(),
+			'widget' => $objWidget,
+			'wizard_enabled' => $blnWizardEnabled,
+			'editor' => $updateMode,
+			'update_multiple' => $blnUpdateMultiple,
+			'help' => !$objWidget->hasErrors() ? $this->help($strHelpClass, $objWidget->description) : '',
+		));
 	}
 
 	/**
@@ -759,8 +758,10 @@ abstract class DataContainer extends Backend
 			return '';
 		}
 
-		return '
-  <p class="tl_help tl_tip' . StringUtil::specialchars($strClass) . '" data-contao--tooltips-target="content">' . System::getContainer()->get('contao.html_sanitizer')->sanitizeFor('p', $return) . '</p>';
+		return System::getContainer()->get('twig')->render('@Contao/backend/data_container/help.html.twig', array(
+			'class' => $strClass,
+			'description' => $return,
+		));
 	}
 
 	/**
