@@ -205,7 +205,7 @@ class ContaoLoginAuthenticator extends AbstractAuthenticator implements Authenti
         return $credentials;
     }
 
-    private function redirectToBackend(Request $request): RedirectResponse
+    private function redirectToBackend(Request $request): Response
     {
         // No redirect parameter required if the 'contao_backend' route was requested
         // without any parameters.
@@ -231,6 +231,10 @@ class ContaoLoginAuthenticator extends AbstractAuthenticator implements Authenti
         // variable here in order to not send an unnecessary session cookie.
         if ($request->hasSession()) {
             $this->removeTargetPath($request->getSession(), 'contao_backend');
+        }
+
+        if ($request->isXmlHttpRequest()) {
+            return new Response($url, Response::HTTP_UNAUTHORIZED, ['X-Ajax-Location' => $url]);
         }
 
         return new RedirectResponse($url);
