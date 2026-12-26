@@ -28,6 +28,7 @@ use Scheb\TwoFactorBundle\Security\Http\Authenticator\Passport\Credentials\TwoFa
 use Scheb\TwoFactorBundle\Security\Http\Authenticator\TwoFactorAuthenticator;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -281,6 +282,46 @@ class ContaoLoginAuthenticatorTest extends TestCase
 
         $this->assertInstanceOf(RedirectResponse::class, $response);
         $this->assertSame('url', $response->getTargetUrl());
+    }
+
+    public function testRedirectsAjaxRequestsToBackend(): void
+    {
+        $scopeMatcher = $this->createMock(ScopeMatcher::class);
+        $scopeMatcher
+            ->expects($this->once())
+            ->method('isBackendRequest')
+            ->willReturn(true)
+        ;
+
+        $router = $this->createMock(RouterInterface::class);
+        $router
+            ->expects($this->once())
+            ->method('generate')
+            ->with('contao_backend_login', ['redirect' => 'https://example.com/foobar?foo=1'], UrlGeneratorInterface::ABSOLUTE_URL)
+            ->willReturn('url')
+        ;
+
+        $uriSigner = $this->createMock(UriSigner::class);
+        $uriSigner
+            ->expects($this->once())
+            ->method('sign')
+            ->willReturn('url')
+        ;
+
+        $authenticator = $this->getContaoLoginAuthenticator(
+            scopeMatcher: $scopeMatcher,
+            router: $router,
+            uriSigner: $uriSigner,
+        );
+
+        $request = Request::create('https://example.com/foobar?foo=1');
+        $request->headers->set('X-Requested-With', 'XMLHttpRequest');
+
+        $response = $authenticator->start($request);
+
+        $this->assertSame(Response::HTTP_UNAUTHORIZED, $response->getStatusCode());
+        $this->assertSame('url', $response->headers->get('X-Ajax-Location'));
+        $this->assertFalse($response->headers->has('Location'));
     }
 
     public function testDoesNotAddRedirectParameterForContaoBackendRouteWithoutParameters(): void
