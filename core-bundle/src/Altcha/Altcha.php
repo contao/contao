@@ -61,12 +61,24 @@ class Altcha
 
     public function validate(string $payload): bool
     {
-        $json = json_decode(base64_decode($payload, true), true, 512, JSON_THROW_ON_ERROR);
+        if (false === ($decoded = base64_decode($payload, true))) {
+            throw new \InvalidArgumentException('Invalid payload given.');
+        }
+
+        $json = json_decode($decoded, true, 512, JSON_THROW_ON_ERROR);
+
+        if (!\is_array($json)) {
+            throw new \InvalidArgumentException('Invalid payload given.');
+        }
 
         foreach (['challenge', 'salt', 'algorithm', 'signature', 'number'] as $key) {
             if (!isset($json[$key])) {
                 throw new \InvalidArgumentException('Invalid payload given.');
             }
+        }
+
+        if (!\is_string($json['salt']) || !\is_int($json['number'])) {
+            throw new \InvalidArgumentException('Invalid payload given.');
         }
 
         parse_str(explode('?', $json['salt'], 2)[1] ?? '', $parameters);
