@@ -26,6 +26,8 @@ Request.Contao = new Class(
 	},
 
 	initialize: function(options) {
+		console.warn('Request.Contao is deprecated. Please use the Fetch API instead.');
+
 		if (!options) {
 			options = {};
 		}

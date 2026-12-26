@@ -46,3 +46,27 @@ The Twig filter `|input_encoded_to_plain_text` and the corresponding `inputEncod
 
 Legacy modules in the `system/modules` folder will no longer be loaded in Contao 7. Rewrite them as Contao bundles
 instead.
+
+## MooTools in the back end
+
+MooTools, SimpleModal and the MooTools date picker will no longer be loaded in the back end in Contao 7. The JavaScript
+objects `AjaxRequest` and `Backend` will be removed as well. Use the corresponding Stimulus controller instead:
+
+* `AjaxRequest.toggleSubpalette` → `contao--toggle-subpalette`
+* `AjaxRequest.toggleField` → `contao--toggle-field`
+* `AjaxRequest.toggleCheckboxGroup` → `contao--toggle-checkbox-group`
+* `Backend.autoSubmit` → `data-contao--auto-submit-target="input"`
+* `Backend.openModalIframe` → `contao--modal-selector`
+* `Picker.Date` and `getDateString()` → `contao--date-picker`
+
+Use the `contao--modal:open` event instead of `Backend.openModalSelector`, `Backend.openModalWindow`,
+`Backend.openModalImage`, `Backend.openModalBrowser` and `SimpleModal`:
+
+```js
+document.dispatchEvent(new CustomEvent('contao--modal:open', {
+    detail: { title: 'Image', content: '<img src="files/image.jpg" alt="">', dismissible: true },
+}));
+```
+
+Use the Fetch API instead of `Request.Contao`. The methods `AjaxRequest.displayBox` and `AjaxRequest.hideBox` will be
+removed without a replacement.
