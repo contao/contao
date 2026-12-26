@@ -47,6 +47,24 @@ class ColorPickerTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertSame('', $page->locator('#ctrl_color_picker')->inputValue());
     }
 
+    public function testUsesTheOptionsOfTheTemplate(): void
+    {
+        $page = $this->openContentElement()->page();
+
+        $this->reconnect($page, '{"swatches": ["#ff0000", "#00ff00"], "components": {"interaction": {"clear": false}}}');
+
+        $page->locator('.widget:has(#ctrl_color_picker) .pcr-button')->click();
+
+        $swatches = $page->locator('.pcr-app.visible .pcr-swatches button');
+        $this->assertSame(2, $swatches->count());
+        $this->assertFalse($page->locator('.pcr-app.visible .pcr-clear')->isVisible());
+
+        $swatches->first()->click();
+        $page->locator('.pcr-app.visible .pcr-save')->click();
+
+        $this->assertSame('ff0000', $page->locator('#ctrl_color_picker')->inputValue());
+    }
+
     private function openContentElement(): BackendBrowser
     {
         $path = self::managedEdition()->database()->fixtures()->interpolate('/contao?do=article&table=tl_content&id={content_list}&act=edit');
@@ -54,19 +72,21 @@ class ColorPickerTest extends AbstractContaoMonorepoE2ETestCase
         return $this->login(path: $path);
     }
 
-    private function reconnect(PageInterface $page): void
+    private function reconnect(PageInterface $page, string $options = '{}'): void
     {
         $page->evaluate(
             <<<'JS'
-                async () => {
+                async (options) => {
                     const widget = document.querySelector('.widget:has(#ctrl_color_picker)');
                     const controller = widget.dataset.controller;
 
                     widget.dataset.controller = '';
+                    widget.setAttribute('data-contao--color-picker-options-value', options);
                     await new Promise((resolve) => { setTimeout(resolve); });
                     widget.dataset.controller = controller;
                 }
                 JS,
+            $options,
         );
     }
 }

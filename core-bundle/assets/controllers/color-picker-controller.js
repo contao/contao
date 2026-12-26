@@ -33,6 +33,7 @@ export default class extends Controller {
             type: String,
             default: 'classic',
         },
+        options: Object,
     };
 
     connect() {
@@ -40,6 +41,8 @@ export default class extends Controller {
 
         this.picker = Pickr.create({
             ...pickerOptions,
+            ...this.optionsValue,
+            components: this.#getComponents(this.optionsValue.components),
             el: this.buttonTarget,
             theme: this.themeValue,
             default: /^[0-9a-f]{3,6}$/i.test(value) ? `#${value}` : value,
@@ -64,5 +67,15 @@ export default class extends Controller {
     updateInteractionResult(color) {
         // Updates the interactive result on change (see #9985)
         this.picker.getRoot().interaction.result.value = color ? color.toHEXA().toString() : '';
+    }
+
+    #getComponents(options) {
+        const { components } = pickerOptions;
+
+        return {
+            ...components,
+            ...options,
+            interaction: { ...components.interaction, ...options?.interaction },
+        };
     }
 }
