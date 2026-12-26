@@ -1,45 +1,63 @@
-import ColorPicker from '@stimulus-components/color-picker';
+import { Controller } from '@hotwired/stimulus';
+import Pickr from '@simonwep/pickr';
 
-export default class extends ColorPicker {
-    initialize() {
-        super.initialize();
-        this.updateInteractionResult = this.updateInteractionResult.bind(this);
-    }
+const pickerOptions = {
+    swatches: [
+        '#A0AEC0',
+        '#F56565',
+        '#ED8936',
+        '#ECC94B',
+        '#48BB78',
+        '#38B2AC',
+        '#4299E1',
+        '#667EEA',
+        '#9F7AEA',
+        '#ED64A6',
+    ],
+    components: {
+        preview: true,
+        hue: true,
+        interaction: {
+            input: true,
+            clear: true,
+            save: true,
+        },
+    },
+};
+
+export default class extends Controller {
+    static targets = ['button', 'input'];
+
+    static values = {
+        theme: {
+            type: String,
+            default: 'classic',
+        },
+    };
 
     connect() {
-        let hexValueLoaded = false;
+        const { value } = this.inputTarget;
 
-        if (this.inputTarget.value && /^[0-9a-f]{3,6}$/i.test(this.inputTarget.value)) {
-            this.inputTarget.value = `#${this.inputTarget.value}`;
-            hexValueLoaded = true;
-        }
+        this.picker = Pickr.create({
+            ...pickerOptions,
+            el: this.buttonTarget,
+            theme: this.themeValue,
+            default: /^[0-9a-f]{3,6}$/i.test(value) ? `#${value}` : value,
+        });
 
-        super.connect();
-
-        this.picker.on('change', this.updateInteractionResult);
+        this.picker.on('save', (color) => this.onSave(color));
+        this.picker.on('change', (color) => this.updateInteractionResult(color));
 
         // Reapply the button target to the element as it got replaced by not using `useAsButton` (see #9985)
         this.picker.getRoot().root.setAttribute(`data-${this.identifier}-target`, 'button');
-
-        if (hexValueLoaded) {
-            this.inputTarget.value = this.inputTarget.value.substring(1);
-        }
     }
 
-    // Override the onSave function to strip the leading `#`
+    disconnect() {
+        this.picker.destroy();
+    }
+
     onSave(color) {
-        this.inputTarget.value = null;
-
-        if (color) {
-            let value = color.toHEXA().toString();
-
-            if ('#' === value.charAt(0)) {
-                value = value.substring(1);
-            }
-
-            this.inputTarget.value = value.toLowerCase();
-        }
-
+        this.inputTarget.value = color ? color.toHEXA().toString().replace('#', '').toLowerCase() : '';
         this.picker.hide();
     }
 
