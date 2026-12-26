@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Filesystem\Dbafs;
 
 use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataChangeSet;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
@@ -214,10 +215,13 @@ class DbafsManager
      * DBAFS receives the fields it declares or already stores, plus any unclaimed
      * fields for legacy listeners.
      *
-     * All change sets are computed before the first write. Each DBAFS persists its
-     * own changes, so earlier writes may remain if a later write fails.
+     * Once all changes have been computed, the callback runs for each non-empty
+     * change set. Throwing from the callback prevents all writes. Each DBAFS persists
+     * its own changes, so earlier writes may remain if a later write fails.
+     *
+     * @param (\Closure(MetadataChangeSet): void)|null $beforeApply
      */
-    public function setExtraMetadata(string $path, ExtraMetadata $metadata): void
+    public function setExtraMetadata(string $path, ExtraMetadata $metadata, \Closure|null $beforeApply = null): void
     {
         $records = $this->getMetadataRecords($path);
 
@@ -246,6 +250,12 @@ class DbafsManager
 
         if (!$updates) {
             return;
+        }
+
+        if ($beforeApply) {
+            foreach ($updates as [, , $changeSet]) {
+                $beforeApply($changeSet);
+            }
         }
 
         foreach ($updates as [$dbafs, $relativePath, $changeSet]) {

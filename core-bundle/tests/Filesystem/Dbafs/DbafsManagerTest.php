@@ -496,7 +496,17 @@ class DbafsManagerTest extends TestCase
         $manager->register($dbafs2, 'foo/bar', $this->createStub(VirtualFilesystemInterface::class));
         $manager->register($dbafs3, 'other', $this->createStub(VirtualFilesystemInterface::class));
 
-        $manager->setExtraMetadata('foo/bar/baz', $extraMetadata);
+        $checked = [];
+
+        $manager->setExtraMetadata(
+            'foo/bar/baz',
+            $extraMetadata,
+            static function (MetadataChangeSet $changes) use (&$checked): void {
+                $checked[] = $changes;
+            },
+        );
+
+        $this->assertSame([$changeSet], $checked);
     }
 
     public function testUnchangedMetadataDoesNotDispatchFilesystemChanges(): void
@@ -524,7 +534,13 @@ class DbafsManagerTest extends TestCase
         ;
 
         $manager->register($dbafs, 'files', $this->createStub(VirtualFilesystemInterface::class));
-        $manager->setExtraMetadata('files/a.jpg', new ExtraMetadata());
+        $manager->setExtraMetadata(
+            'files/a.jpg',
+            new ExtraMetadata(),
+            static function (): void {
+                self::fail('Unchanged metadata should not trigger the callback.');
+            },
+        );
     }
 
     public function testComputesAllChangeSetsBeforeApplyingAny(): void
