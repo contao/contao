@@ -109,7 +109,7 @@ class FormAltcha extends Widget
 		{
 			$valid = $varInput && $altcha->validate($varInput);
 		}
-		catch (\InvalidArgumentException|\JsonException $e)
+		catch (\InvalidArgumentException $e)
 		{
 			throw new BadRequestHttpException('Invalid ALTCHA payload given.', $e);
 		}

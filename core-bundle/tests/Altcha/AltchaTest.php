@@ -100,7 +100,7 @@ class AltchaTest extends TestCase
         $valid = ['challenge' => 'a', 'salt' => 'b', 'algorithm' => 'SHA-256', 'signature' => 'c', 'number' => 1];
 
         yield 'not base64' => ['!!!', \InvalidArgumentException::class];
-        yield 'not JSON' => [base64_encode('foo'), \JsonException::class];
+        yield 'not JSON' => [base64_encode('foo'), \InvalidArgumentException::class];
         yield 'scalar JSON' => [base64_encode('5'), \InvalidArgumentException::class];
         yield 'empty object' => [base64_encode('{}'), \InvalidArgumentException::class];
         yield 'salt is not a string' => [base64_encode(json_encode([...$valid, 'salt' => ['x']], JSON_THROW_ON_ERROR)), \InvalidArgumentException::class];

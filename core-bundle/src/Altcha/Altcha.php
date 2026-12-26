@@ -65,7 +65,11 @@ class Altcha
             throw new \InvalidArgumentException('Invalid payload given.');
         }
 
-        $json = json_decode($decoded, true, 512, JSON_THROW_ON_ERROR);
+        try {
+            $json = json_decode($decoded, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw new \InvalidArgumentException('Invalid payload given.', 0, $e);
+        }
 
         if (!\is_array($json)) {
             throw new \InvalidArgumentException('Invalid payload given.');
