@@ -18,6 +18,8 @@ use Contao\ApiBundle\DataContainer\DataContainerWidgetFactory;
 use Contao\ApiBundle\Dto\DataContainerMove;
 use Contao\ApiBundle\Dto\DataContainerRecord;
 use Contao\ApiBundle\Relation\RelationResolverInterface;
+use Contao\ApiBundle\Widget\FilterableWidgetConverterInterface;
+use Contao\ApiBundle\Widget\FilterDateTime;
 use Contao\ApiBundle\Widget\WidgetConverterInterface;
 use Contao\ApiBundle\Widget\WidgetConverterRegistry;
 use Contao\Controller;
@@ -117,6 +119,52 @@ final class DataContainerSchemaFactory
         $converter = $this->converters->get($config);
 
         return $converter ? $this->createSchema(new DataContainerFieldContext($config), $converter) : [];
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    public function createFilterSchema(string $table, array $recordSchema): array
+    {
+        $filter = [];
+
+        foreach ($GLOBALS['TL_DCA'][$table]['fields'] ?? [] as $field => $config) {
+            if (!($config['filter'] ?? false)) {
+                continue;
+            }
+
+            $schema = $recordSchema['properties'][$field] ?? [];
+
+            // The API layer replaces the identifier of a relation with its IRI
+            $filter[$field] = isset(($schema['items'] ?? $schema)['properties']['iri'])
+                ? ['type' => 'string', 'format' => 'iri-reference']
+                : $this->createFieldFilterSchema($this->resolveFieldConfig($table, (string) $field), $schema);
+        }
+
+        return $filter;
+    }
+
+    public function resolveFieldConfig(string $table, string $field): array
+    {
+        $config = $GLOBALS['TL_DCA'][$table]['fields'][$field] ?? [];
+
+        return $this->widgetFactory->resolve(new DataContainerFieldContext(\is_array($config) ? $config : [], $table, $field))->config;
+    }
+
+    /**
+     * The filter value is defined by the widget converter of the field. A field
+     * without one is filtered by a date-time if it has a back end date filter.
+     */
+    public function createFieldFilterSchema(array $config, array $schema): array
+    {
+        $schema = \is_array($schema['items'] ?? null) ? $schema['items'] : $schema;
+        $converter = $this->converters->get($config);
+
+        if ($converter instanceof FilterableWidgetConverterInterface) {
+            return $converter->getFilterSchema($config, $schema);
+        }
+
+        return FilterDateTime::getPeriodSchema($config) ?? ['type' => 'string'];
     }
 
     private function projectSchema(array $schema, string $operation): array

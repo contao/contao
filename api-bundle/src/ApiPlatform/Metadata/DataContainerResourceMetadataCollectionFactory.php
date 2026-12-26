@@ -25,7 +25,7 @@ use ApiPlatform\Metadata\QueryParameter;
 use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInterface;
 use ApiPlatform\Metadata\Resource\ResourceMetadataCollection;
 use Contao\ApiBundle\ApiPlatform\OpenApi\DataContainerOpenApiFactory;
-use Contao\ApiBundle\DataContainer\DataContainerPage;
+use Contao\ApiBundle\DataContainer\PartialDataContainerPage;
 use Contao\ApiBundle\Dto\DataContainerMove;
 use Contao\ApiBundle\Dto\DataContainerRecord;
 use Contao\Config;
@@ -105,7 +105,7 @@ final class DataContainerResourceMetadataCollectionFactory implements ResourceMe
         // Enforce a finite API page size to reduce the risk of resource exhaustion, even
         // when the backend has no configured maximum
         if ($maximum < 1) {
-            $maximum = DataContainerPage::DEFAULT_ITEMS_PER_PAGE;
+            $maximum = PartialDataContainerPage::DEFAULT_ITEMS_PER_PAGE;
         }
 
         return new GetCollection(
@@ -113,9 +113,14 @@ final class DataContainerResourceMetadataCollectionFactory implements ResourceMe
             paginationPartial: true, // Omit the total count and last page to avoid a separate count query
             paginationClientEnabled: false, // Clients cannot disable pagination
             paginationClientItemsPerPage: true, // Clients can choose the page size within the configured maximum
-            paginationItemsPerPage: min(DataContainerPage::DEFAULT_ITEMS_PER_PAGE, $maximum),
+            paginationItemsPerPage: min(PartialDataContainerPage::DEFAULT_ITEMS_PER_PAGE, $maximum),
             paginationMaximumItemsPerPage: $maximum,
-            parameters: ['sort' => new QueryParameter(key: 'sort')],
+            parameters: [
+                'sort' => new QueryParameter(key: 'sort'),
+                'filter' => new QueryParameter(key: 'filter'),
+                'search' => new QueryParameter(key: 'search'),
+                'properties' => new QueryParameter(key: 'properties'),
+            ],
         );
     }
 
@@ -128,7 +133,7 @@ final class DataContainerResourceMetadataCollectionFactory implements ResourceMe
     {
         $operations = [
             'get_collection' => $this->createCollectionOperation(),
-            'get' => new Get(),
+            'get' => new Get(parameters: ['properties' => new QueryParameter(key: 'properties')]),
         ];
 
         $editable = !($config['notEditable'] ?? false);

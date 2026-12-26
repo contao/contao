@@ -29,6 +29,7 @@ use Contao\ApiBundle\Relation\RelationResolver;
 use Contao\ApiBundle\Relation\RelationResolverInterface;
 use Contao\ApiBundle\Relation\VirtualFilesystemRelationResolver;
 use Contao\ApiBundle\Schema\DataContainerSchemaFactory;
+use Contao\ApiBundle\Widget\FilterableWidgetConverterInterface;
 use Contao\ApiBundle\Widget\RelationAwareWidgetConverterInterface;
 use Contao\ApiBundle\Widget\WidgetConverterInterface;
 use Contao\ApiBundle\Widget\WidgetConverterRegistry;
@@ -45,6 +46,7 @@ use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Routing\PageFinder;
 use Contao\CoreBundle\Widget\DateValueFormatter;
 use Contao\Database;
+use Contao\DataContainer;
 use Contao\Date;
 use Contao\FileTree;
 use Contao\PageTree;
@@ -59,6 +61,7 @@ use Opis\JsonSchema\Validator as JsonSchemaValidator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ServiceLocator;
+use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Translation\LocaleSwitcher;
 use Symfony\Component\Uid\Uuid;
@@ -549,6 +552,140 @@ final class DataContainerRecordMapperTest extends ContaoTestCase
         }
     }
 
+    public function testConvertsFilterValuesFromTheirApiRepresentation(): void
+    {
+        $GLOBALS['TL_DCA']['tl_news']['fields'] = [
+            'published' => ['inputType' => 'checkbox', 'filter' => true, 'sql' => ['type' => 'string', 'default' => '']],
+            'jumpTo' => ['inputType' => 'pageTree', 'filter' => true, 'foreignKey' => 'tl_page.title', 'relation' => ['type' => 'hasOne']],
+            'start' => ['inputType' => 'text', 'filter' => true, 'eval' => ['rgxp' => 'datim'], 'sql' => ['type' => 'integer']],
+            'date' => ['filter' => true, 'flag' => DataContainer::SORT_MONTH_DESC],
+            'type' => ['inputType' => 'text', 'filter' => true, 'sql' => ['type' => 'string']],
+            'title' => ['inputType' => 'text', 'sql' => ['type' => 'string']],
+        ];
+
+        $framework = $this->createContaoFrameworkStub([
+            Controller::class => $this->createAdapterStub(['loadDataContainer']),
+            System::class => $this->createAdapterStub(['loadLanguageFile']),
+        ]);
+
+        $factory = new DataContainerSchemaFactory($framework, $this->converters, $this->relationResolver, $this->localeSwitcher, $this->createRelationDefinitionFactory($this->converters), new DataContainerWidgetFactory());
+        $mapper = new DataContainerRecordMapper($factory, $this->converters, $this->relationResolver, $this->createRelationDefinitionFactory($this->converters));
+
+        $this->assertSame(
+            [
+                'published' => ['type' => 'boolean'],
+                'jumpTo' => ['type' => 'string', 'format' => 'iri-reference'],
+                'start' => ['type' => 'string', 'format' => 'date-time'],
+                'date' => ['type' => 'string', 'format' => 'date-time', 'description' => 'ISO 8601 date-time inside the month, or an empty string for records without a date.'],
+                'type' => ['type' => 'string'],
+            ],
+            $factory->createFilterSchema('tl_news', $factory->create('tl_news')),
+        );
+
+        $this->assertSame(
+            ['published' => '1', 'jumpTo' => '42', 'start' => '1714521600', 'date' => '', 'type' => 'text', 'title' => 'true'],
+            $mapper->toFilterValues('tl_news', ['published' => 'true', 'jumpTo' => '/contao/api/dc/page/42', 'start' => '2024-05-01T00:00:00Z', 'date' => '', 'type' => 'text', 'title' => 'true']),
+        );
+
+        $this->assertSame(['published' => '', 'date' => '1714514400'], $mapper->toFilterValues('tl_news', ['published' => 'false', 'date' => '2024-05-01T00:00:00+02:00']));
+        $this->assertSame(['start' => '1714521600', 'date' => '1714514400'], $mapper->toFilterValues('tl_news', ['start' => '2024-05-01T00:00:00.5Z', 'date' => '2024-05-01T00:00:00.123456789+02:00']));
+    }
+
+    #[DataProvider('provideInvalidFilterValues')]
+    public function testRejectsInvalidFilterValues(array $filter, string $message): void
+    {
+        $GLOBALS['TL_DCA']['tl_news']['fields'] = [
+            'published' => ['inputType' => 'checkbox', 'filter' => true, 'sql' => ['type' => 'string', 'default' => '']],
+            'date' => ['filter' => true, 'flag' => DataContainer::SORT_MONTH_DESC],
+            'start' => ['inputType' => 'text', 'filter' => true, 'eval' => ['rgxp' => 'datim'], 'sql' => ['type' => 'integer']],
+            'jumpTo' => ['inputType' => 'pageTree', 'filter' => true, 'foreignKey' => 'tl_page.title', 'relation' => ['type' => 'hasOne']],
+        ];
+
+        $framework = $this->createContaoFrameworkStub([
+            Controller::class => $this->createAdapterStub(['loadDataContainer']),
+            System::class => $this->createAdapterStub(['loadLanguageFile']),
+        ]);
+
+        $factory = new DataContainerSchemaFactory($framework, $this->converters, $this->relationResolver, $this->localeSwitcher, $this->createRelationDefinitionFactory($this->converters), new DataContainerWidgetFactory());
+        $mapper = new DataContainerRecordMapper($factory, $this->converters, $this->relationResolver, $this->createRelationDefinitionFactory($this->converters));
+
+        $this->expectException(InvalidInputException::class);
+        $this->expectExceptionMessage($message);
+
+        $mapper->toFilterValues('tl_news', $filter);
+    }
+
+    public static function provideInvalidFilterValues(): iterable
+    {
+        $date = 'The filter value for "date" is invalid. Use an ISO 8601 date-time like 2024-05-01T00:00:00+00:00.';
+        $start = 'The filter value for "start" is invalid. Use an ISO 8601 date-time like 2024-05-01T00:00:00+00:00.';
+        $relation = 'The filter value for "jumpTo" is invalid. Use the IRI of a related record.';
+
+        yield 'no boolean' => [['published' => 'maybe'], 'The filter value for "published" is invalid. Use true or false.'];
+        yield 'Unix timestamp' => [['date' => '1714521600'], $date];
+        yield 'relative date' => [['date' => 'tomorrow'], $date];
+        yield 'date without time' => [['date' => '2024-05-01'], $date];
+        yield 'invalid month' => [['date' => '2024-13-01T00:00:00Z'], $date];
+        yield 'beyond the integer range' => [['date' => '99999999999999999999999'], $date];
+        yield 'null byte' => [['date' => "2024-05-01T00:00:00Z\0"], $date];
+        yield 'widget date without time' => [['start' => '2024-05-01'], $start];
+        yield 'widget date with a null byte' => [['start' => "2024-05-01T00:00:00Z\0"], $start];
+        yield 'ID instead of an IRI' => [['jumpTo' => '42'], $relation];
+        yield 'IRI of another resource' => [['jumpTo' => '/contao/api/dc/user_group/1'], $relation];
+    }
+
+    public function testPassesTheResolvedFieldConfigurationToTheFilterConverter(): void
+    {
+        $converter = new class implements FilterableWidgetConverterInterface {
+            public function supports(array $config): bool
+            {
+                return true;
+            }
+
+            public function getSchema(array $config, array $schema): array
+            {
+                return $schema;
+            }
+
+            public function convertToApiValue(mixed $value, array $config, array $schema): mixed
+            {
+                return $value;
+            }
+
+            public function convertToFormValue(mixed $value, array $config, array $schema): mixed
+            {
+                return $value;
+            }
+
+            public function getFilterSchema(array $config, array $schema): array
+            {
+                return ['type' => 'string', 'examples' => array_column($config['eval']['options'] ?? [], 'value')];
+            }
+
+            public function convertToFilterValue(string $value, array $config, array $schema): string
+            {
+                return implode(',', array_column($config['eval']['options'] ?? [], 'value')).':'.$value;
+            }
+        };
+
+        $this->converters = new WidgetConverterRegistry([$converter]);
+
+        $GLOBALS['TL_DCA']['tl_news']['fields'] = [
+            'type' => ['inputType' => 'custom', 'filter' => true, 'options_callback' => static fn () => ['a', 'b'], 'sql' => ['type' => 'string']],
+        ];
+
+        $framework = $this->createContaoFrameworkStub([
+            Controller::class => $this->createAdapterStub(['loadDataContainer']),
+            System::class => $this->createAdapterStub(['loadLanguageFile']),
+        ]);
+
+        $factory = new DataContainerSchemaFactory($framework, $this->converters, $this->relationResolver, $this->localeSwitcher, $this->createRelationDefinitionFactory($this->converters), new DataContainerWidgetFactory());
+        $mapper = new DataContainerRecordMapper($factory, $this->converters, $this->relationResolver, $this->createRelationDefinitionFactory($this->converters));
+
+        $this->assertSame(['type' => ['type' => 'string', 'examples' => ['a', 'b']]], $factory->createFilterSchema('tl_news', $factory->create('tl_news')));
+        $this->assertSame(['type' => 'a,b:a'], $mapper->toFilterValues('tl_news', ['type' => 'a']));
+    }
+
     public function testDelegatesCompleteValuesToTheWidget(): void
     {
         $converter = new class implements WidgetConverterInterface {
@@ -772,7 +909,14 @@ final class DataContainerRecordMapperTest extends ContaoTestCase
         ;
         $router
             ->method('match')
-            ->willReturnCallback(static fn (string $path): array => str_starts_with($path, '/contao/api/files/by-uuid/') ? ['_route' => 'files_get_by_uuid', 'uuid' => substr($path, \strlen('/contao/api/files/by-uuid/'))] : ['_route' => 'page_get', 'id' => '42'])
+            ->willReturnCallback(
+                static fn (string $path): array => match (true) {
+                    !str_starts_with($path, '/') => throw new BadRequestException('Invalid URI.'),
+                    str_starts_with($path, '/contao/api/files/by-uuid/') => ['_route' => 'files_get_by_uuid', 'uuid' => substr($path, \strlen('/contao/api/files/by-uuid/'))],
+                    str_starts_with($path, '/contao/api/dc/user_group/') => ['_route' => 'user_group_get', 'id' => '1'],
+                    default => ['_route' => 'page_get', 'id' => '42'],
+                },
+            )
         ;
 
         $this->relationMetadataFactory = $metadataFactory;

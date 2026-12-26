@@ -300,8 +300,78 @@ final class DataContainerResourceMetadataCollectionFactoryTest extends ContaoTes
             $parameters = array_keys(iterator_to_array($operation->getParameters() ?? []));
 
             $this->assertTrue($operation->getStrictQueryParameterValidation(), $name);
-            $this->assertSame($operation instanceof GetCollection ? ['sort'] : [], $parameters, $name);
+
+            $expected = match (true) {
+                $operation instanceof GetCollection => ['sort', 'filter', 'search', 'properties'],
+                $operation instanceof Get => ['properties'],
+                default => [],
+            };
+
+            $this->assertSame($expected, $parameters, $name);
         }
+    }
+
+    public function testAcceptsTheBackendFilterAndSearchOnCollections(): void
+    {
+        $adapter = $this->createAdapterStub(['loadDataContainer']);
+        $adapter
+            ->method('loadDataContainer')
+            ->willReturnCallback(
+                static function (string $table): void {
+                    $GLOBALS['TL_DCA'][$table] = [
+                        'config' => ['dataContainer' => DC_Table::class],
+                        'fields' => ['id' => [], 'pid' => []],
+                    ];
+                },
+            )
+        ;
+
+        $factory = new DataContainerResourceMetadataCollectionFactory(
+            $this->createStub(ResourceMetadataCollectionFactoryInterface::class),
+            $this->createContaoFrameworkStub([Controller::class => $adapter, Config::class => $this->createConfigAdapter()]),
+            $this->createResourceFinder(['tl_content']),
+        );
+
+        $provider = new ParameterProvider(paginationOptions: new PaginationOptions(clientItemsPerPage: true));
+        $operations = iterator_to_array($factory->create(DataContainerRecord::class)[0]->getOperations());
+
+        $this->assertNull($provider->provide($operations['contao_api_dc_content_get_collection'], [], ['request' => Request::create('/?filter[type]=text&search[headline]=contao&sort=title&page=1')]));
+
+        $this->expectException(ParameterNotSupportedException::class);
+
+        $provider->provide($operations['contao_api_dc_content_get'], [], ['request' => Request::create('/?filter[type]=text')]);
+    }
+
+    public function testAcceptsTheSelectedPropertiesOnReadOperationsOnly(): void
+    {
+        $adapter = $this->createAdapterStub(['loadDataContainer']);
+        $adapter
+            ->method('loadDataContainer')
+            ->willReturnCallback(
+                static function (string $table): void {
+                    $GLOBALS['TL_DCA'][$table] = [
+                        'config' => ['dataContainer' => DC_Table::class],
+                        'fields' => ['id' => [], 'pid' => []],
+                    ];
+                },
+            )
+        ;
+
+        $factory = new DataContainerResourceMetadataCollectionFactory(
+            $this->createStub(ResourceMetadataCollectionFactoryInterface::class),
+            $this->createContaoFrameworkStub([Controller::class => $adapter, Config::class => $this->createConfigAdapter()]),
+            $this->createResourceFinder(['tl_content']),
+        );
+
+        $provider = new ParameterProvider(paginationOptions: new PaginationOptions(clientItemsPerPage: true));
+        $operations = iterator_to_array($factory->create(DataContainerRecord::class)[0]->getOperations());
+
+        $this->assertNull($provider->provide($operations['contao_api_dc_content_get_collection'], [], ['request' => Request::create('/?properties[]=title&properties[]=pid')]));
+        $this->assertNull($provider->provide($operations['contao_api_dc_content_get'], [], ['request' => Request::create('/?properties=title,pid')]));
+
+        $this->expectException(ParameterNotSupportedException::class);
+
+        $provider->provide($operations['contao_api_dc_content_patch'], [], ['request' => Request::create('/?properties=title')]);
     }
 
     public function testPassesTheParameterProviderWithoutQueryParameters(): void
