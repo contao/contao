@@ -77,6 +77,40 @@ class ModalTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertSame('', $page->locator('#ctrl_picker_pages')->inputValue());
     }
 
+    public function testDispatchesTheLegacyEventsAroundThePickerCallback(): void
+    {
+        $page = $this->openContentElement()->page();
+        $page->evaluate(
+            <<<'JS'
+                () => {
+                    window.modalEvents = [];
+
+                    for (const name of ['show', 'hide']) {
+                        document.addEventListener(`contao--simple-modal:${name}`, () => window.modalEvents.push(name));
+                    }
+
+                    Backend.openModalSelector({
+                        id: 'tl_listing',
+                        title: 'Pages',
+                        url: document.querySelector('#pt_picker_pages').href,
+                        callback: () => window.modalEvents.push('callback'),
+                    });
+                }
+                JS,
+        );
+
+        $page->locator('.modal .btn.primary:enabled')->click();
+        $page->locator('.modal')->waitFor(['state' => 'detached']);
+
+        $this->assertSame(['show', 'callback', 'hide'], $page->evaluate('() => window.modalEvents'));
+
+        $page->evaluate('() => { window.modalEvents = []; Backend.openModalImage({ title: "Image", url: "/preview.jpg" }); }');
+        $page->locator('.modal .close')->click();
+        $page->locator('.modal')->waitFor(['state' => 'detached']);
+
+        $this->assertSame([], $page->evaluate('() => window.modalEvents'));
+    }
+
     public function testClosesTheImageModalOnBackdropClick(): void
     {
         $backend = $this->openContentElement();

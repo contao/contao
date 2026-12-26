@@ -24,6 +24,7 @@ export default class extends Controller {
         }
 
         this.element.showModal();
+        this.#dispatchLegacyEvent('show');
     }
 
     close() {
@@ -37,6 +38,8 @@ export default class extends Controller {
     }
 
     async remove() {
+        this.#dispatchLegacyEvent('hide');
+
         await Promise.allSettled(this.element.getAnimations().map((animation) => animation.finished));
 
         this.element.remove();
@@ -67,6 +70,15 @@ export default class extends Controller {
                 values: this.#getValues(list),
             },
         });
+    }
+
+    /**
+     * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7.
+     */
+    #dispatchLegacyEvent(name) {
+        if (this.hasListValue) {
+            document.dispatchEvent(new CustomEvent(`contao--simple-modal:${name}`));
+        }
     }
 
     #getValues(list) {
