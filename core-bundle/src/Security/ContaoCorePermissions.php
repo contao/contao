@@ -180,6 +180,17 @@ final class ContaoCorePermissions
     public const USER_CAN_ACCESS_PAGE = 'contao_user.pagemounts';
 
     /**
+     * The subject is a MetadataFieldReference identifying a logical field. This
+     * permission can be checked before an editor has proposed a change.
+     */
+    public const USER_CAN_EDIT_FILE_METADATA_FIELD = 'contao_filesystem.edit_metadata_field';
+
+    /**
+     * The subject is a MetadataUpdate containing the exact changes to authorize.
+     */
+    public const USER_CAN_EDIT_FILE_METADATA = 'contao_filesystem.edit_metadata';
+
+    /**
      * The subject is a PathReference relative to the named filesystem.
      */
     public const USER_CAN_ACCESS_FILESYSTEM_PATH = 'contao_filesystem.access_path';

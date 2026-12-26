@@ -176,6 +176,7 @@ class ContaoApiExtensionTest extends ContaoTestCase
         $this->assertTrue($tags['api_files']['api_exposure']);
         $this->assertSame('/files', $tags['api_files']['api_path']);
         $this->assertSame('files', $tags['api_files']['identity']);
+        $this->assertArrayNotHasKey('security', $tags['api_files']['api_operation_attributes']['metadata'] ?? []);
 
         foreach (['provider', 'processor'] as $type) {
             $this->assertSame('contao.filesystem.virtual_registry', (string) $container->getDefinition('contao_api.api_platform.virtual_filesystem_state_'.$type)->getArgument('$filesystems'));

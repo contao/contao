@@ -14,10 +14,12 @@ namespace Contao\CoreBundle\Filesystem;
 
 use Contao\CoreBundle\File\MetadataLocaleProvider;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataChangeSet;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\PublicUri\Options;
 use Contao\CoreBundle\Filesystem\Reference\PathReference;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
+use Contao\CoreBundle\Security\Filesystem\MetadataUpdate;
 use Psr\Http\Message\UriInterface;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Uid\Uuid;
@@ -292,7 +294,20 @@ class VirtualFilesystem implements VirtualFilesystemInterface
     {
         $this->ensureNotReadonly();
 
-        $this->dbafsManager->setExtraMetadata($this->resolve($location), $metadata->withDefaultLocales([]));
+        [$path, $reference] = $this->resolveWithReference($location, ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_PATH);
+        $beforeApply = null;
+
+        if (null !== $reference) {
+            $beforeApply = function (MetadataChangeSet $changeSet) use ($reference, $location): void {
+                $this->permissionChecker->denyAccessUnlessGranted(
+                    ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA,
+                    new MetadataUpdate($reference, $changeSet),
+                    $location,
+                );
+            };
+        }
+
+        $this->dbafsManager->setExtraMetadata($path, $metadata->withDefaultLocales([]), $beforeApply);
     }
 
     public function resolveUuid(Uuid $uuid): string
@@ -411,12 +426,20 @@ class VirtualFilesystem implements VirtualFilesystemInterface
 
     private function resolve(Uuid|string $location, string $permission = ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_PATH): string
     {
+        return $this->resolveWithReference($location, $permission)[0];
+    }
+
+    /**
+     * @return array{string, PathReference|null} The mount path and the reference used for permission checks
+     */
+    private function resolveWithReference(Uuid|string $location, string $permission): array
+    {
         $path = $location instanceof Uuid ? $this->dbafsManager->resolveUuid($location, $this->prefix) : $location;
 
         if ($this->permissionChecker) {
             $reference = $this->checkPathPermission($permission, $path, $location);
 
-            return Path::join($this->prefix, $reference->path);
+            return [Path::join($this->prefix, $reference->path), $reference];
         }
 
         $path = Path::canonicalize($path);
@@ -429,7 +452,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
             throw new \OutOfBoundsException(\sprintf('Virtual filesystem path "%s" must not escape the filesystem boundary.', $path));
         }
 
-        return Path::join($this->prefix, $path);
+        return [Path::join($this->prefix, $path), null];
     }
 
     private function checkPathPermission(string $permission, string $path, Uuid|string $location): PathReference

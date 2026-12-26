@@ -1455,6 +1455,12 @@ services:
         tags:
             - { name: security.voter, priority: -1024 } # Should always come last
 
+    contao.security.files_metadata_voter:
+        class: Contao\CoreBundle\Security\Voter\FilesMetadataVoter
+        arguments:
+            - '@security.access.decision_manager'
+            - '@contao.framework'
+
     contao.security.files_path_voter:
         class: Contao\CoreBundle\Security\Voter\FilesPathVoter
         arguments:

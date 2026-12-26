@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Functional;
 
+use Contao\BackendUser;
+use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\File\TextTrack;
 use Contao\CoreBundle\File\TextTrackType;
 use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
@@ -20,6 +22,7 @@ use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\HashGenerator;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
+use Contao\CoreBundle\Filesystem\FilesystemPermissionChecker;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\Image\ImportantPart;
@@ -36,6 +39,10 @@ class DbafsTest extends FunctionalTestCase
 
     private Dbafs $dbafs;
 
+    private MountManager $mountManager;
+
+    private DbafsManager $dbafsManager;
+
     private FilesystemAdapter $adapter;
 
     protected function setUp(): void
@@ -43,8 +50,8 @@ class DbafsTest extends FunctionalTestCase
         parent::setUp();
 
         $this->filesystem = new VirtualFilesystem(
-            new MountManager($this->createStub(FileDownloadHelper::class))->mount($this->adapter = new InMemoryFilesystemAdapter()),
-            $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class)),
+            $this->mountManager = new MountManager($this->createStub(FileDownloadHelper::class))->mount($this->adapter = new InMemoryFilesystemAdapter()),
+            $this->dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class)),
         );
 
         $container = $this->createClient()->getContainer();
@@ -62,10 +69,49 @@ class DbafsTest extends FunctionalTestCase
         $this->dbafs->addMetadataMapper($container->get('contao.filesystem.dbafs.localized_metadata_mapper'));
         $this->dbafs->addMetadataMapper($container->get('contao.filesystem.dbafs.metadata.text_track_mapper'));
 
-        $dbafsManager->register($this->dbafs, '', $this->filesystem);
+        $this->dbafsManager->register($this->dbafs, '', $this->filesystem);
         $this->dbafs->useLastModified();
 
         static::resetDatabaseSchema();
+    }
+
+    public function testChecksMetadataPermissionsBeforeDeletingTranslations(): void
+    {
+        $this->filesystem->write('photo.jpg', 'image');
+        $this->filesystem->setExtraMetadata('photo.jpg', new ExtraMetadata()->withLocalized('title', 'en', 'Zebra'));
+
+        $container = self::getContainer();
+
+        $user = new \ReflectionClass(BackendUser::class)->newInstanceWithoutConstructor();
+        $user->username = 'editor';
+        $user->admin = false;
+        $user->filemounts = [$container->getParameter('contao.upload_path')];
+        $user->modules = ['files'];
+        $user->fop = 'f2';
+        $user->alexf = [];
+
+        $checked = new VirtualFilesystem(
+            $this->mountManager,
+            $this->dbafsManager,
+            permissionChecker: new FilesystemPermissionChecker($container->get('security.helper'), 'files', $user),
+        );
+
+        try {
+            $checked->setExtraMetadata('photo.jpg', new ExtraMetadata());
+
+            $this->fail('Deleting the title requires permission to edit tl_files.meta.');
+        } catch (AccessDeniedException $exception) {
+            $this->assertStringContainsString('edit file metadata', $exception->getMessage());
+        }
+
+        $this->dbafs->reset();
+        $this->assertSame('Zebra', $checked->getExtraMetadata('photo.jpg')->forLocale('en')->getTitle());
+
+        $user->alexf = ['tl_files::meta'];
+        $checked->setExtraMetadata('photo.jpg', new ExtraMetadata());
+
+        $this->dbafs->reset();
+        $this->assertSame([], $checked->getExtraMetadata('photo.jpg')->getTranslations());
     }
 
     public function testRemovesLastTranslationAfterReload(): void

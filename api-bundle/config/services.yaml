@@ -217,10 +217,6 @@ services:
                   identity: files
                   api_exposure: true
                   api_path: /files
-                  api_operation_attributes:
-                      metadata:
-                          # Editing file metadata requires the backend permission to edit, copy or move files.
-                          security: is_granted('contao_user.fop.f2')
 
     contao_api.http.api_request_factory:
         class: Contao\ApiBundle\Http\ApiRequestFactory

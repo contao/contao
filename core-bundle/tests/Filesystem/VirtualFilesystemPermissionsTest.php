@@ -13,7 +13,9 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Filesystem;
 
 use Contao\CoreBundle\Exception\AccessDeniedException;
+use Contao\CoreBundle\Filesystem\Dbafs\DbafsInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataChangeSet;
 use Contao\CoreBundle\Filesystem\DirectoryFilterVirtualFilesystem;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
@@ -25,9 +27,11 @@ use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemDecoratorTrait;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
+use Contao\CoreBundle\Security\Filesystem\MetadataUpdate;
 use Contao\CoreBundle\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -450,6 +454,89 @@ class VirtualFilesystemPermissionsTest extends TestCase
         yield ['has', ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_PATH, 'path'];
         yield ['resolveUuid', ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_PATH, 'path'];
         yield ['delete', ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_SUBPATH, 'subpath'];
+    }
+
+    public function testAuthorizesAllChangeSetsBeforeApplyingAny(): void
+    {
+        $uuid = Uuid::v4();
+        $manager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
+        $location = new MetadataChangeSet(new ExtraMetadata(), new ExtraMetadata(['location' => 'Munich']));
+        $deletion = new MetadataChangeSet(new ExtraMetadata()->withLocalized('title', 'en', 'Title'), new ExtraMetadata());
+
+        foreach (['uploads/photos' => $location, 'uploads' => $deletion] as $prefix => $changes) {
+            $dbafs = $this->createMock(DbafsInterface::class);
+            $dbafs
+                ->method('getRecord')
+                ->willReturn(new FilesystemItem(true, 'a.jpg', extraMetadata: $changes->before))
+            ;
+            $dbafs
+                ->expects($this->once())
+                ->method('computeExtraMetadataChangeSet')
+                ->willReturn($changes)
+            ;
+            $dbafs
+                ->expects($this->never())
+                ->method('applyExtraMetadataChangeSet')
+            ;
+
+            if ('uploads/photos' === $prefix) {
+                $dbafs
+                    ->expects($this->once())
+                    ->method('getPathFromUuid')
+                    ->with($uuid)
+                    ->willReturn('a.jpg')
+                ;
+            }
+
+            $manager->register($dbafs, $prefix, $this->createStub(VirtualFilesystemInterface::class));
+        }
+
+        $reference = null;
+        $user = $this->createStub(UserInterface::class);
+
+        $security = $this->createMock(Security::class);
+        $security
+            ->expects($this->exactly(3))
+            ->method('isGrantedForUser')
+            ->with($user)
+            ->willReturnCallback(
+                function (UserInterface $user, string $attribute, mixed $subject) use ($location, $deletion, &$reference): bool {
+                    if (ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_PATH === $attribute) {
+                        $this->assertInstanceOf(PathReference::class, $subject);
+                        $this->assertSame('files', $subject->identity);
+                        $this->assertSame('photos/a.jpg', $subject->path);
+
+                        $reference = $subject;
+
+                        return true;
+                    }
+
+                    $this->assertSame(ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA, $attribute);
+                    $this->assertInstanceOf(MetadataUpdate::class, $subject);
+                    $this->assertSame($reference, $subject->reference);
+
+                    if ($location === $subject->changeSet) {
+                        return true;
+                    }
+
+                    $this->assertSame($deletion, $subject->changeSet);
+
+                    return false;
+                },
+            )
+        ;
+
+        $filesystem = new VirtualFilesystem(
+            $this->createStub(MountManager::class),
+            $manager,
+            'uploads',
+            permissionChecker: new FilesystemPermissionChecker($security, 'files', $user),
+        );
+
+        $this->expectException(AccessDeniedException::class);
+        $this->expectExceptionMessage(\sprintf('Access denied to edit file metadata at location "%s".', $uuid));
+
+        $filesystem->setExtraMetadata($uuid, $location->after);
     }
 
     public function testChecksPermissionForSpecificUser(): void
