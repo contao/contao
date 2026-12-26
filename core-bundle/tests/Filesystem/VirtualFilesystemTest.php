@@ -561,16 +561,14 @@ class VirtualFilesystemTest extends TestCase
             ->method('listContents')
         ;
         $dbafsManager
-            ->expects($this->once())
+            ->expects($this->never())
             ->method('getExtraMetadata')
-            ->with('prefix/foo/bar/file')
-            ->willReturn(new ExtraMetadata(['extra' => 'data']))
         ;
 
         $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
         $listedContents = $filesystem->listContents('foo/bar', $deep, VirtualFilesystemInterface::BYPASS_DBAFS)->toArray();
 
-        $this->assertSame(['extra' => 'data'], $listedContents[0]->getExtraMetadata()->all());
+        $this->assertSame([], $listedContents[0]->getExtraMetadata()->all());
 
         // Normalize listing for comparison
         $listing = array_map(
@@ -742,11 +740,19 @@ class VirtualFilesystemTest extends TestCase
             ->expects($this->once())
             ->method('listContents')
             ->with('prefix/foo/bar', false)
-            ->willReturn($this->getGenerator([]))
+            ->willReturn($this->getGenerator([new FilesystemItem(true, 'prefix/foo/bar/file')]))
+        ;
+        $dbafsManager
+            ->expects($this->once())
+            ->method('getExtraMetadata')
+            ->with('prefix/foo/bar/file')
+            ->willReturn(new ExtraMetadata(['extra' => 'data']))
         ;
 
         $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
-        $filesystem->listContents('foo/bar', false, VirtualFilesystemInterface::FORCE_SYNC)->toArray();
+        $items = $filesystem->listContents('foo/bar', false, VirtualFilesystemInterface::FORCE_SYNC)->toArray();
+
+        $this->assertSame(['extra' => 'data'], $items[0]->getExtraMetadata()->all());
     }
 
     #[DataProvider('provideAccessFlags')]

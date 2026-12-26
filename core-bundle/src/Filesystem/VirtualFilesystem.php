@@ -222,6 +222,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
 
         if ($accessFlags & self::FORCE_SYNC) {
             $this->dbafsManager->sync($path);
+            $accessFlags &= ~self::FORCE_SYNC;
         }
 
         return new FilesystemItemIterator($this->doListContents($path, $deep, $accessFlags));
@@ -386,7 +387,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
                 $item = $item
                     ->withPath($relativePath = Path::makeRelative($path, $this->prefix))
                     ->withStorage($this)
-                    ->withExtraMetadata(fn () => $this->getExtraMetadata($relativePath))
+                    ->withExtraMetadata(fn () => $this->getExtraMetadata($relativePath, $accessFlags))
                     ->withUuid(fn () => $this->dbafsManager->getUuid($path, $this->prefix))
                 ;
 
@@ -418,7 +419,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
             yield $item
                 ->withPath($relativePath = Path::makeRelative($path, $this->prefix))
                 ->withStorage($this)
-                ->withExtraMetadata(fn () => $this->getExtraMetadata($relativePath))
+                ->withExtraMetadata(fn () => $this->getExtraMetadata($relativePath, $accessFlags))
                 ->withUuid($accessFlags & self::BYPASS_DBAFS ? null : fn () => $this->dbafsManager->getUuid($path, $this->prefix))
             ;
         }
