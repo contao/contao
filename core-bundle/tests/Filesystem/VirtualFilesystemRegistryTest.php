@@ -44,6 +44,30 @@ class VirtualFilesystemRegistryTest extends TestCase
         $this->assertSame($filesystem, $registry->get('files'));
     }
 
+    public function testResolvesTheCanonicalFilesystemForAView(): void
+    {
+        $files = $this->createStub(VirtualFilesystemInterface::class);
+        $view = $this->createStub(VirtualFilesystemInterface::class);
+
+        $registry = new VirtualFilesystemRegistry(
+            new ServiceLocator(['files' => static fn () => $files, 'api_files' => static fn () => $view]),
+            ['files' => ['identity' => 'files'], 'api_files' => ['identity' => 'files']],
+        );
+
+        $this->assertSame($view, $registry->get('api_files'));
+        $this->assertSame($files, $registry->getCanonical($registry->getIdentity($view)));
+    }
+
+    public function testRejectsViewKeysAsCanonicalIdentities(): void
+    {
+        $registry = new VirtualFilesystemRegistry(new ServiceLocator([]), ['api_files' => ['identity' => 'files']]);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('"api_files" is a view, not a filesystem identity.');
+
+        $registry->getCanonical('api_files');
+    }
+
     public function testHasFilesystemWithoutTags(): void
     {
         $registry = new VirtualFilesystemRegistry(new ServiceLocator([]), ['files' => []]);
@@ -93,6 +117,7 @@ class VirtualFilesystemRegistryTest extends TestCase
     public static function provideLookupMethods(): iterable
     {
         yield ['get'];
+        yield ['getCanonical'];
         yield ['getTags'];
     }
 }

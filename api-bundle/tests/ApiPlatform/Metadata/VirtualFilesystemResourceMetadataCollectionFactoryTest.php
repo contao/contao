@@ -529,7 +529,7 @@ final class VirtualFilesystemResourceMetadataCollectionFactoryTest extends TestC
                     'api_files' => [
                         'api_exposure' => true,
                         'api_path' => '/files',
-                        'api_relation_filesystem' => 'files',
+                        'identity' => 'files',
                         'api_operation_attributes' => [
                             'metadata' => ['security' => "is_granted('contao_user.fop.f2')"],
                         ],

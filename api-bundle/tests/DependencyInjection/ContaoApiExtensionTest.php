@@ -169,7 +169,7 @@ class ContaoApiExtensionTest extends ContaoTestCase
         $tags = $container->getDefinition('contao.filesystem.virtual_registry')->getArgument(1);
         $this->assertTrue($tags['api_files']['api_exposure']);
         $this->assertSame('/files', $tags['api_files']['api_path']);
-        $this->assertSame('files', $tags['api_files']['api_relation_filesystem']);
+        $this->assertSame('files', $tags['api_files']['identity']);
 
         foreach (['provider', 'processor'] as $type) {
             $this->assertSame('contao.filesystem.virtual_registry', (string) $container->getDefinition('contao_api.api_platform.virtual_filesystem_state_'.$type)->getArgument('$filesystems'));

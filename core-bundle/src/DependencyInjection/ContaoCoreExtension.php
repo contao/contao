@@ -260,25 +260,25 @@ class ContaoCoreExtension extends Extension implements PrependExtensionInterface
             ->addMethodCall('setDatabasePathPrefix', [$uploadPath]) // Backwards compatibility
         ;
 
-        $config->addVirtualFilesystem($readonlyFilesStorageName = "$filesStorageName#readonly", $uploadPath, true);
+        $config->addVirtualFilesystemView($readonlyFilesStorageName = "$filesStorageName#readonly", $filesStorageName, readonly: true);
         $config->addAssetPackage($readonlyFilesStorageName, $filesStorageName);
 
         // Backups
         $config
             ->mountLocalAdapter('var/backups', 'backups', 'backups')
-            ->addVirtualFilesystem('backups', 'backups')
+            ->addVirtualFilesystem('backups')
         ;
 
         // Job attachments
         $config
             ->mountLocalAdapter('var/job-attachments', 'job-attachments', 'job-attachments')
-            ->addVirtualFilesystem('job-attachments', 'job-attachments')
+            ->addVirtualFilesystem('job-attachments')
         ;
 
         // User templates
         $config
             ->mountLocalAdapter('templates', 'user_templates', 'user_templates')
-            ->addVirtualFilesystem('user_templates', 'user_templates')
+            ->addVirtualFilesystem('user_templates')
         ;
     }
 

@@ -58,13 +58,32 @@ class FilesystemConfigurationTest extends TestCase
 
         $this->assertSame(['some/prefix', $readOnly], $definition->getArguments());
         $this->assertTrue($definition->hasTag('contao.virtual_filesystem'));
-        $this->assertSame([['name' => 'foo', 'prefix' => 'some/prefix']], $definition->getTag('contao.virtual_filesystem'));
+        $this->assertSame([['name' => 'foo', 'prefix' => 'some/prefix', 'identity' => 'foo']], $definition->getTag('contao.virtual_filesystem'));
     }
 
     public static function provideReadOnlyValues(): iterable
     {
         yield 'protected' => [true];
         yield 'accessible' => [false];
+    }
+
+    public function testViewDoesNotInheritTheReadOnlyFlag(): void
+    {
+        $config = new FilesystemConfiguration($this->getContainerBuilder());
+        $config->addVirtualFilesystem(identity: 'archive', prefix: 'files/archive', readonly: true);
+
+        $view = $config->addVirtualFilesystemView('archive#editor', 'archive');
+
+        $this->assertSame(['files/archive', false], $view->getArguments());
+    }
+
+    public function testRejectsViewsOfUnknownFilesystems(): void
+    {
+        $config = new FilesystemConfiguration($this->getContainerBuilder());
+
+        $this->expectException(InvalidConfigurationException::class);
+
+        $config->addVirtualFilesystemView('photos#readonly', 'photos', readonly: true);
     }
 
     public function testDisallowsAddingAnotherVirtualFilesystemWithTheSameName(): void
