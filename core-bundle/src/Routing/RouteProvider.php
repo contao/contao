@@ -26,9 +26,13 @@ class RouteProvider extends AbstractPageRouteProvider
 {
     public function getRouteCollectionForRequest(Request $request): RouteCollection
     {
-        $this->framework->initialize();
-
         $pathInfo = rawurldecode($request->getPathInfo());
+
+        if ($this->isBackendPath($pathInfo)) {
+            return new RouteCollection();
+        }
+
+        $this->framework->initialize();
 
         // The request string must start with "/" and must not contain "auto_item" (see #4012)
         if (!str_starts_with($pathInfo, '/') || str_contains($pathInfo, '/auto_item/')) {
