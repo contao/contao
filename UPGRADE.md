@@ -2,6 +2,31 @@
 
 ## Version 6.0 to 6.1
 
+### Virtual filesystems
+
+If you call `FilesystemConfiguration::addVirtualFilesystem()` with named arguments, replace `name:` with `identity:`.
+
+Register the canonical filesystem before its DBAFS. Pass the filesystem name as the second argument to
+`FilesystemConfiguration::registerDbafs()` (previously the mount prefix). If you call `DbafsManager::register()`
+directly, pass the canonical filesystem instance as the third argument. Calls to `addDefaultDbafs()` stay unchanged.
+
+Use `addVirtualFilesystemView()` to register another view of the same filesystem. Views share the root and identity.
+Configure decorators, permission checks and `readonly` separately for each view. A new view allows writes by
+default even when the canonical service is read-only, provided the adapter permits writes.
+
+The File API now uses a separate permission-checked view. Decorate that service too if your decorator must
+also apply to API requests.
+When deserializing a filesystem reference for a user, pass the intended view explicitly. Without a view,
+the serializer selects the canonical filesystem. Stored references carry no permissions.
+
+On permission-checked views of `files`, metadata writes require the general file, module and table permissions
+and a grant for each changed logical field, including deletions. Core maps the MetaWizard fields to
+`tl_files::meta` and checks all associated DCA fields for `importantPart` and `textTrack`.
+
+For custom fields outside these mappings, implement a voter for `ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA_FIELD`.
+The `MetadataFieldReference` subject exposes `$subject->reference` (filesystem identity and relative path)
+and `$subject->field` (logical key). Core abstains for these fields, so without a grant the default decision is denial.
+
 ### File metadata
 
 `VirtualFilesystemInterface::setExtraMetadata()` now replaces all mapped metadata for a file across all matching
