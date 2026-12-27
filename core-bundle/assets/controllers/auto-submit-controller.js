@@ -1,19 +1,17 @@
 import { Controller } from '@hotwired/stimulus';
 
-const submitType = { type: 'hidden', name: 'SUBMIT_TYPE', value: 'auto' };
-
 export default class extends Controller {
-    static targets = ['input'];
+    #isAutoSubmit = false;
 
-    submit({ target }) {
-        if (!this.inputTargets.includes(target)) {
-            return;
+    submit() {
+        this.#isAutoSubmit = true; // Skip empty mandatory fields on the server (see #4077)
+        this.element.noValidate = true; // Skip empty mandatory fields in the browser
+        this.element.requestSubmit();
+    }
+
+    addSubmitType({ formData }) {
+        if (this.#isAutoSubmit) {
+            formData.set('SUBMIT_TYPE', 'auto');
         }
-
-        window.dispatchEvent(new Event('store-scroll-offset'));
-
-        target.form.append(Object.assign(document.createElement('input'), submitType));
-        target.form.noValidate = true;
-        target.form.requestSubmit();
     }
 }

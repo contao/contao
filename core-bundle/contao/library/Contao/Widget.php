@@ -1269,7 +1269,7 @@ abstract class Widget extends Controller
 
 		if (($arrData['eval']['submitOnChange'] ?? null) && !$blnToggleSubpalette)
 		{
-			$arrAttributes['data-contao--auto-submit-target'] = 'input';
+			$arrAttributes['data-action'] = trim(($arrAttributes['data-action'] ?? '') . ' change->contao--scroll-offset#store change->contao--auto-submit#submit');
 		}
 
 		if (!empty($arrData['eval']['preserveTags']))
