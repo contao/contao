@@ -87,7 +87,7 @@
       </trans-unit>
       <trans-unit id="tl_page.description.1">
         <source>Here you can enter a short description of the page which will be evaluated by search engines like Google or Yahoo. Search engines usually indicate between 150 and 300 characters.</source>
-        <target>Buraya sayfanın Google ya da Yahoo gibi arama motorları tarafından değerlendirilecek kısaltmasını yazabilirsiniz. Arama motorları genellikle 150 ile 300 arasında karakter arasında görüntüler.</target>
+        <target>Buraya sayfanın Google ya da Yahoo gibi arama motorları tarafından değerlendirilecek kısa açıklamasını yazabilirsiniz. Arama motorları genellikle 150 ile 300 arasında karakter arasında görüntüler.</target>
       </trans-unit>
       <trans-unit id="tl_page.redirect.0">
         <source>Redirect type</source>

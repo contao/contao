@@ -207,8 +207,8 @@ class ContentDownloads extends ContentDownload
 
 				while ($objSubfiles->next())
 				{
-					// Skip subfolders
-					if ($objSubfiles->type == 'folder')
+					// Skip subfolders and files that do not exist
+					if ($objSubfiles->type == 'folder' || !file_exists($projectDir . '/' . $objSubfiles->path))
 					{
 						continue;
 					}

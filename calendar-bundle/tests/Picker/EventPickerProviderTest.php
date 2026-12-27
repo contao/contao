@@ -44,7 +44,7 @@ class EventPickerProviderTest extends ContaoTestCase
 
         $picker = $this->getPicker();
         $item = $picker->createMenuItem(new PickerConfig('link', [], '', 'eventPicker'));
-        $uri = 'contao_backend?do=calendar&popup=1&picker='.strtr(base64_encode($config), '+/=', '-_,');
+        $uri = 'contao_backend?do=calendar&popup=1&picker='.rtrim(strtr(base64_encode($config), '+/', '-_'), '=');
 
         $this->assertSame('Event picker', $item->getLabel());
         $this->assertSame(['class' => 'eventPicker'], $item->getLinkAttributes());
