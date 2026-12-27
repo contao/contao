@@ -14,12 +14,14 @@ namespace Contao\CoreBundle\Tests\DependencyInjection\Compiler;
 
 use Contao\CoreBundle\DependencyInjection\Compiler\RegisterVirtualFilesystemsPass;
 use Contao\CoreBundle\DependencyInjection\Filesystem\FilesystemConfiguration;
+use Contao\CoreBundle\File\MetadataLocaleProvider;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemFactory;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
+use Contao\CoreBundle\Routing\PageFinder;
 use Contao\CoreBundle\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
@@ -29,6 +31,34 @@ use Symfony\Component\DependencyInjection\Reference;
 
 class RegisterVirtualFilesystemsPassTest extends TestCase
 {
+    public function testRegistersMapperOnSelectedDbafs(): void
+    {
+        $container = new ContainerBuilder();
+        $container->register('contao.filesystem.virtual_registry', VirtualFilesystemRegistry::class);
+        $container->register('contao.filesystem.dbafs_manager', DbafsManager::class);
+
+        $config = new FilesystemConfiguration($container);
+        $config->addVirtualFilesystem('photos', 'files/photos');
+
+        $dbafs = $config->addDefaultDbafs('photos', 'tl_photos');
+        $container->register('photo_mapper')->addTag('contao.filesystem.dbafs_metadata_mapper', ['dbafs' => 'photos']);
+
+        new RegisterVirtualFilesystemsPass()->process($container);
+
+        $this->assertContainsEquals(['addMetadataMapper', [new Reference('photo_mapper')]], $dbafs->getMethodCalls());
+    }
+
+    public function testRejectsMapperForUnknownDbafs(): void
+    {
+        $container = new ContainerBuilder();
+        $container->register('photo_mapper')->addTag('contao.filesystem.dbafs_metadata_mapper', ['dbafs' => 'unknown']);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('The metadata mapper "photo_mapper" must reference an existing DBAFS');
+
+        new RegisterVirtualFilesystemsPass()->process($container);
+    }
+
     public function testRegistersPrivateFactoryServices(): void
     {
         $container = new ContainerBuilder();
@@ -37,11 +67,13 @@ class RegisterVirtualFilesystemsPassTest extends TestCase
             ->setArguments([
                 new Reference('contao.filesystem.mount_manager'),
                 new Reference('contao.filesystem.dbafs_manager'),
+                new Reference('contao.file.metadata_locale_provider'),
             ])
         ;
 
         $container->register('contao.filesystem.mount_manager', MountManager::class)->setSynthetic(true)->setPublic(true);
         $container->register('contao.filesystem.dbafs_manager', DbafsManager::class)->setSynthetic(true)->setPublic(true);
+        $container->register('contao.file.metadata_locale_provider', MetadataLocaleProvider::class)->setSynthetic(true)->setPublic(true);
 
         $config = new FilesystemConfiguration($container);
         $config->addVirtualFilesystem('files', 'files');
@@ -59,6 +91,7 @@ class RegisterVirtualFilesystemsPassTest extends TestCase
 
         $container->set('contao.filesystem.mount_manager', $this->createStub(MountManager::class));
         $container->set('contao.filesystem.dbafs_manager', $this->createStub(DbafsManager::class));
+        $container->set('contao.file.metadata_locale_provider', new MetadataLocaleProvider($this->createStub(PageFinder::class)));
 
         $files = $registry->get('files');
         $readonlyFiles = $registry->get('files#readonly');

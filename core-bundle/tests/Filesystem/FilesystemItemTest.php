@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Filesystem;
 
 use Contao\CoreBundle\File\Metadata;
-use Contao\CoreBundle\File\MetadataBag;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemException;
@@ -37,7 +36,8 @@ class FilesystemItemTest extends TestCase
             123450,
             1024,
             'image/png',
-            new ExtraMetadata(['foo' => 'bar', 'uuid' => $uuid]),
+            new ExtraMetadata(['foo' => 'bar']),
+            $uuid,
             $storage,
         );
 
@@ -122,18 +122,13 @@ class FilesystemItemTest extends TestCase
             123450,
             1024,
             $mimeType,
-            new ExtraMetadata([
-                'uuid' => Uuid::fromString('2fcae369-c955-4b43-bcf9-d069f9d25542'),
-                'localized' => new MetadataBag(
-                    [
-                        'en' => new Metadata([
-                            Metadata::VALUE_TITLE => 'My title!',
-                            Metadata::VALUE_DESCRIPTION => 'My description!',
-                        ]),
-                    ],
-                    ['en'],
-                ),
+            new ExtraMetadata([], ['en'])->withTranslations([
+                'en' => [
+                    Metadata::VALUE_TITLE => 'My title!',
+                    Metadata::VALUE_DESCRIPTION => 'My description!',
+                ],
             ]),
+            uuid: Uuid::fromString('2fcae369-c955-4b43-bcf9-d069f9d25542'),
         );
 
         $this->assertSame($expectedSchema, $fileItem->getSchemaOrgData());
@@ -170,6 +165,7 @@ class FilesystemItemTest extends TestCase
             'fileSize' => 0,
             'mimeType' => 0,
             'extraMetadata' => 0,
+            'uuid' => 0,
         ];
 
         $fileItem = new FilesystemItem(
@@ -195,13 +191,21 @@ class FilesystemItemTest extends TestCase
 
                 return new ExtraMetadata(['foo' => 'bar']);
             },
+            uuid: static function () use (&$invocationCounts): Uuid {
+                ++$invocationCounts['uuid'];
+
+                return Uuid::v4();
+            },
         );
 
         $this->assertTrue($fileItem->isFile());
         $this->assertSame('foo/bar.png', $fileItem->getPath());
 
+        $this->assertSame(0, $invocationCounts['uuid']);
+
         // Accessing multiple times should cache the result
         for ($i = 0; $i < 2; ++$i) {
+            $this->assertNotNull($fileItem->getUuid());
             $this->assertSame(123450, $fileItem->getLastModified());
             $this->assertSame(1024, $fileItem->getFileSize());
             $this->assertSame('image/png', $fileItem->getMimeType());

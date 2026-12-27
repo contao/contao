@@ -20,6 +20,7 @@ use Contao\ApiBundle\Dto\VirtualFilesystemLocation;
 use Contao\ApiBundle\Dto\VirtualFilesystemMove;
 use Contao\ApiBundle\Exception\ResourceNotFoundException;
 use Contao\ApiBundle\Serializer\SchemaAwareObjectNormalizer;
+use Contao\CoreBundle\File\LocalizedValue;
 use Contao\CoreBundle\File\UploadSizeProvider;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
@@ -93,8 +94,20 @@ final class VirtualFilesystemStateProcessor implements ProcessorInterface
 
         $metadata = $item->getExtraMetadata();
 
+        if (isset($data['localized'])) {
+            $visible = $this->objectNormalizer->toArray($metadata)['localized'] ?? [];
+
+            // A field is visible if the API exposes it in at least one locale.
+            $visibleFields = array_merge(...array_values($visible));
+            $newFields = array_diff_key($update->all(), $metadata->all());
+
+            $metadata = $metadata->withTranslations($update->getTranslations(), array_keys($visibleFields + $newFields));
+        }
+
         foreach ($update->all() as $key => $value) {
-            $metadata->set($key, $value);
+            if (!$value instanceof LocalizedValue) {
+                $metadata = $metadata->with($key, $value);
+            }
         }
 
         $filesystem->setExtraMetadata($location, $metadata);

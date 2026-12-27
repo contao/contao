@@ -39,7 +39,7 @@ class ValidateRequestListenerTest extends TestCase
 
         $this->expectException(BadRequestHttpException::class);
 
-        (new ValidateRequestListener($this->mockScopeMatcher()))($event);
+        new ValidateRequestListener($this->mockScopeMatcher())($event);
     }
 
     public static function getUnsafePaths(): iterable
@@ -58,7 +58,7 @@ class ValidateRequestListenerTest extends TestCase
         $request = new Request(attributes: ['_scope' => 'frontend'], server: ['REQUEST_URI' => '//evil.example.com/']);
         $event = new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::SUB_REQUEST);
 
-        (new ValidateRequestListener($this->mockScopeMatcher()))($event);
+        new ValidateRequestListener($this->mockScopeMatcher())($event);
 
         $this->assertFalse($event->hasResponse());
     }
@@ -69,7 +69,7 @@ class ValidateRequestListenerTest extends TestCase
         $request = new Request(attributes: ['_scope' => $scope], server: ['REQUEST_URI' => '//evil.example.com/']);
         $event = new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
 
-        (new ValidateRequestListener($this->mockScopeMatcher()))($event);
+        new ValidateRequestListener($this->mockScopeMatcher())($event);
 
         $this->assertFalse($event->hasResponse());
     }
@@ -88,7 +88,7 @@ class ValidateRequestListenerTest extends TestCase
 
         $event = new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
 
-        (new ValidateRequestListener($this->mockScopeMatcher()))($event);
+        new ValidateRequestListener($this->mockScopeMatcher())($event);
 
         $this->assertSame($path ?: '/', $request->getRequestUri());
         $this->assertFalse($event->hasResponse());

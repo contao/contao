@@ -369,6 +369,9 @@ class TableDataContainerRecords
         }
     }
 
+    /**
+     * @return list<string>
+     */
     private function getPaletteFields(DC_Table $dc): array
     {
         return array_values(array_filter(array_map(trim(...), preg_split('/[,;]/', $dc->getPalette())), static fn ($field) => isset($GLOBALS['TL_DCA'][$dc->table]['fields'][$field])));

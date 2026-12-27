@@ -134,6 +134,9 @@ class ImportantPartTest extends AbstractContaoMonorepoE2ETestCase
         $mouse->up();
     }
 
+    /**
+     * @return array{x: float|int, y: float|int, width: float|int, height: float|int}
+     */
     private function imageContentBox(BackendBrowser $backend): array
     {
         $box = $backend->page()->locator(self::PREVIEW.' img')->boundingBox();

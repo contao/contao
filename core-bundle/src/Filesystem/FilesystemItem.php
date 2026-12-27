@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Filesystem;
 
-use Contao\CoreBundle\File\Metadata;
 use Contao\CoreBundle\Util\DeprecationHelper;
 use League\Flysystem\FileAttributes;
 use League\Flysystem\StorageAttributes;
@@ -29,6 +28,7 @@ class FilesystemItem implements \Stringable
      * @param int|\Closure(self): int|null                     $fileSize
      * @param string|\Closure(self): string|null               $mimeType
      * @param ExtraMetadata|\Closure(self): ExtraMetadata|null $extraMetadata
+     * @param Uuid|(\Closure(self): Uuid|null)|null            $uuid
      */
     public function __construct(
         private readonly bool $isFile,
@@ -37,6 +37,7 @@ class FilesystemItem implements \Stringable
         private \Closure|int|null $fileSize = null,
         private \Closure|string|null $mimeType = null,
         private \Closure|ExtraMetadata|null $extraMetadata = null,
+        private \Closure|Uuid|null $uuid = null,
         private readonly VirtualFilesystemInterface|null $storage = null,
     ) {
     }
@@ -79,6 +80,7 @@ class FilesystemItem implements \Stringable
             $this->fileSize,
             $this->mimeType,
             $extraMetadata,
+            $this->uuid,
             $this->storage,
         );
     }
@@ -97,8 +99,20 @@ class FilesystemItem implements \Stringable
             $this->fileSize ?? $fileSize,
             $this->mimeType ?? $mimeType,
             $this->extraMetadata,
+            $this->uuid,
             $this->storage,
         );
+    }
+
+    /**
+     * @param Uuid|(\Closure(self): Uuid|null)|null $uuid
+     */
+    public function withUuid(\Closure|Uuid|null $uuid): self
+    {
+        $item = clone $this;
+        $item->uuid = $uuid;
+
+        return $item;
     }
 
     public function withPath(string $path): self
@@ -110,6 +124,7 @@ class FilesystemItem implements \Stringable
             $this->fileSize,
             $this->mimeType,
             $this->extraMetadata,
+            $this->uuid,
             $this->storage,
         );
     }
@@ -129,6 +144,7 @@ class FilesystemItem implements \Stringable
             $this->fileSize,
             $this->mimeType,
             $this->extraMetadata,
+            $this->uuid,
             $storage,
         );
     }
@@ -262,7 +278,9 @@ class FilesystemItem implements \Stringable
 
     public function getUuid(): Uuid|null
     {
-        return $this->getExtraMetadata()['uuid'] ?? null;
+        $this->resolveIfClosure($this->uuid);
+
+        return $this->uuid;
     }
 
     public function getSchemaOrgData(): array
@@ -290,18 +308,11 @@ class FilesystemItem implements \Stringable
             'uploadDate' => 'VideoObject' === $type && $this->getLastModified() ? date('c', $this->getLastModified()) : null,
         ]);
 
-        if ($this->getMetaData()) {
-            $jsonLd = [...$this->getMetaData()->getSchemaOrgData($type), ...$jsonLd];
-        }
+        $jsonLd = [...$this->getExtraMetadata()->getDefault()->getSchemaOrgData($type), ...$jsonLd];
 
         ksort($jsonLd);
 
         return $jsonLd;
-    }
-
-    private function getMetaData(): Metadata|null
-    {
-        return $this->getExtraMetadata()->getLocalized()?->getDefault();
     }
 
     private function assertIsFile(string $method): void

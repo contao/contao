@@ -1,5 +1,6 @@
 import { Controller } from '@hotwired/stimulus';
 import Sortable from 'sortablejs';
+import { expandOnHover } from '../modules/hover-expand';
 import * as Message from '../modules/message';
 
 export default class extends Controller {
@@ -20,7 +21,7 @@ export default class extends Controller {
         errorMessage: String,
     };
 
-    static targets = ['primaryHandle', 'fallbackHandle'];
+    static targets = ['primaryHandle', 'fallbackHandle', 'toggle'];
 
     connect() {
         // Avoid duplicate if instance still exists (see disconnect())
@@ -36,7 +37,12 @@ export default class extends Controller {
             },
             onStart: (event) => this.#rememberOrigin(event.item),
             onMove: (event) => this.#onMove(event),
-            onEnd: () => this.#highlight(),
+            onChange: (event) => this.#updateLevel(event.item),
+            onEnd: (event) => {
+                expandOnHover();
+                this.#highlight();
+                this.#updateLevel(event.item);
+            },
         };
 
         if (this.hasHandleValue) {
@@ -70,11 +76,12 @@ export default class extends Controller {
     }
 
     disconnect() {
-        // Preserve the instance when dragging moves its element within the DOM
+        // Keep the Sortable instance if the element has only been moved in the DOM (e.g. as part of a dragged item)
         if (this.element.isConnected && this.element.matches(`[data-controller~="${this.identifier}"]`)) {
             return;
         }
 
+        expandOnHover();
         this.sortable?.destroy();
         this.sortable = undefined;
     }
@@ -115,6 +122,34 @@ export default class extends Controller {
 
         this.#onSorted(item);
         event.target.focus();
+    }
+
+    /**
+     * Sortable reorders on "dragenter" and "dragover", so both have to update invertSwap. Stimulus only invokes the
+     * innermost list, so the outer lists do not reset the hover timer.
+     */
+    dragOver(event) {
+        const dragged = Sortable.dragged;
+        const toggle = this.toggleTargets.find((el) => this.#getItem(el).contains(event.target));
+
+        // Only swap at the edges of rows with children and keep the middle for expanding them
+        this.sortable.options.invertSwap = !!toggle;
+
+        // Leaf records can expand root pages as well, otherwise their subpages could not be reached
+        const canExpand =
+            dragged &&
+            !this.#isRootPage(dragged) &&
+            !dragged.contains(toggle) &&
+            toggle?.matches(':not(.foldable--open, .foldable--loading)');
+
+        expandOnHover(canExpand ? toggle : null);
+    }
+
+    dragLeave(event) {
+        // event.relatedTarget is always null before Safari 26.5, which only restarts the timer (see https://webkit.org/b/66547)
+        if (!this.element.contains(event.relatedTarget)) {
+            expandOnHover();
+        }
     }
 
     #updateWrapperLevel() {
@@ -254,8 +289,6 @@ export default class extends Controller {
         if (event.dragged.hasAttribute('data-leaf-record') && targetOwner?.hasAttribute('data-root-page')) {
             return false;
         }
-
-        this.#previewLevel(event.dragged);
 
         this.#highlight(targetOwner);
 

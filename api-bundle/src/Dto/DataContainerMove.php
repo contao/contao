@@ -41,6 +41,9 @@ final class DataContainerMove
         }
     }
 
+    /**
+     * @return array{pid: int|string, mode: int, ptable?: string}
+     */
     public function getParameters(): array
     {
         $parameters = [

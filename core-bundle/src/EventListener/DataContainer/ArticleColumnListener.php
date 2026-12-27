@@ -94,6 +94,9 @@ class ArticleColumnListener
         };
     }
 
+    /**
+     * @return list<string>
+     */
     private function getSlots(string $template): array
     {
         try {

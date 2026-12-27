@@ -222,7 +222,7 @@ class DefaultIndexerTest extends TestCase
 
         $framework = $this->createContaoFrameworkMock([Search::class => $searchAdapter]);
         $framework
-            ->expects($this->never())
+            ->expects($this->once())
             ->method('initialize')
         ;
 

@@ -16,6 +16,7 @@ use Contao\Config;
 use Contao\CoreBundle\Event\FileMetadataEvent;
 use Contao\CoreBundle\Exception\InvalidResourceException;
 use Contao\CoreBundle\File\Metadata;
+use Contao\CoreBundle\File\MetadataLocaleProvider;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
@@ -1603,6 +1604,7 @@ class FigureBuilderTest extends TestCase
             ->method('get')
             ->willReturnMap([
                 ['contao.image.studio', $studio],
+                ['contao.file.metadata_locale_provider', new MetadataLocaleProvider($pageFinder)],
                 ['contao.routing.page_finder', $pageFinder],
                 ['contao.framework', $framework],
                 ['contao.insert_tag.parser', $insertTagParser],
@@ -1613,6 +1615,9 @@ class FigureBuilderTest extends TestCase
         return new FigureBuilder($locator, $projectDir, $uploadPath, $webDir, $validExtensions);
     }
 
+    /**
+     * @return array{string, string, string, string, string}
+     */
     private static function getTestFilePaths(): array
     {
         $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures');
@@ -1624,6 +1629,9 @@ class FigureBuilderTest extends TestCase
         return [$absoluteFilePath, $relativeFilePath, $projectDir, $uploadPath, $webDir];
     }
 
+    /**
+     * @return array{string, string}
+     */
     private static function getTestFileExtensions(): array
     {
         return ['jpg', 'png'];

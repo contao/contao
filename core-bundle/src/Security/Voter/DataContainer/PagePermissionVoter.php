@@ -193,6 +193,9 @@ class PagePermissionVoter implements VoterInterface, CacheableVoterInterface, Re
             && $this->accessDecisionManager->decide($token, [$permission], $pageId);
     }
 
+    /**
+     * @return array<int>
+     */
     private function getPagemounts(TokenInterface $token): array
     {
         $user = $token->getUser();
@@ -210,6 +213,9 @@ class PagePermissionVoter implements VoterInterface, CacheableVoterInterface, Re
         return $this->pagemountsCache[$user->id] = array_map(\intval(...), [...$children, ...$user->pagemounts]);
     }
 
+    /**
+     * @return array<int>
+     */
     private function getPagemountTrail(TokenInterface $token): array
     {
         $user = $token->getUser();

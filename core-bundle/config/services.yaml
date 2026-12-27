@@ -121,6 +121,8 @@ services:
         arguments:
             - '@contao.search.indexer'
             - '@translator'
+        tags:
+            - contao.requires_search_indexer
 
     contao.cron:
         class: Contao\CoreBundle\Cron\Cron
@@ -384,11 +386,33 @@ services:
         arguments:
             - !service { class: Symfony\Component\HttpClient\Psr18Client, arguments: ['@contao.http_client.no_private_network_except_root_pages'] }
 
+    contao.file.metadata_locale_provider:
+        class: Contao\CoreBundle\File\MetadataLocaleProvider
+        arguments:
+            - '@contao.routing.page_finder'
+
     contao.file.upload_size_provider:
         class: Contao\CoreBundle\File\UploadSizeProvider
         public: true
         arguments:
             - '%contao.max_file_upload_size%'
+
+    contao.filesystem.dbafs.localized_metadata_mapper:
+        class: Contao\CoreBundle\Filesystem\Dbafs\Metadata\LocalizedMetadataMapper
+        arguments:
+            - '@contao.framework'
+        tags:
+            - { name: contao.filesystem.dbafs_metadata_mapper, dbafs: files }
+
+    contao.filesystem.dbafs.metadata.important_part_mapper:
+        class: Contao\CoreBundle\Filesystem\Dbafs\Metadata\ImportantPartMapper
+        tags:
+            - { name: contao.filesystem.dbafs_metadata_mapper, dbafs: files }
+
+    contao.filesystem.dbafs.metadata.text_track_mapper:
+        class: Contao\CoreBundle\Filesystem\Dbafs\Metadata\TextTrackMapper
+        tags:
+            - { name: contao.filesystem.dbafs_metadata_mapper, dbafs: files }
 
     contao.filesystem.dbafs_factory:
         class: Contao\CoreBundle\Filesystem\Dbafs\DbafsFactory
@@ -437,6 +461,7 @@ services:
         arguments:
             - '@contao.filesystem.mount_manager'
             - '@contao.filesystem.dbafs_manager'
+            - '@contao.file.metadata_locale_provider'
 
     contao.filesystem.virtual_registry:
         class: Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry
@@ -632,6 +657,7 @@ services:
               contao.image.factory: '@contao.image.factory'
               contao.image.resizer: '@contao.image.resizer'
               contao.assets.files_context: '@contao.assets.files_context'
+              contao.file.metadata_locale_provider: '@contao.file.metadata_locale_provider'
               contao.routing.page_finder: '@contao.routing.page_finder'
               contao.framework: '@contao.framework'
               contao.filesystem.virtual.files: '@contao.filesystem.virtual.files'
@@ -1209,6 +1235,8 @@ services:
 
     contao.search.delegating_indexer:
         class: Contao\CoreBundle\Search\Indexer\DelegatingIndexer
+        tags:
+            - contao.requires_search_indexer
 
     contao.security.access_denied_handler:
         class: Contao\CoreBundle\Security\Authentication\AccessDeniedHandler

@@ -180,6 +180,9 @@ class ThemeLayoutListener implements ResetInterface
         ;
     }
 
+    /**
+     * @return array<string, string>
+     */
     private function getModernOptions(): array
     {
         return $this->finderFactory

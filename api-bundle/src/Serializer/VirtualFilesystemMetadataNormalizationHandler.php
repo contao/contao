@@ -12,13 +12,13 @@ declare(strict_types=1);
 
 namespace Contao\ApiBundle\Serializer;
 
+use Contao\CoreBundle\File\LocalizedValue;
 use Contao\CoreBundle\File\Metadata;
 use Contao\CoreBundle\File\MetadataBag;
 use Contao\CoreBundle\File\TextTrack;
 use Contao\CoreBundle\File\TextTrackType;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\Image\ImportantPart;
-use Symfony\Component\Uid\Uuid;
 
 /**
  * Defines the API representation of VFS metadata without adding serialization
@@ -37,6 +37,8 @@ final readonly class VirtualFilesystemMetadataNormalizationHandler implements Sc
     private const SUPPORTED_TYPES = [
         ExtraMetadata::class,
         Metadata::class,
+        // TODO: Remove MetadataBag support in Contao 7 and define the localized
+        // schema directly.
         MetadataBag::class,
         TextTrack::class,
         ImportantPart::class,
@@ -103,10 +105,15 @@ final readonly class VirtualFilesystemMetadataNormalizationHandler implements Sc
         $data = [];
 
         foreach ($metadata->all() as $key => $value) {
-            // The file UUID is stored as an object internally but represented as a read-only
-            // RFC 4122 string alongside the remaining metadata.
-            if ('uuid' === $key && $value instanceof Uuid) {
-                $data[$key] = $value->toRfc4122();
+            if ($value instanceof LocalizedValue) {
+                // Updates replace all translations of each exposed field.
+                if (!$this->isNormalizable($value->all())) {
+                    continue;
+                }
+
+                foreach ($value->all() as $locale => $translation) {
+                    $data['localized'][$locale][$key] = $this->normalizeValue($translation);
+                }
 
                 continue;
             }
@@ -129,24 +136,38 @@ final readonly class VirtualFilesystemMetadataNormalizationHandler implements Sc
 
         // Only well-known entries need reconstruction. Custom entries remain the scalar
         // or array values accepted by the open ExtraMetadata container.
-        foreach (['localized' => MetadataBag::class, 'textTrack' => TextTrack::class, 'importantPart' => ImportantPart::class] as $key => $class) {
+        foreach (['textTrack' => TextTrack::class, 'importantPart' => ImportantPart::class] as $key => $class) {
             if (\is_array($data[$key] ?? null)) {
                 $data[$key] = $this->fromArray($class, $data[$key]);
             }
         }
 
-        return new ExtraMetadata($data);
+        $translations = $data['localized'] ?? [];
+        unset($data['localized']);
+
+        foreach ($translations as $translation) {
+            if (array_intersect_key($translation, ['importantPart' => true, 'textTrack' => true, 'localized' => true])) {
+                throw new \InvalidArgumentException('A reserved metadata key cannot be localized.');
+            }
+
+            $this->validateMetadata($translation);
+        }
+
+        return new ExtraMetadata($data)->withTranslations($translations);
     }
 
     private function denormalizeMetadata(array $data): Metadata
     {
-        // DBAFS injects the file UUID into every localized metadata object. It
-        // identifies the owning file and is never client-controlled metadata.
+        $this->validateMetadata($data);
+
+        return new Metadata($data);
+    }
+
+    private function validateMetadata(array $data): void
+    {
         if (\array_key_exists(Metadata::VALUE_UUID, $data)) {
             throw new \InvalidArgumentException('The localized metadata UUID cannot be changed.');
         }
-
-        return new Metadata($data);
     }
 
     private function isNormalizable(mixed $value): bool

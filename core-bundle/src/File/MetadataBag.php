@@ -12,22 +12,29 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\File;
 
+use Contao\CoreBundle\Util\DeprecationHelper;
+
 /**
  * This class acts as a collection for \Contao\CoreBundle\File\Metadata instances
  * of different locales for the same entity.
+ *
+ * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7;
+ *             use \Contao\CoreBundle\Filesystem\ExtraMetadata with a LocalizedValue per field instead.
  *
  * @implements \ArrayAccess<string, Metadata>
  */
 class MetadataBag implements \ArrayAccess
 {
     /**
-     * @param array<string, Metadata> $metadata       Metadata objects, keyed by the locale
+     * @param array<string, Metadata> $metadata       Metadata keyed by locale, e.g. ['de' => $germanMetadata, 'en' => $englishMetadata]
      * @param array<string>           $defaultLocales Default locales in the order they should be tried
      */
     public function __construct(
         private readonly array $metadata,
         private readonly array $defaultLocales = [],
     ) {
+        DeprecationHelper::triggerIfCalledFromOutside('contao/core-bundle', '6.1', 'Using "%s" is deprecated and will no longer work in Contao 7. Use "ExtraMetadata" with a "LocalizedValue" per field instead.', self::class);
+
         foreach ($metadata as $item) {
             if (!$item instanceof Metadata) {
                 throw new \TypeError(\sprintf('The metadata bag can only contain elements of type %s, got %s.', Metadata::class, get_debug_type($item)));
@@ -51,6 +58,16 @@ class MetadataBag implements \ArrayAccess
         }
 
         return null;
+    }
+
+    /**
+     * @return list<string>
+     *
+     * @internal
+     */
+    public function getDefaultLocales(): array
+    {
+        return array_values($this->defaultLocales);
     }
 
     public function getDefault(): Metadata|null

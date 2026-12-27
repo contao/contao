@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Filesystem;
 
+use Contao\CoreBundle\File\MetadataLocaleProvider;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 
 /**
@@ -25,11 +26,12 @@ class VirtualFilesystemFactory
     public function __construct(
         private readonly MountManager $mountManager,
         private readonly DbafsManager $dbafsManager,
+        private readonly MetadataLocaleProvider $localeProvider,
     ) {
     }
 
     public function __invoke(string $prefix = '', bool $readonly = false): VirtualFilesystem
     {
-        return new VirtualFilesystem($this->mountManager, $this->dbafsManager, $prefix, $readonly);
+        return new VirtualFilesystem($this->mountManager, $this->dbafsManager, $prefix, $readonly, $this->localeProvider);
     }
 }
