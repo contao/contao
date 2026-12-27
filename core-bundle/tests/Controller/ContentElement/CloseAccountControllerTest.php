@@ -200,6 +200,7 @@ class CloseAccountControllerTest extends ContentElementTestCase
         ;
 
         $mountManager = new MountManager($this->createStub(FileDownloadHelper::class))->mount(new InMemoryFilesystemAdapter());
+
         $virtualFileSystem = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'files');
         $virtualFileSystem->createDirectory('path/to/homedir');
         $virtualFileSystem->write('path/to/homedir/file.txt', 'personal data');
@@ -235,6 +236,7 @@ class CloseAccountControllerTest extends ContentElementTestCase
         $response = $controller($request, $model, 'main');
 
         $this->assertSame(Response::HTTP_FOUND, $response->getStatusCode());
+
         $this->assertFalse(
             $virtualFileSystem->directoryExists('path/to/homedir'),
             'Home directory files/path/to/homedir was not deleted.',
