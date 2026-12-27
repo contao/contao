@@ -254,7 +254,7 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
                 new Response(
                     description: 'A collection of '.$shortName.' records.'.$limitNote,
                     content: new \ArrayObject([
-                        'application/json' => new MediaType($this->createCollectionSchema($schemaRef, $tree)),
+                        'application/ld+json' => new MediaType($this->createCollectionSchema($schemaRef, $tree)),
                     ]),
                 ),
             )
@@ -339,7 +339,7 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
                 new Response(
                     description: 'A '.$shortName.' record.',
                     content: new \ArrayObject([
-                        'application/json' => new MediaType($this->createObjectSchema($schemaRef)),
+                        'application/ld+json' => new MediaType($this->createObjectSchema($schemaRef)),
                     ]),
                 ),
             )
@@ -356,14 +356,14 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
                 new Response(
                     description: 'The created '.$shortName.' record.',
                     content: new \ArrayObject([
-                        'application/json' => new MediaType($this->createObjectSchema($schemaRef)),
+                        'application/ld+json' => new MediaType($this->createObjectSchema($schemaRef)),
                     ]),
                 ),
             )
             ->withRequestBody(new RequestBody(
                 description: 'The '.$shortName.' payload.',
                 content: new \ArrayObject([
-                    'application/json' => new MediaType($this->createObjectSchema($schemaRef.'_create')),
+                    'application/ld+json' => new MediaType($this->createObjectSchema($schemaRef.'_create')),
                 ]),
                 required: true,
             ))
@@ -380,7 +380,7 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
                 new Response(
                     description: 'The updated '.$shortName.' record.',
                     content: new \ArrayObject([
-                        'application/json' => new MediaType($this->createObjectSchema($schemaRef)),
+                        'application/ld+json' => new MediaType($this->createObjectSchema($schemaRef)),
                     ]),
                 ),
             )
@@ -403,11 +403,11 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
             ->withResponses([
                 '200' => new Response(
                     description: 'The moved record.',
-                    content: new \ArrayObject(['application/json' => new MediaType($this->createObjectSchema($schemaRef))]),
+                    content: new \ArrayObject(['application/ld+json' => new MediaType($this->createObjectSchema($schemaRef))]),
                 ),
             ])
             ->withRequestBody(new RequestBody(
-                content: new \ArrayObject(['application/json' => new MediaType($this->createObjectSchema($schemaRef.'_move'))]),
+                content: new \ArrayObject(['application/ld+json' => new MediaType($this->createObjectSchema($schemaRef.'_move'))]),
                 required: true,
             ))
         ;

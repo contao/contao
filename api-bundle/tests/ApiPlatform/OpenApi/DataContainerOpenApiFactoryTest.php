@@ -203,7 +203,7 @@ final class DataContainerOpenApiFactoryTest extends ContaoTestCase
             $this->assertArrayNotHasKey('sort', $parameters);
         }
 
-        $collectionSchema = $getCollection->getResponses()['200']->getContent()['application/json']->getSchema();
+        $collectionSchema = $getCollection->getResponses()['200']->getContent()['application/ld+json']->getSchema();
         $this->assertSame('object', $collectionSchema['type']);
         $this->assertSame('#/components/schemas/dc_content', $collectionSchema['properties']['member']['items']['$ref']);
         $this->assertSame(DataContainer::MODE_TREE === $mode ? ['member', 'totalItems', 'truncated'] : ['member'], $collectionSchema['required']);
@@ -212,14 +212,14 @@ final class DataContainerOpenApiFactoryTest extends ContaoTestCase
 
         $post = $collectionPathItem->getPost();
         $this->assertInstanceOf(RequestBody::class, $post->getRequestBody());
-        $this->assertSame('#/components/schemas/dc_content_create', $post->getRequestBody()->getContent()['application/json']->getSchema()['$ref']);
-        $this->assertSame('#/components/schemas/dc_content', $post->getResponses()['201']->getContent()['application/json']->getSchema()['$ref']);
+        $this->assertSame('#/components/schemas/dc_content_create', $post->getRequestBody()->getContent()['application/ld+json']->getSchema()['$ref']);
+        $this->assertSame('#/components/schemas/dc_content', $post->getResponses()['201']->getContent()['application/ld+json']->getSchema()['$ref']);
 
         $itemPathItem = $openApi->getPaths()->getPath('/contao/api/dc/content/{id}');
         $this->assertInstanceOf(PathItem::class, $itemPathItem);
-        $this->assertSame('#/components/schemas/dc_content', $itemPathItem->getGet()->getResponses()['200']->getContent()['application/json']->getSchema()['$ref']);
+        $this->assertSame('#/components/schemas/dc_content', $itemPathItem->getGet()->getResponses()['200']->getContent()['application/ld+json']->getSchema()['$ref']);
         $this->assertSame('#/components/schemas/dc_content_update', $itemPathItem->getPatch()->getRequestBody()->getContent()['application/merge-patch+json']->getSchema()['$ref']);
-        $this->assertSame('#/components/schemas/dc_content', $itemPathItem->getPatch()->getResponses()['200']->getContent()['application/json']->getSchema()['$ref']);
+        $this->assertSame('#/components/schemas/dc_content', $itemPathItem->getPatch()->getResponses()['200']->getContent()['application/ld+json']->getSchema()['$ref']);
         $this->assertSame(204, (int) array_key_first($itemPathItem->getDelete()->getResponses()));
 
         $move = $openApi->getPaths()->getPath('/contao/api/dc/content/{id}/move')->getPost();
@@ -227,7 +227,7 @@ final class DataContainerOpenApiFactoryTest extends ContaoTestCase
         $this->assertSame(['first', 'last', 'after'], $schemas['dc_content_move']['properties']['position']['enum']);
         $this->assertArrayHasKey(200, $move->getResponses());
         $this->assertArrayNotHasKey(201, $move->getResponses());
-        $this->assertSame('#/components/schemas/dc_content_move', $move->getRequestBody()->getContent()['application/json']->getSchema()['$ref']);
+        $this->assertSame('#/components/schemas/dc_content_move', $move->getRequestBody()->getContent()['application/ld+json']->getSchema()['$ref']);
 
         $link = $itemPathItem->getGet()->getResponses()['200']->getLinks()['move'];
         $this->assertSame($move->getOperationId(), $link->getOperationId());
