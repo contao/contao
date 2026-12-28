@@ -1,0 +1,9 @@
+{% extends '@Contao/backend/widget/picker.html.twig' %}
+
+{% block reload %}
+    var parent = $("ctrl_{{ id|e('js') }}").getParent("div");
+    parent.set("html", json.content);
+    if (json.javascript) {
+        new Element("script", {text: json.javascript}).inject(parent.getElement(".selector_container"));
+    }
+{% endblock %}

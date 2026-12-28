@@ -1,0 +1,39 @@
+{% set container_attributes = attrs()
+    .set('id', "ctrl_#{id}")
+    .addClass('tl_image_size')
+    .addClass(class|default)
+    .set('data-controller', 'contao--image-size', config)
+    .set('data-contao--image-size-config-value', config|json_encode, config)
+%}
+<div{{ container_attributes }}>
+    {% set select_attributes = attrs()
+        .set('name', "#{name}[2]")
+        .set('id', "ctrl_#{id}_3")
+        .addClass('tl_select_interval')
+        .set('data-contao--image-size-target', 'select')
+        .set('data-action', 'focus->contao--scroll-offset#store change->contao--image-size#update')
+        .set('disabled', disabled)
+    %}
+    <select{{ select_attributes }}>
+        {{ include('@Contao/backend/widget/_options.html.twig') }}
+    </select>
+    {% for field in fields %}
+        {% set input_attributes = attrs(field.attributes)
+            .set('type', 'text')
+            .set('name', "#{name}[#{loop.index0}]")
+            .set('id', "ctrl_#{id}_#{loop.index0}")
+            .addClass("tl_text_4 tl_imageSize_#{loop.index0}")
+            .set('value', field.value)
+            .add('data-action', 'focus->contao--scroll-offset#store')
+            .set('data-contao--image-size-target', loop.first ? 'width' : 'height')
+        %}
+        <input{{ input_attributes }}>
+    {% endfor %}
+    {% if wizard %}
+        {{ wizard|raw }}
+    {% else %}
+        <button type="button" data-contao--tooltips-target="tooltip" data-contao--image-size-target="button" data-action="contao--image-size#openModal" disabled>
+            {{- backend_icon('edit--disabled.svg', attributes: attrs().set('data-contao--image-size-target', 'image')) -}}
+        </button>
+    {% endif %}
+</div>

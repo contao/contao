@@ -188,96 +188,76 @@ class ImageSize extends Widget
 		{
 			if (isset($arrOption['value']))
 			{
-				$arrOptions[] = \sprintf(
-					'<option value="%s"%s>%s</option>',
-					self::specialcharsValue($arrOption['value']),
-					$this->optionSelected($arrOption['value'], $this->varValue[2] ?? null),
-					StringUtil::specialchars($arrOption['label'] ?? ''),
-				);
-
+				$arrOptions[] = $this->prepareOption($arrOption);
 				$arrValues[] = $arrOption['value'];
 			}
 			else
 			{
-				$arrOptgroups = array();
+				$arrOptions[] = array('label' => $strKey, 'options' => array_map($this->prepareOption(...), $arrOption));
 
 				foreach ($arrOption as $arrOptgroup)
 				{
-					$arrOptgroups[] = \sprintf(
-						'<option value="%s"%s>%s</option>',
-						self::specialcharsValue($arrOptgroup['value'] ?? ''),
-						$this->optionSelected($arrOptgroup['value'] ?? null, $this->varValue[2] ?? null),
-						StringUtil::specialchars($arrOptgroup['label'] ?? ''),
-					);
-
 					$arrValues[] = $arrOptgroup['value'] ?? '';
 				}
-
-				$arrOptions[] = \sprintf('<optgroup label="%s">%s</optgroup>', StringUtil::specialchars($strKey), implode('', $arrOptgroups));
 			}
 		}
 
-		$arrFields[] = \sprintf(
-			'<select name="%s[2]" id="ctrl_%s" class="tl_select_interval" data-contao--image-size-target="select" data-action="focus->contao--scroll-offset#store change->contao--image-size#update"%s>%s</select>',
-			$this->strName,
-			$this->strId . '_3',
-			$this->getAttribute('disabled'),
-			implode(' ', $arrOptions)
-		);
-
 		for ($i=0; $i<2; $i++)
 		{
-			$arrFields[] = \sprintf(
-				'<input type="text" name="%s[%s]" id="ctrl_%s" class="tl_text_4 tl_imageSize_%s" value="%s"%s data-action="focus->contao--scroll-offset#store" data-contao--image-size-target="%s">',
-				$this->strName,
-				$i,
-				$this->strId . '_' . $i,
-				$i,
-				self::specialcharsValue(@$this->varValue[$i]), // see #4979
-				$this->getAttributes(),
-				$i ? 'height' : 'width',
+			$arrFields[] = array(
+				'value' => self::decodedValue($this->varValue[$i] ?? ''),
+				'attributes' => $this->getAttributes(),
 			);
 		}
 
-		return \sprintf(
-			'<div id="ctrl_%s" class="tl_image_size%s"%s>%s%s</div>',
-			$this->strId,
-			$this->strClass ? ' ' . $this->strClass : '',
-			$this->getStimulusAttributes($arrValues),
-			implode(' ', $arrFields),
-			$this->wizard ?: '<button type="button" data-contao--tooltips-target="tooltip" data-contao--image-size-target="button" data-action="contao--image-size#openModal" disabled>' . Image::getHtml('edit--disabled.svg', attributes: ' data-contao--image-size-target="image"') . '</button>'
+		return System::getContainer()->get('twig')->render('@Contao/backend/widget/image_size.html.twig', array(
+			'id' => $this->strId,
+			'class' => $this->strClass,
+			'name' => $this->strName,
+			'options' => $arrOptions,
+			'fields' => $arrFields,
+			'disabled' => (bool) $this->getAttribute('disabled'),
+			'config' => $this->getStimulusConfig($arrValues),
+			'wizard' => $this->wizard,
+		));
+	}
+
+	private function prepareOption($arrOption): array
+	{
+		return array(
+			'value' => self::decodedValue($arrOption['value'] ?? ''),
+			'label' => $arrOption['label'] ?? '',
+			'selected' => (bool) $this->optionSelected($arrOption['value'] ?? null, $this->varValue[2] ?? null),
 		);
 	}
 
-	private function getStimulusAttributes($arrValues): string
+	private function getStimulusConfig($arrValues): array
 	{
 		if ($this->wizard)
 		{
-			return '';
+			return array();
 		}
 
 		$ids = array_values(array_filter($arrValues, static fn ($v) => is_numeric($v)));
 
 		if (empty($ids))
 		{
-			return '';
+			return array();
 		}
 
 		$security = System::getContainer()->get('security.helper');
 
 		if (!$security->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_MODULE, 'themes') || !$security->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_IMAGE_SIZES))
 		{
-			return '';
+			return array();
 		}
 
-		$config = array(
+		return array(
 			'ids' => $ids,
 			'href' => System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_image_size_item', 'popup'=>'1', 'nb'=>'1')),
 			'title' => $GLOBALS['TL_LANG']['MSC']['editImageSize'],
 			'icon' => Image::getUrl('edit.svg'),
 			'iconDisabled' => Image::getUrl('edit--disabled.svg'),
 		);
-
-		return ' data-controller="contao--image-size" data-contao--image-size-config-value="' . StringUtil::specialchars(json_encode($config)) . '"';
 	}
 }

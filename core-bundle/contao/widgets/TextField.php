@@ -159,16 +159,16 @@ class TextField extends Widget
 				$this->varValue = Idna::decodeEmail($this->varValue);
 			}
 
-			return \sprintf(
-				'<input type="%s" name="%s" id="ctrl_%s" class="tl_text%s" value="%s"%s data-action="focus->contao--scroll-offset#store" data-contao--scroll-offset-target="autoFocus">%s',
-				$strType,
-				$this->strName,
-				$this->strId,
-				$this->strClass ? ' ' . $this->strClass : '',
-				self::specialcharsValue($this->varValue),
-				$this->getAttributes(),
-				$this->wizard
-			);
+			return System::getContainer()->get('twig')->render('@Contao/backend/widget/text_field.html.twig', array(
+				'id' => $this->strId,
+				'class' => $this->strClass,
+				'name' => $this->strName,
+				'type' => $strType,
+				'multiple' => false,
+				'value' => self::decodedValue($this->varValue),
+				'attributes' => $this->getAttributes(),
+				'wizard' => $this->wizard,
+			));
 		}
 
 		// Return if field size is missing
@@ -187,24 +187,20 @@ class TextField extends Widget
 
 		for ($i=0; $i<$this->size; $i++)
 		{
-			$arrFields[] = \sprintf(
-				'<input type="%s" name="%s[]" id="ctrl_%s" class="tl_text_%s" value="%s"%s%s data-action="focus->contao--scroll-offset#store">',
-				$strType,
-				$this->strName,
-				$this->strId . '_' . $i,
-				$this->size,
-				self::specialcharsValue(@$this->varValue[$i]), // see #4979
-				$blnPlaceholderArray && isset($this->arrAttributes['placeholder'][$i]) ? ' placeholder="' . StringUtil::specialcharsAttribute($this->arrAttributes['placeholder'][$i]) . '"' : '',
-				$this->getAttributes($blnPlaceholderArray ? array('placeholder') : array())
+			$arrFields[] = array(
+				'value' => self::decodedValue($this->varValue[$i] ?? ''),
+				'attributes' => ($blnPlaceholderArray && isset($this->arrAttributes['placeholder'][$i]) ? ' placeholder="' . StringUtil::specialcharsAttribute($this->arrAttributes['placeholder'][$i]) . '"' : '') . $this->getAttributes($blnPlaceholderArray ? array('placeholder') : array()),
 			);
 		}
 
-		return \sprintf(
-			'<div id="ctrl_%s" class="tl_text_field%s">%s</div>%s',
-			$this->strId,
-			$this->strClass ? ' ' . $this->strClass : '',
-			implode(' ', $arrFields),
-			$this->wizard
-		);
+		return System::getContainer()->get('twig')->render('@Contao/backend/widget/text_field.html.twig', array(
+			'id' => $this->strId,
+			'class' => $this->strClass,
+			'name' => $this->strName,
+			'type' => $strType,
+			'multiple' => true,
+			'fields' => $arrFields,
+			'wizard' => $this->wizard,
+		));
 	}
 }

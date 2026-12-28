@@ -116,17 +116,16 @@ class TextArea extends Widget
 	{
 		$disableAutogrow = $this->rte || str_contains($this->strClass, 'noresize') || false === ($this->arrConfiguration['autogrow'] ?? true);
 
-		return \sprintf(
-			'<textarea name="%s" id="ctrl_%s" class="tl_textarea%s" rows="%s" cols="%s"%s%s data-action="focus->contao--scroll-offset#store" data-contao--scroll-offset-target="autoFocus">%s</textarea>%s',
-			$this->strName,
-			$this->strId,
-			$this->strClass ? ' ' . $this->strClass : '',
-			$disableAutogrow ? $this->intRows : 1, // Let the controller handle the height
-			$this->intCols,
-			$disableAutogrow ? '' : ' data-controller="contao--textarea-autogrow"',
-			$this->getAttributes(),
-			self::specialcharsValue($this->varValue),
-			$this->wizard
-		);
+		return System::getContainer()->get('twig')->render('@Contao/backend/widget/text_area.html.twig', array(
+			'id' => $this->strId,
+			'class' => $this->strClass,
+			'name' => $this->strName,
+			'value' => self::decodedValue($this->varValue),
+			'rows' => $disableAutogrow ? $this->intRows : 1, // Let the controller handle the height
+			'cols' => $this->intCols,
+			'autogrow' => !$disableAutogrow,
+			'attributes' => $this->getAttributes(),
+			'wizard' => $this->wizard,
+		));
 	}
 }

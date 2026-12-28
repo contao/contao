@@ -1568,4 +1568,9 @@ abstract class Widget extends Controller
 			StringUtil::specialchars((string) $strString, false, true),
 		);
 	}
+
+	protected static function decodedValue($strString): string
+	{
+		return html_entity_decode(self::specialcharsValue($strString), ENT_QUOTES | ENT_HTML5);
+	}
 }

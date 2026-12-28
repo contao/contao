@@ -1,0 +1,33 @@
+{% if multiple %}
+    {% set container_attributes = attrs()
+        .set('id', "ctrl_#{id}")
+        .addClass('tl_text_field')
+        .addClass(class|default)
+    %}
+    <div{{ container_attributes }}>
+        {% for field in fields %}
+            {% set input_attributes = attrs(field.attributes)
+                .set('type', type)
+                .set('name', "#{name}[]")
+                .set('id', "ctrl_#{id}_#{loop.index0}")
+                .addClass("tl_text_#{fields|length}")
+                .set('value', field.value)
+                .add('data-action', 'focus->contao--scroll-offset#store')
+            %}
+            <input{{ input_attributes }}>
+        {% endfor %}
+    </div>
+{% else %}
+    {% set input_attributes = attrs(attributes)
+        .set('type', type)
+        .set('name', name)
+        .set('id', "ctrl_#{id}")
+        .addClass('tl_text')
+        .addClass(class|default)
+        .set('value', value)
+        .add('data-action', 'focus->contao--scroll-offset#store')
+        .set('data-contao--scroll-offset-target', 'autoFocus')
+    %}
+    <input{{ input_attributes }}>
+{% endif %}
+{{ wizard|raw }}

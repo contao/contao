@@ -135,12 +135,11 @@ class SelectMenu extends Widget
 	public function generate()
 	{
 		$arrOptions = array();
-		$strClass = 'tl_select';
+		$strName = $this->strName;
 
 		if ($this->multiple)
 		{
 			$this->strName .= '[]';
-			$strClass = 'tl_mselect';
 		}
 
 		// Add an empty option if there are none
@@ -161,43 +160,32 @@ class SelectMenu extends Widget
 		{
 			if (isset($arrOption['value']))
 			{
-				$arrOptions[] = \sprintf(
-					'<option value="%s"%s>%s</option>',
-					self::specialcharsValue($arrOption['value']),
-					$this->isSelected($arrOption),
-					StringUtil::specialchars($arrOption['label'] ?? ''),
-				);
+				$arrOptions[] = $this->prepareOption($arrOption);
 			}
 			else
 			{
-				$arrOptgroups = array();
-
-				foreach ($arrOption as $arrOptgroup)
-				{
-					$arrOptgroups[] = \sprintf(
-						'<option value="%s"%s>%s</option>',
-						self::specialcharsValue($arrOptgroup['value'] ?? ''),
-						$this->isSelected($arrOptgroup),
-						StringUtil::specialchars($arrOptgroup['label'] ?? ''),
-					);
-				}
-
-				$arrOptions[] = \sprintf('<optgroup label="%s">%s</optgroup>', StringUtil::specialchars($strKey), implode('', $arrOptgroups));
+				$arrOptions[] = array('label' => $strKey, 'options' => array_map($this->prepareOption(...), $arrOption));
 			}
 		}
 
-		return \sprintf(
-			'%s%s<select name="%s" id="ctrl_%s" class="%s%s"%s data-action="focus->contao--scroll-offset#store">%s</select>%s%s',
-			$this->multiple ? '<input type="hidden" name="' . (str_ends_with($this->strName, '[]') ? substr($this->strName, 0, -2) : $this->strName) . '" value="">' : '',
-			$this->chosen ? '<div class="tl_select_wrapper" data-controller="contao--choices">' : '',
-			$this->strName,
-			$this->strId,
-			$strClass,
-			$this->strClass ? ' ' . $this->strClass : '',
-			$this->getAttributes(),
-			implode('', $arrOptions),
-			$this->chosen ? '</div>' : '',
-			$this->wizard
+		return System::getContainer()->get('twig')->render('@Contao/backend/widget/select_menu.html.twig', array(
+			'id' => $this->strId,
+			'class' => $this->strClass,
+			'name' => $strName,
+			'multiple' => $this->multiple,
+			'chosen' => $this->chosen,
+			'options' => $arrOptions,
+			'attributes' => $this->getAttributes(),
+			'wizard' => $this->wizard,
+		));
+	}
+
+	private function prepareOption($arrOption): array
+	{
+		return array(
+			'value' => self::decodedValue($arrOption['value'] ?? ''),
+			'label' => $arrOption['label'] ?? '',
+			'selected' => (bool) $this->isSelected($arrOption),
 		);
 	}
 }

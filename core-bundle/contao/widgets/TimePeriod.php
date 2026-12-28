@@ -135,11 +135,10 @@ class TimePeriod extends Widget
 
 		foreach ($this->arrOptions as $arrUnit)
 		{
-			$arrUnits[] = \sprintf(
-				'<option value="%s"%s>%s</option>',
-				self::specialcharsValue($arrUnit['value'] ?? ''),
-				$this->isSelected($arrUnit),
-				StringUtil::specialchars($arrUnit['label'] ?? '-')
+			$arrUnits[] = array(
+				'value' => self::decodedValue($arrUnit['value'] ?? ''),
+				'label' => $arrUnit['label'] ?? '-',
+				'selected' => (bool) $this->isSelected($arrUnit),
 			);
 		}
 
@@ -148,17 +147,15 @@ class TimePeriod extends Widget
 			$this->varValue = array('value'=>$this->varValue);
 		}
 
-		return \sprintf(
-			'<input type="text" name="%s[value]" id="ctrl_%s" class="tl_text_interval%s" value="%s"%s data-action="focus->contao--scroll-offset#store"> <select name="%s[unit]" class="tl_select_interval" data-action="focus->contao--scroll-offset#store"%s>%s</select>%s',
-			$this->strName,
-			$this->strId,
-			$this->strClass ? ' ' . $this->strClass : '',
-			self::specialcharsValue($this->varValue['value'] ?? ''),
-			$this->getAttributes(),
-			$this->strName,
-			$this->getAttribute('disabled'),
-			implode('', $arrUnits),
-			$this->wizard
-		);
+		return System::getContainer()->get('twig')->render('@Contao/backend/widget/time_period.html.twig', array(
+			'id' => $this->strId,
+			'class' => $this->strClass,
+			'name' => $this->strName,
+			'value' => self::decodedValue($this->varValue['value'] ?? ''),
+			'options' => $arrUnits,
+			'attributes' => $this->getAttributes(),
+			'disabled' => (bool) $this->getAttribute('disabled'),
+			'wizard' => $this->wizard,
+		));
 	}
 }

@@ -139,58 +139,19 @@ class PageTree extends Widget
 			}
 		}
 
-		$return = '<input type="hidden" name="' . $this->strName . '" id="ctrl_' . $this->strId . '" value="' . implode(',', $arrSet) . '" data-contao--input-map-target="input">' . '
-  <div class="selector_container">' . (($this->isSortable && \count($arrValues) > 1) ? '
-    <p class="sort_hint">' . $GLOBALS['TL_LANG']['MSC']['dragItemsHint'] . '</p>' : '') . '
-    <ul id="sort_' . $this->strId . '"' . ($this->isSortable ? ' class="sortable" data-controller="contao--sortable" data-action="contao--sortable:update->contao--input-map#update"' : '') . '>';
+		$pickerBuilder = System::getContainer()->get('contao.picker.builder');
 
-		foreach ($arrValues as $k=>$v)
-		{
-			$return .= '<li data-contao--input-map-target="source" data-id="' . $k . '">' . $v . '</li>';
-		}
-
-		$return .= '</ul>';
-
-		if (!System::getContainer()->get('contao.picker.builder')->supportsContext('page'))
-		{
-			$return .= '
-	<p><button class="tl_submit" disabled>' . $GLOBALS['TL_LANG']['MSC']['changeSelection'] . '</button></p>';
-		}
-		else
-		{
-			$extras = $this->getPickerUrlExtras($arrValues);
-
-			$return .= '
-    <p><a href="' . StringUtil::ampersand(System::getContainer()->get('contao.picker.builder')->getUrl('page', $extras)) . '" class="tl_submit" id="pt_' . $this->strName . '">' . $GLOBALS['TL_LANG']['MSC']['changeSelection'] . '</a></p>
-    <script>
-      $("pt_' . $this->strName . '").addEvent("click", function(e) {
-        e.preventDefault();
-        Backend.openModalSelector({
-          "id": "tl_listing",
-          "title": ' . json_encode($GLOBALS['TL_DCA'][$this->strTable]['fields'][$this->strField]['label'][0] ?? '') . ',
-          "url": this.href + encodeURIComponent(document.getElementById("ctrl_' . $this->strId . '").value),
-          "callback": function(table, value) {
-            AjaxRequest.displayBox(Contao.lang.loading + \' …\');
-            new Request.Contao({
-              evalScripts: false,
-              onSuccess: function(txt, json) {
-                $("ctrl_' . $this->strId . '").getParent("div").set("html", json.content);
-                json.javascript && Browser.exec(json.javascript);
-                var evt = document.createEvent("HTMLEvents");
-                evt.initEvent("change", true, true);
-                $("ctrl_' . $this->strId . '").dispatchEvent(evt);
-                AjaxRequest.hideBox();
-              }
-            }).post({"action":"reloadPagetree", "name":"' . $this->strName . '", "value":value.join("\t"), "REQUEST_TOKEN":"' . System::getContainer()->get('contao.csrf.token_manager')->getDefaultTokenValue() . '"});
-          }
-        });
-      });
-    </script>';
-		}
-
-		$return = '<div data-controller="contao--input-map" data-contao--input-map-attribute-value="data-id">' . $return . '</div></div>';
-
-		return $return;
+		return System::getContainer()->get('twig')->render('@Contao/backend/widget/picker.html.twig', array(
+			'id' => $this->strId,
+			'name' => $this->strName,
+			'value' => implode(',', $arrSet),
+			'values' => $arrValues,
+			'sortable' => $this->isSortable,
+			'title' => $GLOBALS['TL_DCA'][$this->strTable]['fields'][$this->strField]['label'][0] ?? '',
+			'picker_url' => $pickerBuilder->supportsContext('page') ? $pickerBuilder->getUrl('page', $this->getPickerUrlExtras($arrValues)) : null,
+			'button_id' => 'pt_' . $this->strName,
+			'reload_action' => 'reloadPagetree',
+		));
 	}
 
 	/**

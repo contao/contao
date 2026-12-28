@@ -306,61 +306,21 @@ class FileTree extends Widget
 		// Convert the binary UUIDs
 		$strSet = implode(',', array_map('\Contao\StringUtil::binToUuid', $arrSet));
 
-		$return = '<input type="hidden" name="' . $this->strName . '" id="ctrl_' . $this->strId . '" value="' . $strSet . '"' . ($this->onchange ? ' onchange="' . $this->onchange . '"' : '') . ' data-contao--input-map-target="input">
-  <div class="selector_container">' . (($this->isSortable && \count($arrValues) > 1) ? '
-    <p class="sort_hint">' . $GLOBALS['TL_LANG']['MSC']['dragItemsHint'] . '</p>' : '') . '
-    <ul id="sort_' . $this->strId . '" class="' . trim(($this->isSortable ? 'sortable ' : '') . ($this->isGallery ? 'sgallery' : '')) . '"' . ($this->isSortable ? ' data-controller="contao--sortable" data-action="contao--sortable:update->contao--input-map#update"' : '') . '>';
+		$pickerBuilder = System::getContainer()->get('contao.picker.builder');
 
-		foreach ($arrValues as $k=>$v)
-		{
-			$return .= '<li data-contao--input-map-target="source" data-id="' . StringUtil::binToUuid($k) . '">' . $v . '</li>';
-		}
-
-		$return .= '</ul>';
-
-		if (!System::getContainer()->get('contao.picker.builder')->supportsContext('file'))
-		{
-			$return .= '
-	<p><button class="tl_submit" disabled>' . $GLOBALS['TL_LANG']['MSC']['changeSelection'] . '</button></p>';
-		}
-		else
-		{
-			$extras = $this->getPickerUrlExtras($arrValues);
-
-			$return .= '
-    <p><a href="' . StringUtil::ampersand(System::getContainer()->get('contao.picker.builder')->getUrl('file', $extras)) . '" class="tl_submit" id="ft_' . $this->strName . '">' . $GLOBALS['TL_LANG']['MSC']['changeSelection'] . '</a></p>
-    <script>
-      $("ft_' . $this->strName . '").addEvent("click", function(e) {
-        e.preventDefault();
-        Backend.openModalSelector({
-          "id": "tl_listing",
-          "title": ' . json_encode($GLOBALS['TL_DCA'][$this->strTable]['fields'][$this->strField]['label'][0] ?? '') . ',
-          "url": this.href + encodeURIComponent(document.getElementById("ctrl_' . $this->strId . '").value),
-          "callback": function(table, value) {
-            AjaxRequest.displayBox(Contao.lang.loading + \' …\');
-            new Request.Contao({
-              evalScripts: false,
-              onSuccess: function(txt, json) {
-                var parent = $("ctrl_' . $this->strId . '").getParent("div");
-                parent.set("html", json.content);
-                if (json.javascript) {
-                    new Element("script", {text: json.javascript}).inject(parent.getElement(".selector_container"));
-                }
-                var evt = document.createEvent("HTMLEvents");
-                evt.initEvent("change", true, true);
-                $("ctrl_' . $this->strId . '").dispatchEvent(evt);
-                AjaxRequest.hideBox();
-              }
-            }).post({"action":"reloadFiletree", "name":"' . $this->strName . '", "value":value.join("\t"), "REQUEST_TOKEN":"' . System::getContainer()->get('contao.csrf.token_manager')->getDefaultTokenValue() . '"});
-          }
-        });
-      });
-    </script>';
-		}
-
-		$return = '<div data-controller="contao--input-map" data-contao--input-map-attribute-value="data-id">' . $return . '</div></div>';
-
-		return $return;
+		return System::getContainer()->get('twig')->render('@Contao/backend/widget/file_tree.html.twig', array(
+			'id' => $this->strId,
+			'name' => $this->strName,
+			'value' => $strSet,
+			'values' => array_combine(array_map(StringUtil::binToUuid(...), array_keys($arrValues)), $arrValues),
+			'is_gallery' => $this->isGallery,
+			'onchange' => $this->onchange,
+			'sortable' => $this->isSortable,
+			'title' => $GLOBALS['TL_DCA'][$this->strTable]['fields'][$this->strField]['label'][0] ?? '',
+			'picker_url' => $pickerBuilder->supportsContext('file') ? $pickerBuilder->getUrl('file', $this->getPickerUrlExtras($arrValues)) : null,
+			'button_id' => 'ft_' . $this->strName,
+			'reload_action' => 'reloadFiletree',
+		));
 	}
 
 	/**

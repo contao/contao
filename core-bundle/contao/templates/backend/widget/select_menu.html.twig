@@ -1,0 +1,22 @@
+{% set select_attributes = attrs(attributes)
+    .set('name', multiple ? "#{name}[]" : name)
+    .set('id', "ctrl_#{id}")
+    .addClass(multiple ? 'tl_mselect' : 'tl_select')
+    .addClass(class|default)
+    .add('data-action', 'focus->contao--scroll-offset#store')
+%}
+{% if multiple %}
+    <input type="hidden" name="{{ name }}" value="">
+{% endif %}
+{% if chosen %}
+    <div class="tl_select_wrapper" data-controller="contao--choices">
+        {% block select %}
+            <select{{ select_attributes }}>
+                {{ include('@Contao/backend/widget/_options.html.twig') }}
+            </select>
+        {% endblock %}
+    </div>
+{% else %}
+    {{ block('select') }}
+{% endif %}
+{{ wizard|raw }}

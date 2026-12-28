@@ -100,41 +100,23 @@ class RadioTable extends Widget
 			return '';
 		}
 
-		$rows = ceil(\count($this->arrOptions) / $this->intCols);
-		$return = '<table id="ctrl_' . $this->strName . '" class="tl_radio_table' . ($this->strClass ? ' ' . $this->strClass : '') . '">';
+		$arrOptions = array();
 
-		for ($i=0; $i<$rows; $i++)
+		foreach ($this->arrOptions as $arrOption)
 		{
-			$return .= '
-    <tr>';
-
-			// Add cells
-			for ($j=$i*$this->intCols; $j<(($i+1)*$this->intCols); $j++)
-			{
-				$value = $this->arrOptions[$j]['value'];
-				$label = $this->arrOptions[$j]['label'];
-
-				if (\strlen($value))
-				{
-					$label = Image::getHtml($value . '.svg', $label, 'data-contao--tooltips-target="tooltip"');
-					$return .= '
-      <td><input type="radio" name="' . $this->strName . '" id="' . $this->strName . '_' . $i . '_' . $j . '" class="tl_radio" value="' . self::specialcharsValue($value) . '" data-action="focus->contao--scroll-offset#store"' . $this->isChecked($this->arrOptions[$j]) . $this->getAttributes() . '> <label for="' . $this->strName . '_' . $i . '_' . $j . '">' . $label . '</label></td>';
-				}
-
-				// Else return an empty cell
-				else
-				{
-					$return .= '
-      <td></td>';
-				}
-			}
-
-			// Close row
-			$return .= '
-    </tr>';
+			$arrOptions[] = \strlen($arrOption['value']) ? array(
+				'value' => self::decodedValue($arrOption['value']),
+				'label' => $arrOption['label'],
+				'checked' => (bool) $this->isChecked($arrOption),
+				'attributes' => $this->getAttributes(),
+			) : null;
 		}
 
-		return $return . '
-  </table>';
+		return System::getContainer()->get('twig')->render('@Contao/backend/widget/radio_table.html.twig', array(
+			'class' => $this->strClass,
+			'name' => $this->strName,
+			'cols' => (int) $this->intCols,
+			'options' => $arrOptions,
+		));
 	}
 }

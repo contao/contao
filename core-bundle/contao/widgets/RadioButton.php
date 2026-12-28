@@ -128,34 +128,24 @@ class RadioButton extends Widget
 
 		foreach ($arrAllOptions as $i=>$arrOption)
 		{
-			$arrOptions[] = \sprintf(
-				'<span><input type="radio" name="%s" id="opt_%s" class="tl_radio" value="%s"%s%s data-action="focus->contao--scroll-offset#store"> <label for="opt_%s">%s</label></span>',
-				$this->strName,
-				$this->strId . '_' . $i,
-				self::specialcharsValue($arrOption['value'] ?? ''),
-				$this->isChecked($arrOption),
-				$this->getAttributes(),
-				$this->strId . '_' . $i,
-				System::getContainer()->get('contao.html_sanitizer')->sanitizeFor('label', $arrOption['label'] ?? ''),
+			$arrOptions[] = array(
+				'id' => 'opt_' . $this->strId . '_' . $i,
+				'value' => self::decodedValue($arrOption['value'] ?? ''),
+				'label' => System::getContainer()->get('contao.html_sanitizer')->sanitizeFor('label', $arrOption['label'] ?? ''),
+				'checked' => (bool) $this->isChecked($arrOption),
+				'attributes' => $this->getAttributes(),
 			);
 		}
 
-		// Add a "no entries found" message if there are no options
-		if (empty($arrOptions))
-		{
-			$arrOptions[]= '<p class="tl_noopt">' . $GLOBALS['TL_LANG']['MSC']['noResult'] . '</p>';
-		}
-
-		return \sprintf(
-			'<fieldset id="ctrl_%s" class="tl_radio_container%s"><legend>%s%s%s%s</legend>%s</fieldset>%s',
-			$this->strId,
-			$this->strClass ? ' ' . $this->strClass : '',
-			$this->mandatory ? '<span class="invisible">' . $GLOBALS['TL_LANG']['MSC']['mandatory'] . ' </span>' : '',
-			$this->strLabel,
-			$this->mandatory ? '<span class="mandatory">*</span>' : '',
-			$this->xlabel,
-			implode(' ', $arrOptions),
-			$this->wizard
-		);
+		return System::getContainer()->get('twig')->render('@Contao/backend/widget/radio_button.html.twig', array(
+			'id' => $this->strId,
+			'class' => $this->strClass,
+			'mandatory' => $this->mandatory,
+			'label' => $this->strLabel,
+			'xlabel' => $this->xlabel,
+			'name' => $this->strName,
+			'options' => $arrOptions,
+			'wizard' => $this->wizard,
+		));
 	}
 }
