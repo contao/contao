@@ -709,4 +709,25 @@ class StringUtilTest extends TestCase
             ],
         ];
     }
+
+    /**
+     * @dataProvider substrProvider
+     */
+    public function testShortensStrings(string $string, int $numberOfChars, string $expected, string $ellipsis = ' …'): void
+    {
+        $this->assertSame($expected, StringUtil::substr($string, $numberOfChars, $ellipsis));
+    }
+
+    public static function substrProvider(): iterable
+    {
+        yield 'Short string' => ['Tom and Jerry', 13, 'Tom and Jerry'];
+        yield 'Long string' => ['Tom and Jerry', 12, 'Tom and …'];
+        yield 'Custom ellipsis' => ['Tom and Jerry', 12, 'Tom and...', '...'];
+        yield 'First word too long' => ['Supercalifragilistic', 5, 'Super …'];
+        yield 'HTML tags' => ['<b>Tom</b> and Jerry', 13, 'Tom and Jerry'];
+        yield 'Short string with entities' => ['Tom &amp; Jerry', 11, 'Tom &amp; Jerry'];
+        yield 'Short string with non-breaking spaces' => ['10&nbsp;€ and 20&nbsp;€', 13, '10&nbsp;€ and 20&nbsp;€'];
+        yield 'Long string with entities' => ['Tom &amp; Jerry', 10, 'Tom &amp; …'];
+        yield 'Empty string' => ['', 0, ''];
+    }
 }
