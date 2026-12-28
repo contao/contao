@@ -10,6 +10,8 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\String\HtmlAttributes;
+
 /**
  * Provide methods to handle textareas.
  *
@@ -117,14 +119,14 @@ class TextArea extends Widget
 		$disableAutogrow = $this->rte || str_contains($this->strClass, 'noresize') || false === ($this->arrConfiguration['autogrow'] ?? true);
 
 		return \sprintf(
-			'<textarea name="%s" id="ctrl_%s" class="tl_textarea%s" rows="%s" cols="%s"%s%s data-action="focus->contao--scroll-offset#store" data-contao--scroll-offset-target="autoFocus">%s</textarea>%s',
+			'<textarea name="%s" id="ctrl_%s" class="tl_textarea%s" rows="%s" cols="%s"%s%s data-contao--scroll-offset-target="autoFocus">%s</textarea>%s',
 			$this->strName,
 			$this->strId,
 			$this->strClass ? ' ' . $this->strClass : '',
 			$disableAutogrow ? $this->intRows : 1, // Let the controller handle the height
 			$this->intCols,
 			$disableAutogrow ? '' : ' data-controller="contao--textarea-autogrow"',
-			$this->getAttributes(),
+			(new HtmlAttributes($this->getAttributes()))->add('data-action', 'focus->contao--scroll-offset#store'),
 			self::specialcharsValue($this->varValue),
 			$this->wizard
 		);

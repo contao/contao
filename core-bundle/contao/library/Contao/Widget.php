@@ -334,6 +334,7 @@ abstract class Widget extends Controller
 				break;
 
 			case str_starts_with($strKey, 'ng-'):
+			case str_starts_with($strKey, 'aria-'):
 			case str_starts_with($strKey, 'data-'):
 				$this->arrAttributes[$strKey] = $varValue;
 				break;
@@ -1276,6 +1277,12 @@ abstract class Widget extends Controller
 			{
 				$arrAttributes['onchange'] = trim(($arrAttributes['onchange'] ?? '') . " Backend.autoSubmit('" . $strTable . "')");
 			}
+		}
+
+		if ($objDca instanceof DataContainer && ($arrData['eval']['insertTagSuggestions'] ?? null))
+		{
+			$arrAttributes['aria-autocomplete'] = 'list';
+			$arrAttributes['data-action'] = trim(($arrAttributes['data-action'] ?? '') . ' selectionchange->contao--insert-tag-suggestions#suggest keydown->contao--insert-tag-suggestions#navigate blur->contao--insert-tag-suggestions#close');
 		}
 
 		if (!empty($arrData['eval']['preserveTags']))
