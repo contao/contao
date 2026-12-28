@@ -55,7 +55,7 @@ objects `AjaxRequest` and `Backend` will be removed as well. Use the correspondi
 * `AjaxRequest.toggleSubpalette` → `contao--toggle-subpalette`
 * `AjaxRequest.toggleField` → `contao--toggle-field`
 * `AjaxRequest.toggleCheckboxGroup` → `contao--toggle-checkbox-group`
-* `Backend.autoSubmit` → `data-contao--auto-submit-target="input"`
+* `Backend.autoSubmit` → `data-action="change->contao--auto-submit#submit"`
 * `Backend.openModalIframe` → `contao--modal-selector`
 * `Picker.Date` and `getDateString()` → `contao--date-picker`
 
