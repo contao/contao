@@ -436,8 +436,16 @@ services:
         factory: [Contao\CoreBundle\Filesystem\FilesMetadataValidator, createWithDefaults]
         arguments:
             - '@validator'
+            - '@contao.filesystem.legacy_metadata_constraints'
         tags:
             - { name: contao.filesystem.metadata_validator, filesystem: files }
+
+    contao.filesystem.legacy_metadata_constraints:
+        class: Contao\CoreBundle\Filesystem\LegacyMetadataConstraints
+        arguments:
+            - '@contao.framework'
+            - '@translator'
+            - '@contao.intl.locales'
 
     contao.filesystem.file_download_helper:
         class: Contao\CoreBundle\Filesystem\FileDownloadHelper

@@ -32,13 +32,21 @@ final class FilesMetadataValidator implements MetadataValidatorInterface
      */
     private array $fields = [];
 
-    public function __construct(private readonly ValidatorInterface $validator)
-    {
+    /**
+     * @internal
+     */
+    public function __construct(
+        private readonly ValidatorInterface $validator,
+        private readonly LegacyMetadataConstraints|null $legacy = null,
+    ) {
     }
 
-    public static function createWithDefaults(ValidatorInterface $validator): self
+    /**
+     * @internal
+     */
+    public static function createWithDefaults(ValidatorInterface $validator, LegacyMetadataConstraints|null $legacy = null): self
     {
-        $metadataValidator = new self($validator);
+        $metadataValidator = new self($validator, $legacy);
 
         foreach ([Metadata::VALUE_TITLE => 255, Metadata::VALUE_ALT => 255, Metadata::VALUE_URL => 2048] as $field => $max) {
             $metadataValidator->addField($field, new Assert\Sequentially([new Assert\Type('string'), new Assert\Length(max: $max)]));
@@ -69,9 +77,26 @@ final class FilesMetadataValidator implements MetadataValidatorInterface
     public function validate(PathReference $path, MetadataChangeSet $changeSet): ConstraintViolationListInterface
     {
         $violations = new ConstraintViolationList();
+        $legacyFields = null;
 
         foreach ($changeSet->changes as $change) {
-            if (MetadataChangeType::delete === $change->type || !isset($this->fields[$change->field])) {
+            if (MetadataChangeType::delete === $change->type) {
+                continue;
+            }
+
+            $constraints = $this->fields[$change->field] ?? [];
+            $legacyConstraint = null;
+
+            // TODO Remove support for deriving constraints from the DCA in Contao 7
+            if ($this->legacy && null !== $change->locale) {
+                $legacyFields ??= $this->legacy->getFields();
+
+                if (isset($legacyFields[$change->field])) {
+                    $legacyConstraint = $this->legacy->getConstraint($change->field, $change->locale, $legacyFields[$change->field], $constraints);
+                }
+            }
+
+            if (!$constraints && !$legacyConstraint) {
                 continue;
             }
 
@@ -83,8 +108,12 @@ final class FilesMetadataValidator implements MetadataValidatorInterface
 
             // Symfony validates an object only once per context, even if several
             // translations share it.
-            $context = $this->validator->startContext($changeSet->after);
-            $context->atPath($propertyPath)->validate($change->after, $this->fields[$change->field]);
+            $context = $this->validator->startContext();
+            $context->atPath($propertyPath)->validate($change->after, $constraints);
+
+            if ($legacyConstraint && 0 === \count($context->getViolations())) {
+                $context->atPath($propertyPath)->validate($change->after, $legacyConstraint);
+            }
 
             $violations->addAll($context->getViolations());
         }
