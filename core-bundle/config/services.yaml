@@ -431,6 +431,14 @@ services:
     contao.filesystem.metadata_validator:
         class: Contao\CoreBundle\Filesystem\CompositeMetadataValidator
 
+    contao.filesystem.files_metadata_validator:
+        class: Contao\CoreBundle\Filesystem\FilesMetadataValidator
+        factory: [Contao\CoreBundle\Filesystem\FilesMetadataValidator, createWithDefaults]
+        arguments:
+            - '@validator'
+        tags:
+            - { name: contao.filesystem.metadata_validator, filesystem: files }
+
     contao.filesystem.file_download_helper:
         class: Contao\CoreBundle\Filesystem\FileDownloadHelper
         lazy: true
