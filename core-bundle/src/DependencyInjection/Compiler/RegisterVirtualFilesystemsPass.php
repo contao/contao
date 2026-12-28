@@ -23,6 +23,7 @@ class RegisterVirtualFilesystemsPass implements CompilerPassInterface
     public function process(ContainerBuilder $container): void
     {
         $filesystems = [];
+        $initialized = [];
         $metadata = [];
 
         foreach ($container->findTaggedServiceIds('contao.virtual_filesystem') as $serviceId => $tags) {
@@ -40,6 +41,10 @@ class RegisterVirtualFilesystemsPass implements CompilerPassInterface
                 unset($attributes['name']);
 
                 $filesystems[$name] = new Reference($serviceId);
+
+                // Reverse lookup must also recognize directly injected services without
+                // constructing all the other registered views.
+                $initialized[$name] = new Reference($serviceId, ContainerBuilder::IGNORE_ON_UNINITIALIZED_REFERENCE);
                 $metadata[$name] = $attributes;
             }
         }
@@ -59,6 +64,7 @@ class RegisterVirtualFilesystemsPass implements CompilerPassInterface
         $container->getDefinition('contao.filesystem.virtual_registry')->setArguments([
             ServiceLocatorTagPass::register($container, $filesystems),
             $metadata,
+            ServiceLocatorTagPass::register($container, $initialized),
         ]);
     }
 }

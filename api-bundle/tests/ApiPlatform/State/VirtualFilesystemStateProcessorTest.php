@@ -23,10 +23,13 @@ use Contao\ApiBundle\Serializer\SchemaAwareObjectNormalizer;
 use Contao\ApiBundle\Serializer\VirtualFilesystemMetadataNormalizationHandler;
 use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\File\UploadSizeProvider;
+use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
-use Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystem;
+use Contao\CoreBundle\Filesystem\FilesystemPermissionChecker;
+use Contao\CoreBundle\Filesystem\MountManager;
+use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Opis\JsonSchema\Validator;
@@ -70,7 +73,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
 
         $registry = new VirtualFilesystemRegistry(
             new ServiceLocator([
-                'files' => fn () => new PermissionCheckingVirtualFilesystem($files, $this->createSecurityStub(), 'files'),
+                'files' => static fn () => $files,
                 'test_files' => static fn () => $testFilesystem,
             ]),
             ['files' => [], 'test_files' => []],
@@ -85,14 +88,21 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
 
     public function testChecksPermissionsBeforeWritingTheFilesystem(): void
     {
-        $filesystem = $this->createMock(VirtualFilesystemInterface::class);
-        $filesystem
+        $mounts = $this->createMock(MountManager::class);
+        $mounts
             ->expects($this->never())
             ->method('writeStream')
         ;
 
+        $filesystem = new VirtualFilesystem(
+            $mounts,
+            $this->createStub(DbafsManager::class),
+            'files',
+            permissionChecker: new FilesystemPermissionChecker($this->createStub(Security::class), 'files'),
+        );
+
         $normalizer = $this->createObjectNormalizer();
-        $processor = new VirtualFilesystemStateProcessor($this->createRegistry(new PermissionCheckingVirtualFilesystem($filesystem, $this->createStub(Security::class), 'files')), new RequestStack(), $normalizer, new VirtualFilesystemItemFactory($normalizer), $this->createUploadSizeProvider(1234));
+        $processor = new VirtualFilesystemStateProcessor($this->createRegistry($filesystem), new RequestStack(), $normalizer, new VirtualFilesystemItemFactory($normalizer), $this->createUploadSizeProvider(1234));
 
         $this->expectException(AccessDeniedException::class);
 
@@ -157,12 +167,6 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
 
         $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
-            ->expects($this->exactly(2))
-            ->method('resolveUuid')
-            ->with($uuid)
-            ->willReturn('documents/example.txt')
-        ;
-        $storage
             ->expects($this->once())
             ->method('writeStream')
             ->with(
@@ -214,13 +218,10 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
 
         $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
-            ->expects($this->exactly(2))
+            ->expects($this->once())
             ->method('resolveUuid')
-            ->willReturnCallback(static fn (Uuid $uuid): string => match ($uuid->toRfc4122()) {
-                $destinationUuid->toRfc4122() => 'archive/example.txt',
-                $sourceUuid->toRfc4122() => 'documents/example.txt',
-                default => throw new \LogicException(\sprintf('Unexpected UUID "%s".', $uuid->toRfc4122())),
-            })
+            ->with($destinationUuid)
+            ->willReturn('archive/example.txt')
         ;
         $storage
             ->expects($this->once())
@@ -247,7 +248,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
         $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->once())
-            ->method('resolveUuid')
+            ->method('writeStream')
             ->with($uuid)
             ->willThrowException(new UnableToResolveUuidException($uuid))
         ;
@@ -312,12 +313,6 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
         $uuid = Uuid::fromString('171bb68d-0094-4f6c-88f5-9b83c0d01521');
 
         $storage = $this->createMetadataStorage($uuid);
-        $storage
-            ->expects($this->exactly(3))
-            ->method('resolveUuid')
-            ->with($uuid)
-            ->willReturn('images/example.jpg')
-        ;
 
         $processor = $this->createProcessor($storage);
 
@@ -451,22 +446,11 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
         return new VirtualFilesystemRegistry(new ServiceLocator(['files' => static fn () => $filesystem]), ['files' => []]);
     }
 
-    private function createSecurityStub(): Security
-    {
-        $security = $this->createStub(Security::class);
-        $security
-            ->method('isGranted')
-            ->willReturn(true)
-        ;
-
-        return $security;
-    }
-
     private function createProcessor(VirtualFilesystemInterface $storage, int $maximumUploadSize = 1234): VirtualFilesystemStateProcessor
     {
         $normalizer = $this->createObjectNormalizer();
 
-        return new VirtualFilesystemStateProcessor($this->createRegistry(new PermissionCheckingVirtualFilesystem($storage, $this->createSecurityStub(), 'files')), new RequestStack(), $normalizer, new VirtualFilesystemItemFactory($normalizer), $this->createUploadSizeProvider($maximumUploadSize));
+        return new VirtualFilesystemStateProcessor($this->createRegistry($storage), new RequestStack(), $normalizer, new VirtualFilesystemItemFactory($normalizer), $this->createUploadSizeProvider($maximumUploadSize));
     }
 
     private function createUploadSizeProvider(int $maximumUploadSize): UploadSizeProvider

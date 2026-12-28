@@ -18,6 +18,7 @@ use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\MountManager;
+use Contao\CoreBundle\Filesystem\Reference\PathReference;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Image\Studio\Studio;
 use Contao\CoreBundle\Search\Backend\Document;
@@ -101,12 +102,13 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
         ;
 
         $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
-        $dbafsManager->register($dbafs, '');
 
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $dbafsManager,
         );
+
+        $dbafsManager->register($dbafs, '', $filesystem);
 
         $provider = new FilesStorageProvider(
             $filesystem,
@@ -145,12 +147,13 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
         ;
 
         $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
-        $dbafsManager->register($dbafs, '');
 
         $filesystem = new VirtualFilesystem(
             $this->createStub(MountManager::class),
             $dbafsManager,
         );
+
+        $dbafsManager->register($dbafs, '', $filesystem);
 
         $provider = new FilesStorageProvider(
             $filesystem,
@@ -174,25 +177,13 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
     public function testIsHitGranted(): void
     {
         $user = $this->createClassWithPropertiesStub(BackendUser::class);
-        $method = new \ReflectionMethod(Security::class, 'isGranted');
 
-        // Backwards compatibility with symfony/security-core <7.3
-        if (2 === $method->getNumberOfParameters()) {
-            $returnMap = [
-                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'files/foo', true],
-                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'files/bar', false],
-            ];
-        } else {
-            $returnMap = [
-                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'files/foo', null, true],
-                [$user, ContaoCorePermissions::USER_CAN_ACCESS_PATH, 'files/bar', null, false],
-            ];
-        }
-
-        $security = $this->createStub(Security::class);
+        $security = $this->createMock(Security::class);
         $security
+            ->expects($this->exactly(2))
             ->method('isGrantedForUser')
-            ->willReturnMap($returnMap)
+            ->with($user, ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_PATH)
+            ->willReturnCallback(static fn ($user, $permission, PathReference $reference): bool => 'files' === $reference->identity && 'foo' === $reference->path)
         ;
 
         $provider = new FilesStorageProvider(
@@ -201,7 +192,7 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
             $this->createStub(Studio::class),
             $this->createStub(RouterInterface::class),
             $this->createStub(TranslatorInterface::class),
-            'files',
+            'uploads',
         );
 
         $allowedDocument = new Document('', '', '')->withMetadata(['path' => 'foo']);
@@ -209,6 +200,7 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
 
         $this->assertTrue($provider->isDocumentGranted($user, $allowedDocument));
         $this->assertFalse($provider->isDocumentGranted($user, $disallowedDocument));
+        $this->assertFalse($provider->isDocumentGranted($user, new Document('', '', '')->withMetadata(['path' => '../outside'])));
     }
 
     public function testConvertTypeToVisibleType(): void

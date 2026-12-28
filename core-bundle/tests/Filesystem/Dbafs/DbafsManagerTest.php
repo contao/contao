@@ -16,13 +16,14 @@ use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsChangeEvent;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataChangeSet;
 use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataField;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
-use Contao\CoreBundle\Filesystem\MetadataChangeSet;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -40,16 +41,19 @@ class DbafsManagerTest extends TestCase
         $manager->register(
             $this->getDbafsWithProperties(DbafsInterface::FEATURE_LAST_MODIFIED),
             'foo',
+            $this->createStub(VirtualFilesystemInterface::class),
         );
 
         $manager->register(
             $this->getDbafsWithProperties(DbafsInterface::FEATURE_LAST_MODIFIED | DbafsInterface::FEATURE_FILE_SIZE),
             'foo/bar',
+            $this->createStub(VirtualFilesystemInterface::class),
         );
 
         $manager->register(
             $this->getDbafsWithProperties(DbafsInterface::FEATURES_NONE),
             'baz',
+            $this->createStub(VirtualFilesystemInterface::class),
         );
 
         $this->assertTrue($manager->match('foo'));
@@ -72,7 +76,7 @@ class DbafsManagerTest extends TestCase
 
         foreach ($paths as $path => $featureFlags) {
             $dbafsItem = $this->getDbafsWithProperties($featureFlags);
-            $manager->register($dbafsItem, $path);
+            $manager->register($dbafsItem, $path, $this->createStub(VirtualFilesystemInterface::class));
         }
     }
 
@@ -127,6 +131,7 @@ class DbafsManagerTest extends TestCase
                 'bar/b' => $uuid2,
             ]),
             'foo',
+            $this->createStub(VirtualFilesystemInterface::class),
         );
 
         $manager->register(
@@ -134,6 +139,7 @@ class DbafsManagerTest extends TestCase
                 'c' => $uuid3,
             ]),
             'other',
+            $this->createStub(VirtualFilesystemInterface::class),
         );
 
         // Resolve without constraining to prefix
@@ -145,6 +151,8 @@ class DbafsManagerTest extends TestCase
         $this->assertSame('a', $manager->resolveUuid($uuid1, 'foo'));
         $this->assertSame('bar/b', $manager->resolveUuid($uuid2, 'foo'));
         $this->assertSame('c', $manager->resolveUuid($uuid3, 'other'));
+
+        $this->assertSame('b', $manager->resolveUuid($uuid2, 'foo/bar'));
 
         // Nothing should be found outside the constrained scope
         $this->expectException(UnableToResolveUuidException::class);
@@ -174,7 +182,7 @@ class DbafsManagerTest extends TestCase
         ;
 
         $manager = $this->getDbafsManager();
-        $manager->register($dbafs, 'foo');
+        $manager->register($dbafs, 'foo', $this->createStub(VirtualFilesystemInterface::class));
 
         $this->assertTrue($manager->has('foo/bar.file'));
         $this->assertTrue($manager->fileExists('foo/bar.file'));
@@ -208,8 +216,8 @@ class DbafsManagerTest extends TestCase
         ;
 
         $manager = $this->getDbafsManager();
-        $manager->register($dbafs1, 'foo');
-        $manager->register($dbafs2, '');
+        $manager->register($dbafs1, 'foo', $this->createStub(VirtualFilesystemInterface::class));
+        $manager->register($dbafs2, '', $this->createStub(VirtualFilesystemInterface::class));
 
         $this->assertSame(123450, $manager->getLastModified('foo/bar'));
         $this->assertNull($manager->getLastModified('other'));
@@ -230,8 +238,8 @@ class DbafsManagerTest extends TestCase
         ;
 
         $manager = $this->getDbafsManager();
-        $manager->register($dbafs1, 'foo');
-        $manager->register($dbafs2, '');
+        $manager->register($dbafs1, 'foo', $this->createStub(VirtualFilesystemInterface::class));
+        $manager->register($dbafs2, '', $this->createStub(VirtualFilesystemInterface::class));
 
         $this->assertSame(1024, $manager->getFileSize('foo/bar'));
         $this->assertNull($manager->getFileSize('other'));
@@ -252,8 +260,8 @@ class DbafsManagerTest extends TestCase
         ;
 
         $manager = $this->getDbafsManager();
-        $manager->register($dbafs1, 'foo');
-        $manager->register($dbafs2, '');
+        $manager->register($dbafs1, 'foo', $this->createStub(VirtualFilesystemInterface::class));
+        $manager->register($dbafs2, '', $this->createStub(VirtualFilesystemInterface::class));
 
         $this->assertSame('image/png', $manager->getMimeType('foo/bar'));
         $this->assertNull($manager->getMimeType('other'));
@@ -277,8 +285,8 @@ class DbafsManagerTest extends TestCase
         );
 
         $manager = $this->getDbafsManager();
-        $manager->register($filesDbafs, 'files');
-        $manager->register($filesMediaDbafs, 'files/media');
+        $manager->register($filesDbafs, 'files', $this->createStub(VirtualFilesystemInterface::class));
+        $manager->register($filesMediaDbafs, 'files/media', $this->createStub(VirtualFilesystemInterface::class));
 
         $this->assertSame(
             [
@@ -326,8 +334,8 @@ class DbafsManagerTest extends TestCase
         ;
 
         $manager = $this->getDbafsManager();
-        $manager->register($files, 'files');
-        $manager->register($photos, 'files/photos');
+        $manager->register($files, 'files', $this->createStub(VirtualFilesystemInterface::class));
+        $manager->register($photos, 'files/photos', $this->createStub(VirtualFilesystemInterface::class));
 
         $files
             ->method('getPathFromUuid')
@@ -371,7 +379,7 @@ class DbafsManagerTest extends TestCase
         ;
 
         $manager = $this->getDbafsManager();
-        $manager->register($files, 'files');
+        $manager->register($files, 'files', $this->createStub(VirtualFilesystemInterface::class));
 
         $filesystem = new VirtualFilesystem($this->createStub(MountManager::class), $manager, 'files/private');
 
@@ -400,8 +408,8 @@ class DbafsManagerTest extends TestCase
         );
 
         $manager = $this->getDbafsManager();
-        $manager->register($assetsDbafs, 'assets');
-        $manager->register($assetsImagesDbafs, 'assets/images');
+        $manager->register($assetsDbafs, 'assets', $this->createStub(VirtualFilesystemInterface::class));
+        $manager->register($assetsImagesDbafs, 'assets/images', $this->createStub(VirtualFilesystemInterface::class));
 
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('The metadata key(s) "quality", "compressed" appeared in more than one matching DBAFS for path "assets/images/a.jpg".');
@@ -428,7 +436,7 @@ class DbafsManagerTest extends TestCase
                 ->method('computeExtraMetadataChangeSet')
             ;
 
-            $manager->register($dbafs, $prefix);
+            $manager->register($dbafs, $prefix, $this->createStub(VirtualFilesystemInterface::class));
         }
 
         $this->expectException(\LogicException::class);
@@ -484,11 +492,21 @@ class DbafsManagerTest extends TestCase
         ;
 
         $manager = $this->getDbafsManager($eventDispatcher, ['files' => ['prefix' => 'foo']]);
-        $manager->register($dbafs1, 'foo');
-        $manager->register($dbafs2, 'foo/bar');
-        $manager->register($dbafs3, 'other');
+        $manager->register($dbafs1, 'foo', $this->createStub(VirtualFilesystemInterface::class));
+        $manager->register($dbafs2, 'foo/bar', $this->createStub(VirtualFilesystemInterface::class));
+        $manager->register($dbafs3, 'other', $this->createStub(VirtualFilesystemInterface::class));
 
-        $manager->setExtraMetadata('foo/bar/baz', $extraMetadata);
+        $checked = [];
+
+        $manager->setExtraMetadata(
+            'foo/bar/baz',
+            $extraMetadata,
+            static function (MetadataChangeSet $changes) use (&$checked): void {
+                $checked[] = $changes;
+            },
+        );
+
+        $this->assertSame([$changeSet], $checked);
     }
 
     public function testUnchangedMetadataDoesNotDispatchFilesystemChanges(): void
@@ -515,8 +533,14 @@ class DbafsManagerTest extends TestCase
             ->method('applyExtraMetadataChangeSet')
         ;
 
-        $manager->register($dbafs, 'files');
-        $manager->setExtraMetadata('files/a.jpg', new ExtraMetadata());
+        $manager->register($dbafs, 'files', $this->createStub(VirtualFilesystemInterface::class));
+        $manager->setExtraMetadata(
+            'files/a.jpg',
+            new ExtraMetadata(),
+            static function (): void {
+                self::fail('Unchanged metadata should not trigger the callback.');
+            },
+        );
     }
 
     public function testComputesAllChangeSetsBeforeApplyingAny(): void
@@ -537,7 +561,7 @@ class DbafsManagerTest extends TestCase
             ->method('applyExtraMetadataChangeSet')
         ;
 
-        $manager->register($photos, 'files/photos');
+        $manager->register($photos, 'files/photos', $this->createStub(VirtualFilesystemInterface::class));
 
         $files = $this->createStub(DbafsInterface::class);
         $files
@@ -549,7 +573,7 @@ class DbafsManagerTest extends TestCase
             ->willThrowException(new \InvalidArgumentException('Invalid metadata.'))
         ;
 
-        $manager->register($files, 'files');
+        $manager->register($files, 'files', $this->createStub(VirtualFilesystemInterface::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Invalid metadata.');
@@ -574,8 +598,8 @@ class DbafsManagerTest extends TestCase
         ;
 
         $manager = $this->getDbafsManager();
-        $manager->register($dbafs1, 'foo');
-        $manager->register($dbafs2, 'foo/bar');
+        $manager->register($dbafs1, 'foo', $this->createStub(VirtualFilesystemInterface::class));
+        $manager->register($dbafs2, 'foo/bar', $this->createStub(VirtualFilesystemInterface::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('No resource exists for the given path "foo/bar/baz".');
@@ -590,8 +614,8 @@ class DbafsManagerTest extends TestCase
         $dbafs2 = $this->getDbafsListingRecords('', ['file1', 'file2'], $deep);
 
         $manager = $this->getDbafsManager();
-        $manager->register($dbafs1, 'foo');
-        $manager->register($dbafs2, 'foo/bar');
+        $manager->register($dbafs1, 'foo', $this->createStub(VirtualFilesystemInterface::class));
+        $manager->register($dbafs2, 'foo/bar', $this->createStub(VirtualFilesystemInterface::class));
 
         $listing = $manager->listContents('foo/bar', $deep);
 
@@ -637,9 +661,9 @@ class DbafsManagerTest extends TestCase
         ;
 
         $manager = $this->getDbafsManager();
-        $manager->register($filesDbafs, 'files');
-        $manager->register($filesFooBarDbafs, 'files/foo/bar');
-        $manager->register($assetsDbafs, 'assets');
+        $manager->register($filesDbafs, 'files', $this->createStub(VirtualFilesystemInterface::class));
+        $manager->register($filesFooBarDbafs, 'files/foo/bar', $this->createStub(VirtualFilesystemInterface::class));
+        $manager->register($assetsDbafs, 'assets', $this->createStub(VirtualFilesystemInterface::class));
 
         $changeSet = $manager->sync('files/foo/*', 'files/foo/bar/**', 'baz');
         $itemsToDelete = $changeSet->getItemsToDelete();
@@ -680,9 +704,9 @@ class DbafsManagerTest extends TestCase
         ;
 
         $manager = $this->getDbafsManager();
-        $manager->register($filesDbafs, 'files');
-        $manager->register($filesFooBarDbafs, 'files/foo/bar');
-        $manager->register($assetsDbafs, 'assets');
+        $manager->register($filesDbafs, 'files', $this->createStub(VirtualFilesystemInterface::class));
+        $manager->register($filesFooBarDbafs, 'files/foo/bar', $this->createStub(VirtualFilesystemInterface::class));
+        $manager->register($assetsDbafs, 'assets', $this->createStub(VirtualFilesystemInterface::class));
 
         $changeSet = $manager->sync();
         $itemsToDelete = $changeSet->getItemsToDelete();
@@ -748,8 +772,8 @@ class DbafsManagerTest extends TestCase
             'other' => ['prefix' => 'other'],
             'api_files' => ['api_exposure' => true],
         ]);
-        $manager->register($dbafs, '');
-        $manager->register($nestedDbafs, 'files/documents');
+        $manager->register($dbafs, '', $this->createStub(VirtualFilesystemInterface::class));
+        $manager->register($nestedDbafs, 'files/documents', $this->createStub(VirtualFilesystemInterface::class));
 
         $changeSet = $manager->sync();
 
