@@ -186,20 +186,20 @@ class ImageSize extends Widget
 
 		foreach ($arrAllOptions as $strKey=>$arrOption)
 		{
-			if (isset($arrOption['value']))
-			{
-				$arrOptions[] = $this->prepareOption($arrOption);
-				$arrValues[] = $arrOption['value'];
-			}
-			else
-			{
-				$arrOptions[] = array('label' => $strKey, 'options' => array_map($this->prepareOption(...), $arrOption));
+			$blnIsGroup = !isset($arrOption['value']);
+			$arrGroup = array();
 
-				foreach ($arrOption as $arrOptgroup)
-				{
-					$arrValues[] = $arrOptgroup['value'] ?? '';
-				}
+			foreach ($blnIsGroup ? $arrOption : array($arrOption) as $arrValue)
+			{
+				$arrValues[] = $arrValue['value'] ?? '';
+				$arrGroup[] = array(
+					'value' => self::decodedValue($arrValue['value'] ?? ''),
+					'label' => $arrValue['label'] ?? '',
+					'selected' => (bool) $this->optionSelected($arrValue['value'] ?? null, $this->varValue[2] ?? null),
+				);
 			}
+
+			$arrOptions[] = $blnIsGroup ? array('label' => $strKey, 'options' => $arrGroup) : $arrGroup[0];
 		}
 
 		for ($i=0; $i<2; $i++)
@@ -220,15 +220,6 @@ class ImageSize extends Widget
 			'config' => $this->getStimulusConfig($arrValues),
 			'wizard' => $this->wizard,
 		));
-	}
-
-	private function prepareOption($arrOption): array
-	{
-		return array(
-			'value' => self::decodedValue($arrOption['value'] ?? ''),
-			'label' => $arrOption['label'] ?? '',
-			'selected' => (bool) $this->optionSelected($arrOption['value'] ?? null, $this->varValue[2] ?? null),
-		);
 	}
 
 	private function getStimulusConfig($arrValues): array

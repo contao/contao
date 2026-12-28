@@ -1,0 +1,27 @@
+{% trans_default_domain 'contao_default' %}
+
+{% set toggle_attributes = attrs()
+    .set('href', group.href)
+    .addClass('foldable')
+    .addClass('foldable--open', group.open)
+    .set('data-action', 'contao--scroll-offset#store')
+    .set('onclick', "AjaxRequest.toggleCheckboxGroup(this,'#{group.id}');return false")
+%}
+<div class="checkbox_toggler{{ group.first ? '_first' }}">
+    <a{{ toggle_attributes }}>{{ backend_icon('chevron-right.svg') }}</a>
+    {{- group.label -}}
+</div>
+
+{% set group_attributes = attrs()
+    .set('id', group.id)
+    .addClass('tl_checkbox_container checkbox_options')
+    .addStyle({display: group.open ? 'block' : 'none'})
+    .set('data-controller', 'contao--check-all')
+%}
+<fieldset{{ group_attributes }}>
+    <input type="checkbox" id="check_all_{{ group.id }}" class="tl_checkbox" data-action="contao--check-all#toggleAll">
+    <label for="check_all_{{ group.id }}" class="check-all"><em>{{ 'MSC.selectAll'|trans }}</em></label>
+    {% for option in group.options %}
+        {{ include('@Contao/backend/widget/_checkbox.html.twig') }}
+    {% endfor %}
+</fieldset>

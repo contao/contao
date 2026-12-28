@@ -15,12 +15,18 @@
         .set('data-contao--check-all-target', 'input', multiple)
     %}
     <span>
-        <input{{ input_attributes }}>
-        <label for="{{ option.id }}">
-            {%- if mandatory and not multiple %}<span class="invisible">{{ 'MSC.mandatory'|trans }} </span>{% endif -%}
-            {{ option.label|raw }}
-            {%- if mandatory and not multiple %}<span class="mandatory">*</span>{% endif -%}
-        </label>
-        {%- if not multiple %}{{ xlabel|raw }}{% endif -%}
+        {% block field %}
+            <input{{ input_attributes }}>
+        {% endblock %}
+        {% block label %}
+            <label for="{{ option.id }}">
+                {%- if mandatory and not multiple -%}
+                    <span class="invisible">{{ 'MSC.mandatory'|trans }} </span>{{ option.label|raw }}<span class="mandatory">*</span>
+                {%- else -%}
+                    {{ option.label|raw }}
+                {%- endif -%}
+            </label>
+            {%- if not multiple %}{{ xlabel|raw }}{% endif -%}
+        {% endblock %}
     </span>
 {% endif %}

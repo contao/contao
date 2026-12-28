@@ -308,7 +308,7 @@ class FileTree extends Widget
 
 		$pickerBuilder = System::getContainer()->get('contao.picker.builder');
 
-		return System::getContainer()->get('twig')->render('@Contao/backend/widget/file_tree.html.twig', array(
+		return System::getContainer()->get('twig')->render('@Contao/backend/widget/picker.html.twig', array(
 			'id' => $this->strId,
 			'name' => $this->strName,
 			'value' => $strSet,

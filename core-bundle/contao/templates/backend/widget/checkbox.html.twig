@@ -1,78 +1,54 @@
 {% trans_default_domain 'contao_default' %}
 
-{% if multiple %}
-    {% set fieldset_attributes = attrs()
-        .set('id', "ctrl_#{id}")
-        .addClass('tl_checkbox_container')
-        .addClass(class|default)
-        .set('data-controller', 'contao--check-all')
-    %}
-    <fieldset{{ fieldset_attributes }}>
-        <legend>
-            {%- if mandatory %}<span class="invisible">{{ 'MSC.mandatory'|trans }} </span>{% endif -%}
-            {{ label }}
-            {%- if mandatory %}<span class="mandatory">*</span>{% endif -%}
-            {{ xlabel|raw -}}
-        </legend>
-        <input type="hidden" name="{{ name }}" value="">
-        {% if options and not has_groups %}
+{% set tag = multiple ? 'fieldset' : 'div' %}
+{% set container_attributes = attrs()
+    .set('id', "ctrl_#{id}")
+    .addClass(multiple ? 'tl_checkbox_container' : 'tl_checkbox_single_container')
+    .addClass(class|default)
+    .set('data-controller', 'contao--check-all', multiple)
+%}
+<{{ tag }}{{ container_attributes }}>
+    {% if multiple %}
+        {% block legend %}
+            <legend>
+                {%- if mandatory -%}
+                    <span class="invisible">{{ 'MSC.mandatory'|trans }} </span>{{ label }}<span class="mandatory">*</span>
+                {%- else -%}
+                    {{ label }}
+                {%- endif -%}
+                {{ xlabel|raw -}}
+            </legend>
+        {% endblock %}
+    {% endif %}
+
+    <input type="hidden" name="{{ name }}" value="">
+
+    {% if check_all %}
+        {% block check_all %}
             {% set check_all_attributes = attrs()
                 .set('type', 'checkbox')
                 .set('id', "check_all_#{id}")
                 .addClass('tl_checkbox')
                 .set('data-action', 'focus->contao--scroll-offset#store contao--check-all#toggleAll')
-                .set('onclick', onclick, onclick)
+                .setIfExists('onclick', onclick)
             %}
             <span>
                 <input{{ check_all_attributes }}>
                 <label for="check_all_{{ id }}" class="check-all"><em>{{ 'MSC.selectAll'|trans }}</em></label>
             </span>
-        {% endif %}
-        {{ block('options') }}
-    </fieldset>
-{% else %}
-    {% set container_attributes = attrs()
-        .set('id', "ctrl_#{id}")
-        .addClass('tl_checkbox_single_container')
-        .addClass(class|default)
-    %}
-    <div{{ container_attributes }}>
-        <input type="hidden" name="{{ name }}" value="">
-        {% block options %}
-            {% for option in options %}
-                {% if option.options is defined %}
-                    {% set toggle_attributes = attrs()
-                        .set('href', option.href)
-                        .addClass('foldable')
-                        .addClass('foldable--open', option.open)
-                        .set('data-action', 'contao--scroll-offset#store')
-                        .set('onclick', "AjaxRequest.toggleCheckboxGroup(this,'#{option.id}');return false")
-                    %}
-                    <div class="checkbox_toggler{{ option.first ? '_first' }}">
-                        <a{{ toggle_attributes }}>{{ backend_icon('chevron-right.svg') }}</a>
-                        {{- option.label|raw -}}
-                    </div>
-
-                    {% set group_attributes = attrs()
-                        .set('id', option.id)
-                        .addClass('tl_checkbox_container checkbox_options')
-                        .addStyle({display: option.open ? 'block' : 'none'})
-                        .set('data-controller', 'contao--check-all')
-                    %}
-                    <fieldset{{ group_attributes }}>
-                        <input type="checkbox" id="check_all_{{ option.id }}" class="tl_checkbox" data-action="contao--check-all#toggleAll">
-                        <label for="check_all_{{ option.id }}" class="check-all"><em>{{ 'MSC.selectAll'|trans }}</em></label>
-                        {% for group_option in option.options %}
-                            {{ include('@Contao/backend/widget/_checkbox.html.twig', {option: group_option}) }}
-                        {% endfor %}
-                    </fieldset>
-                {% else %}
-                    {{ include('@Contao/backend/widget/_checkbox.html.twig') }}
-                {% endif %}
-            {% else %}
-                <p class="tl_noopt">{{ 'MSC.noResult'|trans }}</p>
-            {% endfor %}
         {% endblock %}
-    </div>
-{% endif %}
+    {% endif %}
+
+    {% block options %}
+        {% for option in options %}
+            {% if option.options is defined %}
+                {{ include('@Contao/backend/widget/_checkbox_group.html.twig', {group: option}) }}
+            {% else %}
+                {{ include('@Contao/backend/widget/_checkbox.html.twig') }}
+            {% endif %}
+        {% else %}
+            <p class="tl_noopt">{{ 'MSC.noResult'|trans }}</p>
+        {% endfor %}
+    {% endblock %}
+</{{ tag }}>
 {{ wizard|raw }}

@@ -106,7 +106,7 @@ class RadioTable extends Widget
 		{
 			$arrOptions[] = \strlen($arrOption['value']) ? array(
 				'value' => self::decodedValue($arrOption['value']),
-				'label' => $arrOption['label'],
+				'label' => $arrOption['label'] ?? '',
 				'checked' => (bool) $this->isChecked($arrOption),
 				'attributes' => $this->getAttributes(),
 			) : null;

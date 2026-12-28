@@ -203,7 +203,7 @@ class CheckBox extends Widget
 			'xlabel' => $this->xlabel,
 			'name' => $this->strName,
 			'options' => $arrOptions,
-			'has_groups' => !$blnFirst,
+			'check_all' => $this->multiple && $arrOptions && $blnFirst,
 			'onclick' => $this->onclick,
 			'wizard' => $this->wizard,
 		));
