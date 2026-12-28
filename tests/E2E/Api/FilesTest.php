@@ -76,11 +76,43 @@ class FilesTest extends AbstractContaoMonorepoE2ETestCase
 
         $before = $this->readResource('/contao/api/files/by-path/'.self::FILES[$file], $userFixture);
 
-        $response = $this->updateMetadata(self::FILES[$file], $userFixture);
+        $response = $this->updateMetadata(self::FILES[$file], $userFixture, ['localized' => ['en' => ['title' => 'Updated title']]]);
         $this->assertSame(403, $response->getStatusCode(), $response->getContent(false));
 
         $data = $this->readResource('/contao/api/files/by-path/'.self::FILES[$file], $userFixture);
         $this->assertSame($before['metadata'], $data['metadata']);
+    }
+
+    public function testRejectsInvalidMetadataForAuthorizedFileManager(): void
+    {
+        $user = 'user_media_file_manager';
+        $path = $this->uploadFiles()[0]['iri'];
+
+        $response = $this->updateMetadata(self::FILES[0], $user, ['localized' => ['en' => ['title' => 'Original title']]]);
+        $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
+
+        $before = $this->readResource($path, $user);
+        $this->assertSame('Original title', $before['metadata']['localized']['en']['title']);
+
+        $response = $this->updateMetadata(
+            self::FILES[0],
+            $user,
+            [
+                'localized' => [
+                    'en' => ['license' => 'javascript:alert(1)', 'title' => str_repeat('x', 256)],
+                    'de' => ['alt' => str_repeat('x', 256), 'link' => str_repeat('x', 2049)],
+                ],
+            ],
+        );
+
+        $this->assertSame(422, $response->getStatusCode(), $response->getContent(false));
+
+        $this->assertEqualsCanonicalizing(
+            ['[license][en]', '[title][en]', '[alt][de]', '[link][de]'],
+            array_column($response->toArray(false)['violations'], 'propertyPath'),
+        );
+
+        $this->assertSame($before['metadata'], $this->readResource($path, $user)['metadata']);
     }
 
     #[DataProvider('provideFileManagers')]
@@ -88,7 +120,7 @@ class FilesTest extends AbstractContaoMonorepoE2ETestCase
     {
         $this->uploadFiles();
 
-        $response = $this->updateMetadata(self::FILES[$file], $userFixture);
+        $response = $this->updateMetadata(self::FILES[$file], $userFixture, ['localized' => ['en' => ['title' => 'Updated title']]]);
         $this->assertSame(200, $response->getStatusCode(), $response->getContent(false));
 
         $data = $this->readResource('/contao/api/files/by-path/'.self::FILES[$file], $userFixture);
@@ -219,14 +251,14 @@ class FilesTest extends AbstractContaoMonorepoE2ETestCase
         ]));
     }
 
-    private function updateMetadata(string $path, string $userFixture): ResponseInterface
+    private function updateMetadata(string $path, string $userFixture, array $metadata): ResponseInterface
     {
         return self::managedEdition()->send(HttpRequest::json('POST', '/contao/api/files_operations/metadata')->withHeaders([
             'Authorization' => 'Bearer '.self::backendAccessToken($userFixture),
             'Accept' => 'application/ld+json',
         ])->withJson([
             'path' => $path,
-            'data' => ['localized' => ['en' => ['title' => 'Updated title']]],
+            'data' => $metadata,
         ]));
     }
 
