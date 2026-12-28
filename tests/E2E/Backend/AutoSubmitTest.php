@@ -37,8 +37,8 @@ class AutoSubmitTest extends AbstractContaoMonorepoE2ETestCase
                 () => {
                     document.querySelector('#tl_content').dataset.outdated = '';
 
-                    document.addEventListener('submit', ({ target }) => {
-                        window.submitType = new FormData(target).get('SUBMIT_TYPE');
+                    document.addEventListener('submit', ({ target, submitter }) => {
+                        window.submitType = new FormData(target, submitter).get('SUBMIT_TYPE');
                     });
                 }
                 JS,
