@@ -49,6 +49,8 @@ services:
             - '@contao.framework'
             - '@database_connection'
             - '@contao.routing.content_url_generator'
+        tags:
+            - contao.requires_search_indexer
 
     contao_news.listener.data_container.page:
         class: Contao\NewsBundle\EventListener\DataContainer\PageListener

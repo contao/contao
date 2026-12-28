@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Filesystem;
 
+use Contao\CoreBundle\File\Metadata;
 use Contao\CoreBundle\File\MetadataBag;
 use Contao\CoreBundle\File\TextTrack;
 use Contao\Image\ImportantPart;
@@ -54,6 +55,49 @@ class ExtraMetadata implements \ArrayAccess
         $this->handleDeprecatedMetadataKey($key);
 
         $this->extraMetadata[$key] = $value;
+    }
+
+    public function with(string $key, mixed $value): self
+    {
+        $copy = clone $this;
+        $copy->set($key, $value);
+
+        return $copy;
+    }
+
+    public function without(string $key): self
+    {
+        $this->handleDeprecatedMetadataKey($key);
+
+        if (!\array_key_exists($key, $this->extraMetadata)) {
+            return $this->withoutTranslations($key);
+        }
+
+        $copy = clone $this;
+        unset($copy->extraMetadata[$key]);
+
+        return $copy;
+    }
+
+    public function withLocalized(string $key, string $locale, mixed $value): self
+    {
+        if (\array_key_exists($key, $this->extraMetadata)) {
+            throw new \LogicException(\sprintf('The field "%s" is not localized.', $key));
+        }
+
+        $bag = $this->getLocalized();
+
+        $translations = $bag?->all() ?? [];
+        $translations[$locale] = ($translations[$locale] ?? new Metadata([]))->with([$key => $value]);
+
+        return $this
+            ->with('localized', new MetadataBag($translations, $bag?->getDefaultLocales() ?? []))
+        ;
+    }
+
+    public function withoutLocalized(string $key, string $locale): self
+    {
+        return $this->withoutTranslations($key, $locale);
     }
 
     /**
@@ -124,6 +168,38 @@ class ExtraMetadata implements \ArrayAccess
     public function offsetUnset(mixed $offset): void
     {
         throw new \RuntimeException('Unsetting metadata is not supported in this extra metadata bag.');
+    }
+
+    private function withoutTranslations(string $key, string|null $locale = null): self
+    {
+        if (!$bag = $this->getLocalized()) {
+            return clone $this;
+        }
+
+        $translations = $bag->all();
+
+        foreach ($translations as $language => $metadata) {
+            if (null !== $locale && $language !== $locale) {
+                continue;
+            }
+
+            $values = $metadata->all();
+
+            if (!\array_key_exists($key, $values)) {
+                continue;
+            }
+
+            unset($values[$key]);
+
+            // The DBAFS adds the UUID to every translation when reading the record.
+            if (array_diff_key($values, [Metadata::VALUE_UUID => null])) {
+                $translations[$language] = new Metadata($values);
+            } else {
+                unset($translations[$language]);
+            }
+        }
+
+        return $this->with('localized', new MetadataBag($translations, $bag->getDefaultLocales()));
     }
 
     private function handleDeprecatedMetadataKey(string &$key): void

@@ -15,6 +15,7 @@ use Contao\CoreBundle\Monolog\ContaoContext;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\DataContainer\CreateAction;
 use Contao\CoreBundle\Security\DataContainer\ReadAction;
+use Contao\CoreBundle\Security\DataContainer\UpdateAction;
 use Contao\CoreBundle\Util\UrlUtil;
 use Contao\Database\Result;
 use Contao\NewsletterBundle\Event\SendNewsletterEvent;
@@ -843,8 +844,14 @@ class Newsletter extends Backend
 			$blnIsFrontend = false;
 		}
 
-		// Nothing has changed or e-mail address is empty
-		if ($varValue == $objUser->newsletter || !$objUser->email)
+		// E-mail address is empty
+		if (!$objUser->email)
+		{
+			return $varValue;
+		}
+
+		// Nothing has changed (always synchronize in the back end, as the value stored in the member record might be outdated)
+		if ($blnIsFrontend && $varValue == $objUser->newsletter)
 		{
 			return $varValue;
 		}
@@ -898,6 +905,46 @@ class Newsletter extends Backend
 	}
 
 	/**
+	 * Load the newsletter subscriptions from the recipients table, as the value
+	 * stored in the member record might be outdated (e.g. in "edit multiple" mode)
+	 *
+	 * @param mixed $varValue
+	 * @param mixed $dc
+	 *
+	 * @return mixed
+	 */
+	public function loadSubscriptions($varValue, $dc)
+	{
+		// The front end passes the user object instead of a DataContainer
+		if (!$dc instanceof DataContainer)
+		{
+			return $varValue;
+		}
+
+		$arrUser = $dc->getCurrentRecord();
+
+		if (empty($arrUser['email']))
+		{
+			return $varValue;
+		}
+
+		$arrChannels = Database::getInstance()
+			->prepare("SELECT pid FROM tl_newsletter_recipients WHERE email=?")
+			->execute($arrUser['email'])
+			->fetchEach('pid');
+
+		$arrChannels = array_map('\strval', $arrChannels);
+
+		// The "override all" mode passes the deserialized value
+		if (\is_array($varValue))
+		{
+			return $arrChannels;
+		}
+
+		return empty($arrChannels) ? '' : serialize($arrChannels);
+	}
+
+	/**
 	 * Update a particular member account
 	 */
 	public function updateAccount()
@@ -933,25 +980,9 @@ class Newsletter extends Backend
 				$strEmail = Input::post('email', true);
 
 				// E-mail address has changed
-				if (Input::isPost() && $strEmail && $strEmail != $objUser->email)
+				if ($isFrontend && Input::isPost() && $strEmail && $strEmail != $objUser->email)
 				{
-					$objCount = $db
-						->prepare("SELECT COUNT(*) AS count FROM tl_newsletter_recipients WHERE email=?")
-						->execute($strEmail);
-
-					// Delete the old subscription if the new e-mail address exists (see #19)
-					if ($objCount->count > 0)
-					{
-						$db
-							->prepare("DELETE FROM tl_newsletter_recipients WHERE email=?")
-							->execute($objUser->email);
-					}
-					else
-					{
-						$db
-							->prepare("UPDATE tl_newsletter_recipients SET email=? WHERE email=?")
-							->execute($strEmail, $objUser->email);
-					}
+					$this->updateSubscriptionEmail($objUser->email, $strEmail);
 
 					$objUser->email = $strEmail;
 				}
@@ -1005,6 +1036,72 @@ class Newsletter extends Backend
 					->prepare("DELETE FROM tl_newsletter_recipients WHERE email=?")
 					->execute($objUser->email);
 			}
+		}
+	}
+
+	/**
+	 * Update the newsletter recipient e-mail address before saving a member
+	 *
+	 * @param array         $arrValues
+	 * @param DataContainer $dc
+	 *
+	 * @return array
+	 */
+	public function updateRecipientAddress($arrValues, DataContainer $dc)
+	{
+		$currentRecord = $dc->getCurrentRecord() ?? array();
+		$strOldEmail = $currentRecord['email'] ?? '';
+		$strNewEmail = $arrValues['email'] ?? '';
+
+		if ($strOldEmail && $strNewEmail && $strNewEmail != $strOldEmail)
+		{
+			if (!System::getContainer()->get('security.helper')->isGranted(ContaoCorePermissions::DC_PREFIX . $dc->table, new UpdateAction($dc->table, $currentRecord, $arrValues)))
+			{
+				return $arrValues;
+			}
+
+			$this->updateSubscriptionEmail($strOldEmail, $strNewEmail);
+		}
+
+		return $arrValues;
+	}
+
+	/**
+	 * Update the newsletter subscriptions e-mail address
+	 *
+	 * @param string $strOldEmail
+	 * @param string $strNewEmail
+	 */
+	private function updateSubscriptionEmail($strOldEmail, $strNewEmail): void
+	{
+		$db = Database::getInstance();
+
+		// If the address only differs in case, just update the record
+		if (mb_strtolower($strOldEmail) === mb_strtolower($strNewEmail))
+		{
+			$db
+				->prepare("UPDATE tl_newsletter_recipients SET email=? WHERE email=?")
+				->execute($strNewEmail, $strOldEmail);
+
+			return;
+		}
+
+		$objCount = $db
+			->prepare("SELECT COUNT(*) AS count FROM tl_newsletter_recipients WHERE email=?")
+			->execute($strNewEmail);
+
+		// Delete the old subscription if the new e-mail address exists (see #19)
+		if ($objCount->count > 0)
+		{
+			$db
+				->prepare("DELETE FROM tl_newsletter_recipients WHERE email=?")
+				->execute($strOldEmail);
+		}
+		else
+		{
+			$db
+				->prepare("UPDATE tl_newsletter_recipients SET email=? WHERE email=?")
+				->execute($strNewEmail, $strOldEmail);
 		}
 	}
 

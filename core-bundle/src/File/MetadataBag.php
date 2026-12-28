@@ -58,6 +58,16 @@ class MetadataBag implements \ArrayAccess
         return $this->get(...$this->defaultLocales);
     }
 
+    /**
+     * @return list<string>
+     *
+     * @internal
+     */
+    public function getDefaultLocales(): array
+    {
+        return array_values($this->defaultLocales);
+    }
+
     public function getFirst(): Metadata|null
     {
         return $this->metadata[array_key_first($this->metadata) ?? ''] ?? null;
