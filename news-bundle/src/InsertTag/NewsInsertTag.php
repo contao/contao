@@ -26,10 +26,10 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Twig\Environment;
 
-#[AsInsertTag('news')]
-#[AsInsertTag('news_open')]
-#[AsInsertTag('news_url')]
-#[AsInsertTag('news_title')]
+#[AsInsertTag('news', suggestions: ['{{news::*}}'], group: 'news')]
+#[AsInsertTag('news_open', suggestions: ['{{news_open::*}}{{link_close}}'], group: 'news')]
+#[AsInsertTag('news_url', suggestions: ['{{news_url::*}}'], group: 'news')]
+#[AsInsertTag('news_title', suggestions: ['{{news_title::*}}'], group: 'news')]
 #[AsInsertTag('news_teaser')]
 class NewsInsertTag implements InsertTagResolverNestedResolvedInterface
 {

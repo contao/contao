@@ -20,7 +20,7 @@ use Contao\CoreBundle\InsertTag\ResolvedInsertTag;
 use Contao\CoreBundle\Routing\PageFinder;
 use Contao\Date;
 
-#[AsInsertTag('date')]
+#[AsInsertTag('date', suggestions: ['{{date}}'], group: 'date')]
 class DateInsertTag implements InsertTagResolverNestedResolvedInterface
 {
     private const MAPPER = [
