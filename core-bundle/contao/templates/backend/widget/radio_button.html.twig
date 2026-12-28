@@ -28,8 +28,12 @@
                 .add('data-action', 'focus->contao--scroll-offset#store')
             %}
             <span>
-                <input{{ input_attributes }}>
-                <label for="{{ option.id }}">{{ option.label|raw }}</label>
+                {% block field %}
+                    <input{{ input_attributes }}>
+                {% endblock %}
+                {% block label %}
+                    <label for="{{ option.id }}">{{ option.label|raw }}</label>
+                {% endblock %}
             </span>
         {% else %}
             <p class="tl_noopt">{{ 'MSC.noResult'|trans }}</p>
