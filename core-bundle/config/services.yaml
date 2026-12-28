@@ -426,6 +426,10 @@ services:
         arguments:
             - '@event_dispatcher'
             - '@contao.filesystem.virtual_registry'
+            - '@contao.filesystem.metadata_validator'
+
+    contao.filesystem.metadata_validator:
+        class: Contao\CoreBundle\Filesystem\CompositeMetadataValidator
 
     contao.filesystem.file_download_helper:
         class: Contao\CoreBundle\Filesystem\FileDownloadHelper

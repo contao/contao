@@ -15,6 +15,7 @@ namespace Contao\CoreBundle\Tests\DependencyInjection\Compiler;
 use Contao\CoreBundle\DependencyInjection\Compiler\RegisterVirtualFilesystemsPass;
 use Contao\CoreBundle\DependencyInjection\Filesystem\FilesystemConfiguration;
 use Contao\CoreBundle\File\MetadataLocaleProvider;
+use Contao\CoreBundle\Filesystem\CompositeMetadataValidator;
 use Contao\CoreBundle\Filesystem\Dbafs\Dbafs;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsFactory;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
@@ -69,7 +70,7 @@ class RegisterVirtualFilesystemsPassTest extends TestCase
         $container = new ContainerBuilder();
         $container->register('contao.filesystem.virtual_registry', VirtualFilesystemRegistry::class);
         $container->register('contao.filesystem.dbafs_manager', DbafsManager::class)
-            ->setArguments([new Definition(EventDispatcher::class), new Reference('contao.filesystem.virtual_registry')])
+            ->setArguments([new Definition(EventDispatcher::class), new Reference('contao.filesystem.virtual_registry'), new Definition(CompositeMetadataValidator::class)])
             ->setPublic(true)
         ;
         $container->register('contao.filesystem.virtual_factory', VirtualFilesystemFactory::class)
