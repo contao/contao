@@ -81,7 +81,7 @@ class RegisterVirtualFilesystemsPass implements CompilerPassInterface
         }
 
         if ($validators) {
-            $container->getDefinition('contao.filesystem.metadata_validator')->setArgument(0, $validators);
+            $container->getDefinition('contao.filesystem.composite_metadata_validator')->setArgument(0, $validators);
         }
 
         $container->getDefinition('contao.filesystem.virtual_registry')->setArguments([

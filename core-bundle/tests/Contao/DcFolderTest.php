@@ -42,7 +42,7 @@ class DcFolderTest extends TestCase
 {
     protected function tearDown(): void
     {
-        unset($GLOBALS['BE_FFL']['testMetaWizard'], $GLOBALS['TL_LANG'], $GLOBALS['TL_DCA'], $GLOBALS['TL_MIME'], $GLOBALS['TL_TEST']);
+        unset($GLOBALS['BE_FFL'], $GLOBALS['TL_LANG'], $GLOBALS['TL_DCA'], $GLOBALS['TL_MIME'], $GLOBALS['TL_TEST']);
         $this->resetStaticProperties([Config::class, ConstraintValidator::class, Database::class, DcaLoader::class, Image::class, Input::class, System::class]);
 
         parent::tearDown();

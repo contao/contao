@@ -23,7 +23,7 @@ class MetaWizardTest extends TestCase
 {
     protected function tearDown(): void
     {
-        unset($GLOBALS['TL_LANG']);
+        unset($GLOBALS['TL_LANG'], $GLOBALS['TL_MIME'], $GLOBALS['TL_TEST']);
         $this->resetStaticProperties([Config::class, System::class]);
 
         parent::tearDown();

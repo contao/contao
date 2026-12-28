@@ -59,7 +59,7 @@ class LegacyMetadataConstraintsTest extends TestCase
     protected function tearDown(): void
     {
         $this->resetStaticProperties([ConstraintValidator::class]);
-        unset($GLOBALS['TL_DCA']['tl_files']['fields']['meta']['eval']['metaFields']);
+        unset($GLOBALS['TL_DCA']);
 
         parent::tearDown();
     }

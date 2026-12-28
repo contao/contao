@@ -74,7 +74,7 @@ class RegisterVirtualFilesystemsPassTest extends TestCase
         $container = new ContainerBuilder();
         $container->setParameter('identity', 'photos');
         $container->register('contao.filesystem.virtual_registry', VirtualFilesystemRegistry::class);
-        $container->register('contao.filesystem.metadata_validator', CompositeMetadataValidator::class)->setPublic(true);
+        $container->register('contao.filesystem.composite_metadata_validator', CompositeMetadataValidator::class)->setPublic(true);
 
         foreach (['files' => 'uploads', 'photos' => 'uploads/photos'] as $name => $prefix) {
             $container->register($name, VirtualFilesystemInterface::class)
@@ -110,7 +110,7 @@ class RegisterVirtualFilesystemsPassTest extends TestCase
             $container->set($id, $validator);
         }
 
-        $container->get('contao.filesystem.metadata_validator')->validate($path, $changes);
+        $container->get('contao.filesystem.composite_metadata_validator')->validate($path, $changes);
     }
 
     #[DataProvider('provideInvalidValidatorTargets')]
@@ -118,7 +118,7 @@ class RegisterVirtualFilesystemsPassTest extends TestCase
     {
         $container = new ContainerBuilder();
         $container->register('contao.filesystem.virtual_registry', VirtualFilesystemRegistry::class);
-        $container->register('contao.filesystem.metadata_validator', CompositeMetadataValidator::class);
+        $container->register('contao.filesystem.composite_metadata_validator', CompositeMetadataValidator::class);
 
         $config = new FilesystemConfiguration($container);
         $config->addVirtualFilesystem('files');
