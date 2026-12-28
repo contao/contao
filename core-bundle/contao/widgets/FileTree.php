@@ -306,13 +306,20 @@ class FileTree extends Widget
 		// Convert the binary UUIDs
 		$strSet = implode(',', array_map('\Contao\StringUtil::binToUuid', $arrSet));
 
+		$arrItems = array();
+
+		foreach ($arrValues as $k=>$v)
+		{
+			$arrItems[StringUtil::binToUuid($k)] = $v;
+		}
+
 		$pickerBuilder = System::getContainer()->get('contao.picker.builder');
 
 		return System::getContainer()->get('twig')->render('@Contao/backend/widget/picker.html.twig', array(
 			'id' => $this->strId,
 			'name' => $this->strName,
 			'value' => $strSet,
-			'values' => array_combine(array_map(StringUtil::binToUuid(...), array_keys($arrValues)), $arrValues),
+			'values' => $arrItems,
 			'is_gallery' => $this->isGallery,
 			'onchange' => $this->onchange,
 			'sortable' => $this->isSortable,
