@@ -64,7 +64,7 @@ class LegacyMetadataConstraintsTest extends TestCase
         parent::tearDown();
     }
 
-    public function testMatchingRulesDoNotTriggerLegacyValidation(): void
+    public function testMatchingRulesDoNotTriggerDeprecationsOrDuplicateViolations(): void
     {
         $GLOBALS['TL_DCA']['tl_files']['fields']['meta']['eval']['metaFields'] = [
             'title' => 'maxlength="255"',
@@ -77,6 +77,41 @@ class LegacyMetadataConstraintsTest extends TestCase
         $violations = $this->validate(['title' => str_repeat('x', 256), 'license' => 'invalid', 'credit' => 'abcd']);
 
         $this->assertCount(3, $violations);
+    }
+
+    public function testMatchingRegexStillRejectsEmptyStrings(): void
+    {
+        $GLOBALS['TL_DCA']['tl_files']['fields']['meta']['eval']['metaFields'] = ['credit' => ['rgxp' => '/^ok$/', 'rgxpErrMsg' => 'Invalid credit.']];
+        $this->validator->addField('credit', new Assert\Regex('/^ok$/'));
+
+        $violations = $this->validate(['credit' => '']);
+
+        $this->assertCount(1, $violations);
+        $this->assertSame('Invalid credit.', $violations[0]->getMessage());
+        $this->assertCount(0, $this->validate(['credit' => null]));
+    }
+
+    public function testMatchingLengthStillRequiresAString(): void
+    {
+        $GLOBALS['TL_DCA']['tl_files']['fields']['meta']['eval']['metaFields'] = ['credit' => 'maxlength="3"'];
+        $this->validator->addField('credit', new Assert\Length(max: 3));
+
+        $violations = $this->validate(['credit' => 42]);
+
+        $this->assertCount(1, $violations);
+        $this->assertSame(Assert\Type::INVALID_TYPE_ERROR, $violations[0]->getCode());
+        $this->assertCount(0, $this->validate(['credit' => '42']));
+    }
+
+    public function testMatchingLengthWithNormalizerDoesNotBypassTheOriginalLimit(): void
+    {
+        $GLOBALS['TL_DCA']['tl_files']['fields']['meta']['eval']['metaFields'] = ['credit' => 'maxlength="3"'];
+        $this->validator->addField('credit', new Assert\Length(max: 3, normalizer: 'trim'));
+
+        $violations = $this->validate(['credit' => ' ABC ']);
+
+        $this->assertCount(1, $violations);
+        $this->assertSame(Assert\Length::TOO_LONG_ERROR, $violations[0]->getCode());
     }
 
     #[DataProvider('provideLegacyRules')]

@@ -45,30 +45,36 @@ final readonly class LegacyMetadataConstraints
     /**
      * @param list<Constraint> $registered
      */
-    public function getConstraint(string $field, string $locale, array|string $config, array $registered): Constraint|null
+    public function getConstraint(string $field, string $locale, array|string $config, array $registered): Constraint
     {
         $config = \is_array($config) ? $config : ['attributes' => $config];
         $pattern = $config['rgxp'] ?? null;
         $max = preg_match('/(?:^|\s)maxlength\s*=\s*["\']?(\d+)/i', $config['attributes'] ?? '', $matches) ? (int) $matches[1] : null;
 
-        // The widget also renders registered constraints as HTML attributes.
+        if (!$pattern && null === $max) {
+            return new Assert\Type('string');
+        }
+
+        // Matching rules suppress deprecations only. Symfony constraints can normalize
+        // values, accept non-strings or skip empty strings that the DCA rejects.
+        $legacyPattern = $pattern;
+        $legacyMax = $max;
+
         foreach ($registered as $rule) {
             foreach ($rule instanceof Assert\Sequentially ? (array) $rule->constraints : [$rule] as $constraint) {
                 if ($constraint instanceof Assert\Length && $constraint->max === $max) {
-                    $max = null;
+                    $legacyMax = null;
                 }
 
                 if ($constraint instanceof Assert\Regex && $constraint->pattern === $pattern) {
-                    $pattern = null;
+                    $legacyPattern = null;
                 }
             }
         }
 
-        if (!$pattern && null === $max) {
-            return $registered ? null : new Assert\Type('string');
+        if ($legacyPattern || null !== $legacyMax) {
+            trigger_deprecation('contao/core-bundle', '6.1', 'Deriving file metadata constraints from "tl_files" metaFields is deprecated. Register Symfony constraints with "contao.filesystem.files_metadata_validator" instead.');
         }
-
-        trigger_deprecation('contao/core-bundle', '6.1', 'Deriving file metadata constraints from "tl_files" metaFields is deprecated. Register Symfony constraints with "contao.filesystem.files_metadata_validator" instead.');
 
         $key = 'MSC.aw_'.$field;
 
