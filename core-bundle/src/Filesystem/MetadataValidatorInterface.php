@@ -17,6 +17,10 @@ use Contao\CoreBundle\Filesystem\Reference\PathReference;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
+ * Register the validator with the "contao.filesystem.metadata_validator" tag. Set
+ * the "filesystem" attribute to the canonical filesystem name. All views of that
+ * filesystem share the same validators.
+ *
  * @experimental
  */
 interface MetadataValidatorInterface
