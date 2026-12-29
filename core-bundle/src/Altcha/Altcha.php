@@ -59,14 +59,35 @@ class Altcha
         return new AltchaChallenge($this->altchaAlgorithm, $challenge, $salt, $signature);
     }
 
+    /**
+     * @throws \InvalidArgumentException if the payload is structurally invalid
+     */
     public function validate(string $payload): bool
     {
-        $json = json_decode(base64_decode($payload, true), true, 512, JSON_THROW_ON_ERROR);
+        $decoded = base64_decode($payload, true);
 
-        foreach (['challenge', 'salt', 'algorithm', 'signature', 'number'] as $key) {
-            if (!isset($json[$key])) {
+        if (false === $decoded) {
+            throw new \InvalidArgumentException('Invalid payload given.');
+        }
+
+        try {
+            $json = json_decode($decoded, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw new \InvalidArgumentException('Invalid payload given.', previous: $e);
+        }
+
+        if (!\is_array($json)) {
+            throw new \InvalidArgumentException('Invalid payload given.');
+        }
+
+        foreach (['challenge', 'salt', 'algorithm', 'signature'] as $key) {
+            if (!isset($json[$key]) || !\is_string($json[$key])) {
                 throw new \InvalidArgumentException('Invalid payload given.');
             }
+        }
+
+        if (!isset($json['number']) || !\is_int($json['number'])) {
+            throw new \InvalidArgumentException('Invalid payload given.');
         }
 
         parse_str(explode('?', $json['salt'], 2)[1] ?? '', $parameters);
