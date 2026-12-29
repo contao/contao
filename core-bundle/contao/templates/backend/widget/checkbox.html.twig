@@ -25,11 +25,11 @@
 
     {% if check_all %}
         {% block check_all %}
-            {% set check_all_attributes = attrs()
+            {% set check_all_attributes = attrs(attributes|default)
                 .set('type', 'checkbox')
                 .set('id', "check_all_#{id}")
                 .addClass('tl_checkbox')
-                .set('data-action', 'focus->contao--scroll-offset#store contao--check-all#toggleAll')
+                .add('data-action', 'focus->contao--scroll-offset#store contao--check-all#toggleAll')
                 .setIfExists('onclick', onclick)
             %}
             <span>

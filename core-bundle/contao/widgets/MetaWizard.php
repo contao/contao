@@ -11,6 +11,11 @@
 namespace Contao;
 
 use Contao\CoreBundle\Util\LocaleUtil;
+use Symfony\Component\PropertyAccess\Exception\InvalidPropertyPathException;
+use Symfony\Component\PropertyAccess\PropertyPath;
+use Symfony\Component\Validator\Constraints\Length;
+use Symfony\Component\Validator\Constraints\Regex;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
  * Provide methods to handle file meta information.
@@ -81,20 +86,39 @@ class MetaWizard extends Widget
 			return null; // see #382
 		}
 
+		// DC_Folder validates the actual metadata changes when saving the file.
+		$blnValidateOnSave = $this->objDca instanceof DC_Folder && $this->strTable === 'tl_files' && $this->strField === 'meta';
+
 		foreach ($varInput as $k=>$v)
 		{
+			if ($blnValidateOnSave && ($k === 'language' ? !\is_string($v) : !\is_array($v)))
+			{
+				$this->addError($GLOBALS['TL_LANG']['ERR']['invalid']);
+				unset($varInput[$k]);
+
+				continue;
+			}
+
 			if ($k != 'language')
 			{
-				if (!empty($v['link']))
+				if (!empty($v['link']) && \is_string($v['link']))
 				{
 					$v['link'] = StringUtil::specialcharsUrl($v['link']);
 				}
 
 				foreach ($v as $kk => $vv)
 				{
+					if ($blnValidateOnSave && !\is_string($vv))
+					{
+						$this->addError($GLOBALS['TL_LANG']['ERR']['invalid']);
+						unset($v[$kk]);
+
+						continue;
+					}
+
 					$rgxp = $this->metaFields[$kk]['rgxp'] ?? null;
 
-					if ($rgxp && !preg_match($rgxp, $vv))
+					if (!$blnValidateOnSave && $rgxp && !preg_match($rgxp, $vv))
 					{
 						$lang = LocaleUtil::formatAsLocale($k);
 						$langTrans = System::getContainer()->get('contao.intl.locales')->getDisplayNames(array($lang))[$lang];
@@ -121,7 +145,7 @@ class MetaWizard extends Widget
 				if ($v)
 				{
 					// Take the fields from the DCA (see #4327)
-					$varInput[$v] = array_combine(array_keys($this->metaFields), array_fill(0, \count($this->metaFields), ''));
+					$varInput[$v] ??= array_fill_keys(array_keys($this->metaFields), '');
 				}
 
 				unset($varInput[$k]);
@@ -137,6 +161,65 @@ class MetaWizard extends Widget
 		ksort($varInput);
 
 		return $varInput;
+	}
+
+	/**
+	 * @internal
+	 */
+	public function addMetadataErrors(ConstraintViolationListInterface $violations): void
+	{
+		foreach ($violations as $violation)
+		{
+			$message = (string) $violation->getMessage();
+
+			// Extension validators can report errors without a usable property path.
+			try
+			{
+				$path = new PropertyPath($violation->getPropertyPath());
+			}
+			catch (InvalidPropertyPathException)
+			{
+				$this->addError($message);
+
+				continue;
+			}
+
+			if ($path->getLength() >= 2 && $path->isIndex(0) && $path->isIndex(1))
+			{
+				list($field, $locale) = $path->getElements();
+				$this->arrFieldErrors[$locale][$field] = true;
+
+				$constraint = $violation->getConstraint();
+				$config = $this->metaFields[$field] ?? array();
+				$label = $GLOBALS['TL_LANG']['MSC']['aw_' . $field] ?? $field;
+				$lang = LocaleUtil::formatAsLocale($locale);
+				$language = System::getContainer()->get('contao.intl.locales')->getDisplayNames(array($lang))[$lang] ?? $lang;
+
+				if ($constraint instanceof Regex && $constraint->pattern === ($config['rgxp'] ?? null))
+				{
+					$message = \sprintf($config['rgxpErrMsg'] ?? $GLOBALS['TL_LANG']['tl_files']['metaRgxpError'], $label, $language, $constraint->pattern);
+				}
+				elseif ($violation->getCode() === Length::TOO_LONG_ERROR && $constraint instanceof Length && $constraint->maxMessage === (new Length(max: $constraint->max))->maxMessage)
+				{
+					$message = \sprintf($GLOBALS['TL_LANG']['ERR']['maxlength'], $label . ' (' . $language . ')', $constraint->max);
+				}
+			}
+
+			$this->addError($message);
+		}
+	}
+
+	public function generateWithError($blnSwitchOrder=false)
+	{
+		$widget = $this->generate();
+		$errors = '';
+
+		foreach (array_keys($this->getErrors()) as $index)
+		{
+			$errors .= $this->getErrorAsHTML($index);
+		}
+
+		return $blnSwitchOrder ? $widget . $errors : $errors . $widget;
 	}
 
 	/**

@@ -102,6 +102,7 @@ class Picker extends Widget
 			'values' => $arrValues,
 			'columns' => $arrColumns,
 			'onchange' => $this->onchange,
+			'attributes' => $this->getAttribute('data-action'),
 			'sortable' => $this->isSortable,
 			'title' => $GLOBALS['TL_DCA'][$this->strTable]['fields'][$this->strField]['label'][0] ?? '',
 			'picker_url' => $pickerBuilder->supportsContext($strContext) ? $pickerBuilder->getUrl($strContext, $this->getPickerUrlExtras($arrValues)) : null,

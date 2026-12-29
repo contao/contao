@@ -1,7 +1,7 @@
 {% trans_default_domain 'contao_default' %}
 
 <div data-controller="contao--input-map" data-contao--input-map-attribute-value="data-id">
-    {% set input_attributes = attrs()
+    {% set input_attributes = attrs(attributes|default)
         .set('type', 'hidden')
         .set('name', name)
         .set('id', "ctrl_#{id}")

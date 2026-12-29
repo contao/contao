@@ -322,6 +322,7 @@ class FileTree extends Widget
 			'values' => $arrItems,
 			'is_gallery' => $this->isGallery,
 			'onchange' => $this->onchange,
+			'attributes' => $this->getAttribute('data-action'),
 			'sortable' => $this->isSortable,
 			'title' => $GLOBALS['TL_DCA'][$this->strTable]['fields'][$this->strField]['label'][0] ?? '',
 			'picker_url' => $pickerBuilder->supportsContext('file') ? $pickerBuilder->getUrl('file', $this->getPickerUrlExtras($arrValues)) : null,

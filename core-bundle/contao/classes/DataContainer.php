@@ -16,6 +16,7 @@ use Contao\CoreBundle\DataContainer\DataContainerOperationsBuilder;
 use Contao\CoreBundle\DataContainer\RecordLabel;
 use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Exception\ResponseException;
+use Contao\CoreBundle\Filesystem\InvalidMetadataException;
 use Contao\CoreBundle\Picker\DcaPickerProviderInterface;
 use Contao\CoreBundle\Picker\PickerInterface;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
@@ -568,7 +569,15 @@ abstract class DataContainer extends Backend
 				catch (\Exception $e)
 				{
 					$this->noReload = true;
-					$objWidget->addError($e->getMessage());
+
+					if ($e instanceof InvalidMetadataException && $objWidget instanceof MetaWizard)
+					{
+						$objWidget->addMetadataErrors($e->getViolations());
+					}
+					else
+					{
+						$objWidget->addError($e->getMessage());
+					}
 				}
 			}
 		}
@@ -602,7 +611,8 @@ abstract class DataContainer extends Backend
 			// Trigger the auto-submit function (see #8603)
 			if ($arrAttributes['submitOnChange'] ?? null)
 			{
-				$strOnSelect = ",\n        onSelect: function() { Backend.autoSubmit(\"" . $this->strTable . "\"); }";
+				// TODO: remove this once the MooTools date picker has been replaced
+				$strOnSelect = ",\n        onSelect: function() { this.input.dispatchEvent(new Event(\"change\", { bubbles: true })); }";
 			}
 
 			$wizard .= ' ' . Image::getHtml('assets/datepicker/images/icon.svg', $GLOBALS['TL_LANG']['MSC']['datepicker'], 'id="toggle_' . $objWidget->id . '" style="cursor:pointer" data-contao--tooltips-target="tooltip"') . '

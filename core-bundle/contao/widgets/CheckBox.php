@@ -205,6 +205,7 @@ class CheckBox extends Widget
 			'options' => $arrOptions,
 			'check_all' => $this->multiple && $arrOptions && $blnFirst,
 			'onclick' => $this->onclick,
+			'attributes' => $this->getAttribute('data-action'),
 			'wizard' => $this->wizard,
 		));
 	}
