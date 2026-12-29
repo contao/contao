@@ -1294,7 +1294,7 @@ abstract class Widget extends Controller
 		{
 			$attributes = (new HtmlAttributes(array_intersect_key($arrAttributes, array('data-controller' => true, 'data-action' => true))))
 				->add('data-controller', 'contao--toggle-subpalette')
-				->add('data-action', 'contao--toggle-subpalette#toggle submit@document->contao--toggle-subpalette#preventSubmit:capture')
+				->add('data-action', 'click->contao--toggle-subpalette#preventToggle contao--toggle-subpalette#toggle submit@document->contao--toggle-subpalette#preventSubmit:capture')
 				->set('data-contao--toggle-subpalette-id-value', 'sub_' . $strName)
 				->set('data-contao--toggle-subpalette-field-value', $strField)
 				->set('data-contao--toggle-subpalette-loading-class', 'tl_checkbox--loading')

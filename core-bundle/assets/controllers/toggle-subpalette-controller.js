@@ -27,6 +27,12 @@ export default class extends Controller {
         }
     }
 
+    preventToggle(event) {
+        if (this.#isLoading) {
+            event.preventDefault();
+        }
+    }
+
     preventSubmit(event) {
         if (this.#isLoading && event.target === this.element.form) {
             event.preventDefault();
@@ -61,10 +67,6 @@ export default class extends Controller {
     }
 
     async #loadSubpalette() {
-        if (this.#isLoading) {
-            return;
-        }
-
         const html = await this.#fetchSubpalette();
 
         this.#setState(html !== null);
