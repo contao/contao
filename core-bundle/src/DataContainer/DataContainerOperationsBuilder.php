@@ -382,7 +382,8 @@ class DataContainerOperationsBuilder extends AbstractDataContainerOperationsBuil
             ->add('data-controller', 'contao--toggle-field')
             ->add('data-action', 'contao--scroll-offset#store contao--toggle-field#toggle:prevent')
             ->set('data-contao--toggle-field-row-icon-value', 'visible.svg' === $icon ? 'true' : 'false')
-            ->unset('onclick') // Unset the legacy "AjaxRequest.toggleField()" call (see #10769)
+            // Unset the legacy "AjaxRequest.toggleField()" call (see #10769)
+            ->unset('onclick', str_contains($config['attributes']['onclick'] ?? '', 'AjaxRequest.toggleField('))
         ;
 
         $iconAttributes = new HtmlAttributes()
