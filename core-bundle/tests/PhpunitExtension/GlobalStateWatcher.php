@@ -152,6 +152,7 @@ final class GlobalStateWatcher implements AfterTestHook, BeforeTestHook
                 'DASPRiD\Enum\AbstractEnum',
                 'Doctrine\Deprecations\\Deprecation',
                 'Doctrine\Instantiator\\',
+                'Egulias\EmailValidator\Parser\PartParser',
                 'Imagine\\',
                 'Mock_',
                 'Nette\Schema\TypeExpression',
