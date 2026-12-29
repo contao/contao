@@ -1,0 +1,201 @@
+tl_form:
+    form_01:
+        tstamp: 1704067200
+        title: Form 01
+        alias: form-01
+        sorting: 128
+    form_02:
+        tstamp: 1704067200
+        title: Form 02
+        alias: form-02
+        sorting: 256
+    form_03:
+        tstamp: 1704067200
+        title: Form 03
+        alias: form-03
+        sorting: 384
+    form_04:
+        tstamp: 1704067200
+        title: Form 04
+        alias: form-04
+        sorting: 512
+    form_05:
+        tstamp: 1704067200
+        title: Form 05
+        alias: form-05
+        sorting: 640
+    form_06:
+        tstamp: 1704067200
+        title: Form 06
+        alias: form-06
+        sorting: 768
+    form_07:
+        tstamp: 1704067200
+        title: Form 07
+        alias: form-07
+        sorting: 896
+    form_08:
+        tstamp: 1704067200
+        title: Form 08
+        alias: form-08
+        sorting: 1024
+    form_09:
+        tstamp: 1704067200
+        title: Form 09
+        alias: form-09
+        sorting: 1152
+    form_10:
+        tstamp: 1704067200
+        title: Form 10
+        alias: form-10
+        sorting: 1280
+    form_11:
+        tstamp: 1704067200
+        title: Form 11
+        alias: form-11
+        sorting: 1408
+    form_12:
+        tstamp: 1704067200
+        title: Form 12
+        alias: form-12
+        sorting: 1536
+    form_13:
+        tstamp: 1704067200
+        title: Form 13
+        alias: form-13
+        sorting: 1664
+    form_14:
+        tstamp: 1704067200
+        title: Form 14
+        alias: form-14
+        sorting: 1792
+    form_15:
+        tstamp: 1704067200
+        title: Form 15
+        alias: form-15
+        sorting: 1920
+    form_16:
+        tstamp: 1704067200
+        title: Form 16
+        alias: form-16
+        sorting: 2048
+    form_17:
+        tstamp: 1704067200
+        title: Form 17
+        alias: form-17
+        sorting: 2176
+    form_18:
+        tstamp: 1704067200
+        title: Form 18
+        alias: form-18
+        sorting: 2304
+    form_19:
+        tstamp: 1704067200
+        title: Form 19
+        alias: form-19
+        sorting: 2432
+    form_20:
+        tstamp: 1704067200
+        title: Form 20
+        alias: form-20
+        sorting: 2560
+    form_21:
+        tstamp: 1704067200
+        title: Form 21
+        alias: form-21
+        sorting: 2688
+    form_22:
+        tstamp: 1704067200
+        title: Form 22
+        alias: form-22
+        sorting: 2816
+    form_23:
+        tstamp: 1704067200
+        title: Form 23
+        alias: form-23
+        sorting: 2944
+    form_24:
+        tstamp: 1704067200
+        title: Form 24
+        alias: form-24
+        sorting: 3072
+    form_25:
+        tstamp: 1704067200
+        title: Form 25
+        alias: form-25
+        sorting: 3200
+    form_26:
+        tstamp: 1704067200
+        title: Form 26
+        alias: form-26
+        sorting: 3328
+    form_27:
+        tstamp: 1704067200
+        title: Form 27
+        alias: form-27
+        sorting: 3456
+    form_28:
+        tstamp: 1704067200
+        title: Form 28
+        alias: form-28
+        sorting: 3584
+    form_29:
+        tstamp: 1704067200
+        title: Form 29
+        alias: form-29
+        sorting: 3712
+    form_30:
+        tstamp: 1704067200
+        title: Form 30
+        alias: form-30
+        sorting: 3840
+    form_31:
+        tstamp: 1704067200
+        title: Form 31
+        alias: form-31
+        sorting: 3968
+    form_32:
+        tstamp: 1704067200
+        title: Form 32
+        alias: form-32
+        sorting: 4096
+    form_33:
+        tstamp: 1704067200
+        title: Form 33
+        alias: form-33
+        sorting: 4224
+    form_34:
+        tstamp: 1704067200
+        title: Form 34
+        alias: form-34
+        sorting: 4352
+    form_35:
+        tstamp: 1704067200
+        title: Form 35
+        alias: form-35
+        sorting: 4480
+
+tl_user_group:
+    group_forms_read:
+        tstamp: 1704067200
+        name: Forms | Read
+        modules:
+            - form
+        forms:
+            - '@form_01'
+            - '@form_02'
+            - '@form_03'
+        disable: 0
+
+tl_user:
+    forms_reader:
+        tstamp: 1704067200
+        username: f.reader
+        name: Forms Reader
+        email: f.reader@example.com
+        language: en
+        password: backend
+        groups: ['@group_forms_read']
+        inherit: extend
+        disable: 0
+        dateAdded: 1704067200

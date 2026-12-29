@@ -29,6 +29,9 @@
                     {% if table_headers|length %}
                         <thead>
                         <tr>
+                            {% if is_sortable %}
+                                <th class="tl_folder_tlist"></th>
+                            {% endif %}
                             {% for name, label in table_headers %}
                                 {% set table_header_attributes = attrs()
                                     .addClass('tl_folder_tlist')
@@ -42,7 +45,16 @@
                         </thead>
                     {% endif %}
 
-                    <tbody>
+                    {% set list_attributes = attrs()
+                        .set('data-controller', 'contao--sortable', is_sortable)
+                        .set('data-contao--sortable-handle-value', '.drag-handle', is_sortable)
+                        .set('data-contao--sortable-parent-mode-value', 'true', is_sortable)
+                        .set('data-contao--sortable-request-token-value', contao.request_token, is_sortable)
+                        .set('data-contao--sortable-confirm-url-value', path('contao_backend_confirm'), is_sortable)
+                        .set('data-contao--sortable-error-message-value', 'ERR.moveFailed'|trans, is_sortable)
+                        .set('data-id', 0, is_sortable)
+                    %}
+                    <tbody{{ list_attributes }}>
                     {% for record in records %}
                         {# Group header #}
                         {% if record.group_header is defined %}
@@ -60,6 +72,7 @@
                         {% set row_attributes = attrs()
                             .addClass('draft', record.is_draft)
                             .addClass('hover-row')
+                            .set('data-id', record.id, is_sortable)
                             .set('data-controller', 'contao--deeplink contao--operations-menu')
                             .set('data-action', 'contextmenu->contao--operations-menu#open click->contao--check-all#toggleInput')
                             .set('data-contao--operations-menu-record-id-value', record.id)
@@ -67,6 +80,16 @@
                             .set('data-contao--operations-menu-primary-only-value', primary_only ? 'true' : 'false')
                         %}
                         <tr{{ row_attributes }}>
+                            {% if is_sortable %}
+                                <td class="tl_file_list tl_drag_handle">
+                                    {% if record.allow_dragging %}
+                                        <button type="button" class="drag-handle" data-action="keydown->contao--sortable#move" data-contao--sortable-target="primaryHandle">
+                                            {{ backend_icon('drag.svg', record.drag_handle_label) }}
+                                        </button>
+                                    {% endif %}
+                                </td>
+                            {% endif %}
+
                             {% if record.columns is defined %}
                                 {# Record displayed as multiple columns #}
                                 {% for name, label in record.columns %}

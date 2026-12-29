@@ -95,6 +95,85 @@ class DcTableTest extends TestCase
         }
     }
 
+    #[DataProvider('provideListPositions')]
+    public function testMovesRecordsWithoutAParentWithinTheList(array $records, int $id, int $pid, int $mode, string|null $limit, array $expected): void
+    {
+        $bag = new ArrayAttributeBag('_contao_be_attributes');
+        $bag->setName('contao_backend');
+
+        $session = new Session(new MockArraySessionStorage());
+        $session->registerBag($bag);
+        $session->getBag('contao_backend')->set('filter', ['tl_test' => ['limit' => $limit]]);
+
+        $request = Request::create('/contao');
+        $request->setSession($session);
+
+        $stack = new RequestStack();
+        $stack->push($request);
+
+        $container = $this->getContainerWithContaoConfiguration();
+        $container->set('request_stack', $stack);
+
+        System::setContainer($container);
+
+        $rows = array_map(static fn (int $id, int $sorting) => ['id' => $id, 'sorting' => $sorting], array_keys($records), $records);
+
+        $statement = $this->createStub(Statement::class);
+        $statement
+            ->method('execute')
+            ->willReturnCallback(
+                static function (int $sorting, int $id) use (&$records): void {
+                    $records[$id] = $sorting;
+                },
+            )
+        ;
+
+        $database = $this->createStub(Database::class);
+        $database
+            ->method('fieldExists')
+            ->willReturnCallback(static fn (string $field) => 'sorting' === $field)
+        ;
+        $database
+            ->method('execute')
+            ->willReturn(new DatabaseResult($rows, ''))
+        ;
+        $database
+            ->method('prepare')
+            ->willReturn($statement)
+        ;
+
+        new \ReflectionProperty(Database::class, 'objInstance')->setValue(null, $database);
+
+        $dc = new \ReflectionClass(DC_Table::class)->newInstanceWithoutConstructor();
+        new \ReflectionProperty($dc, 'strTable')->setValue($dc, 'tl_test');
+        new \ReflectionProperty($dc, 'intId')->setValue($dc, $id);
+        new \ReflectionMethod(DC_Table::class, 'getNewPosition')->invoke($dc, 'cut', $pid, $mode);
+
+        $set = new \ReflectionProperty($dc, 'set')->getValue($dc);
+        $this->assertSame(['sorting'], array_keys($set));
+
+        $records[$id] = $set['sorting'];
+
+        asort($records);
+
+        $this->assertSame($expected, array_keys($records));
+        $this->assertCount(\count($records), array_unique($records));
+    }
+
+    public static function provideListPositions(): iterable
+    {
+        $records = [1 => 128, 2 => 256, 3 => 384, 4 => 512];
+
+        yield 'after a record' => [$records, 1, 3, DataContainer::PASTE_AFTER, null, [2, 3, 1, 4]];
+        yield 'after the last record' => [$records, 1, 4, DataContainer::PASTE_AFTER, null, [2, 3, 4, 1]];
+        yield 'after itself' => [$records, 2, 2, DataContainer::PASTE_AFTER, null, [1, 2, 3, 4]];
+        yield 'to the top' => [$records, 3, 0, DataContainer::PASTE_INTO, null, [3, 1, 2, 4]];
+        yield 'to the top of the second page' => [$records, 4, 0, DataContainer::PASTE_INTO, '2,2', [1, 2, 4, 3]];
+        yield 'to the end' => [$records, 1, 0, DataContainer::PASTE_INTO_APPEND, null, [2, 3, 4, 1]];
+        yield 'without a gap' => [[1 => 1, 2 => 2, 3 => 3, 4 => 4], 4, 1, DataContainer::PASTE_AFTER, null, [1, 4, 2, 3]];
+        yield 'without a sorting value' => [[1 => 0, 2 => 0, 3 => 0, 4 => 0], 1, 2, DataContainer::PASTE_AFTER, null, [2, 1, 3, 4]];
+    }
+
     #[DataProvider('getPalette')]
     public function testGetPalette(array $dca, array $row, string $expected): void
     {

@@ -1,0 +1,187 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of Contao.
+ *
+ * (c) Leo Feyer
+ *
+ * @license LGPL-3.0-or-later
+ */
+
+namespace Contao\E2eTests\Backend;
+
+use Contao\E2eTesting\Browser\BackendBrowser;
+use Contao\E2eTesting\ManagedEdition\ManagedEditionConfig;
+use Contao\E2eTests\AbstractContaoMonorepoE2ETestCase;
+use Contao\InstallationRecipe\Fixture\FixtureSet;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+class SortableListTest extends AbstractContaoMonorepoE2ETestCase
+{
+    use BackendTestTrait {
+        createApplicationConfig as private createBackendConfig;
+    }
+
+    #[DataProvider('dragProvider')]
+    public function testDragReordersTheListAndPersists(int $from, int $to, array $expected): void
+    {
+        $backend = $this->openList();
+
+        $this->drag($backend, $from, $to);
+        $this->assertSame($expected, \array_slice($this->titles($backend), 0, 4));
+
+        $backend->visit('/contao?do=form');
+        $this->assertSame($expected, \array_slice($this->titles($backend), 0, 4));
+        $this->assertCount(30, $this->titles($backend));
+    }
+
+    public static function dragProvider(): iterable
+    {
+        yield 'to the top' => [2, 0, ['Form 03', 'Form 01', 'Form 02', 'Form 04']];
+        yield 'downwards' => [0, 2, ['Form 02', 'Form 03', 'Form 01', 'Form 04']];
+        yield 'upwards' => [3, 1, ['Form 01', 'Form 04', 'Form 02', 'Form 03']];
+    }
+
+    public function testDragToTheTopOfTheSecondPageStaysOnThatPage(): void
+    {
+        $backend = $this->openList();
+        $backend->visit('/contao?do=form&lp=2');
+
+        $this->assertSame(['Form 31', 'Form 32', 'Form 33', 'Form 34', 'Form 35'], $this->titles($backend));
+
+        $this->drag($backend, 3, 0);
+
+        $backend->visit('/contao?do=form');
+        $this->assertSame(['Form 34', 'Form 31', 'Form 32', 'Form 33', 'Form 35'], $this->titles($backend));
+    }
+
+    public function testKeyboardSortingPersists(): void
+    {
+        $backend = $this->openList();
+
+        $this->recordMoves($backend);
+
+        $backend->page()->locator('.tl_listing .drag-handle')->first()->press('ArrowDown');
+
+        $this->waitForMove($backend);
+
+        $backend->visit('/contao?do=form');
+        $this->assertSame(['Form 02', 'Form 01', 'Form 03'], \array_slice($this->titles($backend), 0, 3));
+    }
+
+    public function testHidesTheDragHandlesWhileSearching(): void
+    {
+        $backend = $this->openList();
+        $this->assertSame(30, $this->countHandles($backend));
+
+        $this->search($backend, 'Form 1');
+
+        $backend->page()->waitForFunction("document.querySelectorAll('.tl_listing tbody tr').length === 10");
+        $this->assertSame(0, $this->countHandles($backend));
+
+        $this->search($backend, '');
+
+        $backend->page()->waitForFunction("document.querySelectorAll('.tl_listing tbody tr').length === 30");
+        $this->assertSame(30, $this->countHandles($backend));
+    }
+
+    public function testHidesTheDragHandlesWithoutPermission(): void
+    {
+        $backend = $this->openList('forms_reader');
+
+        $this->assertSame(['Form 01', 'Form 02', 'Form 03'], $this->titles($backend));
+        $this->assertSame(0, $this->countHandles($backend));
+
+        $status = $backend->page()->evaluate(
+            <<<'JS'
+                async () => {
+                    const [first, , last] = [...document.querySelectorAll('.tl_listing tbody tr')].map(el => el.getAttribute('data-contao--operations-menu-record-id-value'));
+                    const token = document.querySelector('input[name="REQUEST_TOKEN"]').value;
+                    const response = await fetch(`/contao?do=form&act=cut&id=${last}&pid=${first}&mode=1&rt=${token}`, {headers: {'X-Requested-With': 'XMLHttpRequest'}});
+                    return response.status;
+                }
+                JS,
+        );
+
+        $this->assertSame(403, $status);
+
+        $backend->visit('/contao?do=form');
+        $this->assertSame(['Form 01', 'Form 02', 'Form 03'], $this->titles($backend));
+    }
+
+    protected static function createApplicationConfig(): ManagedEditionConfig
+    {
+        return self::createBackendConfig()
+            ->withDcaFile(self::projectDirectory().'/tests/E2E/Fixtures/SortableList/tl_form.php')
+        ;
+    }
+
+    private function openList(string $user = 'kevin_jones'): BackendBrowser
+    {
+        self::managedEdition()->resetDatabase(new FixtureSet([
+            self::fixtureDirectory().'/users.yaml',
+            self::fixtureDirectory().'/sortable_list.yaml',
+        ]));
+
+        $backend = $this->login($user, path: '/contao?do=form');
+        $backend->visit('/contao?do=form&lp=1');
+        $backend->waitFor('.tl_listing tbody');
+
+        return $backend;
+    }
+
+    private function drag(BackendBrowser $backend, int $from, int $to): void
+    {
+        $rows = $backend->page()->locator('.tl_listing tr[data-id]');
+
+        $this->recordMoves($backend);
+
+        $rows->nth($from)->locator('.drag-handle')->dragTo($rows->nth($to));
+
+        $this->waitForMove($backend);
+    }
+
+    private function recordMoves(BackendBrowser $backend): void
+    {
+        $backend->page()->evaluate(
+            <<<'JS'
+                () => {
+                    window.moves = [];
+                    const originalFetch = window.fetch;
+                    window.fetch = async (...args) => {
+                        const response = await originalFetch(...args);
+                        if (new URL(args[0], location.href).searchParams.get('act') === 'cut') window.moves.push(response.status);
+                        return response;
+                    };
+                }
+                JS,
+        );
+    }
+
+    private function waitForMove(BackendBrowser $backend): void
+    {
+        $backend->page()->waitForFunction('window.moves.length === 1');
+        $this->assertSame([303], $backend->page()->evaluate('window.moves'));
+    }
+
+    private function search(BackendBrowser $backend, string $keyword): void
+    {
+        $backend->page()->locator('input[name="tl_value"]')->fill($keyword);
+        $backend->page()->locator('input[name="tl_value"]')->press('Enter');
+    }
+
+    private function countHandles(BackendBrowser $backend): int
+    {
+        return $backend->page()->locator('.tl_listing .drag-handle')->count();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function titles(BackendBrowser $backend): array
+    {
+        return $backend->page()->evaluate("[...document.querySelectorAll('.tl_listing tbody tr')].map(el => el.innerText.match(/Form \\d+/)?.[0])");
+    }
+}
