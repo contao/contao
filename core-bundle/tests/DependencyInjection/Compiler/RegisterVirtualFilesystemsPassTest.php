@@ -15,6 +15,8 @@ namespace Contao\CoreBundle\Tests\DependencyInjection\Compiler;
 use Contao\CoreBundle\DependencyInjection\Compiler\RegisterVirtualFilesystemsPass;
 use Contao\CoreBundle\DependencyInjection\Filesystem\FilesystemConfiguration;
 use Contao\CoreBundle\File\MetadataLocaleProvider;
+use Contao\CoreBundle\Filesystem\Dbafs\Dbafs;
+use Contao\CoreBundle\Filesystem\Dbafs\DbafsFactory;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
@@ -28,6 +30,8 @@ use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\EventDispatcher\EventDispatcher;
+use Symfony\Component\Uid\Uuid;
 
 class RegisterVirtualFilesystemsPassTest extends TestCase
 {
@@ -59,6 +63,61 @@ class RegisterVirtualFilesystemsPassTest extends TestCase
         new RegisterVirtualFilesystemsPass()->process($container);
     }
 
+    #[DataProvider('provideEntryPoints')]
+    public function testResolvesTheCanonicalFilesystemRegardlessOfInitializationOrder(string $firstService): void
+    {
+        $container = new ContainerBuilder();
+        $container->register('contao.filesystem.virtual_registry', VirtualFilesystemRegistry::class);
+        $container->register('contao.filesystem.dbafs_manager', DbafsManager::class)
+            ->setArguments([new Definition(EventDispatcher::class), new Reference('contao.filesystem.virtual_registry')])
+            ->setPublic(true)
+        ;
+        $container->register('contao.filesystem.virtual_factory', VirtualFilesystemFactory::class)
+            ->setArguments([new Reference('mounts'), new Reference('contao.filesystem.dbafs_manager'), new Reference('locales')])
+        ;
+
+        $container->register('mounts', MountManager::class)->setSynthetic(true)->setPublic(true);
+        $container->register('locales', MetadataLocaleProvider::class)->setSynthetic(true)->setPublic(true);
+        $container->register('contao.filesystem.dbafs_factory', DbafsFactory::class)->setSynthetic(true)->setPublic(true);
+
+        $config = new FilesystemConfiguration($container);
+        $config->addVirtualFilesystem('photos', 'uploads/photos')->setPublic(true);
+        $config->addDefaultDbafs('photos', 'tl_photos');
+
+        $container->addCompilerPass(new RegisterVirtualFilesystemsPass());
+        $container->compile();
+
+        $uuid = Uuid::v4();
+
+        $dbafs = $this->createStub(Dbafs::class);
+        $dbafs
+            ->method('getPathFromUuid')
+            ->willReturn('zebra.jpg')
+        ;
+
+        $factory = $this->createStub(DbafsFactory::class);
+        $factory
+            ->method('__invoke')
+            ->willReturn($dbafs)
+        ;
+
+        $container->set('contao.filesystem.dbafs_factory', $factory);
+        $container->set('mounts', $this->createStub(MountManager::class));
+        $container->set('locales', new MetadataLocaleProvider($this->createStub(PageFinder::class)));
+
+        $container->get($firstService);
+
+        $manager = $container->get('contao.filesystem.dbafs_manager');
+
+        $this->assertSame($container->get('contao.filesystem.virtual.photos'), $manager->getFilesystem($uuid));
+    }
+
+    public static function provideEntryPoints(): iterable
+    {
+        yield 'filesystem first' => ['contao.filesystem.virtual.photos'];
+        yield 'manager first' => ['contao.filesystem.dbafs_manager'];
+    }
+
     public function testRegistersPrivateFactoryServices(): void
     {
         $container = new ContainerBuilder();
@@ -76,9 +135,10 @@ class RegisterVirtualFilesystemsPassTest extends TestCase
         $container->register('contao.file.metadata_locale_provider', MetadataLocaleProvider::class)->setSynthetic(true)->setPublic(true);
 
         $config = new FilesystemConfiguration($container);
-        $config->addVirtualFilesystem('files', 'files');
-        $config->addVirtualFilesystem('backups', 'backups');
-        $config->addVirtualFilesystem('files#readonly', 'files', true);
+        $config->addVirtualFilesystem('files', 'uploads');
+        $config->addVirtualFilesystem('backups')->setPublic(true);
+        $config->addVirtualFilesystem('direct')->setPublic(true);
+        $config->addVirtualFilesystemView('files#readonly', 'files', readonly: true);
 
         $container->addCompilerPass(new RegisterVirtualFilesystemsPass());
         $container->compile();
@@ -86,19 +146,26 @@ class RegisterVirtualFilesystemsPassTest extends TestCase
         $registry = $container->get('contao.filesystem.virtual_registry');
 
         $this->assertInstanceOf(VirtualFilesystemRegistry::class, $registry);
-        $this->assertSame(['files' => ['prefix' => 'files'], 'backups' => ['prefix' => 'backups'], 'files#readonly' => ['prefix' => 'files']], $registry->findByTags());
+        $this->assertSame(['files', 'files#readonly'], array_keys($registry->findByTags(['identity' => 'files'])));
+        $this->assertSame(['prefix' => 'backups', 'identity' => 'backups'], $registry->getTags('backups'));
         $this->assertFalse($container->initialized('contao.filesystem.virtual_factory'));
 
         $container->set('contao.filesystem.mount_manager', $this->createStub(MountManager::class));
         $container->set('contao.filesystem.dbafs_manager', $this->createStub(DbafsManager::class));
         $container->set('contao.file.metadata_locale_provider', new MetadataLocaleProvider($this->createStub(PageFinder::class)));
 
+        $this->assertSame('direct', $registry->getIdentity($container->get('contao.filesystem.virtual.direct')));
+        $this->assertFalse($container->initialized('contao.filesystem.virtual.backups'));
+
         $files = $registry->get('files');
         $readonlyFiles = $registry->get('files#readonly');
 
         $this->assertInstanceOf(VirtualFilesystem::class, $files);
         $this->assertInstanceOf(VirtualFilesystem::class, $readonlyFiles);
-        $this->assertSame('files', $files->getPrefix());
+        $this->assertSame('uploads', $files->getPrefix());
+        $this->assertSame('uploads', $readonlyFiles->getPrefix());
+        $this->assertSame('files', $registry->getIdentity($files));
+        $this->assertSame('files', $registry->getIdentity($readonlyFiles));
         $this->assertFalse($files->isReadOnly());
         $this->assertTrue($readonlyFiles->isReadOnly());
         $this->assertSame($files, $registry->get('files'));
