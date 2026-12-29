@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\DependencyInjection\Compiler;
 
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\Compiler\ServiceLocatorTagPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -59,6 +60,28 @@ class RegisterVirtualFilesystemsPass implements CompilerPassInterface
 
                 $container->getDefinition("contao.filesystem.dbafs.$name")->addMethodCall('addMetadataMapper', [new Reference($serviceId)]);
             }
+        }
+
+        $validators = [];
+
+        foreach ($container->findTaggedServiceIds('contao.filesystem.metadata_validator') as $serviceId => $tags) {
+            foreach ($tags as $attributes) {
+                $name = $container->getParameterBag()->resolveValue($attributes['filesystem'] ?? null);
+
+                if (
+                    !\is_string($name)
+                    || !isset($filesystems[$name])
+                    || $container->getParameterBag()->resolveValue($metadata[$name]['identity'] ?? $name) !== $name
+                ) {
+                    throw new InvalidConfigurationException(\sprintf('The metadata validator "%s" must reference a canonical filesystem via the "filesystem" tag attribute.', $serviceId));
+                }
+
+                $validators[$name][] = new ServiceClosureArgument(new Reference($serviceId));
+            }
+        }
+
+        if ($validators) {
+            $container->getDefinition('contao.filesystem.composite_metadata_validator')->setArgument(0, $validators);
         }
 
         $container->getDefinition('contao.filesystem.virtual_registry')->setArguments([

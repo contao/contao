@@ -16,6 +16,7 @@ use Contao\CoreBundle\DataContainer\DataContainerOperationsBuilder;
 use Contao\CoreBundle\DataContainer\RecordLabel;
 use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Exception\ResponseException;
+use Contao\CoreBundle\Filesystem\InvalidMetadataException;
 use Contao\CoreBundle\Picker\DcaPickerProviderInterface;
 use Contao\CoreBundle\Picker\PickerInterface;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
@@ -568,7 +569,15 @@ abstract class DataContainer extends Backend
 				catch (\Exception $e)
 				{
 					$this->noReload = true;
-					$objWidget->addError($e->getMessage());
+
+					if ($e instanceof InvalidMetadataException && $objWidget instanceof MetaWizard)
+					{
+						$objWidget->addMetadataErrors($e->getViolations());
+					}
+					else
+					{
+						$objWidget->addError($e->getMessage());
+					}
 				}
 			}
 		}

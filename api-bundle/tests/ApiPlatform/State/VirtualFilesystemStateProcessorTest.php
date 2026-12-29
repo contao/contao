@@ -14,6 +14,7 @@ namespace Contao\ApiBundle\Tests\ApiPlatform\State;
 
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\Put;
+use ApiPlatform\Validator\Exception\ValidationException;
 use Contao\ApiBundle\ApiPlatform\State\VirtualFilesystemStateProcessor;
 use Contao\ApiBundle\Dto\VirtualFilesystemItemFactory;
 use Contao\ApiBundle\Dto\VirtualFilesystemLocation;
@@ -28,6 +29,7 @@ use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\FilesystemPermissionChecker;
+use Contao\CoreBundle\Filesystem\InvalidMetadataException;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
@@ -42,6 +44,8 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\ConstraintViolationList;
 
 final class VirtualFilesystemStateProcessorTest extends TestCase
 {
@@ -362,6 +366,71 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
             null,
             $this->createMetadataOperation(),
             context: ['request' => Request::create('/', 'POST', content: '{"path":"images/example.jpg","data":{"uuid":"changed"}}')],
+        );
+    }
+
+    public function testReportsMetadataViolationsFromTheFilesystem(): void
+    {
+        $violations = new ConstraintViolationList([
+            new ConstraintViolation('Invalid license URL.', null, [], null, '[license][en]', 'javascript:alert(1)'),
+            new ConstraintViolation('Title too long.', null, [], null, '[title][de]', str_repeat('x', 256)),
+        ]);
+
+        $metadata = new ExtraMetadata()->withTranslations([
+            'en' => ['license' => 'javascript:alert(1)'],
+            'de' => ['title' => str_repeat('x', 256)],
+        ]);
+
+        $error = new InvalidMetadataException($metadata, $violations);
+
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
+        $storage
+            ->expects($this->once())
+            ->method('get')
+            ->willReturn(new FilesystemItem(true, 'image.jpg'))
+        ;
+        $storage
+            ->expects($this->once())
+            ->method('setExtraMetadata')
+            ->with('image.jpg', $metadata)
+            ->willThrowException($error)
+        ;
+
+        $body = json_encode(['path' => 'image.jpg', 'data' => ['localized' => $metadata->getTranslations()]], JSON_THROW_ON_ERROR);
+
+        try {
+            $this->createProcessor($storage)->process(
+                null,
+                $this->createMetadataOperation(),
+                context: ['request' => Request::create('/', 'POST', content: $body)],
+            );
+
+            $this->fail('Expected metadata validation to fail.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(422, $exception->getStatusCode());
+            $this->assertSame($violations, $exception->getConstraintViolationList());
+            $this->assertSame($error, $exception->getPrevious());
+        }
+    }
+
+    public function testPropagatesMetadataPermissionDenials(): void
+    {
+        $storage = $this->createStub(VirtualFilesystemInterface::class);
+        $storage
+            ->method('get')
+            ->willReturn(new FilesystemItem(true, 'image.jpg'))
+        ;
+        $storage
+            ->method('setExtraMetadata')
+            ->willThrowException(new AccessDeniedException())
+        ;
+
+        $this->expectException(AccessDeniedException::class);
+
+        $this->createProcessor($storage)->process(
+            null,
+            $this->createMetadataOperation(),
+            context: ['request' => Request::create('/', 'POST', content: '{"path":"image.jpg","data":{"localized":{"en":{"license":"javascript:alert(1)"}}}}')],
         );
     }
 

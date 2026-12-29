@@ -16,12 +16,16 @@ use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataChangeSet;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\InvalidMetadataException;
+use Contao\CoreBundle\Filesystem\MetadataValidatorInterface;
+use Contao\CoreBundle\Filesystem\Reference\PathReference;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
  * This class manages access to multiple DBAFS instances. Each instance can be
@@ -43,7 +47,8 @@ class DbafsManager
 
     public function __construct(
         private readonly EventDispatcherInterface $eventDispatcher,
-        private readonly VirtualFilesystemRegistry|null $filesystems = null,
+        private readonly VirtualFilesystemRegistry $filesystems,
+        private readonly MetadataValidatorInterface $metadataValidator,
     ) {
     }
 
@@ -216,10 +221,13 @@ class DbafsManager
      * fields for legacy listeners.
      *
      * Once all changes have been computed, the callback runs for each non-empty
-     * change set. Throwing from the callback prevents all writes. Each DBAFS persists
-     * its own changes, so earlier writes may remain if a later write fails.
+     * change set before validation starts. A callback exception or validation failure
+     * prevents all writes. Each DBAFS persists its own changes, so earlier writes may
+     * remain if a later write fails.
      *
      * @param (\Closure(MetadataChangeSet): void)|null $beforeApply
+     *
+     * @throws InvalidMetadataException
      */
     public function setExtraMetadata(string $path, ExtraMetadata $metadata, \Closure|null $beforeApply = null): void
     {
@@ -244,7 +252,7 @@ class DbafsManager
             $changeSet = $record['dbafs']->computeExtraMetadataChangeSet($record['path'], $recordMetadata);
 
             if ($changeSet->changes) {
-                $updates[] = [$record['dbafs'], $record['path'], $changeSet];
+                $updates[] = [$record, $changeSet];
             }
         }
 
@@ -253,13 +261,24 @@ class DbafsManager
         }
 
         if ($beforeApply) {
-            foreach ($updates as [, , $changeSet]) {
+            foreach ($updates as [, $changeSet]) {
                 $beforeApply($changeSet);
             }
         }
 
-        foreach ($updates as [$dbafs, $relativePath, $changeSet]) {
-            $dbafs->applyExtraMetadataChangeSet($relativePath, $changeSet);
+        $violations = new ConstraintViolationList();
+
+        foreach ($updates as [$record, $changeSet]) {
+            $reference = new PathReference($this->filesystems->getIdentity($record['filesystem']), $record['path']);
+            $violations->addAll($this->metadataValidator->validate($reference, $changeSet));
+        }
+
+        if (\count($violations)) {
+            throw new InvalidMetadataException($metadata, $violations);
+        }
+
+        foreach ($updates as [$record, $changeSet]) {
+            $record['dbafs']->applyExtraMetadataChangeSet($record['path'], $changeSet);
         }
 
         $changeSet = new ChangeSet([], [$path => []], []);
@@ -269,7 +288,7 @@ class DbafsManager
     /**
      * Resolve ownership before the first write, including fields without a value yet.
      *
-     * @return list<array{dbafs: DbafsInterface, path: string, values: array<string, mixed>, fields: array<string, mixed>}>
+     * @return list<array{dbafs: DbafsInterface, filesystem: VirtualFilesystemInterface, path: string, values: array<string, mixed>, fields: array<string, mixed>}>
      */
     private function getMetadataRecords(string $path): array
     {
@@ -291,7 +310,13 @@ class DbafsManager
             }
 
             $claimed = [...$claimed, ...$fields];
-            $records[] = ['dbafs' => $dbafs, 'path' => $relativePath, 'values' => $values, 'fields' => $fields];
+
+            $records[] = [
+                ...$this->dbafs[$prefix],
+                'path' => $relativePath,
+                'values' => $values,
+                'fields' => $fields,
+            ];
         }
 
         return $records;
@@ -364,7 +389,7 @@ class DbafsManager
 
     private function dispatchFilesystemChanges(ChangeSet $changeSet): void
     {
-        if (!$this->filesystems || $changeSet->isEmpty()) {
+        if ($changeSet->isEmpty()) {
             return;
         }
 

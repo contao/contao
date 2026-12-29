@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Filesystem\Reference;
 
+use Contao\CoreBundle\Filesystem\CompositeMetadataValidator;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
@@ -39,7 +40,7 @@ class FilesystemReferenceTest extends TestCase
     protected function setUp(): void
     {
         $mounts = $this->createStub(MountManager::class);
-        $this->manager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
+        $this->manager = new DbafsManager($this->createStub(EventDispatcherInterface::class), $this->createStub(VirtualFilesystemRegistry::class), new CompositeMetadataValidator());
         $this->photos = new VirtualFilesystem($mounts, $this->manager, 'files/photos');
         $this->animals = new VirtualFilesystem($mounts, $this->manager, 'files/photos/zoo');
         $this->readonly = new VirtualFilesystem($mounts, $this->manager, 'files/photos/zoo', true);
