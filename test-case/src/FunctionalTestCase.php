@@ -63,12 +63,6 @@ abstract class FunctionalTestCase extends WebTestCase
         /** @var Connection $connection */
         $connection = $doctrine->getConnection();
 
-        try {
-            $connection->executeStatement('SET @@SESSION.information_schema_stats_expiry = 0');
-        } catch (\Throwable) {
-            // Ignore
-        }
-
         $getAlterCount = static fn (): int => (int) $connection->fetchOne(
             <<<'SQL'
                 SELECT SUM(total)
@@ -120,15 +114,25 @@ abstract class FunctionalTestCase extends WebTestCase
                 self::$alterCount = self::$supportsAlterCount ? $getAlterCount() : -1;
             }
 
-            $truncateTables = $connection->fetchFirstColumn(
+            $tables = $connection->fetchFirstColumn(
                 <<<'SQL'
                     SELECT TABLE_NAME
                     FROM information_schema.TABLES
-                    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_ROWS > 0
+                    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'
                     SQL,
             );
 
-            foreach ($truncateTables as $tableName) {
+            if (!$tables) {
+                return;
+            }
+
+            // InnoDB can report TABLE_ROWS = 0 for non-empty tables.
+            $queries = array_map(
+                static fn (string $tableName) => 'SELECT ? FROM DUAL WHERE EXISTS (SELECT 1 FROM '.$connection->quoteIdentifier($tableName).')',
+                $tables,
+            );
+
+            foreach ($connection->fetchFirstColumn(implode(' UNION ALL ', $queries), $tables) as $tableName) {
                 $connection->executeStatement('TRUNCATE TABLE '.$connection->quoteIdentifier($tableName));
             }
 
