@@ -66,6 +66,9 @@ class FormUploadTest extends TestCase
 
         $this->uuid = StringUtil::uuidToBin('0ca0ba5c-d0ac-11ef-a8ae-2c9f7cd4c4b2');
 
+        $GLOBALS['TL_LANG']['UNITS'] = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB', 'EiB', 'ZiB', 'YiB'];
+        $GLOBALS['TL_LANG']['MSC']['decimalSeparator'] = '.';
+        $GLOBALS['TL_LANG']['MSC']['thousandsSeparator'] = ',';
         $GLOBALS['TL_MODELS']['tl_files'] = FilesModel::class;
 
         $folder = new FilesModel();
