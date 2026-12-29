@@ -148,3 +148,28 @@ PaletteManipulator::create()
     ->addField('list_wizard_basic', 'list_legend', PaletteManipulator::POSITION_APPEND)
     ->applyToPalette('list', 'tl_content')
 ;
+
+$GLOBALS['TL_DCA']['tl_content']['fields']['auto_submit_radio'] = [
+    'label' => ['Auto submit radio', ''],
+    'inputType' => 'radio',
+    'options' => ['a', 'b'],
+    'eval' => ['submitOnChange' => true, 'tl_class' => 'clr'],
+];
+
+$GLOBALS['TL_DCA']['tl_content']['fields']['auto_submit_checkboxes'] = [
+    'label' => ['Auto submit checkboxes', ''],
+    'inputType' => 'checkbox',
+    'options' => ['a', 'b'],
+    'eval' => ['multiple' => true, 'submitOnChange' => true, 'tl_class' => 'clr'],
+];
+
+$GLOBALS['TL_DCA']['tl_content']['fields']['auto_submit_date'] = [
+    'label' => ['Auto submit date', ''],
+    'inputType' => 'text',
+    'eval' => ['rgxp' => 'date', 'datepicker' => true, 'submitOnChange' => true, 'tl_class' => 'clr wizard'],
+];
+
+PaletteManipulator::create()
+    ->addField(['auto_submit_radio', 'auto_submit_checkboxes', 'auto_submit_date'], 'list_legend', PaletteManipulator::POSITION_APPEND)
+    ->applyToPalette('list', 'tl_content')
+;

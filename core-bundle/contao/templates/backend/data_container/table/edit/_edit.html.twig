@@ -27,6 +27,7 @@
         .addClass('tl_form tl_edit_form')
         .set('method', 'post')
         .set('enctype', 'multipart/form-data', is_upload_form)
+        .set('data-controller', 'contao--auto-submit')
         .set('onsubmit', form_onsubmit|default([])|join(' '), form_onsubmit|default)
         .mergeWith(form_attributes|default)
     %}
