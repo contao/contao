@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Filesystem;
 
+use Contao\CoreBundle\Filesystem\Reference\FilesystemReference;
 use Contao\CoreBundle\Util\DeprecationHelper;
 use League\Flysystem\FileAttributes;
 use League\Flysystem\StorageAttributes;
@@ -157,6 +158,14 @@ class FilesystemItem implements \Stringable
     public function getStorage(): VirtualFilesystemInterface
     {
         return $this->storage ?? throw new \RuntimeException('No storage was set for this filesystem item.');
+    }
+
+    /**
+     * Keeps the view that returned the item without triggering a UUID lookup.
+     */
+    public function getReference(): FilesystemReference
+    {
+        return new FilesystemReference($this->getStorage(), $this->path);
     }
 
     public function isFile(): bool
