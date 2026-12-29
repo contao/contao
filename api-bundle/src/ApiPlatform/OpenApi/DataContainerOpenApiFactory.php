@@ -288,7 +288,7 @@ final class DataContainerOpenApiFactory implements OpenApiFactoryInterface
     {
         $fields = array_values(array_unique(['id', ...$readableFields]));
 
-        return new Parameter(name: 'properties', in: 'query', description: 'Fields to return for each record, e.g. properties=title,pid or properties[]=title&properties[]=pid. The id is always returned. Omit to return all fields.', schema: ['type' => 'array', 'items' => ['type' => 'string', 'enum' => $fields], 'minItems' => 1, 'uniqueItems' => true], style: 'form', explode: false);
+        return new Parameter(name: 'properties', in: 'query', description: 'Top-level field selection: the fields to return for each record, e.g. properties=title,pid or properties[]=title&properties[]=pid. The id is always returned. Omit to return all fields.', schema: ['type' => 'array', 'items' => ['type' => 'string', 'enum' => $fields], 'minItems' => 1, 'uniqueItems' => true], style: 'form', explode: false);
     }
 
     private function supportsSorting(string $table): bool
