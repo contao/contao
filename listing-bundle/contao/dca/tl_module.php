@@ -8,10 +8,7 @@
  * @license LGPL-3.0-or-later
  */
 
-use Contao\Backend;
 use Contao\Controller;
-use Contao\Database;
-use Contao\System;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 
 // Add palettes to tl_module
@@ -87,30 +84,3 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['list_info_layout'] = array
 	'eval'                    => array('includeBlankOption' => true, 'chosen' => true, 'tl_class' => 'w50'),
 	'sql'                     => array('type' => 'string', 'length' => 64, 'default' => '', 'platformOptions' => array('collation' => 'ascii_bin'))
 );
-
-/**
- * Provide miscellaneous methods that are used by the data configuration array.
- *
- * @internal
- */
-class tl_module_listing extends Backend
-{
-	/**
-	 * Get all tables and return them as array
-	 *
-	 * @return array
-	 */
-	public function getAllTables()
-	{
-		$arrTables = Database::getInstance()->listTables();
-		$arrViews = System::getContainer()->get('database_connection')->createSchemaManager()->listViews();
-
-		if (!empty($arrViews))
-		{
-			$arrTables = array_merge($arrTables, array_keys($arrViews));
-			natsort($arrTables);
-		}
-
-		return array_values($arrTables);
-	}
-}
