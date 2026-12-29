@@ -198,7 +198,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
         $path = $this->resolveLocation($location);
 
         if ($this->isTrailPath($path) || $this->isAllowedPath($path)) {
-            return $this->getTrailItem($path);
+            return $this->getTrailItem($path, $accessFlags);
         }
 
         if (!$this->isAccessible($path, true)) {
@@ -300,7 +300,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
         // Virtual root trail: yield items directly
         if ($this->isTrailPath($path) && !\in_array('', $this->prefixPaths, true)) {
             foreach ($this->getAccessibleDirectSubPaths($path) as $subPath) {
-                yield $this->getTrailItem($subPath);
+                yield $this->getTrailItem($subPath, $accessFlags);
 
                 if ($deep) {
                     yield from $this->listAtPath($subPath, true, $accessFlags);
@@ -368,8 +368,8 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
         return $accessiblePaths;
     }
 
-    private function getTrailItem(string $path): FilesystemItem
+    private function getTrailItem(string $path, int $accessFlags): FilesystemItem
     {
-        return new FilesystemItem(false, $path, extraMetadata: new ExtraMetadata([]));
+        return new FilesystemItem(false, $path, extraMetadata: fn () => $this->getExtraMetadata($path, $accessFlags));
     }
 }

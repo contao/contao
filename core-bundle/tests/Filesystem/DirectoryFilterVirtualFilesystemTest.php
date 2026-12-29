@@ -14,6 +14,7 @@ namespace Contao\CoreBundle\Tests\Filesystem;
 
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\DirectoryFilterVirtualFilesystem;
+use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\MountManager;
@@ -31,7 +32,13 @@ class DirectoryFilterVirtualFilesystemTest extends TestCase
         $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
         $mountManager->mount(new InMemoryFilesystemAdapter());
 
-        $baseStorage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), '');
+        $dbafs = $this->createStub(DbafsManager::class);
+        $dbafs
+            ->method('getExtraMetadata')
+            ->willReturn(new ExtraMetadata())
+        ;
+
+        $baseStorage = new VirtualFilesystem($mountManager, $dbafs);
         $baseStorage->createDirectory('images');
         $baseStorage->createDirectory('images/photos');
         $baseStorage->createDirectory('images/photos/foo');
@@ -139,6 +146,55 @@ class DirectoryFilterVirtualFilesystemTest extends TestCase
         $this->assertTrue($filterStorage->directoryExists('random/foo'));
         $this->assertSame('list', $filterStorage->read('private/documents/list'));
         $this->assertSame('thing', $filterStorage->read('random/foo/thing'));
+    }
+
+    public function testExtraMetadataIsConsistentAcrossLookupsAndListings(): void
+    {
+        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $mountManager->mount(new InMemoryFilesystemAdapter());
+
+        $dbafs = $this->createStub(DbafsManager::class);
+        $dbafs
+            ->method('getExtraMetadata')
+            ->willReturnCallback(static fn (string $path) => new ExtraMetadata(['title' => $path]))
+        ;
+
+        $storage = new VirtualFilesystem($mountManager, $dbafs);
+        $storage->write('images/photos/trip/beach.jpg', 'image');
+
+        $view = new DirectoryFilterVirtualFilesystem($storage, ['images/photos']);
+        $items = $view->listContents('', true)->toArray();
+
+        $this->assertCount(4, $items);
+
+        foreach ($items as $item) {
+            $path = $item->getPath();
+            $expected = 'images' === $path ? [] : ['title' => $path];
+
+            $this->assertSame($expected, $view->getExtraMetadata($path)->all());
+            $this->assertSame($expected, $view->get($path)->getExtraMetadata()->all());
+            $this->assertSame($expected, $item->getExtraMetadata()->all());
+        }
+    }
+
+    public function testAllowedDirectoryMetadataIsLoadedOnDemandWithAccessFlags(): void
+    {
+        $flags = VirtualFilesystemInterface::BYPASS_DBAFS;
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
+
+        $view = new DirectoryFilterVirtualFilesystem($storage, ['images/photos']);
+        $item = $view->get('images/photos', $flags);
+        $listed = $view->listContents('images', false, $flags)->first();
+
+        $storage
+            ->expects($this->exactly(2))
+            ->method('getExtraMetadata')
+            ->with('images/photos', $flags)
+            ->willReturn(new ExtraMetadata())
+        ;
+
+        $item->getExtraMetadata();
+        $listed->getExtraMetadata();
     }
 
     #[DataProvider('provideIllegalOperations')]
