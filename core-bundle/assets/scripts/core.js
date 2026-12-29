@@ -419,11 +419,13 @@ window.AjaxRequest =
 			if (item.getStyle('display') == 'none') {
 				item.setStyle('display', null);
 				$(el).addClass('foldable--open');
+				$(el).setAttribute('title', Contao.lang.collapse);
 
 				new Request.Contao().post({'action':'toggleCheckboxGroup', 'id':id, 'state':1, 'REQUEST_TOKEN':Contao.request_token});
 			} else {
 				item.setStyle('display', 'none');
 				$(el).removeClass('foldable--open');
+				$(el).setAttribute('title', Contao.lang.expand);
 
 				new Request.Contao().post({'action':'toggleCheckboxGroup', 'id':id, 'state':0, 'REQUEST_TOKEN':Contao.request_token});
 			}
