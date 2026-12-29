@@ -174,7 +174,7 @@ class SubpaletteTest extends AbstractContaoMonorepoE2ETestCase
                     event.preventDefault();
 
                     window.submittedForm = {
-                        type: new FormData(event.target).get('SUBMIT_TYPE') ?? event.submitter?.name,
+                        type: new FormData(event.target, event.submitter).get('SUBMIT_TYPE') ?? event.submitter?.name,
                         hasSubpalette: document.getElementById('sub_protected') !== null,
                     };
                 })
