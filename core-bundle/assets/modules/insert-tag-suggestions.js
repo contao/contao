@@ -14,5 +14,3 @@ export const findSuggestions = (groups, query) => {
 };
 
 export const isInsideTag = (textAfter) => /^[^{}]*}}/.test(textAfter);
-
-export const formatSnippet = (snippet) => snippet.replaceAll('*', '…');

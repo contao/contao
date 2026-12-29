@@ -41,7 +41,7 @@ class InsertTagSuggestionsTest extends AbstractContaoMonorepoE2ETestCase
         $option = $page->locator(self::FIELD_OPTION.'[aria-selected="true"]');
         $option->waitFor();
 
-        $this->assertSame('{{link_url::…}}', $option->locator('.suggestion-snippet')->innerText());
+        $this->assertSame('{{link_url::*}}', $option->locator('.suggestion-snippet')->innerText());
 
         null === $key ? $option->click() : $page->keyboard()->press($key);
         $this->waitUntilClosed($backend, self::FIELD_OPTION);
@@ -146,7 +146,7 @@ class InsertTagSuggestionsTest extends AbstractContaoMonorepoE2ETestCase
         $editor->moveCaretToEnd();
         $editor->type(' {{link_u');
 
-        $this->selectInEditor($backend, '{{link_url::…}}');
+        $this->selectInEditor($backend, '{{link_url::*}}');
 
         $editor->type('1');
         $this->assertSame('Foo {{link_url::1}}', $this->text($editor->body()));
@@ -190,7 +190,7 @@ class InsertTagSuggestionsTest extends AbstractContaoMonorepoE2ETestCase
         $editor->type(' {{link_u');
 
         // Enter selects the insert tag instead of adding an item
-        $this->selectInEditor($backend, '{{link_url::…}}');
+        $this->selectInEditor($backend, '{{link_url::*}}');
 
         $editor->type('1');
         $this->assertSame('Bar {{link_url::1}}', $this->text($editor->body()));
@@ -238,7 +238,7 @@ class InsertTagSuggestionsTest extends AbstractContaoMonorepoE2ETestCase
 
         $editor->type('u');
 
-        $this->selectInEditor($backend, '{{link_url::…}}');
+        $this->selectInEditor($backend, '{{link_url::*}}');
 
         $editor->type('1');
         $this->assertSame('Ipsum {{link_url::1}}', $this->text($editor->body()));

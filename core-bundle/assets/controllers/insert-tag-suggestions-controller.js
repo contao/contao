@@ -1,5 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
-import { findSuggestions, formatSnippet, isInsideTag } from '../modules/insert-tag-suggestions';
+import { findSuggestions, isInsideTag } from '../modules/insert-tag-suggestions';
 
 export default class extends Controller {
     #groups = null;
@@ -95,7 +95,7 @@ export default class extends Controller {
         const option = this.optionTemplateTarget.content.firstElementChild.cloneNode(true);
         option.dataset.snippet = snippet;
         option.querySelector('.suggestion-label').textContent = label;
-        option.querySelector('.suggestion-snippet').textContent = formatSnippet(snippet);
+        option.querySelector('.suggestion-snippet').textContent = snippet;
 
         return option;
     }

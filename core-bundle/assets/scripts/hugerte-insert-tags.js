@@ -1,4 +1,4 @@
-import { findSuggestions, formatSnippet, isInsideTag } from '../modules/insert-tag-suggestions';
+import { findSuggestions, isInsideTag } from '../modules/insert-tag-suggestions';
 
 const createItem = ({ label, snippet }) => ({
     type: 'cardmenuitem',
@@ -6,7 +6,7 @@ const createItem = ({ label, snippet }) => ({
     label,
     items: [
         { type: 'cardtext', text: label },
-        { type: 'cardtext', text: formatSnippet(snippet), classes: ['tox-collection__item-accessory'] },
+        { type: 'cardtext', text: snippet, classes: ['tox-collection__item-accessory'] },
     ],
 });
 
