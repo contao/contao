@@ -1266,17 +1266,11 @@ abstract class Widget extends Controller
 		$arrAttributes['dataContainer'] = $objDca;
 		$arrAttributes['value'] = StringUtil::deserialize($varValue);
 
-		// Internet Explorer does not support onchange for checkboxes and radio buttons
-		if ($arrData['eval']['submitOnChange'] ?? null)
+		$blnToggleSubpalette = ($arrData['inputType'] ?? null) == 'checkbox' && ($arrData['eval']['submitOnChange'] ?? null) && \is_array($GLOBALS['TL_DCA'][$strTable]['subpalettes'] ?? null) && \array_key_exists($strField, $GLOBALS['TL_DCA'][$strTable]['subpalettes']);
+
+		if (($arrData['eval']['submitOnChange'] ?? null) && !$blnToggleSubpalette)
 		{
-			if (($arrData['inputType'] ?? null) == 'checkbox' || ($arrData['inputType'] ?? null) == 'checkboxWizard' || ($arrData['inputType'] ?? null) == 'radio' || ($arrData['inputType'] ?? null) == 'radioTable')
-			{
-				$arrAttributes['onclick'] = trim(($arrAttributes['onclick'] ?? '') . " Backend.autoSubmit('" . $strTable . "')");
-			}
-			else
-			{
-				$arrAttributes['onchange'] = trim(($arrAttributes['onchange'] ?? '') . " Backend.autoSubmit('" . $strTable . "')");
-			}
+			$arrAttributes['data-action'] = trim(($arrAttributes['data-action'] ?? '') . ' change->contao--scroll-offset#store change->contao--auto-submit#submit');
 		}
 
 		if ($objDca instanceof DataContainer && ($arrData['eval']['insertTagSuggestions'] ?? null))
@@ -1302,7 +1296,7 @@ abstract class Widget extends Controller
 		}
 
 		// Add Ajax event
-		if (($arrData['inputType'] ?? null) == 'checkbox' && ($arrData['eval']['submitOnChange'] ?? null) && \is_array($GLOBALS['TL_DCA'][$strTable]['subpalettes'] ?? null) && \array_key_exists($strField, $GLOBALS['TL_DCA'][$strTable]['subpalettes']))
+		if ($blnToggleSubpalette)
 		{
 			$arrAttributes['onclick'] = "AjaxRequest.toggleSubpalette(this, 'sub_" . $strName . "', '" . $strField . "')";
 		}

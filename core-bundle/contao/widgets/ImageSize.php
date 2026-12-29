@@ -11,6 +11,7 @@
 namespace Contao;
 
 use Contao\CoreBundle\Security\ContaoCorePermissions;
+use Contao\CoreBundle\String\HtmlAttributes;
 
 /**
  * Provide methods to handle image size fields.
@@ -228,13 +229,13 @@ class ImageSize extends Widget
 		for ($i=0; $i<2; $i++)
 		{
 			$arrFields[] = \sprintf(
-				'<input type="text" name="%s[%s]" id="ctrl_%s" class="tl_text_4 tl_imageSize_%s" value="%s"%s data-action="focus->contao--scroll-offset#store" data-contao--image-size-target="%s">',
+				'<input type="text" name="%s[%s]" id="ctrl_%s" class="tl_text_4 tl_imageSize_%s" value="%s"%s data-contao--image-size-target="%s">',
 				$this->strName,
 				$i,
 				$this->strId . '_' . $i,
 				$i,
 				self::specialcharsValue(@$this->varValue[$i]), // see #4979
-				$this->getAttributes(),
+				(new HtmlAttributes($this->getAttributes()))->add('data-action', 'focus->contao--scroll-offset#store'),
 				$i ? 'height' : 'width',
 			);
 		}

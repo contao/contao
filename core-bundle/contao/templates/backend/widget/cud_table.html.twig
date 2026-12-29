@@ -30,7 +30,7 @@
                             .set('name', "#{name}[]")
                             .set('value', value)
                             .set('data-contao--check-all-target', 'input')
-                            .set('data-action', 'focus->contao--scroll-offset#store contao--check-all#toggleInput')
+                            .add('data-action', 'focus->contao--scroll-offset#store contao--check-all#toggleInput')
                             .addClass('tl_checkbox')
                             .setIfExists('checked', value in values)
                         %}
@@ -52,7 +52,7 @@
                                     .set('name', "#{name}[]")
                                     .set('value', value)
                                     .set('data-contao--check-all-target', 'input')
-                                    .set('data-action', 'focus->contao--scroll-offset#store contao--check-all#toggleInput')
+                                    .add('data-action', 'focus->contao--scroll-offset#store contao--check-all#toggleInput')
                                     .addClass('tl_checkbox')
                                     .setIfExists('checked', value in values)
                                 %}

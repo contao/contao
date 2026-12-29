@@ -31,7 +31,7 @@
                 .set('id', "check_all_#{id}")
                 .set('type', 'checkbox')
                 .addClass('tl_checkbox')
-                .set('data-action', 'contao--check-all#toggleAll contao--scroll-offset#store')
+                .add('data-action', 'contao--check-all#toggleAll contao--scroll-offset#store')
             %}
             <input{{ check_all_attributes }}>
             <label for="check_all_{{ id }}" class="check-all"><em>{{ 'MSC.selectAll'|trans }}</em></label>
@@ -55,7 +55,7 @@
                             .set('id', "ctrl_#{id}_#{k}#{permission.group}")
                             .set('type', 'checkbox')
                             .set('data-contao--check-all-target', 'input')
-                            .set('data-action', 'contao--check-all#toggleDependents')
+                            .add('data-action', 'contao--check-all#toggleDependents')
                             .setIfExists('checked', group_checked)
                         %}
                     {% else %}
@@ -68,7 +68,7 @@
                             .set('name', "#{name}[]")
                             .set('value', value)
                             .set('data-contao--check-all-target', 'input')
-                            .set('data-action', 'focus->contao--scroll-offset#store contao--check-all#toggleInput contao--check-all#updateGroup')
+                            .add('data-action', 'focus->contao--scroll-offset#store contao--check-all#toggleInput contao--check-all#updateGroup')
                             .setIfExists('data-contao--check-all-group-param', group_id)
                             .setIfExists('checked', value in values)
                         %}
