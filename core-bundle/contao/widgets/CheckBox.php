@@ -211,7 +211,7 @@ class CheckBox extends Widget
 				$this->mandatory ? '<span class="mandatory">*</span>' : '',
 				$this->xlabel,
 				$this->strName,
-				$blnCheckAll ? '<span><input type="checkbox" id="check_all_' . $this->strId . '" class="tl_checkbox" data-action="focus->contao--scroll-offset#store contao--check-all#toggleAll"' . ($this->onclick ? ' onclick="' . $this->onclick . '"' : '') . '> <label for="check_all_' . $this->strId . '" class="check-all"><em>' . $GLOBALS['TL_LANG']['MSC']['selectAll'] . '</em></label></span>' : '',
+				$blnCheckAll ? '<span><input type="checkbox" id="check_all_' . $this->strId . '" class="tl_checkbox"' . (new HtmlAttributes($this->getAttribute('data-action')))->add('data-action', 'focus->contao--scroll-offset#store contao--check-all#toggleAll') . ($this->onclick ? ' onclick="' . $this->onclick . '"' : '') . '> <label for="check_all_' . $this->strId . '" class="check-all"><em>' . $GLOBALS['TL_LANG']['MSC']['selectAll'] . '</em></label></span>' : '',
 				implode(' ', $arrOptions),
 				$this->wizard
 			);
@@ -237,20 +237,13 @@ class CheckBox extends Widget
 	 */
 	protected function generateCheckbox($arrOption, $i)
 	{
-		$action = (new HtmlAttributes())
-			->set('data-action', 'focus->contao--scroll-offset#store')
-			->add('data-action', 'contao--check-all#toggleInput', $this->multiple)
-			->add('data-action', $this->arrAttributes['data-action'] ?? null)
-		;
-
 		return \sprintf(
-			'<span><input type="checkbox" name="%s" id="opt_%s" class="tl_checkbox" value="%s"%s%s%s%s> <label for="opt_%s">%s%s%s</label>%s</span>',
+			'<span><input type="checkbox" name="%s" id="opt_%s" class="tl_checkbox" value="%s"%s%s%s> <label for="opt_%s">%s%s%s</label>%s</span>',
 			$this->strName . ($this->multiple ? '[]' : ''),
 			$this->strId . '_' . $i,
 			$this->multiple ? self::specialcharsValue($arrOption['value']) : 1,
 			$this->isChecked($arrOption),
-			$this->getAttributes(array('data-action')),
-			$action,
+			(new HtmlAttributes($this->getAttributes()))->add('data-action', 'focus->contao--scroll-offset#store')->add('data-action', 'contao--check-all#toggleInput', $this->multiple),
 			$this->multiple ? ' data-contao--check-all-target="input"' : '',
 			$this->strId . '_' . $i,
 			$this->mandatory && !$this->multiple ? '<span class="invisible">' . $GLOBALS['TL_LANG']['MSC']['mandatory'] . ' </span>' : '',

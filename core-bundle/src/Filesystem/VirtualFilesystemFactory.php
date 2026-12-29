@@ -30,8 +30,8 @@ class VirtualFilesystemFactory
     ) {
     }
 
-    public function __invoke(string $prefix = '', bool $readonly = false): VirtualFilesystem
+    public function __invoke(string $prefix = '', bool $readonly = false, FilesystemPermissionChecker|null $permissionChecker = null): VirtualFilesystem
     {
-        return new VirtualFilesystem($this->mountManager, $this->dbafsManager, $prefix, $readonly, $this->localeProvider);
+        return new VirtualFilesystem($this->mountManager, $this->dbafsManager, $prefix, $readonly, $this->localeProvider, $permissionChecker);
     }
 }

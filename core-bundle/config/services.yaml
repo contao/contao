@@ -397,6 +397,9 @@ services:
         arguments:
             - '%contao.max_file_upload_size%'
 
+    contao.filesystem.composite_metadata_validator:
+        class: Contao\CoreBundle\Filesystem\CompositeMetadataValidator
+
     contao.filesystem.dbafs.localized_metadata_mapper:
         class: Contao\CoreBundle\Filesystem\Dbafs\Metadata\LocalizedMetadataMapper
         arguments:
@@ -426,6 +429,16 @@ services:
         arguments:
             - '@event_dispatcher'
             - '@contao.filesystem.virtual_registry'
+            - '@contao.filesystem.composite_metadata_validator'
+
+    contao.filesystem.files_metadata_validator:
+        class: Contao\CoreBundle\Filesystem\FilesMetadataValidator
+        factory: [Contao\CoreBundle\Filesystem\FilesMetadataValidator, createWithDefaults]
+        arguments:
+            - '@validator'
+            - '@contao.filesystem.legacy_metadata_constraints'
+        tags:
+            - { name: contao.filesystem.metadata_validator, filesystem: files }
 
     contao.filesystem.file_download_helper:
         class: Contao\CoreBundle\Filesystem\FileDownloadHelper
@@ -435,6 +448,13 @@ services:
             - '@router'
             - '@security.helper'
             - '@contao.filesystem.mount_manager'
+
+    contao.filesystem.legacy_metadata_constraints:
+        class: Contao\CoreBundle\Filesystem\LegacyMetadataConstraints
+        arguments:
+            - '@contao.framework'
+            - '@translator'
+            - '@contao.intl.locales'
 
     contao.filesystem.mount_manager:
         class: Contao\CoreBundle\Filesystem\MountManager
@@ -455,6 +475,12 @@ services:
             - '@request_stack'
         tags:
             - { name: contao.public_file_uri_provider }
+
+    contao.filesystem.reference_serializer:
+        class: Contao\CoreBundle\Filesystem\Reference\FilesystemReferenceSerializer
+        arguments:
+            - '@contao.filesystem.virtual_registry'
+            - '@contao.filesystem.dbafs_manager'
 
     contao.filesystem.virtual_factory:
         class: Contao\CoreBundle\Filesystem\VirtualFilesystemFactory
@@ -1449,6 +1475,18 @@ services:
         tags:
             - { name: security.voter, priority: -1024 } # Should always come last
 
+    contao.security.files_metadata_voter:
+        class: Contao\CoreBundle\Security\Voter\FilesMetadataVoter
+        arguments:
+            - '@security.access.decision_manager'
+            - '@contao.framework'
+
+    contao.security.files_path_voter:
+        class: Contao\CoreBundle\Security\Voter\FilesPathVoter
+        arguments:
+            - '@security.access.decision_manager'
+            - '%contao.upload_path%'
+
     contao.security.frontend_preview_authenticator:
         class: Contao\CoreBundle\Security\Authentication\FrontendPreviewAuthenticator
         public: true
@@ -1832,6 +1870,7 @@ services:
     Contao\CoreBundle\Doctrine\DBAL\Hierarchy: '@contao.doctrine.dbal.hierarchy'
     Contao\CoreBundle\File\UploadSizeProvider: '@contao.file.upload_size_provider'
     Contao\CoreBundle\Filesystem\FileDownloadHelper: '@contao.filesystem.file_download_helper'
+    Contao\CoreBundle\Filesystem\Reference\FilesystemReferenceSerializer: '@contao.filesystem.reference_serializer'
     Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry: '@contao.filesystem.virtual_registry'
     Contao\CoreBundle\Fragment\FragmentCompositor: '@contao.fragment.compositor'
     Contao\CoreBundle\Framework\ContaoFramework: '@contao.framework'

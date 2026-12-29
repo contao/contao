@@ -90,7 +90,22 @@ export default class extends Controller {
         }
 
         if (isLoaded) {
-            this.element.form.requestSubmit(event.submitter);
+            this.#submit(event.submitter);
+        }
+    }
+
+    #submit(submitter) {
+        const { form } = this.element;
+        const isDetached = submitter?.isConnected === false;
+
+        if (isDetached) {
+            form.append(submitter);
+        }
+
+        form.requestSubmit(submitter);
+
+        if (isDetached) {
+            submitter.remove();
         }
     }
 

@@ -242,6 +242,13 @@ class WidgetTest extends TestCase
         ];
 
         yield [
+            [['inputType' => 'select', 'eval' => ['submitOnChange' => true]], 'name'],
+            [
+                'data-action' => 'change->contao--scroll-offset#store change->contao--auto-submit#submit',
+            ],
+        ];
+
+        yield [
             [['eval' => ['foo' => '%kernel.charset%']], 'name'],
             [
                 'foo' => 'UTF-8',
