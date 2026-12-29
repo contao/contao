@@ -63,7 +63,7 @@ function getNormalizedTokens(session, row) {
         }
 
         if (currentTextTokens.length) {
-            const value = Array.reduce(currentTextTokens, (text, token) => text + token.value, '').trim();
+            const value = currentTextTokens.reduce((text, token) => text + token.value, '').trim();
 
             if (value) {
                 tokens.push({ ...currentTextTokens[0], value });

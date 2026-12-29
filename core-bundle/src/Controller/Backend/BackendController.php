@@ -54,7 +54,7 @@ class BackendController extends AbstractController
     }
 
     #[Route('/login', name: 'contao_backend_login')]
-    #[Route('/login-link', name: 'contao_backend_login_link')]
+    #[Route('/preview-login', name: 'contao_backend_preview_login')]
     public function loginAction(Request $request): Response
     {
         $this->initializeContaoFramework();

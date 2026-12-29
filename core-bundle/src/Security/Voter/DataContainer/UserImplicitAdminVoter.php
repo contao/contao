@@ -15,7 +15,7 @@ namespace Contao\CoreBundle\Security\Voter\DataContainer;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\DataContainer\CreateAction;
 use Contao\CoreBundle\Security\DataContainer\UpdateAction;
-use Contao\StringUtil;
+use Contao\CoreBundle\Security\User\ImplicitAdminUsers;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\AccessDecisionManagerInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\CacheableVoterInterface;
@@ -23,10 +23,12 @@ use Symfony\Component\Security\Core\Authorization\Voter\CacheableVoterInterface;
 /**
  * @internal
  */
-class TemplateEditorModuleVoter implements CacheableVoterInterface
+class UserImplicitAdminVoter implements CacheableVoterInterface
 {
-    public function __construct(private readonly AccessDecisionManagerInterface $accessDecisionManager)
-    {
+    public function __construct(
+        private readonly AccessDecisionManagerInterface $accessDecisionManager,
+        private readonly ImplicitAdminUsers $implicitAdminUsers,
+    ) {
     }
 
     public function supportsAttribute(string $attribute): bool
@@ -45,17 +47,17 @@ class TemplateEditorModuleVoter implements CacheableVoterInterface
             return self::ACCESS_ABSTAIN;
         }
 
-        if (
-            !\in_array('tpl_editor', StringUtil::deserialize($subject->getNew()['modules'] ?? null, true), true)
-            || (
-                $subject instanceof UpdateAction
-                && \in_array('tpl_editor', StringUtil::deserialize($subject->getCurrent()['modules'] ?? null, true), true)
-            )
-            || $this->accessDecisionManager->decide($token, ['ROLE_ADMIN'])
-        ) {
-            return self::ACCESS_ABSTAIN;
+        $current = $subject instanceof UpdateAction ? $subject->getCurrent() : null;
+
+        foreach ($subject->getNew() ?? [] as $field => $newValue) {
+            if (
+                $this->implicitAdminUsers->getNewlyGrantedValues($field, $current[$field] ?? null, $newValue)
+                && !$this->accessDecisionManager->decide($token, ['ROLE_ADMIN'])
+            ) {
+                return self::ACCESS_DENIED;
+            }
         }
 
-        return self::ACCESS_DENIED;
+        return self::ACCESS_ABSTAIN;
     }
 }

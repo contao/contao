@@ -345,7 +345,7 @@ class CronTest extends TestCase
 
         $entity
             ->method('getName')
-            ->willReturn('Contao\CoreBundle\Cron\Cron::updateMinutelyCliCron')
+            ->willReturn(Cron::class.'::updateMinutelyCliCron')
         ;
 
         $entity
@@ -362,14 +362,14 @@ class CronTest extends TestCase
         $repository
             ->expects($this->once())
             ->method('findOneByName')
-            ->with('Contao\CoreBundle\Cron\Cron::updateMinutelyCliCron')
+            ->with(Cron::class.'::updateMinutelyCliCron')
             ->willReturn($entity)
         ;
 
         $repository
             ->expects($this->once())
             ->method('purgeOldRecords')
-            ->with(['Contao\CoreBundle\Cron\Cron::updateMinutelyCliCron'])
+            ->with([Cron::class.'::updateMinutelyCliCron'])
         ;
 
         $cache = new ArrayAdapter();
@@ -403,7 +403,7 @@ class CronTest extends TestCase
 
         $entity
             ->method('getName')
-            ->willReturn('Contao\CoreBundle\Cron\Cron::updateMinutelyCliCron')
+            ->willReturn(Cron::class.'::updateMinutelyCliCron')
         ;
 
         $entity
@@ -445,14 +445,14 @@ class CronTest extends TestCase
         $repository
             ->expects($this->once())
             ->method('findOneByName')
-            ->with('Contao\CoreBundle\Cron\Cron::updateMinutelyCliCron')
+            ->with(Cron::class.'::updateMinutelyCliCron')
             ->willReturn($entity)
         ;
 
         $repository
             ->expects($this->once())
             ->method('purgeOldRecords')
-            ->with(['Contao\CoreBundle\Cron\Cron::updateMinutelyCliCron'])
+            ->with([Cron::class.'::updateMinutelyCliCron'])
         ;
 
         $cache = new ArrayAdapter();
@@ -479,7 +479,7 @@ class CronTest extends TestCase
 
         $entity
             ->method('getName')
-            ->willReturn('Contao\CoreBundle\Fixtures\Cron\TestCronJob::skippingMethod')
+            ->willReturn(TestCronJob::class.'::skippingMethod')
         ;
 
         $entity
@@ -521,14 +521,14 @@ class CronTest extends TestCase
         $repository
             ->expects($this->once())
             ->method('findOneByName')
-            ->with('Contao\CoreBundle\Fixtures\Cron\TestCronJob::skippingMethod')
+            ->with(TestCronJob::class.'::skippingMethod')
             ->willReturn($entity)
         ;
 
         $repository
             ->expects($this->once())
             ->method('purgeOldRecords')
-            ->with(['Contao\CoreBundle\Fixtures\Cron\TestCronJob::skippingMethod'])
+            ->with([TestCronJob::class.'::skippingMethod'])
         ;
 
         $cronjob = new TestCronJob();
@@ -561,7 +561,7 @@ class CronTest extends TestCase
 
         $entity
             ->method('getName')
-            ->willReturn('Contao\CoreBundle\Fixtures\Cron\TestCronJob::skippingAsyncMethod')
+            ->willReturn(TestCronJob::class.'::skippingAsyncMethod')
         ;
 
         $entity
@@ -603,14 +603,14 @@ class CronTest extends TestCase
         $repository
             ->expects($this->once())
             ->method('findOneByName')
-            ->with('Contao\CoreBundle\Fixtures\Cron\TestCronJob::skippingAsyncMethod')
+            ->with(TestCronJob::class.'::skippingAsyncMethod')
             ->willReturn($entity)
         ;
 
         $repository
             ->expects($this->once())
             ->method('purgeOldRecords')
-            ->with(['Contao\CoreBundle\Fixtures\Cron\TestCronJob::skippingAsyncMethod'])
+            ->with([TestCronJob::class.'::skippingAsyncMethod'])
         ;
 
         $cronjob = new TestCronJob();

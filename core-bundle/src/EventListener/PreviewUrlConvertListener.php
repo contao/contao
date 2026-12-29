@@ -19,6 +19,7 @@ use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
 use Contao\CoreBundle\Routing\Page\PageRegistry;
 use Contao\CoreBundle\Routing\Page\PageRoute;
+use Contao\CoreBundle\Util\UrlUtil;
 use Contao\PageModel;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\Request;
@@ -52,7 +53,7 @@ class PreviewUrlConvertListener
         $request = $event->getRequest();
 
         if ($request->query->has('url')) {
-            $event->setUrl($request->getBaseUrl().'/'.$request->query->get('url'));
+            $event->setUrl(UrlUtil::makeAbsolutePath($request->query->get('url'), $request->getBaseUrl().'/'));
 
             return;
         }

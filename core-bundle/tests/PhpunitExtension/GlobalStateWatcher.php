@@ -194,10 +194,12 @@ final class GlobalStateWatcher implements Extension
             foreach ([
                 'Composer\InstalledVersions',
                 'Contao\CoreBundle\Util\LocaleUtil',
+                'Contao\ImagineSvg\DriverInfo',
                 'Contao\TestCase\\',
                 'DASPRiD\Enum\AbstractEnum',
                 'Doctrine\Deprecations\\Deprecation',
                 'Doctrine\Instantiator\\',
+                'Egulias\EmailValidator\Parser\PartParser',
                 'Imagine\\',
                 'Mock_',
                 'Nette\Schema\TypeExpression',

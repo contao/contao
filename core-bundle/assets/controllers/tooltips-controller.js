@@ -8,7 +8,7 @@ export default class TooltipsController extends Controller {
     #hide;
 
     static defaultOptionsMap = {
-        'a img[alt]': { x: -9, y: 30 },
+        'a img[alt]:not([alt=""])': { x: -9, y: 30 },
         '.sgallery img[alt]': { x: 0, y: 75 },
         'p.tl_tip': { x: 0, y: 23, useContent: true },
         '#home[title]': { x: 6, y: 42 },
@@ -20,7 +20,7 @@ export default class TooltipsController extends Controller {
         'img[title].gimage': { x: -9, y: 60 },
         'img[title]:not(.gimage)': { x: -9, y: 30 },
         'a[title].picker-wizard': { x: -4, y: 30 },
-        'button img[alt]': { x: -9, y: 30 },
+        'button img[alt]:not([alt=""])': { x: -9, y: 30 },
         '.tl_panel button[title]': { x: 0, y: 36 },
         '.jump-target-scroll button[title]': { x: -4, y: 36 },
         'button[title].unselectable': { x: -4, y: 20 },
@@ -47,12 +47,14 @@ export default class TooltipsController extends Controller {
         this.element.addEventListener('pointerover', this.#show);
         this.element.addEventListener('pointerout', this.#hide);
         this.element.addEventListener('click', this.#hide, true);
+        this.element.addEventListener('click', this.#show);
     }
 
     disconnect() {
         this.element.removeEventListener('pointerover', this.#show);
         this.element.removeEventListener('pointerout', this.#hide);
         this.element.removeEventListener('click', this.#hide, true);
+        this.element.removeEventListener('click', this.#show);
 
         this.#tooltip.remove();
     }

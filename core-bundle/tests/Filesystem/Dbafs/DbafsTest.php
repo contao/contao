@@ -28,9 +28,11 @@ use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Tests\TestCase;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\Column;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
+use League\Flysystem\Local\LocalFilesystemAdapter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\EventDispatcher\EventDispatcher;
@@ -542,9 +544,14 @@ class DbafsTest extends TestCase
 
         $connection = $this->createMock(Connection::class);
         $connection
+            ->method('getDatabasePlatform')
+            ->willReturn(new MySQLPlatform())
+        ;
+
+        $connection
             ->expects($this->once())
             ->method('fetchAllNumeric')
-            ->with("SELECT path, uuid, hash, IF(type = 'folder', 1, 0), NULL FROM tl_files", [], [])
+            ->with($this->stringStartsWith("SELECT path, uuid, hash, IF(type = 'folder', 1, 0), NULL FROM tl_files"))
             ->willReturn([
                 ['file1', $this->generateUuid(1)->toBinary(), 'af17bc3b4a86a96a0f053a7e5f7c18ba', 0, null],
                 ['file2', $this->generateUuid(2)->toBinary(), 'ab86a1e1ef70dff97959067b723c5c24', 0, null],
@@ -1257,6 +1264,113 @@ class DbafsTest extends TestCase
         $dbafs->sync();
     }
 
+    public function testSingleFileSyncSkipsDirectoryListing(): void
+    {
+        $adapter = $this->getMockBuilder(InMemoryFilesystemAdapter::class)->onlyMethods(['listContents'])->getMock();
+        $adapter
+            ->expects($this->never())
+            ->method('listContents')
+        ;
+
+        $filesystem = new VirtualFilesystem((new MountManager())->mount($adapter), new DbafsManager(new EventDispatcher()));
+        $filesystem->write('file', 'content');
+
+        $changes = $this->getDbafs(null, $filesystem)->computeChangeSet('file');
+
+        $this->assertCount(1, $changes->getItemsToCreate());
+        $this->assertTrue($changes->getItemsToCreate()[0]->isFile());
+    }
+
+    #[DataProvider('provideAdapterTypes')]
+    public function testScopedDirectoryAndDeletedFileSync(bool $local): void
+    {
+        $adapter = $local ? new LocalFilesystemAdapter(self::getTempDir().'/local') : new InMemoryFilesystemAdapter();
+        $filesystem = new VirtualFilesystem((new MountManager())->mount($adapter), new DbafsManager(new EventDispatcher()));
+        $filesystem->write('dir/direct', 'direct');
+        $filesystem->write('dir/nested/child', 'child');
+        $filesystem->write('removed', 'old');
+        $filesystem->delete('removed');
+
+        $connection = $this->createStub(Connection::class);
+        $connection
+            ->method('fetchAllNumeric')
+            ->willReturn([['removed', $this->generateUuid(1)->toBinary(), md5('old'), 0, null]])
+        ;
+        $dbafs = $this->getDbafs($connection, $filesystem);
+
+        $deleted = $dbafs->computeChangeSet('removed')->getItemsToDelete();
+        $this->assertCount(1, $deleted);
+        $this->assertSame('removed', $deleted[0]->getPath());
+        $this->assertTrue($deleted[0]->isFile());
+
+        foreach (['dir/*' => ['dir', 'dir/direct'], 'dir' => ['dir', 'dir/direct', 'dir/nested', 'dir/nested/child']] as $scope => $expected) {
+            $paths = [];
+
+            foreach ($dbafs->computeChangeSet($scope)->getItemsToCreate() as $item) {
+                $paths[] = $item->getPath();
+            }
+
+            $this->assertEqualsCanonicalizing($expected, $paths);
+        }
+    }
+
+    public static function provideAdapterTypes(): iterable
+    {
+        yield 'local' => [true];
+        yield 'in-memory' => [false];
+    }
+
+    public function testSyncUpdatesParentUuidWhenMovingADirectory(): void
+    {
+        $fileHash = md5('content');
+        $directoryHash = md5($fileHash.'file.txt');
+        $parentHash = md5($directoryHash.'bar');
+
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('fetchAllNumeric')
+            ->willReturn([
+                ['foo', 'foo-uuid', md5($parentHash.'moo'), 1, null],
+                ['foo/moo', 'moo-uuid', $parentHash, 1, null],
+                ['foo/moo/bar', 'bar-uuid', $directoryHash, 1, null],
+                ['foo/moo/bar/file.txt', 'file-uuid', $fileHash, 0, null],
+            ])
+        ;
+
+        $parentsByMovedPath = [];
+
+        $connection
+            ->method('update')
+            ->willReturnCallback(
+                static function (string $table, array $updates) use (&$parentsByMovedPath): int {
+                    if (isset($updates['path'])) {
+                        $parentsByMovedPath[$updates['path']] = $updates['pid'];
+                    }
+
+                    return 1;
+                },
+            )
+        ;
+
+        $filesystem = new VirtualFilesystem(
+            $this->getMountManagerWithRootAdapter(),
+            new DbafsManager(new EventDispatcher()),
+        );
+        $filesystem->createDirectory('foo/moo');
+        $filesystem->write('foo/bar/file.txt', 'content');
+
+        $this->getDbafs($connection, $filesystem)->sync('foo/moo/bar', 'foo/bar');
+
+        $this->assertSame(
+            [
+                'foo/bar' => 'foo-uuid',
+                'foo/bar/file.txt' => 'bar-uuid',
+            ],
+            $parentsByMovedPath,
+        );
+    }
+
     public function testSyncWithoutChanges(): void
     {
         $filesystem = $this->createStub(VirtualFilesystemInterface::class);
@@ -1395,6 +1509,11 @@ class DbafsTest extends TestCase
             $connection
                 ->method('quoteIdentifier')
                 ->willReturnArgument(0)
+            ;
+
+            $connection
+                ->method('getDatabasePlatform')
+                ->willReturn(new MySQLPlatform())
             ;
         }
 

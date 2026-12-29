@@ -203,7 +203,7 @@ class ModuleUnsubscribe extends Module
 
 		$this->Template->selectedChannels = $arrChannels;
 
-		// Validate the captcha before checking for new subscriptions
+		// Validate the captcha before checking for existing subscriptions
 		if ($objWidget !== null)
 		{
 			$objWidget->validate();
@@ -214,7 +214,7 @@ class ModuleUnsubscribe extends Module
 			}
 		}
 
-		// Check if there are any new subscriptions
+		// Check if there are any existing subscriptions
 		$arrSubscriptions = array();
 
 		if (($objSubscription = NewsletterRecipientsModel::findBy(array("email=? AND active=1"), $varInput)) !== null)

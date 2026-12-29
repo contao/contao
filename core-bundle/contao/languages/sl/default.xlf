@@ -3179,6 +3179,9 @@
         <source>Collapse menu: </source>
         <target>Skrči meni:</target>
       </trans-unit>
+      <trans-unit id="MSC.ariaMenuToggle">
+        <source>Toggle menu</source>
+      </trans-unit>
       <trans-unit id="MSC.skipToContent">
         <source>Skip to content</source>
         <target>Preskoči na vsebino</target>

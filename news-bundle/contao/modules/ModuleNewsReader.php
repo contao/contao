@@ -98,6 +98,8 @@ class ModuleNewsReader extends ModuleNews
 			throw new PageNotFoundException('Page not found: ' . Environment::get('uri'));
 		}
 
+		$objArchive = NewsArchiveModel::findById($objArticle->pid);
+
 		// Redirect if the news item has a target URL (see #1498)
 		switch ($objArticle->source)
 		{
@@ -167,12 +169,21 @@ class ModuleNewsReader extends ModuleNews
 			}
 		}
 
-		// Update the JSON+LD "searchIndexer" setting
-		$pageSchema = $responseContext->get(JsonLdManager::class)->getGraphForSchema(JsonLdManager::SCHEMA_CONTAO)->get(ContaoPageSchema::class);
-
-		if ($objArticle->searchIndexer)
+		if ($responseContext?->has(JsonLdManager::class))
 		{
-			$pageSchema['searchIndexer'] = $objArticle->searchIndexer;
+			$pageSchema = $responseContext->get(JsonLdManager::class)->getGraphForSchema(JsonLdManager::SCHEMA_CONTAO)->get(ContaoPageSchema::class);
+
+			// Update the JSON+LD "searchIndexer" setting
+			if ($objArticle->searchIndexer)
+			{
+				$pageSchema['searchIndexer'] = $objArticle->searchIndexer;
+			}
+
+			if ($objArchive?->protected)
+			{
+				$pageSchema->setProtected(true);
+				$pageSchema->setGroups(StringUtil::deserialize($objArchive->groups, true));
+			}
 		}
 
 		$arrArticle = $this->parseArticle($objArticle);
@@ -188,7 +199,7 @@ class ModuleNewsReader extends ModuleNews
 			return;
 		}
 
-		if (!$objArchive = NewsArchiveModel::findById($objArticle->pid))
+		if (!$objArchive)
 		{
 			return;
 		}

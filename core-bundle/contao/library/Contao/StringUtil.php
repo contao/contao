@@ -40,7 +40,8 @@ class StringUtil
 		$strString = preg_replace('/[\t\n\r]+/', ' ', $strString);
 		$strString = strip_tags($strString);
 
-		if (mb_strlen($strString) <= $intNumberOfChars)
+		// Count entities as one character like the loop below does
+		if (mb_strlen(static::decodeEntities($strString)) <= $intNumberOfChars)
 		{
 			return $strString;
 		}

@@ -2,6 +2,66 @@
 
 This project adheres to [Semantic Versioning].
 
+## [5.7.20] (2026-12-22)
+
+**Fixed issues:**
+
+- [#10726] Do not show the native tooltip on tooltip targets ([zoglo])
+- [#10723] Use a separate ARIA label for the accessible navigation toggle ([zoglo])
+- [#10719] Fix the show operation modal ([zoglo])
+- [#10708] Keep the configured pagination parameter in canonical URLs ([Toflar])
+
+## [5.7.19] (2026-12-15)
+
+**Security fixes:**
+
+- [GHSA-v3pq-98cc-pwcr]: Remember-me tokens are not revoked when enabling two-factor authentication
+- [GHSA-98hm-58c9-9jx6]: Login link disclosure in the back end preview
+- [GHSA-488c-h59c-mrf9]: Improper session invalidation when the activation period of a user expires
+- [GHSA-4jw6-456m-3gw3]: Trusted devices are not revoked when enabling two-factor authentication
+- [GHSA-wrj2-r6hc-wp9j]: Insufficient permission check in the comments backend module
+- [GHSA-qh4m-xxcv-qmc4]: Stored cross-site scripting in the backend picker
+- [GHSA-g7g5-3m7j-hqh3]: Comment subscription tokens can be leaked via 404 pages
+- [GHSA-qrwc-52hv-rq7c]: Filemount access-control bypass in DC_Folder::overrideAll
+- [GHSA-wm32-jj66-325j]: Filemount restrictions not enforced in the FileTree widget
+- [GHSA-rq8m-jwpr-x4mr]: Improper access control in the file editor
+- [GHSA-4q9r-hfqg-jm43]: Information disclosure in the frontend search index
+- [GHSA-fjx8-48jf-r2vp]: Insufficient permission check in the CSV import
+- [GHSA-mrxc-hhfq-r2qm]: Stored cross-site scripting via the CSV import
+- [GHSA-fj86-px8h-j53h]: Insufficient permission checks when copying pages in the backend
+- [GHSA-h847-8r25-q6xj]: Insufficient permission checks when restoring previous versions
+
+## [5.7.18] (2026-12-11)
+
+**Fixed issues:**
+
+- [#10589] Fix the version conflict not being shown ([zoglo])
+- [#10694] Avoid `FIND_IN_SET` when preloading file models ([Toflar])
+- [#10689] Add more layout blocks ([fritzmg])
+- [#10685] Respect document IDs when reindexing backend search tables ([Toflar])
+- [#10657] Make the field IDs of the Twig login templates unique ([tonsinn])
+- [#10670] Make the ALTCHA challenge consumption atomic ([lukasbableck])
+- [#10673] Do not add the filter toggle if a DCA does not have `panelLayout` set ([lukasbableck])
+- [#10661] Add an autowiring alias for `contao.twig.studio.cache_invalidator` ([fritzmg])
+- [#10645] Fix a type error in the content element list for very large HTML comments ([MikeFTV])
+- [#10655] Add a default ARIA label to the burger button of the accessible navigation ([tonsinn])
+- [#10628] Do not render `login_menu` twice ([fritzmg])
+- [#10609] Remove expanded subpalettes in `Palette::removeField()` ([Toflar])
+- [#10584] Fix several Turbo issues in the back end ([zoglo])
+- [#10585] Fix an undefined array key warning when editing records without a PID ([zoglo])
+- [#10588] Do not fire the domready event if a frame is rendered ([zoglo])
+- [#10583] Fix the checked state of unknown options in the checkbox wizard ([patrickjDE])
+- [#10576] Backport the E2E test foundation to Contao 5.7 ([zoglo])
+- [#10578] Do not submit the newsletter send form with Turbo ([zoglo])
+- [#10572] Remove table locking from cron ([ausi])
+- [#10563] Do not validate the fields of a hidden row in the row wizard ([zoglo])
+- [#10496] Prevent backup codes to be stored in Turbo's cache ([fritzmg])
+- [#10475] Fix the `Save and new` and `Save and duplicate` permission checks for pages ([zoglo])
+- [#10564] Fix nested row wizards after copying or moving a row ([zoglo])
+- [#10560] Fix the checkbox `id` and `for` attributes in the module wizard template ([isihussain])
+- [#10549] Keep adopted Turbo prefetch requests alive ([zoglo])
+- [#10556] Add support for a save and load callback on individual row wizard fields ([aschempp])
+
 ## [5.7.17] (2026-11-11)
 
 **Security fixes:**
@@ -13,10 +73,10 @@ This project adheres to [Semantic Versioning].
 - [GHSA-pc2r-hvrc-f4v6]: Cross-site scripting in the figure insert tag
 - [GHSA-rgq4-cg48-xjxj]: Insufficient CSRF protection for backend login
 - [GHSA-5mw8-wv8h-h6hx]: Insufficient scope validation for passkey authentication
-- [GHSA-26h3-f97j-vj85]: Contao crawler leaks confidental headers
-- [GHSA-9jfh-v443-w3fj]: Filemount access-control bypass in DC_Folder::editAll
-- [GHSA-r7cf-mfp4-r23h]: Path traversal via decode-after-check in the image insert tag
-- [GHSA-4mx5-xq7q-77cm]: Server-side request forgery via unvalidated feed URL in the legacy RSS reader module
+- [GHSA-26h3-f97j-vj85]: Contao crawler leaks confidential headers
+- [CVE-2026-126662]: Filemount access-control bypass in DC_Folder::editAll
+- [CVE-2026-126663]: Path traversal via decode-after-check in the image insert tag
+- [GHSA-4mx5-xq7q-77cm]: Server-side request forgery via unvalidated RSS feed URLs in the legacy module
 - [GHSA-58r4-2p86-jp4x]: HTML sanitizer is vulnerable to DOM clobbering
 
 ## [5.7.16] (2026-11-06)
@@ -148,7 +208,7 @@ This project adheres to [Semantic Versioning].
 - [#10050] Resolve insert tags in the ARIA labels of the navigation ([zoglo])
 - [#10051] Use `element.id` as a fallback to disconnect the TinyMCE instance ([zoglo])
 - [#10054] Fix the profile button styles for the `hover` and `active` state ([zoglo])
-- [#10053] Use the dedicated Webauthn Stimulus controllers ([zoglo])
+- [#10053] Use the dedicated WebAuthn Stimulus controllers ([zoglo])
 - [#9116] Stop using `$request->get()` ([leofeyer])
 - [#10047] Add the new element CSS classes in addition to the old ones ([leofeyer])
 - [#9912] Check for copy and delete actions in the row wizard ([aschempp])
@@ -692,6 +752,9 @@ This project adheres to [Semantic Versioning].
 - [#8896] Remove a superfluous `"` in the data-action attribute of the `be_main` template ([zoglo])
 
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
+[5.7.20]: https://github.com/contao/contao/releases/tag/5.7.20
+[5.7.19]: https://github.com/contao/contao/releases/tag/5.7.19
+[5.7.18]: https://github.com/contao/contao/releases/tag/5.7.18
 [5.7.17]: https://github.com/contao/contao/releases/tag/5.7.17
 [5.7.16]: https://github.com/contao/contao/releases/tag/5.7.16
 [5.7.15]: https://github.com/contao/contao/releases/tag/5.7.15
@@ -714,6 +777,21 @@ This project adheres to [Semantic Versioning].
 [5.7.0-RC3]: https://github.com/contao/contao/releases/tag/5.7.0-RC3
 [5.7.0-RC2]: https://github.com/contao/contao/releases/tag/5.7.0-RC2
 [5.7.0-RC1]: https://github.com/contao/contao/releases/tag/5.7.0-RC1
+[GHSA-v3pq-98cc-pwcr]: https://github.com/contao/contao/security/advisories/GHSA-v3pq-98cc-pwcr
+[GHSA-98hm-58c9-9jx6]: https://github.com/contao/contao/security/advisories/GHSA-98hm-58c9-9jx6
+[GHSA-488c-h59c-mrf9]: https://github.com/contao/contao/security/advisories/GHSA-488c-h59c-mrf9
+[GHSA-4jw6-456m-3gw3]: https://github.com/contao/contao/security/advisories/GHSA-4jw6-456m-3gw3
+[GHSA-wrj2-r6hc-wp9j]: https://github.com/contao/contao/security/advisories/GHSA-wrj2-r6hc-wp9j
+[GHSA-qh4m-xxcv-qmc4]: https://github.com/contao/contao/security/advisories/GHSA-qh4m-xxcv-qmc4
+[GHSA-g7g5-3m7j-hqh3]: https://github.com/contao/contao/security/advisories/GHSA-g7g5-3m7j-hqh3
+[GHSA-qrwc-52hv-rq7c]: https://github.com/contao/contao/security/advisories/GHSA-qrwc-52hv-rq7c
+[GHSA-wm32-jj66-325j]: https://github.com/contao/contao/security/advisories/GHSA-wm32-jj66-325j
+[GHSA-rq8m-jwpr-x4mr]: https://github.com/contao/contao/security/advisories/GHSA-rq8m-jwpr-x4mr
+[GHSA-4q9r-hfqg-jm43]: https://github.com/contao/contao/security/advisories/GHSA-4q9r-hfqg-jm43
+[GHSA-fjx8-48jf-r2vp]: https://github.com/contao/contao/security/advisories/GHSA-fjx8-48jf-r2vp
+[GHSA-mrxc-hhfq-r2qm]: https://github.com/contao/contao/security/advisories/GHSA-mrxc-hhfq-r2qm
+[GHSA-fj86-px8h-j53h]: https://github.com/contao/contao/security/advisories/GHSA-fj86-px8h-j53h
+[GHSA-h847-8r25-q6xj]: https://github.com/contao/contao/security/advisories/GHSA-h847-8r25-q6xj
 [GHSA-xh3r-77ch-frm3]: https://github.com/contao/contao/security/advisories/GHSA-xh3r-77ch-frm3
 [GHSA-wvj5-rchg-986m]: https://github.com/contao/contao/security/advisories/GHSA-wvj5-rchg-986m
 [GHSA-6m74-9w88-r3fh]: https://github.com/contao/contao/security/advisories/GHSA-6m74-9w88-r3fh
@@ -722,8 +800,8 @@ This project adheres to [Semantic Versioning].
 [GHSA-rgq4-cg48-xjxj]: https://github.com/contao/contao/security/advisories/GHSA-rgq4-cg48-xjxj
 [GHSA-5mw8-wv8h-h6hx]: https://github.com/contao/contao/security/advisories/GHSA-5mw8-wv8h-h6hx
 [GHSA-26h3-f97j-vj85]: https://github.com/contao/contao/security/advisories/GHSA-26h3-f97j-vj85
-[GHSA-9jfh-v443-w3fj]: https://github.com/contao/contao/security/advisories/GHSA-9jfh-v443-w3fj
-[GHSA-r7cf-mfp4-r23h]: https://github.com/contao/contao/security/advisories/GHSA-r7cf-mfp4-r23h
+[CVE-2026-126662]: https://github.com/contao/contao/security/advisories/GHSA-9jfh-v443-w3fj
+[CVE-2026-126663]: https://github.com/contao/contao/security/advisories/GHSA-r7cf-mfp4-r23h
 [GHSA-4mx5-xq7q-77cm]: https://github.com/contao/contao/security/advisories/GHSA-4mx5-xq7q-77cm
 [GHSA-58r4-2p86-jp4x]: https://github.com/contao/contao/security/advisories/GHSA-58r4-2p86-jp4x
 [CVE-2026-107842]: https://github.com/contao/contao/security/advisories/GHSA-x2rp-9qf7-2fmq
@@ -750,11 +828,14 @@ This project adheres to [Semantic Versioning].
 [diekatrin]: https://github.com/diekatrin
 [fiedsch]: https://github.com/fiedsch
 [fritzmg]: https://github.com/fritzmg
+[isihussain]: https://github.com/isihussain
 [leofeyer]: https://github.com/leofeyer
 [lukasbableck]: https://github.com/lukasbableck
 [m-vo]: https://github.com/m-vo
 [MarkejN]: https://github.com/MarkejN
 [michb]: https://github.com/michb
+[MikeFTV]: https://github.com/MikeFTV
+[patrickjDE]: https://github.com/patrickjDE
 [pressi]: https://github.com/pressi
 [qzminski]: https://github.com/qzminski
 [ReneLuecking]: https://github.com/ReneLuecking
@@ -762,6 +843,7 @@ This project adheres to [Semantic Versioning].
 [stefansl]: https://github.com/stefansl
 [Tastaturberuf]: https://github.com/Tastaturberuf
 [Toflar]: https://github.com/Toflar
+[tonsinn]: https://github.com/tonsinn
 [XananasX7]: https://github.com/XananasX7
 [xchs]: https://github.com/xchs
 [zoglo]: https://github.com/zoglo
@@ -1293,13 +1375,43 @@ This project adheres to [Semantic Versioning].
 [#10403]: https://github.com/contao/contao/pull/10403
 [#10430]: https://github.com/contao/contao/pull/10430
 [#10432]: https://github.com/contao/contao/pull/10432
+[#10475]: https://github.com/contao/contao/pull/10475
 [#10476]: https://github.com/contao/contao/pull/10476
 [#10485]: https://github.com/contao/contao/pull/10485
 [#10486]: https://github.com/contao/contao/pull/10486
 [#10487]: https://github.com/contao/contao/pull/10487
+[#10496]: https://github.com/contao/contao/pull/10496
 [#10501]: https://github.com/contao/contao/pull/10501
 [#10508]: https://github.com/contao/contao/pull/10508
 [#10509]: https://github.com/contao/contao/pull/10509
 [#10510]: https://github.com/contao/contao/pull/10510
 [#10529]: https://github.com/contao/contao/pull/10529
 [#10546]: https://github.com/contao/contao/pull/10546
+[#10549]: https://github.com/contao/contao/pull/10549
+[#10556]: https://github.com/contao/contao/pull/10556
+[#10560]: https://github.com/contao/contao/pull/10560
+[#10563]: https://github.com/contao/contao/pull/10563
+[#10564]: https://github.com/contao/contao/pull/10564
+[#10572]: https://github.com/contao/contao/pull/10572
+[#10576]: https://github.com/contao/contao/pull/10576
+[#10578]: https://github.com/contao/contao/pull/10578
+[#10583]: https://github.com/contao/contao/pull/10583
+[#10584]: https://github.com/contao/contao/pull/10584
+[#10585]: https://github.com/contao/contao/pull/10585
+[#10588]: https://github.com/contao/contao/pull/10588
+[#10589]: https://github.com/contao/contao/pull/10589
+[#10609]: https://github.com/contao/contao/pull/10609
+[#10628]: https://github.com/contao/contao/pull/10628
+[#10645]: https://github.com/contao/contao/pull/10645
+[#10655]: https://github.com/contao/contao/pull/10655
+[#10657]: https://github.com/contao/contao/pull/10657
+[#10661]: https://github.com/contao/contao/pull/10661
+[#10670]: https://github.com/contao/contao/pull/10670
+[#10673]: https://github.com/contao/contao/pull/10673
+[#10685]: https://github.com/contao/contao/pull/10685
+[#10689]: https://github.com/contao/contao/pull/10689
+[#10694]: https://github.com/contao/contao/pull/10694
+[#10708]: https://github.com/contao/contao/pull/10708
+[#10719]: https://github.com/contao/contao/pull/10719
+[#10723]: https://github.com/contao/contao/pull/10723
+[#10726]: https://github.com/contao/contao/pull/10726

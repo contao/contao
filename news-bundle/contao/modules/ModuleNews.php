@@ -88,7 +88,8 @@ abstract class ModuleNews extends Module
 		$objTemplate->subHeadline = $objArticle->subheadline;
 		$objTemplate->hasSubHeadline = '' !== $objArticle->subheadline;
 		$objTemplate->linkHeadline = $objArticle->headline;
-		$objTemplate->archive = NewsArchiveModel::findById($objArticle->pid);
+		$objArchive = NewsArchiveModel::findById($objArticle->pid);
+		$objTemplate->archive = $objArchive;
 		$objTemplate->count = $intCount; // see #5708
 		$objTemplate->text = Template::once(static fn (): string => '');
 		$objTemplate->hasTeaser = false;
@@ -252,7 +253,14 @@ abstract class ModuleNews extends Module
 			return $jsonLd;
 		};
 
-		return $objTemplate->parse();
+		$strBuffer = $objTemplate->parse();
+
+		if ($objArchive?->protected)
+		{
+			$strBuffer = "\n<!-- indexer::stop --><!-- indexer::protected -->" . $strBuffer . "<!-- indexer::continue -->\n";
+		}
+
+		return $strBuffer;
 	}
 
 	/**

@@ -12,23 +12,23 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Set up PHP
-              uses: shivammathur/setup-php@v2
+              uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
               with:
                   php-version: '8.3'
                   extensions: dom, fileinfo, filter, gd, hash, intl, json, mbstring, mysqli, pcre, pdo_mysql, zlib
                   coverage: none
 
             - name: Checkout
-              uses: actions/checkout@v6
+              uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
                   show-progress: false
                   persist-credentials: false
 
             - name: Install Contao
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
 
             - name: Install Rector
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
               with:
                   working-directory: vendor-bin/rector
 
@@ -40,23 +40,23 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Set up PHP
-              uses: shivammathur/setup-php@v2
+              uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
               with:
                   php-version: '8.3'
                   extensions: dom, fileinfo, filter, gd, hash, intl, json, mbstring, mysqli, pcre, pdo_mysql, zlib
                   coverage: none
 
             - name: Checkout
-              uses: actions/checkout@v6
+              uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
                   show-progress: false
                   persist-credentials: false
 
             - name: Install Contao
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
 
             - name: Install ECS
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
               with:
                   working-directory: vendor-bin/ecs
 
@@ -68,23 +68,23 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Set up PHP
-              uses: shivammathur/setup-php@v2
+              uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
               with:
                   php-version: '8.3'
                   extensions: dom, fileinfo, filter, gd, hash, intl, json, mbstring, mysqli, pcre, pdo_mysql, zlib
                   coverage: none
 
             - name: Checkout
-              uses: actions/checkout@v6
+              uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
                   show-progress: false
                   persist-credentials: false
 
             - name: Install Contao
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
 
             - name: Install ECS
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
               with:
                   working-directory: vendor-bin/ecs
 
@@ -99,23 +99,23 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Set up PHP
-              uses: shivammathur/setup-php@v2
+              uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
               with:
                   php-version: '8.3'
                   extensions: dom, fileinfo, filter, gd, hash, intl, json, mbstring, mysqli, pcre, pdo_mysql, zlib
                   coverage: none
 
             - name: Checkout
-              uses: actions/checkout@v6
+              uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
                   show-progress: false
                   persist-credentials: false
 
             - name: Install Contao
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
 
             - name: Install Twig CS Fixer
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
               with:
                   working-directory: vendor-bin/twig-cs-fixer
 
@@ -127,23 +127,23 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Set up PHP
-              uses: shivammathur/setup-php@v2
+              uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
               with:
                   php-version: '8.3'
                   extensions: dom, fileinfo, filter, gd, hash, intl, json, mbstring, mysqli, pcre, pdo_mysql, zlib
                   coverage: none
 
             - name: Checkout
-              uses: actions/checkout@v6
+              uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
                   show-progress: false
                   persist-credentials: false
 
             - name: Install Contao
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
 
             - name: Install PHPStan
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
               with:
                   working-directory: vendor-bin/phpstan
 
@@ -157,7 +157,7 @@ jobs:
             PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.contao-e2e/cache/playwright
         steps:
             - name: Set up PHP
-              uses: shivammathur/setup-php@v2
+              uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
               with:
                   php-version: '8.3'
                   extensions: dom, fileinfo, filter, gd, hash, intl, json, mbstring, mysqli, opcache, pcre, pdo_mysql, zlib
@@ -165,19 +165,19 @@ jobs:
                   coverage: none
 
             - name: Checkout
-              uses: actions/checkout@v6
+              uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
                   show-progress: false
                   persist-credentials: false
 
             - name: Set up Node.js
-              uses: actions/setup-node@v6
+              uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
               with:
                   node-version: 26
                   cache: npm
 
             - name: Install the dependencies
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
 
             - name: Install the Node packages
               run: npm ci
@@ -192,13 +192,13 @@ jobs:
               run: vendor/bin/contao-e2e cache:metadata
 
             - name: Restore Playwright browsers
-              uses: actions/cache@v5
+              uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
               with:
                   path: .contao-e2e/cache/playwright
                   key: playwright-${{ hashFiles('.contao-e2e/cache-keys/playwright') }}
 
             - name: Restore E2E setup cache
-              uses: actions/cache@v5
+              uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
               with:
                   path: .contao-e2e/cache/e2e
                   key: contao-e2e-${{ hashFiles('.contao-e2e/cache-keys/e2e') }}-${{ github.sha }}
@@ -215,7 +215,7 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Checkout
-              uses: actions/checkout@v6
+              uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
                   show-progress: false
                   persist-credentials: false
@@ -228,7 +228,7 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Checkout
-              uses: actions/checkout@v6
+              uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
                   show-progress: false
                   persist-credentials: false
@@ -247,23 +247,23 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Set up PHP
-              uses: shivammathur/setup-php@v2
+              uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
               with:
                   php-version: '8.3'
                   extensions: dom, fileinfo, filter, gd, hash, intl, json, mbstring, mysqli, pcre, pdo_mysql, zlib
                   coverage: none
 
             - name: Checkout
-              uses: actions/checkout@v6
+              uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
                   show-progress: false
                   persist-credentials: false
 
             - name: Install Contao
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
 
             - name: Install the service linter
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
               with:
                   working-directory: vendor-bin/service-linter
 
@@ -275,21 +275,21 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Set up PHP
-              uses: shivammathur/setup-php@v2
+              uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
               with:
                   php-version: '8.3'
                   extensions: dom, fileinfo, filter, gd, hash, intl, json, mbstring, mysqli, pcre, pdo_mysql, zlib
                   coverage: none
 
             - name: Checkout
-              uses: actions/checkout@v6
+              uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
                   fetch-depth: 0
                   show-progress: false
                   persist-credentials: false
 
             - name: Install Contao
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
 
             - name: Check for unknown symbols (contao/contao)
               run: vendor/bin/composer-dependency-analyser --config=depcheck.php
@@ -320,7 +320,7 @@ jobs:
                 php: ['8.3', '8.4', '8.5']
         steps:
             - name: Set up PHP
-              uses: shivammathur/setup-php@v2
+              uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
               with:
                   php-version: ${{ matrix.php }}
                   extensions: dom, fileinfo, filter, gd, hash, intl, json, mbstring, mysqli, pcre, pdo_mysql, zlib
@@ -332,13 +332,13 @@ jobs:
                   mysql -uroot -proot -e "CREATE database contao_test"
 
             - name: Checkout
-              uses: actions/checkout@v6
+              uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
                   show-progress: false
                   persist-credentials: false
 
             - name: Install Contao
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
 
             - name: Run the unit tests
               run: vendor/bin/phpunit --fail-on-phpunit-notice
@@ -358,20 +358,20 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Set up PHP
-              uses: shivammathur/setup-php@v2
+              uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
               with:
                   php-version: '8.3'
                   extensions: dom, fileinfo, filter, gd, hash, intl, json, mbstring, mysqli, pcre, pdo_mysql, zlib
                   coverage: none
 
             - name: Checkout
-              uses: actions/checkout@v6
+              uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
                   show-progress: false
                   persist-credentials: false
 
             - name: Install Contao
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
 
             - name: Run the unit tests in reverse order
               run: vendor/bin/phpunit --order-by=reverse --extension Contao\\CoreBundle\\Tests\\PhpunitExtension\\GlobalStateWatcher
@@ -382,7 +382,7 @@ jobs:
         continue-on-error: true
         steps:
             - name: Set up PHP
-              uses: shivammathur/setup-php@v2
+              uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
               with:
                   php-version: nightly
                   extensions: dom, fileinfo, filter, gd, hash, intl, json, mbstring, mysqli, pcre, pdo_mysql, zlib
@@ -394,13 +394,13 @@ jobs:
                   mysql -uroot -proot -e "CREATE database contao_test"
 
             - name: Checkout
-              uses: actions/checkout@v6
+              uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
                   show-progress: false
                   persist-credentials: false
 
             - name: Install Contao
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
               with:
                   composer-options: --ignore-platform-req=php+
 
@@ -417,7 +417,7 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Set up PHP
-              uses: shivammathur/setup-php@v2
+              uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
               with:
                   php-version: '8.3'
                   extensions: dom, fileinfo, filter, gd, hash, intl, json, mbstring, mysqli, pcre, pdo_mysql, zlib
@@ -429,13 +429,13 @@ jobs:
                   mysql -uroot -proot -e "CREATE database contao_test"
 
             - name: Checkout
-              uses: actions/checkout@v6
+              uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
                   show-progress: false
                   persist-credentials: false
 
             - name: Install Contao
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
               with:
                   dependency-versions: lowest
 
@@ -457,14 +457,14 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Set up PHP
-              uses: shivammathur/setup-php@v2
+              uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
               with:
                   php-version: '8.3'
                   extensions: dom, fileinfo, filter, gd, hash, intl, json, mbstring, mysqli, pcre, pdo_mysql, zlib
                   coverage: none
 
             - name: Checkout
-              uses: actions/checkout@v6
+              uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
                   show-progress: false
                   persist-credentials: false
@@ -500,23 +500,23 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Set up PHP
-              uses: shivammathur/setup-php@v2
+              uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
               with:
                   php-version: '8.3'
                   extensions: json, zlib
                   coverage: none
 
             - name: Checkout
-              uses: actions/checkout@v6
+              uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
               with:
                   show-progress: false
                   persist-credentials: false
 
             - name: Install Contao
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
 
             - name: Install the monorepo tools
-              uses: ramsey/composer-install@v4
+              uses: ramsey/composer-install@26d8a556604053a9612623447203a691f406fbe6 # v4
               with:
                   working-directory: vendor-bin/monorepo-tools
 

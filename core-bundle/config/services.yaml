@@ -128,6 +128,8 @@ services:
         arguments:
             - '@contao.search.indexer'
             - '@translator'
+        tags:
+            - contao.requires_search_indexer
 
     contao.cron:
         class: Contao\CoreBundle\Cron\Cron
@@ -803,6 +805,7 @@ services:
         public: true
         arguments:
             - '@request_stack'
+            - '@contao.routing.response_context_accessor'
 
     contao.picker.article_provider:
         class: Contao\CoreBundle\Picker\ArticlePickerProvider
@@ -1105,6 +1108,8 @@ services:
 
     contao.search.delegating_indexer:
         class: Contao\CoreBundle\Search\Indexer\DelegatingIndexer
+        tags:
+            - contao.requires_search_indexer
 
     contao.security.access_denied_handler:
         class: Contao\CoreBundle\Security\Authentication\AccessDeniedHandler
@@ -1135,6 +1140,15 @@ services:
         class: Contao\CoreBundle\Security\Voter\BackendAccessVoter
         arguments:
             - '@contao.framework'
+
+    contao.security.backend_preview_authenticator:
+        class: Contao\CoreBundle\Security\Authenticator\BackendPreviewAuthenticator
+        arguments:
+            - '@contao.security.backend_user_provider'
+            - '@contao.security.authentication_success_handler'
+            - '@contao.security.authentication_failure_handler'
+            - '@router.default'
+            - '@uri_signer'
 
     contao.security.backend_user_provider:
         class: Contao\CoreBundle\Security\User\ContaoUserProvider
@@ -1261,6 +1275,12 @@ services:
             - '@security.access.decision_manager'
             - '@database_connection'
 
+    contao.security.data_container.user_implicit_admin_voter:
+        class: Contao\CoreBundle\Security\Voter\DataContainer\UserImplicitAdminVoter
+        arguments:
+            - '@security.access.decision_manager'
+            - '@contao.security.implicit_admin_users'
+
     contao.security.data_container.user_profile_voter:
         class: Contao\CoreBundle\Security\Voter\DataContainer\UserProfileVoter
 
@@ -1287,6 +1307,12 @@ services:
         arguments:
             - '@contao.framework'
             - Contao\FrontendUser
+
+    contao.security.implicit_admin_users:
+        class: Contao\CoreBundle\Security\User\ImplicitAdminUsers
+        public: true
+        arguments:
+            - '@database_connection'
 
     contao.security.legacy_backend_access_voter:
         class: Contao\CoreBundle\Security\Voter\LegacyBackendAccessVoter

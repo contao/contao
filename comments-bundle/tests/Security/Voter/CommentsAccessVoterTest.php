@@ -75,7 +75,7 @@ class CommentsAccessVoterTest extends TestCase
         $voter = new CommentsAccessVoter($accessDecisionManager);
 
         $this->assertSame(
-            $accessGranted ? VoterInterface::ACCESS_GRANTED : VoterInterface::ACCESS_DENIED,
+            $accessGranted ? VoterInterface::ACCESS_ABSTAIN : VoterInterface::ACCESS_DENIED,
             $voter->vote(
                 $token,
                 $subject,

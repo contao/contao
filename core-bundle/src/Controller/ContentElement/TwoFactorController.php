@@ -128,6 +128,8 @@ class TwoFactorController extends AbstractContentElementController
     {
         $user->useTwoFactor = true;
         $user->save();
+
+        $this->trustedDeviceManager->clearTrustedDevices($user);
     }
 
     private function disable2FA(FrontendUser $user): void

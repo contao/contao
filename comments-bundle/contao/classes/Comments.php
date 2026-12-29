@@ -612,7 +612,7 @@ class Comments extends Frontend
 				}
 
 				// Prepare the URL
-				$strUrl = UrlUtil::makeAbsolute($objNotify->url, $baseUrl);
+				$strUrl = UrlUtil::makeAbsolute(UrlUtil::makeAbsolutePath($objNotify->url), $baseUrl);
 
 				$objEmail = new Email();
 				$objEmail->from = $GLOBALS['TL_ADMIN_EMAIL'] ?? null;

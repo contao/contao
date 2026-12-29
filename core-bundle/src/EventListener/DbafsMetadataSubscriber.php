@@ -119,8 +119,8 @@ class DbafsMetadataSubscriber implements EventSubscriberInterface
     public static function getSubscribedEvents(): array
     {
         return [
-            RetrieveDbafsMetadataEvent::class => ['enhanceMetadata'],
-            StoreDbafsMetadataEvent::class => ['normalizeMetadata'],
+            RetrieveDbafsMetadataEvent::class => 'enhanceMetadata',
+            StoreDbafsMetadataEvent::class => 'normalizeMetadata',
         ];
     }
 
