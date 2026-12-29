@@ -136,6 +136,13 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 	private array $childrenPagesCache = array();
 
 	/**
+	 * @var list<string>
+	 */
+	private array $apiFilterFields = array();
+
+	private bool $apiTreeContextRemoved = false;
+
+	/**
 	 * Initialize the object
 	 *
 	 * @param string $strTable
@@ -484,12 +491,14 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 	{
 		$isApiRequest = $this->isApiMode();
 
-		// Reuse the SQL limit for API pages without changing the configured tree limit
-		$apiSort = $isApiRequest ? (System::getContainer()->get('request_stack')->getSession()->getBag('contao_backend')->get('sorting')[$this->strTable] ?? null) : null;
-
-		if ($apiSort !== null && !\in_array('sort', StringUtil::trimsplit('[;,]', $GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['panelLayout'] ?? ''), true))
+		if ($isApiRequest)
 		{
-			throw new UnprocessableEntityHttpException('Sorting is not available in this data container.');
+			$session = System::getContainer()->get('request_stack')->getSession()->getBag('contao_backend')->all();
+
+			if (isset($session['search'][$this->strTable]) && !$this->hasFieldFlag('search'))
+			{
+				throw new UnprocessableEntityHttpException('Searching is not available in this data container.');
+			}
 		}
 
 		// Reading records through the API must not run backend cleanup writes
@@ -543,6 +552,13 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 
 		$this->handleSingleRecordOperationsRequest();
 
+		if ($isApiRequest)
+		{
+			$this->searchMenu();
+			$this->filterMenu(0);
+			$this->sortMenu();
+		}
+
 		// Render view
 		if ($this->treeView)
 		{
@@ -565,14 +581,75 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			);
 		}
 
+		$this->validateApiFilter();
+
 		$request = System::getContainer()->get('request_stack')->getCurrentRequest();
 
 		if ($isApiRequest)
 		{
-			return array_values(array_unique($this->current));
+			$ids = array_values(array_unique($this->current));
+			list($offset) = explode(',', $this->limit ?? '');
+
+			if ($this->treeRecordLimitReached && $this->treeRecordCount <= (int) $offset)
+			{
+				$message = \sprintf('The tree listing is limited to %d records.', $this->getTreeRecordLimit());
+
+				if ($this->hasApiFilterOrSearch())
+				{
+					$message .= ' Use a more specific filter or search to find the other records.';
+				}
+				elseif ($this->hasFieldFlag('filter') || $this->hasFieldFlag('search'))
+				{
+					$message .= ' Use filter or search to find the other records.';
+				}
+
+				throw new UnprocessableEntityHttpException($message);
+			}
+
+			return $ids;
 		}
 
 		return $this->render('show_all', $parameters);
+	}
+
+	private function hasFieldFlag(string $flag): bool
+	{
+		return array() !== array_filter(array_column($GLOBALS['TL_DCA'][$this->strTable]['fields'] ?? array(), $flag));
+	}
+
+	private function getFilterSessionKey(): string
+	{
+		return ($GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['mode'] ?? null) == self::MODE_PARENT ? $this->strTable . '_' . $this->intCurrentPid : $this->strTable;
+	}
+
+	private function validateApiFilter(): void
+	{
+		if (!$this->isApiMode())
+		{
+			return;
+		}
+
+		$filter = System::getContainer()->get('request_stack')->getSession()->getBag('contao_backend')->get('filter')[$this->getFilterSessionKey()] ?? array();
+
+		foreach (array_keys($filter) as $field)
+		{
+			if (!\in_array($field, $this->apiFilterFields, true))
+			{
+				throw new UnprocessableEntityHttpException(\sprintf('The requested filter "%s" is not available in this data container.', $field));
+			}
+		}
+	}
+
+	private function hasApiFilterOrSearch(): bool
+	{
+		if (!$this->isApiMode())
+		{
+			return false;
+		}
+
+		$session = System::getContainer()->get('request_stack')->getSession()->getBag('contao_backend')->all();
+
+		return !empty($session['filter'][$this->getFilterSessionKey()]) || (string) ($session['search'][$this->strTable]['value'] ?? '') !== '';
 	}
 
 	private function handleSingleRecordOperationsRequest(): void
@@ -3725,6 +3802,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 
 		$this->treeRecordCount = 0;
 		$this->treeRecordLimitReached = false;
+		$this->apiTreeContextRemoved = !$blnModeTreeExtended && $this->hasApiFilterOrSearch();
 
 		if (!empty($topMostRootIds))
 		{
@@ -3740,6 +3818,11 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 		if ($this->treeRecordLimitReached)
 		{
 			$records[] = $this->generateTreeRecordLimitNotice();
+		}
+
+		if ($this->apiTreeContextRemoved)
+		{
+			$this->current = array_values(array_intersect($this->current, $arrFound));
 		}
 
 		$parameters['records'] = $records;
@@ -3902,7 +3985,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			return '';
 		}
 
-		if (!$isTopMostRecord && !$this->canRenderTreeRecord())
+		if ($this->isApiMode() ? $this->treeRecordLimitReached : !$isTopMostRecord && !$this->canRenderTreeRecord())
 		{
 			return '';
 		}
@@ -3937,6 +4020,8 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			$currentRecord = null;
 		}
 
+		$countsTowardsLimit = !$this->isApiMode() || (null !== $currentRecord && $this->strTable == $table && (!$this->apiTreeContextRemoved || \in_array($id, $arrFound)));
+
 		// Special handling for visible root trails, which are tree nodes the user does not have access to.
 		// $this->getCurrentRecord() can deny access, but we still need the record to render a label.
 		if (null === $currentRecord && !empty($this->visibleRootTrails))
@@ -3959,7 +4044,15 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			return '';
 		}
 
-		$this->countTreeRecord();
+		if ($countsTowardsLimit)
+		{
+			if ($this->isApiMode() && !$this->canRenderTreeRecord())
+			{
+				return '';
+			}
+
+			$this->countTreeRecord();
+		}
 
 		$intSpacing = 16;
 		$children = array();
@@ -5059,6 +5152,11 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			return '';
 		}
 
+		if ($this->isApiMode() && isset($session['search'][$this->strTable]['field']) && !\in_array($session['search'][$this->strTable]['field'], $searchFields, true))
+		{
+			throw new UnprocessableEntityHttpException(\sprintf('The requested search field "%s" is not available in this data container.', $session['search'][$this->strTable]['field']));
+		}
+
 		// Store search value in the current session
 		if (Input::post('FORM_SUBMIT') == 'tl_filters')
 		{
@@ -5139,6 +5237,11 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			}
 
 			$this->values[] = $searchValue;
+		}
+
+		if ($this->isApiMode())
+		{
+			return '';
 		}
 
 		$options_sorter = array();
@@ -5534,6 +5637,11 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			return '';
 		}
 
+		if ($this->isApiMode())
+		{
+			$this->apiFilterFields = array_merge($this->apiFilterFields, $sortingFields);
+		}
+
 		$db = Database::getInstance();
 
 		// Set filter from user input
@@ -5614,8 +5722,14 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 					// Manual filter
 					elseif ($GLOBALS['TL_DCA'][$this->strTable]['fields'][$field]['eval']['multiple'] ?? null)
 					{
+						// An empty filter matches the records without a selection
+						if ((string) $session['filter'][$filter][$field] === '')
+						{
+							$this->procedure[] = "($what IS NULL OR $what='' OR $what='a:0:{}')";
+						}
+
 						// CSV lists (see #2890)
-						if (isset($GLOBALS['TL_DCA'][$this->strTable]['fields'][$field]['eval']['csv']))
+						elseif (isset($GLOBALS['TL_DCA'][$this->strTable]['fields'][$field]['eval']['csv']))
 						{
 							$this->procedure[] = "FIND_IN_SET(?, $what)";
 							$this->values[] = $session['filter'][$filter][$field];
@@ -5623,7 +5737,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 						else
 						{
 							$this->procedure[] = $what . ' LIKE ?';
-							$this->values[] = '%"' . $session['filter'][$filter][$field] . '"%';
+							$this->values[] = '%"' . addcslashes($session['filter'][$filter][$field], '\\%_') . '"%';
 						}
 					}
 
@@ -5635,6 +5749,11 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 					}
 				}
 			}
+		}
+
+		if ($this->isApiMode())
+		{
+			return '';
 		}
 
 		$table = ($GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['mode'] ?? null) == self::MODE_TREE_EXTENDED ? $this->ptable : $this->strTable;

@@ -41,7 +41,9 @@ use Contao\CoreBundle\DataContainer\DcaHierarchy;
 use Contao\CoreBundle\DataContainer\ForeignKeyParser;
 use Contao\CoreBundle\DependencyInjection\Compiler\RegisterVirtualFilesystemsPass;
 use Contao\CoreBundle\DependencyInjection\ContaoCoreExtension;
-use Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystem;
+use Contao\CoreBundle\Filesystem\FilesystemPermissionChecker;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemFactory;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\Password;
@@ -161,15 +163,20 @@ class ContaoApiExtensionTest extends ContaoTestCase
         new RegisterVirtualFilesystemsPass()->process($container);
 
         $definition = $container->getDefinition('contao_api.filesystem.files');
-        $this->assertSame(PermissionCheckingVirtualFilesystem::class, $definition->getClass());
-        $this->assertSame('contao.filesystem.virtual.files', (string) $definition->getArgument('$virtualFilesystem'));
-        $this->assertSame('security.helper', (string) $definition->getArgument('$security'));
-        $this->assertSame('%contao.upload_path%', $definition->getArgument('$voterPathPrefix'));
+        $this->assertSame(VirtualFilesystemInterface::class, $definition->getClass());
+        $this->assertSame('contao.filesystem.virtual_factory', (string) $definition->getFactory()[0]);
+        $this->assertSame('%contao.upload_path%', $definition->getArgument('$prefix'));
+
+        $checker = $container->getDefinition((string) $definition->getArgument('$permissionChecker'));
+        $this->assertSame(FilesystemPermissionChecker::class, $checker->getClass());
+        $this->assertSame('security.helper', (string) $checker->getArgument(0));
+        $this->assertSame('files', $checker->getArgument(1));
 
         $tags = $container->getDefinition('contao.filesystem.virtual_registry')->getArgument(1);
         $this->assertTrue($tags['api_files']['api_exposure']);
         $this->assertSame('/files', $tags['api_files']['api_path']);
-        $this->assertSame('files', $tags['api_files']['api_relation_filesystem']);
+        $this->assertSame('files', $tags['api_files']['identity']);
+        $this->assertArrayNotHasKey('security', $tags['api_files']['api_operation_attributes']['metadata'] ?? []);
 
         foreach (['provider', 'processor'] as $type) {
             $this->assertSame('contao.filesystem.virtual_registry', (string) $container->getDefinition('contao_api.api_platform.virtual_filesystem_state_'.$type)->getArgument('$filesystems'));
@@ -222,6 +229,7 @@ class ContaoApiExtensionTest extends ContaoTestCase
         $container->setParameter('kernel.build_dir', sys_get_temp_dir());
 
         new ContaoApiBundle()->getContainerExtension()->load([], $container);
+        $container->register('contao.filesystem.virtual_factory', VirtualFilesystemFactory::class);
         new ResolveClassPass()->process($container);
         new ResolveNamedArgumentsPass()->process($container);
 

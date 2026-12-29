@@ -21,7 +21,7 @@ use ApiPlatform\State\Pagination\Pagination;
 use ApiPlatform\State\Provider\ReadProvider;
 use Contao\ApiBundle\ApiPlatform\State\DataContainerStateProvider;
 use Contao\ApiBundle\DataContainer\DataContainerContext;
-use Contao\ApiBundle\DataContainer\DataContainerPage;
+use Contao\ApiBundle\DataContainer\PartialDataContainerPage;
 use Contao\ApiBundle\DataContainer\TableDataContainerRecords;
 use Contao\ApiBundle\Dto\DataContainerRecord;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -71,7 +71,7 @@ final class DataContainerStateProviderTest extends TestCase
 
     public function testReturnsTheRequestedCollectionPage(): void
     {
-        $page = new DataContainerPage([new DataContainerRecord('tl_content', [], 17)], 2);
+        $page = new PartialDataContainerPage([new DataContainerRecord('tl_content', [], 17)], 2);
 
         $records = $this->createMock(TableDataContainerRecords::class);
         $records
@@ -93,12 +93,12 @@ final class DataContainerStateProviderTest extends TestCase
             ->expects($this->once())
             ->method('list')
             ->willReturnCallback(
-                function (string $table, int $page, DataContainerContext $context): DataContainerPage {
+                function (string $table, int $page, DataContainerContext $context): PartialDataContainerPage {
                     $this->assertSame('tl_news', $table);
                     $this->assertSame(1, $page);
                     $this->assertSame([['table' => 'tl_news_archive', 'id' => 23]], $context->getParents());
 
-                    return new DataContainerPage([], 1);
+                    return new PartialDataContainerPage([], 1);
                 },
             )
         ;
@@ -116,7 +116,7 @@ final class DataContainerStateProviderTest extends TestCase
     #[DataProvider('providePageSizes')]
     public function testUsesTheRequestedPageSizeWithinTheMaximum(array $filters, int $limit, bool $request): void
     {
-        $page = new DataContainerPage([], 2, $limit);
+        $page = new PartialDataContainerPage([], 2, $limit);
 
         $records = $this->createMock(TableDataContainerRecords::class);
         $records
@@ -181,7 +181,7 @@ final class DataContainerStateProviderTest extends TestCase
             ->expects($this->once())
             ->method('list')
             ->with('tl_content', 1, $this->isInstanceOf(DataContainerContext::class), 30, ['title DESC'])
-            ->willReturn(new DataContainerPage([], 1))
+            ->willReturn(new PartialDataContainerPage([], 1))
         ;
 
         $operation = new GetCollection(extraProperties: ['contao' => ['table' => 'tl_content']]);
@@ -216,6 +216,54 @@ final class DataContainerStateProviderTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         new DataContainerStateProvider($records, new Pagination())->provide($operation, context: ['filters' => ['sort' => ['title' => 'DESC']]]);
+    }
+
+    public function testPassesTheFilterAndSearchToTheDataContainer(): void
+    {
+        $records = $this->createMock(TableDataContainerRecords::class);
+        $records
+            ->expects($this->once())
+            ->method('list')
+            ->with('tl_content', 1, $this->isInstanceOf(DataContainerContext::class), 30, [], ['type' => 'text', 'invisible' => ''], ['headline' => 'contao'])
+            ->willReturn(new PartialDataContainerPage([], 1))
+        ;
+
+        $operation = new GetCollection(extraProperties: ['contao' => ['table' => 'tl_content']]);
+        $request = Request::create('/?filter[type]=text&filter[invisible]=&search[headline]=contao');
+
+        new DataContainerStateProvider($records, new Pagination())->provide($operation, context: ['request' => $request]);
+    }
+
+    #[DataProvider('provideMalformedFilterAndSearch')]
+    public function testRejectsAMalformedFilterOrSearch(array $query, string $message): void
+    {
+        $records = $this->createMock(TableDataContainerRecords::class);
+        $records
+            ->expects($this->never())
+            ->method('list')
+        ;
+
+        $operation = new GetCollection(extraProperties: ['contao' => ['table' => 'tl_content']]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        new DataContainerStateProvider($records, new Pagination())->provide($operation, context: ['request' => new Request($query)]);
+    }
+
+    public static function provideMalformedFilterAndSearch(): iterable
+    {
+        $filter = 'The filter must map each field name to a single value, e.g. filter[published]=1.';
+        $search = 'The search must map a field name to a value, e.g. search[headline]=contao.';
+
+        yield 'filter without field' => [['filter' => 'text'], $filter];
+        yield 'filter list' => [['filter' => ['text']], $filter];
+        yield 'several values of one filter' => [['filter' => ['type' => ['text', 'image']]], $filter];
+        yield 'search without field' => [['search' => 'contao'], $search];
+        yield 'search list' => [['search' => ['contao']], $search];
+        yield 'nested search value' => [['search' => ['headline' => ['contao']]], $search];
+        yield 'empty search' => [['search' => []], 'Exactly one search field is supported.'];
+        yield 'several search fields' => [['search' => ['headline' => 'contao', 'text' => 'contao']], 'Exactly one search field is supported.'];
     }
 
     public function testReturnsNullWhenNoContaoTableIsConfigured(): void

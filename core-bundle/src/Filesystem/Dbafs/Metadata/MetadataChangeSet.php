@@ -10,10 +10,10 @@ declare(strict_types=1);
  * @license LGPL-3.0-or-later
  */
 
-namespace Contao\CoreBundle\Filesystem;
+namespace Contao\CoreBundle\Filesystem\Dbafs\Metadata;
 
 use Contao\CoreBundle\File\LocalizedValue;
-use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataField;
+use Contao\CoreBundle\Filesystem\ExtraMetadata;
 
 /**
  * Compares two complete metadata snapshots without resolving locale fallbacks or
