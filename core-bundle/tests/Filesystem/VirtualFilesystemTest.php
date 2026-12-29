@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Filesystem;
 
+use Contao\CoreBundle\Filesystem\CompositeMetadataValidator;
 use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
@@ -23,6 +24,7 @@ use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemException;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Tests\TestCase;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -494,10 +496,10 @@ class VirtualFilesystemTest extends TestCase
             ->willReturn(new ChangeSet([], [], []))
         ;
 
-        $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
-        $dbafsManager->register($dbafs, 'foo');
-
+        $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class), $this->createStub(VirtualFilesystemRegistry::class), new CompositeMetadataValidator());
         $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'foo');
+
+        $dbafsManager->register($dbafs, 'foo', $filesystem);
 
         // Read from the MountManager
         $this->assertNull($filesystem->get('non-existing', VirtualFilesystemInterface::BYPASS_DBAFS));
@@ -561,16 +563,14 @@ class VirtualFilesystemTest extends TestCase
             ->method('listContents')
         ;
         $dbafsManager
-            ->expects($this->once())
+            ->expects($this->never())
             ->method('getExtraMetadata')
-            ->with('prefix/foo/bar/file')
-            ->willReturn(new ExtraMetadata(['extra' => 'data']))
         ;
 
         $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
         $listedContents = $filesystem->listContents('foo/bar', $deep, VirtualFilesystemInterface::BYPASS_DBAFS)->toArray();
 
-        $this->assertSame(['extra' => 'data'], $listedContents[0]->getExtraMetadata()->all());
+        $this->assertSame([], $listedContents[0]->getExtraMetadata()->all());
 
         // Normalize listing for comparison
         $listing = array_map(
@@ -742,11 +742,19 @@ class VirtualFilesystemTest extends TestCase
             ->expects($this->once())
             ->method('listContents')
             ->with('prefix/foo/bar', false)
-            ->willReturn($this->getGenerator([]))
+            ->willReturn($this->getGenerator([new FilesystemItem(true, 'prefix/foo/bar/file')]))
+        ;
+        $dbafsManager
+            ->expects($this->once())
+            ->method('getExtraMetadata')
+            ->with('prefix/foo/bar/file')
+            ->willReturn(new ExtraMetadata(['extra' => 'data']))
         ;
 
         $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
-        $filesystem->listContents('foo/bar', false, VirtualFilesystemInterface::FORCE_SYNC)->toArray();
+        $items = $filesystem->listContents('foo/bar', false, VirtualFilesystemInterface::FORCE_SYNC)->toArray();
+
+        $this->assertSame(['extra' => 'data'], $items[0]->getExtraMetadata()->all());
     }
 
     #[DataProvider('provideAccessFlags')]

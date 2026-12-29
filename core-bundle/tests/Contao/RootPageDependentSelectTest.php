@@ -87,7 +87,7 @@ class RootPageDependentSelectTest extends TestCase
                     name="rootPageDependentModules[1]"
                     id="ctrl_rootPageDependentModules-1"
                     class="tl_select"
-                    data-action="focus->contao--scroll-offset#store">
+                    data-action="focus-&gt;contao--scroll-offset#store">
                     <option value="">Choose module for &#34;Root Page 1&#34;</option>
                     <option value="10">Module-10</option>
                     <option value="20">Module-20</option>
@@ -99,7 +99,7 @@ class RootPageDependentSelectTest extends TestCase
                     name="rootPageDependentModules[2]"
                     id="ctrl_rootPageDependentModules-2"
                     class="tl_select"
-                    data-action="focus->contao--scroll-offset#store">
+                    data-action="focus-&gt;contao--scroll-offset#store">
                     <option value="">Choose module for &#34;Root Page 2&#34;</option>
                     <option value="10">Module-10</option>
                     <option value="20">Module-20</option>
@@ -111,7 +111,7 @@ class RootPageDependentSelectTest extends TestCase
                     name="rootPageDependentModules[3]"
                     id="ctrl_rootPageDependentModules-3"
                     class="tl_select"
-                    data-action="focus->contao--scroll-offset#store">
+                    data-action="focus-&gt;contao--scroll-offset#store">
                     <option value="">Choose module for &#34;Root Page 3&#34;</option>
                     <option value="10">Module-10</option>
                     <option value="20">Module-20</option>
@@ -185,7 +185,7 @@ class RootPageDependentSelectTest extends TestCase
                     name="rootPageDependentModules[1]"
                     id="ctrl_rootPageDependentModules-1"
                     class="tl_select"
-                    data-action="focus->contao--scroll-offset#store">
+                    data-action="focus-&gt;contao--scroll-offset#store">
                     <option value="">Choose module for &#34;Root Page 1&#34;</option>
                     <optgroup label="MSC.mw_elements">
                         <option value="content-10">Element-10</option>
@@ -204,7 +204,7 @@ class RootPageDependentSelectTest extends TestCase
                     name="rootPageDependentModules[2]"
                     id="ctrl_rootPageDependentModules-2"
                     class="tl_select"
-                    data-action="focus->contao--scroll-offset#store">
+                    data-action="focus-&gt;contao--scroll-offset#store">
                     <option value="">Choose module for &#34;Root Page 2&#34;</option>
                     <optgroup label="MSC.mw_elements">
                         <option value="content-10">Element-10</option>
@@ -223,7 +223,7 @@ class RootPageDependentSelectTest extends TestCase
                     name="rootPageDependentModules[3]"
                     id="ctrl_rootPageDependentModules-3"
                     class="tl_select"
-                    data-action="focus->contao--scroll-offset#store">
+                    data-action="focus-&gt;contao--scroll-offset#store">
                     <option value="">Choose module for &#34;Root Page 3&#34;</option>
                     <optgroup label="MSC.mw_elements">
                         <option value="content-10">Element-10</option>
