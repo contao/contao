@@ -7,7 +7,7 @@
         <span class="upper">{{ wildcard }}</span>
         {% if link|default %}
             {% set link_attributes = attrs()
-                .set('href', href ~ '&rt=' ~ contao.request_token)
+                .set('href', href)
                 .addClass('tl_gray')
                 .set('data-controller', 'contao--modal-selector')
                 .set('data-action', 'contao--modal-selector#open:prevent')
