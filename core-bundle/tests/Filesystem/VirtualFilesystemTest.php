@@ -43,17 +43,6 @@ class VirtualFilesystemTest extends TestCase
         $this->defaultUuid = Uuid::v1();
     }
 
-    public function testGetPrefix(): void
-    {
-        $virtualFilesystem = new VirtualFilesystem(
-            $this->createStub(MountManager::class),
-            $this->createStub(DbafsManager::class),
-            'some/prefix',
-        );
-
-        $this->assertSame('some/prefix', $virtualFilesystem->getPrefix());
-    }
-
     public function testDefaultsToEmptyPrefix(): void
     {
         $mountManager = $this->createMock(MountManager::class);
@@ -67,8 +56,6 @@ class VirtualFilesystemTest extends TestCase
             $mountManager,
             $this->createStub(DbafsManager::class),
         );
-
-        $this->assertSame('', $virtualFilesystem->getPrefix());
 
         $virtualFilesystem->write('foo', 'bar');
     }

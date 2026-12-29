@@ -686,7 +686,6 @@ services:
               contao.file.metadata_locale_provider: '@contao.file.metadata_locale_provider'
               contao.routing.page_finder: '@contao.routing.page_finder'
               contao.framework: '@contao.framework'
-              contao.filesystem.virtual.files: '@contao.filesystem.virtual.files'
               contao.insert_tag.parser: '@contao.insert_tag.parser'
               event_dispatcher: '@event_dispatcher'
               contao.string.html_decoder: '@contao.string.html_decoder'

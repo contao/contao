@@ -57,15 +57,6 @@ class VirtualFilesystem implements VirtualFilesystemInterface
     ) {
     }
 
-    /**
-     * @internal Use storage-relative paths with VirtualFilesystemInterface instead.
-     * This method will be removed in a future version.
-     */
-    public function getPrefix(): string
-    {
-        return $this->prefix;
-    }
-
     public function isReadOnly(): bool
     {
         return $this->readonly;
