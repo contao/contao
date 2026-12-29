@@ -55,16 +55,16 @@ class TableDataContainerRecords
      */
     public function find(string $table, int|string $id, DataContainerContext|null $context = null, array|null $properties = null): DataContainerRecord|null
     {
-        if (null !== $properties) {
-            $this->mapper->validateProperties($table, $properties);
-        }
-
         $this->validateContext($context);
 
         return $this->run(
             $table,
             ['id' => $id, 'act' => 'show'],
             function (DC_Table $dc) use ($table, $context, $properties): DataContainerRecord|null {
+                if (null !== $properties) {
+                    $this->mapper->validateProperties($table, $properties);
+                }
+
                 $row = $dc->getCurrentRecord();
 
                 if (null !== $row) {
@@ -110,10 +110,6 @@ class TableDataContainerRecords
             throw new InvalidInputException('The search must map a field name to a value.');
         }
 
-        if (null !== $properties) {
-            $this->mapper->validateProperties($table, $properties);
-        }
-
         $this->validateContext($context);
 
         $offset = ($page - 1) * $itemsPerPage;
@@ -122,6 +118,10 @@ class TableDataContainerRecords
             $table,
             ['act' => 'select'] + $this->getParentParameters($context),
             function (DC_Table $dc, Request $request, ArrayAttributeBag $bag) use ($table, $page, $offset, $itemsPerPage, $sort, $filter, $search, $properties): PartialDataContainerPage {
+                if (null !== $properties) {
+                    $this->mapper->validateProperties($table, $properties);
+                }
+
                 if (isset($sort[0])) {
                     $this->setPanelValue($bag, 'sorting', $table, $sort[0]);
                 }
