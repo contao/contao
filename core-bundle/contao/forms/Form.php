@@ -174,6 +174,7 @@ class Form extends Hybrid
 
 		$arrLabels = array();
 		$arrFiles = array();
+		$arrUploadWidgets = array();
 
 		/** @var array<FormFieldModel> $arrFields */
 		$arrFields = array();
@@ -240,6 +241,12 @@ class Form extends Hybrid
 				$objWidget = new $strClass($arrData);
 				$objWidget->required = $objField->mandatory;
 
+				// Store uploads only after the whole form has been validated
+				if ($objWidget instanceof FormUpload)
+				{
+					$objWidget->deferStorage = true;
+				}
+
 				// HOOK: load form field callback
 				if (isset($GLOBALS['TL_HOOKS']['loadFormField']) && \is_array($GLOBALS['TL_HOOKS']['loadFormField']))
 				{
@@ -281,6 +288,11 @@ class Form extends Hybrid
 						$arrFiles[$objField->name] = $objWidget->value;
 					}
 
+					if ($objWidget instanceof FormUpload)
+					{
+						$arrUploadWidgets[$objField->name] = $objWidget;
+					}
+
 					$hasUpload = true;
 				}
 
@@ -302,6 +314,22 @@ class Form extends Hybrid
 		// Process the form data
 		if (!$doNotSubmit && Input::post('FORM_SUBMIT') == $formId)
 		{
+			// Store the uploads only after all fields have been validated
+			foreach ($arrUploadWidgets as $name => $objWidget)
+			{
+				$objWidget->storeFiles();
+
+				if ($objWidget->value)
+				{
+					$arrFiles[$name] = $objWidget->value;
+
+					if (isset($arrSubmitted[$name]))
+					{
+						$arrSubmitted[$name] = $objWidget->value;
+					}
+				}
+			}
+
 			$this->processFormData($arrSubmitted, $arrLabels, $arrFields, $arrFiles);
 		}
 
