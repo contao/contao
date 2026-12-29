@@ -296,7 +296,9 @@ class FigureBuilder
     {
         trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "fromStorage()" with the VFS storage and the item\'s path instead.', __METHOD__);
 
-        return $this->fromStorage($item->getStorage(), $item->getPath());
+        $reference = $item->getReference();
+
+        return $this->fromStorage($reference->filesystem, $reference->location);
     }
 
     /**

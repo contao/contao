@@ -193,7 +193,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
         $this->inner->move($sourcePath, $destinationPath, $options);
     }
 
-    public function get(Uuid|string $location, int $accessFlags = self::NONE): FilesystemItem|null
+    protected function doGet(Uuid|string $location, int $accessFlags): FilesystemItem|null
     {
         $path = $this->resolveLocation($location);
 
@@ -205,12 +205,15 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
             return null;
         }
 
-        return $this->inner->get($path, $accessFlags)?->withStorage($this);
+        return $this->inner->get($path, $accessFlags);
     }
 
-    public function listContents(Uuid|string $location, bool $deep = false, int $accessFlags = self::NONE): FilesystemItemIterator
+    /**
+     * @return \Generator<FilesystemItem>
+     */
+    protected function doListContents(Uuid|string $location, bool $deep, int $accessFlags): \Generator
     {
-        return new FilesystemItemIterator($this->doListContents($this->resolveLocation($location), $deep, $accessFlags));
+        return $this->listAtPath($this->resolveLocation($location), $deep, $accessFlags);
     }
 
     public function getLastModified(Uuid|string $location, int $accessFlags = self::NONE): int
@@ -292,7 +295,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
     /**
      * @return \Generator<FilesystemItem>
      */
-    private function doListContents(string $path, bool $deep, int $accessFlags): \Generator
+    private function listAtPath(string $path, bool $deep, int $accessFlags): \Generator
     {
         // Virtual root trail: yield items directly
         if ($this->isTrailPath($path) && !\in_array('', $this->prefixPaths, true)) {
@@ -300,7 +303,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
                 yield $this->getTrailItem($subPath);
 
                 if ($deep) {
-                    yield from $this->doListContents($subPath, true, $accessFlags);
+                    yield from $this->listAtPath($subPath, true, $accessFlags);
                 }
             }
 
@@ -312,9 +315,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
         }
 
         // Accessible directories: delegate to inner storage
-        foreach ($this->inner->listContents($path, $deep, $accessFlags) as $item) {
-            yield $item->withStorage($this);
-        }
+        yield from $this->inner->listContents($path, $deep, $accessFlags);
     }
 
     /**
@@ -369,6 +370,6 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
 
     private function getTrailItem(string $path): FilesystemItem
     {
-        return new FilesystemItem(false, $path, extraMetadata: new ExtraMetadata([]), storage: $this);
+        return new FilesystemItem(false, $path, extraMetadata: new ExtraMetadata([]));
     }
 }

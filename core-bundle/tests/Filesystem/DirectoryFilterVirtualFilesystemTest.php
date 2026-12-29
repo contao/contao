@@ -96,6 +96,12 @@ class DirectoryFilterVirtualFilesystemTest extends TestCase
             $this->getListingAsArray($filterStorage),
         );
 
+        // Both virtual directories and delegated items belong to the filtered view.
+        foreach ($filterStorage->listContents('', true) as $item) {
+            $this->assertSame($filterStorage, $item->getReference()->filesystem);
+            $this->assertSame($filterStorage, $filterStorage->get($item->getPath())->getReference()->filesystem);
+        }
+
         // Test that anything outside the filter scope does not exist
         $this->assertFalse($filterStorage->directoryExists('secret'));
         $this->assertFalse($filterStorage->fileExists('root-file'));
