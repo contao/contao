@@ -15,7 +15,6 @@ namespace Contao\CoreBundle\Controller\ContentElement;
 use Contao\Config;
 use Contao\ContentModel;
 use Contao\CoreBundle\Exception\ResponseException;
-use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
 use Contao\CoreBundle\Filesystem\PublicUri\ContentDispositionOption;
@@ -47,7 +46,6 @@ abstract class AbstractDownloadContentElementController extends AbstractContentE
     public static function getSubscribedServices(): array
     {
         $services = parent::getSubscribedServices();
-        $services['contao.filesystem.file_download_helper'] = FileDownloadHelper::class;
         $services['contao.image.preview_factory'] = PreviewFactory::class;
         $services['contao.image.studio'] = Studio::class;
 

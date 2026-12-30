@@ -16,7 +16,6 @@ use Contao\BackendUser;
 use Contao\CoreBundle\Filesystem\CompositeMetadataValidator;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
-use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\Reference\PathReference;
@@ -60,7 +59,7 @@ class FilesStorageProviderTest extends AbstractProviderTestCase
         $adapter->write('foo/bar.jpg', '…', new Config());
 
         $filesystem = new VirtualFilesystem(
-            new MountManager($this->createStub(FileDownloadHelper::class))->mount($adapter),
+            new MountManager()->mount($adapter),
             $this->createStub(DbafsManager::class),
         );
 

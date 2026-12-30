@@ -15,9 +15,12 @@ namespace Contao\CoreBundle\Controller;
 use Contao\CoreBundle\Controller\ContentElement\AbstractContentElementController;
 use Contao\CoreBundle\Controller\FrontendModule\AbstractFrontendModuleController;
 use Contao\CoreBundle\EventListener\SubrequestCacheSubscriber;
+use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\PublicUri\ContentDispositionOption;
 use Contao\CoreBundle\Filesystem\PublicUri\Options;
 use Contao\CoreBundle\Filesystem\PublicUri\TemporaryAccessOption;
+use Contao\CoreBundle\Filesystem\Reference\FilesystemReference;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Fragment\FragmentOptionsAwareInterface;
 use Contao\CoreBundle\Routing\PageFinder;
@@ -29,9 +32,11 @@ use Contao\FrontendTemplate;
 use Contao\Model;
 use Contao\PageModel;
 use Contao\StringUtil;
+use Nyholm\Psr7\Uri;
 use Psr\Http\Message\UriInterface;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Container;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
@@ -58,6 +63,7 @@ abstract class AbstractFragmentController extends AbstractController implements 
         $services['contao.routing.scope_matcher'] = ScopeMatcher::class;
         $services['contao.twig.filesystem_loader'] = ContaoFilesystemLoader::class;
         $services['contao.twig.interop.context_factory'] = ContextFactory::class;
+        $services['contao.filesystem.file_download_helper'] = FileDownloadHelper::class;
         $services['clock'] = ClockInterface::class;
 
         return $services;
@@ -80,14 +86,23 @@ abstract class AbstractFragmentController extends AbstractController implements 
             $ttl = $ttl <= 0 ? TemporaryAccessOption::MAX_TTL : $ttl;
         }
 
-        $options ??= Options::create();
+        $access = TemporaryAccessOption::createFromContent($ttl, $content);
+        $options = ($options ?? Options::create())->withSetting(Options::OPTION_TEMPORARY_ACCESS_INFORMATION, $access);
+        $path = $filesystemItem->getPath();
 
-        $options = $options->withSetting(
-            Options::OPTION_TEMPORARY_ACCESS_INFORMATION,
-            TemporaryAccessOption::createFromContent($ttl, $content),
+        if ($uri = $filesystem->generatePublicUri($path, $options)) {
+            return $uri;
+        }
+
+        $disposition = $options->get(Options::OPTION_CONTENT_DISPOSITION_TYPE);
+
+        $url = $this->container->get('contao.filesystem.file_download_helper')->generateUrl(
+            new FilesystemReference($filesystem, $path),
+            $access,
+            disposition: $disposition instanceof ContentDispositionOption ? $disposition->getContentDispositionType() : HeaderUtils::DISPOSITION_INLINE,
         );
 
-        return $filesystem->generatePublicUri($filesystemItem->getPath(), $options);
+        return null !== $url ? new Uri($url) : null;
     }
 
     protected function getSharedMaxAge(PageModel $pageModel): int

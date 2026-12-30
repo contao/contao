@@ -18,7 +18,6 @@ use Contao\CoreBundle\Exception\InvalidResourceException;
 use Contao\CoreBundle\File\Metadata;
 use Contao\CoreBundle\File\MetadataLocaleProvider;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
-use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
@@ -408,7 +407,7 @@ class FigureBuilderTest extends TestCase
         $framework = $this->createContaoFrameworkStub([FilesModel::class => $filesModelAdapter]);
         $studio = $this->mockStudioForImage($absoluteFilePath);
 
-        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $mountManager = new MountManager();
         $mountManager->mount(new LocalFilesystemAdapter($basePath), 'files');
 
         $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'files');
@@ -509,7 +508,7 @@ class FigureBuilderTest extends TestCase
         $framework = $this->createContaoFrameworkStub([FilesModel::class => $filesModelAdapter]);
         $studio = $this->mockStudioForImage($absoluteFilePath);
 
-        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $mountManager = new MountManager();
         $mountManager->mount(new LocalFilesystemAdapter($basePath), 'files');
 
         $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'files');
@@ -522,7 +521,7 @@ class FigureBuilderTest extends TestCase
         $inMemoryAdapter = new InMemoryFilesystemAdapter();
         $inMemoryAdapter->write('foo.jpg', 'image-data', new FlysystemConfig());
 
-        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $mountManager = new MountManager();
         $mountManager->mount($inMemoryAdapter);
 
         $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class));
@@ -540,7 +539,7 @@ class FigureBuilderTest extends TestCase
 
     public function testFromStorageFailsWithUnreadableResource(): void
     {
-        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $mountManager = new MountManager();
         $mountManager->mount(new InMemoryFilesystemAdapter());
 
         $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class));

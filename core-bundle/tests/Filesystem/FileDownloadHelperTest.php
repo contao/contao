@@ -13,11 +13,15 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Filesystem;
 
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
+use Contao\CoreBundle\Filesystem\DirectoryFilterVirtualFilesystem;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\PublicUri\TemporaryAccessOption;
+use Contao\CoreBundle\Filesystem\Reference\FilesystemReference;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Tests\TestCase;
 use League\Flysystem\Config;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
@@ -25,6 +29,7 @@ use League\Flysystem\Local\LocalFilesystemAdapter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\HeaderUtils;
@@ -60,7 +65,7 @@ class FileDownloadHelperTest extends TestCase
             $this->mockUriSigner(false),
             $this->createStub(RouterInterface::class),
             $this->createStub(Security::class),
-            $this->createStub(MountManager::class),
+            $this->createStub(VirtualFilesystemRegistry::class),
         );
 
         $response = $helper->handleRequest(Request::create('https://example.com/?token='), 'files/my_file.txt');
@@ -75,7 +80,7 @@ class FileDownloadHelperTest extends TestCase
             $this->mockUriSigner(true),
             $this->createStub(RouterInterface::class),
             $this->mockSecurity($this->createStub(TokenInterface::class)),
-            $this->createStub(MountManager::class),
+            $this->createStub(VirtualFilesystemRegistry::class),
         );
 
         $request = Request::create('https://example.com/?token=incorrect');
@@ -87,8 +92,8 @@ class FileDownloadHelperTest extends TestCase
 
     public function testHandleRequestReturns404IfFileDoesNotExist(): void
     {
-        $mountManager = $this->createMock(MountManager::class);
-        $mountManager
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
+        $storage
             ->expects($this->once())
             ->method('get')
             ->with('files/missing.txt')
@@ -99,10 +104,10 @@ class FileDownloadHelperTest extends TestCase
             $this->mockUriSigner(true),
             $this->createStub(RouterInterface::class),
             $this->mockSecurity(),
-            $mountManager,
+            $this->registryFor($storage),
         );
 
-        $response = $helper->handleRequest(Request::create('https://example.com/'), 'files/missing.txt');
+        $response = $helper->handleRequest(Request::create('https://example.com/?vfs=files'), 'files/missing.txt');
 
         $this->assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
         $this->assertSame('The requested resource does not exist.', $response->getContent());
@@ -111,6 +116,10 @@ class FileDownloadHelperTest extends TestCase
     public function testHandleRequestStreamsFileAndSetsHeaders(): void
     {
         $file = $this->createMock(FilesystemItem::class);
+        $file
+            ->method('isFile')
+            ->willReturn(true)
+        ;
         $file
             ->expects($this->once())
             ->method('getPath')
@@ -126,14 +135,14 @@ class FileDownloadHelperTest extends TestCase
         fwrite($stream, 'foo');
         rewind($stream);
 
-        $mountManager = $this->createMock(MountManager::class);
-        $mountManager
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
+        $storage
             ->expects($this->once())
             ->method('get')
             ->with('files/my_file.txt')
             ->willReturn($file)
         ;
-        $mountManager
+        $storage
             ->expects($this->once())
             ->method('readStream')
             ->with('files/my_file.txt')
@@ -144,10 +153,10 @@ class FileDownloadHelperTest extends TestCase
             $this->mockUriSigner(true),
             $this->createStub(RouterInterface::class),
             $this->mockSecurity(),
-            $mountManager,
+            $this->registryFor($storage),
         );
 
-        $request = Request::create('https://example.com/?d=attachment&f=custom_name.txt');
+        $request = Request::create('https://example.com/?vfs=files&d=attachment&f=custom_name.txt');
         $response = $helper->handleRequest($request, 'files/my_file.txt');
 
         $this->assertInstanceOf(StreamedResponse::class, $response);
@@ -157,19 +166,86 @@ class FileDownloadHelperTest extends TestCase
         $this->assertSame('foo', $this->getResponseContent($response));
     }
 
+    public function testSignedDownloadUsesTheRegisteredView(): void
+    {
+        $inner = $this->getInMemoryStorage();
+        $inner->write('public/manual.txt', 'from the view');
+
+        $view = new DirectoryFilterVirtualFilesystem($inner, ['public']);
+
+        $registry = new VirtualFilesystemRegistry(
+            new ServiceLocator(['files#readonly' => static fn () => $view]),
+            ['files#readonly' => ['identity' => 'files']],
+        );
+
+        $router = $this->createStub(RouterInterface::class);
+        $router
+            ->method('generate')
+            ->willReturnCallback(
+                static function (string $route, array $params): string {
+                    $path = $params['path'];
+                    unset($params['path']);
+
+                    return 'https://example.com/_file_stream/'.$path.'?'.http_build_query($params);
+                },
+            )
+        ;
+
+        $helper = new FileDownloadHelper(
+            new UriSigner('secret'),
+            $router,
+            $this->mockSecurity($this->createStub(TokenInterface::class)),
+            $registry,
+        );
+
+        $access = new TemporaryAccessOption(60, 'hash');
+        $this->assertNull($helper->generateUrl(new FilesystemReference($inner, 'public/manual.txt'), $access));
+
+        $url = $helper->generateUrl(new FilesystemReference($view, 'public/manual.txt'), $access);
+        $this->assertNotNull($url);
+
+        $request = Request::create($url);
+
+        $this->assertSame('/_file_stream/public/manual.txt', $request->getPathInfo());
+        $this->assertSame('files#readonly', $request->query->get('vfs'));
+        $this->assertSame(403, $helper->handleRequest(Request::create(str_replace('files%23readonly', 'files', $url)), 'public/manual.txt')->getStatusCode());
+        $this->assertSame('from the view', $this->getResponseContent($helper->handleRequest($request, 'public/manual.txt')));
+
+        // A valid signature does not bypass the view's directory filter.
+        $hidden = $helper->generateUrl(new FilesystemReference($view, 'my_file.txt'), $access);
+        $this->assertNotNull($hidden);
+        $this->assertSame(404, $helper->handleRequest(Request::create($hidden), 'my_file.txt')->getStatusCode());
+    }
+
+    public function testMissingViewReturnsNotFound(): void
+    {
+        $helper = new FileDownloadHelper(
+            $this->mockUriSigner(true),
+            $this->createStub(RouterInterface::class),
+            $this->mockSecurity(),
+            new VirtualFilesystemRegistry(new ServiceLocator([]), []),
+        );
+
+        $response = $helper->handleRequest(Request::create('https://example.com/?vfs=missing'), 'manual.txt');
+
+        $this->assertSame(404, $response->getStatusCode());
+    }
+
     public function testGenerateUrlRejectsInvalidDisposition(): void
     {
+        $storage = $this->getInMemoryStorage();
+
         $helper = new FileDownloadHelper(
             new UriSigner('secret'),
             $this->createStub(RouterInterface::class),
             $this->createStub(Security::class),
-            $this->createStub(MountManager::class),
+            $this->registryFor($storage),
         );
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('The disposition must be either "attachment" or "inline".');
 
-        $helper->generateUrl('files/my_file.txt', new TemporaryAccessOption(60, 'hash'), null, 'invalid');
+        $helper->generateUrl(new FilesystemReference($storage, 'files/my_file.txt'), new TemporaryAccessOption(60, 'hash'), null, 'invalid');
     }
 
     #[TestWith([null])]
@@ -196,19 +272,22 @@ class FileDownloadHelperTest extends TestCase
             ->willReturnCallback(static fn (string $_route, array $params): string => 'https://example.com/_file_stream/'.$params['path'].'?'.http_build_query($params))
         ;
 
+        $storage = $this->getInMemoryStorage();
+
         $helper = new FileDownloadHelper(
             $signer,
             $router,
             $this->mockSecurity(),
-            $this->createStub(MountManager::class),
+            $this->registryFor($storage),
         );
 
         $url = $helper->generateUrl(
-            'files/my_file.txt',
+            new FilesystemReference($storage, 'files/my_file.txt'),
             new TemporaryAccessOption(60, 'content-hash'),
             $fileName,
         );
 
+        $this->assertNotNull($url);
         $this->assertStringContainsString('path=files%2Fmy_file.txt', $url);
         $this->assertStringContainsString('d=inline', $url);
         $this->assertStringContainsString('ctx=content-hash', $url);
@@ -224,14 +303,17 @@ class FileDownloadHelperTest extends TestCase
             ->willReturnCallback(static fn (string $route, array $params): string => 'https://example.com/?'.http_build_query($params))
         ;
 
+        $storage = $this->getInMemoryStorage();
+
         $helper = new FileDownloadHelper(
             new UriSigner('secret'),
             $router,
             $this->mockSecurity($this->createStub(TokenInterface::class)),
-            $this->createStub(MountManager::class),
+            $this->registryFor($storage),
         );
 
-        $url = $helper->generateUrl('manual.txt', new TemporaryAccessOption(60, 'hash'), 'custom.txt');
+        $url = $helper->generateUrl(new FilesystemReference($storage, 'manual.txt'), new TemporaryAccessOption(60, 'hash'), 'custom.txt');
+        $this->assertNotNull($url);
 
         $request = Request::create($url);
 
@@ -241,17 +323,19 @@ class FileDownloadHelperTest extends TestCase
 
     public function testGenerateUrlThrowsIfFileNameIsInvalid(): void
     {
+        $storage = $this->getInMemoryStorage();
+
         $helper = new FileDownloadHelper(
             new UriSigner('secret'),
             $this->createStub(RouterInterface::class),
             $this->createStub(Security::class),
-            $this->createStub(MountManager::class),
+            $this->registryFor($storage),
         );
 
         $this->expectException(\InvalidArgumentException::class);
 
         $helper->generateUrl(
-            'files/my_file.txt',
+            new FilesystemReference($storage, 'files/my_file.txt'),
             new TemporaryAccessOption(60, 'hash'),
             'résumé.pdf',
             HeaderUtils::DISPOSITION_ATTACHMENT,
@@ -318,7 +402,7 @@ class FileDownloadHelperTest extends TestCase
     {
         $adapter = new LocalFilesystemAdapter(Path::canonicalize(__DIR__.'/../Fixtures/files/data'));
 
-        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $mountManager = new MountManager();
         $mountManager->mount($adapter);
 
         $storage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class));
@@ -437,7 +521,7 @@ class FileDownloadHelperTest extends TestCase
         $adapter->write('my_file.txt', 'foo', new Config());
         $adapter->write('my_file.unknown', 'foo', new Config());
 
-        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $mountManager = new MountManager();
         $mountManager->mount($adapter);
 
         return new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class));
@@ -452,13 +536,18 @@ class FileDownloadHelperTest extends TestCase
         return ob_get_clean();
     }
 
+    private function registryFor(VirtualFilesystemInterface $storage): VirtualFilesystemRegistry
+    {
+        return new VirtualFilesystemRegistry(new ServiceLocator(['files' => static fn () => $storage]), ['files' => []]);
+    }
+
     private function getFileDownloadHelper(): FileDownloadHelper
     {
         return new FileDownloadHelper(
             new UriSigner('secret'),
             $this->createStub(RouterInterface::class),
             $this->createStub(Security::class),
-            $this->createStub(MountManager::class),
+            $this->createStub(VirtualFilesystemRegistry::class),
         );
     }
 }

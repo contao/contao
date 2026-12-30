@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Filesystem;
 
 use Contao\CoreBundle\Filesystem\PublicUri\TemporaryAccessOption;
+use Contao\CoreBundle\Filesystem\Reference\FilesystemReference;
 use Contao\StringUtil;
 use Nyholm\Psr7\Uri;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -27,18 +28,8 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RouterInterface;
 
 /**
- * This helper class makes it easier to generate and handle streamed file
- * downloads. In order to use it there are two steps.
- *
- *  1) Generate a signed URL for a file by calling generateInlineUrl() or
- *     generateDownloadUrl() with the controller that should handle the
- *     download.
- *
- *  2) In the controller's action, call handle(), which will generate a
- *     StreamedResponse of the requested file's content. The URL signature as
- *     well as the file's existence in the storage are already verified for
- *     you - if you want to add additional checks, there is a closure you can
- *     hook into.
+ * Signs temporary download URLs and serves them through the originating view. The
+ * signature covers the view name and the path relative to its root.
  *
  * @internal
  */
@@ -48,6 +39,8 @@ class FileDownloadHelper
      * @deprecated can be removed as soon as the deprecated methods are removed
      */
     private const PARAM_PATH = 'p';
+
+    private const PARAM_VIEW = 'vfs';
 
     private const PARAM_CONTEXT = 'ctx';
 
@@ -61,7 +54,7 @@ class FileDownloadHelper
         private readonly UriSigner $signer,
         private readonly RouterInterface $router,
         private readonly Security $security,
-        private readonly MountManager $mountManager,
+        private readonly VirtualFilesystemRegistry $filesystems,
     ) {
     }
 
@@ -87,16 +80,23 @@ class FileDownloadHelper
     /**
      * Generate a signed file URL that a browser will download.
      */
-    public function generateUrl(string $path, TemporaryAccessOption $temporaryAccessOption, string|null $fileName = null, string $disposition = HeaderUtils::DISPOSITION_INLINE): string
+    public function generateUrl(FilesystemReference $reference, TemporaryAccessOption $temporaryAccessOption, string|null $fileName = null, string $disposition = HeaderUtils::DISPOSITION_INLINE): string|null
     {
         if (!\in_array($disposition, [HeaderUtils::DISPOSITION_ATTACHMENT, HeaderUtils::DISPOSITION_INLINE], true)) {
             throw new \InvalidArgumentException(\sprintf('The disposition must be either "%s" or "%s".', HeaderUtils::DISPOSITION_ATTACHMENT, HeaderUtils::DISPOSITION_INLINE));
         }
 
+        // Only registered filesystem views can be resolved again when the signed
+        // URL is requested.
+        if (null === ($viewName = $this->filesystems->getName($reference->filesystem))) {
+            return null;
+        }
+
         $parameters = [
-            'path' => $path,
+            'path' => \is_string($reference->location) ? $reference->location : $reference->filesystem->resolveUuid($reference->location),
+            self::PARAM_VIEW => $viewName,
             self::PARAM_DISPOSITION => $disposition,
-            self::PARAM_CONTEXT => $temporaryAccessOption->getContentHash(), // Invalidates the URLs when the content changes
+            self::PARAM_CONTEXT => $temporaryAccessOption->getContentHash(),
         ];
 
         if (null !== $fileName) {
@@ -155,13 +155,20 @@ class FileDownloadHelper
             return new Response('The provided token is not valid.', Response::HTTP_FORBIDDEN);
         }
 
-        $file = $this->mountManager->get($path);
+        $viewName = $request->query->get(self::PARAM_VIEW);
 
-        if (!$file) {
+        if (null === $viewName || !$this->filesystems->has($viewName)) {
             return new Response('The requested resource does not exist.', Response::HTTP_NOT_FOUND);
         }
 
-        return $this->generateResponse($this->mountManager->readStream($path), $request, $file);
+        $storage = $this->filesystems->get($viewName);
+        $file = $storage->get($path, VirtualFilesystemInterface::BYPASS_DBAFS);
+
+        if (!$file || !$file->isFile()) {
+            return new Response('The requested resource does not exist.', Response::HTTP_NOT_FOUND);
+        }
+
+        return $this->generateResponse($storage->readStream($path), $request, $file);
     }
 
     /**
