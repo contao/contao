@@ -219,6 +219,7 @@ final class GlobalStateWatcher implements Extension
                 'Symfony\Component\ErrorHandler\\',
                 'Symfony\Component\Filesystem\\',
                 'Symfony\Component\HttpClient\Response\MockResponse',
+                'Symfony\Component\HttpFoundation\Request',
                 'Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadataFactory',
                 'Symfony\Component\Mime\Address',
                 'Symfony\Component\Mime\MimeTypes\\',
