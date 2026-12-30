@@ -741,7 +741,7 @@ class DbafsTest extends TestCase
         $getFilesystem = static function (): VirtualFilesystemInterface {
             $filesystem = new VirtualFilesystem(
                 new MountManager(self::createStub(FileDownloadHelper::class))->mount(new InMemoryFilesystemAdapter()),
-                new DbafsManager(new EventDispatcher()),
+                self::createStub(DbafsManager::class),
             );
 
             $filesystem->write('file1', 'fly');
@@ -1416,7 +1416,7 @@ class DbafsTest extends TestCase
             ->method('listContents')
         ;
 
-        $filesystem = new VirtualFilesystem(new MountManager($this->createStub(FileDownloadHelper::class))->mount($adapter), new DbafsManager(new EventDispatcher()));
+        $filesystem = new VirtualFilesystem(new MountManager($this->createStub(FileDownloadHelper::class))->mount($adapter), $this->createStub(DbafsManager::class));
         $filesystem->write('file', 'content');
 
         $changes = $this->getDbafs(null, $filesystem)->computeChangeSet('file');
@@ -1430,7 +1430,7 @@ class DbafsTest extends TestCase
     {
         $adapter = $local ? new LocalFilesystemAdapter(self::getTempDir().'/local') : new InMemoryFilesystemAdapter();
 
-        $filesystem = new VirtualFilesystem(new MountManager($this->createStub(FileDownloadHelper::class))->mount($adapter), new DbafsManager(new EventDispatcher()));
+        $filesystem = new VirtualFilesystem(new MountManager($this->createStub(FileDownloadHelper::class))->mount($adapter), $this->createStub(DbafsManager::class));
         $filesystem->write('dir/direct', 'direct');
         $filesystem->write('dir/nested/child', 'child');
         $filesystem->write('removed', 'old');
@@ -1501,7 +1501,7 @@ class DbafsTest extends TestCase
 
         $filesystem = new VirtualFilesystem(
             $this->getMountManagerWithRootAdapter(),
-            new DbafsManager(new EventDispatcher()),
+            $this->createStub(DbafsManager::class),
         );
         $filesystem->createDirectory('foo/moo');
         $filesystem->write('foo/bar/file.txt', 'content');

@@ -403,6 +403,9 @@ services:
         arguments:
             - '%contao.max_file_upload_size%'
 
+    contao.filesystem.composite_metadata_validator:
+        class: Contao\CoreBundle\Filesystem\CompositeMetadataValidator
+
     contao.filesystem.dbafs.localized_metadata_mapper:
         class: Contao\CoreBundle\Filesystem\Dbafs\Metadata\LocalizedMetadataMapper
         arguments:
@@ -432,6 +435,16 @@ services:
         arguments:
             - '@event_dispatcher'
             - '@contao.filesystem.virtual_registry'
+            - '@contao.filesystem.composite_metadata_validator'
+
+    contao.filesystem.files_metadata_validator:
+        class: Contao\CoreBundle\Filesystem\FilesMetadataValidator
+        factory: [Contao\CoreBundle\Filesystem\FilesMetadataValidator, createWithDefaults]
+        arguments:
+            - '@validator'
+            - '@contao.filesystem.legacy_metadata_constraints'
+        tags:
+            - { name: contao.filesystem.metadata_validator, filesystem: files }
 
     contao.filesystem.file_download_helper:
         class: Contao\CoreBundle\Filesystem\FileDownloadHelper
@@ -441,6 +454,13 @@ services:
             - '@router'
             - '@security.helper'
             - '@contao.filesystem.mount_manager'
+
+    contao.filesystem.legacy_metadata_constraints:
+        class: Contao\CoreBundle\Filesystem\LegacyMetadataConstraints
+        arguments:
+            - '@contao.framework'
+            - '@translator'
+            - '@contao.intl.locales'
 
     contao.filesystem.mount_manager:
         class: Contao\CoreBundle\Filesystem\MountManager
@@ -821,12 +841,21 @@ services:
             - '@contao.mailer.inner'
             - '@contao.mailer.available_transports'
             - '@request_stack'
+            - '@contao.framework'
+            - '@contao.mailer.inline_image_embedder'
 
     contao.mailer.available_transports:
         class: Contao\CoreBundle\Mailer\AvailableTransports
         public: true
         arguments:
             - '@?translator'
+
+    contao.mailer.inline_image_embedder:
+        class: Contao\CoreBundle\Mailer\InlineImageEmbedder
+        public: true
+        arguments:
+            - '@contao.framework'
+            - '%kernel.project_dir%'
 
     contao.menu.backend_builder:
         class: Contao\CoreBundle\Menu\BackendMenuBuilder
@@ -1870,6 +1899,7 @@ services:
     Contao\CoreBundle\Intl\Locales: '@contao.intl.locales'
     Contao\CoreBundle\Job\Jobs: '@contao.job.jobs'
     Contao\CoreBundle\Mailer\AvailableTransports: '@contao.mailer.available_transports'
+    Contao\CoreBundle\Mailer\InlineImageEmbedder: '@contao.mailer.inline_image_embedder'
     Contao\CoreBundle\OptIn\OptIn: '@contao.opt_in'
     Contao\CoreBundle\Pagination\PaginationFactoryInterface: '@contao.pagination.factory'
     Contao\CoreBundle\Picker\PickerBuilderInterface: '@contao.picker.builder'

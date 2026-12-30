@@ -151,6 +151,7 @@ interface VirtualFilesystemInterface
      *
      * @throws VirtualFilesystemException
      * @throws UnableToResolveUuidException
+     * @throws InvalidMetadataException
      */
     public function setExtraMetadata(Uuid|string $location, ExtraMetadata $metadata): void;
 

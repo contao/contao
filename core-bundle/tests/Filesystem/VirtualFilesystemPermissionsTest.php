@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Filesystem;
 
 use Contao\CoreBundle\Exception\AccessDeniedException;
+use Contao\CoreBundle\Filesystem\CompositeMetadataValidator;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataChangeSet;
@@ -26,6 +27,7 @@ use Contao\CoreBundle\Filesystem\Reference\PathReference;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemDecoratorTrait;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\Filesystem\MetadataFieldReference;
 use Contao\CoreBundle\Tests\TestCase;
@@ -459,7 +461,7 @@ class VirtualFilesystemPermissionsTest extends TestCase
     public function testAuthorizesAllChangeSetsBeforeApplyingAny(): void
     {
         $uuid = Uuid::v4();
-        $manager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
+        $manager = new DbafsManager($this->createStub(EventDispatcherInterface::class), $this->createStub(VirtualFilesystemRegistry::class), new CompositeMetadataValidator());
         $location = new MetadataChangeSet(new ExtraMetadata(), new ExtraMetadata()->withLocalized('location', 'en', 'Munich')->withLocalized('location', 'de', 'München'));
         $deletion = new MetadataChangeSet(new ExtraMetadata()->withLocalized('title', 'en', 'Title'), new ExtraMetadata());
 
