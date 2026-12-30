@@ -149,6 +149,25 @@ PaletteManipulator::create()
     ->applyToPalette('list', 'tl_content')
 ;
 
+$GLOBALS['TL_DCA']['tl_content']['fields']['date_picker_time'] = [
+    'label' => ['Date picker time', ''],
+    'inputType' => 'text',
+    'eval' => ['rgxp' => 'time', 'datepicker' => true, 'tl_class' => 'clr wizard'],
+];
+
+$GLOBALS['TL_CONFIG']['customFormat'] = 'd.m.Y';
+
+$GLOBALS['TL_DCA']['tl_content']['fields']['date_picker_custom'] = [
+    'label' => ['Date picker custom', ''],
+    'inputType' => 'text',
+    'eval' => ['rgxp' => 'custom', 'datepicker' => true, 'tl_class' => 'clr wizard'],
+];
+
+PaletteManipulator::create()
+    ->addField(['date_picker_time', 'date_picker_custom'], 'list_legend', PaletteManipulator::POSITION_APPEND)
+    ->applyToPalette('list', 'tl_content')
+;
+
 $GLOBALS['TL_DCA']['tl_content']['fields']['auto_submit_radio'] = [
     'label' => ['Auto submit radio', ''],
     'inputType' => 'radio',
