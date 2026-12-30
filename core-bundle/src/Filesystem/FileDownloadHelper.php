@@ -234,7 +234,8 @@ class FileDownloadHelper
     {
         $metadata = stream_get_meta_data($stream);
 
-        // Prefer sendfile for local resources
+        // Reopen local files for range requests and sendfile. PHP cannot detect attached
+        // filters, so readStream() must expose only equivalent files.
         if ('STDIO' === $metadata['stream_type'] && 'plainfile' === $metadata['wrapper_type'] && Path::isAbsolute($localPath = $metadata['uri'])) {
             $response = new BinaryFileResponse($localPath);
         } else {

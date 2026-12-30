@@ -50,6 +50,14 @@ interface VirtualFilesystemInterface
     public function read(Uuid|string $location): string;
 
     /**
+     * Consumers may reopen a local file directly using the absolute path in the
+     * stream metadata. Reading that file must yield the same bytes as reading the
+     * returned stream.
+     *
+     * Attaching a read filter to a local file leaves the original path visible. To
+     * transform the contents, return a stream such as php://temp containing the
+     * transformed data or use a custom stream wrapper for lazy processing.
+     *
      * @return resource
      *
      * @throws VirtualFilesystemException
