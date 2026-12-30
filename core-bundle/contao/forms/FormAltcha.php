@@ -12,6 +12,7 @@ namespace Contao;
 
 use Contao\CoreBundle\Controller\AltchaController;
 use Contao\CoreBundle\String\HtmlAttributes;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 class FormAltcha extends Widget
 {
@@ -113,7 +114,16 @@ class FormAltcha extends Widget
 	{
 		$altcha = $this->getContainer()->get('contao.altcha');
 
-		if (!$varInput || !$altcha->validate($varInput))
+		try
+		{
+			$valid = $varInput && $altcha->validate($varInput);
+		}
+		catch (\InvalidArgumentException $e)
+		{
+			throw new BadRequestHttpException('Invalid ALTCHA payload given.', $e);
+		}
+
+		if (!$valid)
 		{
 			$this->addError($GLOBALS['TL_LANG']['ERR']['altchaVerificationFailed']);
 		}
