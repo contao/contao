@@ -130,7 +130,7 @@
                         </li>
                     {% endfor %}
                 </ul>
-            {% else %}
+            {% elseif append_href is not defined %}
                 <p class="tl_empty_parent_view">{{ (panel_active ? 'MSC.noResultWithFilter' : 'MSC.noResult')|trans }}</p>
             {% endif %}
 
