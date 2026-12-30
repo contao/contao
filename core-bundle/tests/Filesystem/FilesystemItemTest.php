@@ -52,20 +52,28 @@ class FilesystemItemTest extends TestCase
         $this->assertSame('bar.PNG', $fileItem->getName());
         $this->assertSame('bar', $fileItem->getExtraMetadata()['foo']);
         $this->assertSame('2fcae369-c955-4b43-bcf9-d069f9d25542', $fileItem->getUuid()->toRfc4122());
-        $this->assertSame($storage, $fileItem->getStorage());
-        $this->assertSame($storage, $fileItem->withExtraMetadata(new ExtraMetadata())->getStorage());
+        $this->assertSame($storage, $fileItem->getReference()->filesystem);
+        $this->assertSame($storage, $fileItem->withExtraMetadata(new ExtraMetadata())->getReference()->filesystem);
     }
 
-    public function testDeprecatesExternalStorageAssignment(): void
+    public function testDeprecatesWithStorage(): void
     {
         $storage = $this->createStub(VirtualFilesystemInterface::class);
         $item = new FilesystemItem(true, 'example.jpg');
 
         $this->expectUserDeprecationMessageMatches('/FilesystemItem::withStorage\(\).*is deprecated/');
 
-        $readStorage = \Closure::bind(static fn () => $item->withStorage($storage)->getStorage(), null, null);
+        $this->assertSame($storage, $item->withStorage($storage)->getReference()->filesystem);
+    }
 
-        $this->assertSame($storage, $readStorage());
+    public function testDeprecatesGetStorage(): void
+    {
+        $storage = $this->createStub(VirtualFilesystemInterface::class);
+        $item = new FilesystemItem(true, 'example.jpg', storage: $storage);
+
+        $this->expectUserDeprecationMessageMatches('/FilesystemItem::getStorage\(\).*is deprecated.*getReference\(\)/');
+
+        $this->assertSame($storage, $item->getStorage());
     }
 
     public function testTypeHelperShortcuts(): void
@@ -250,6 +258,23 @@ class FilesystemItemTest extends TestCase
         $this->assertSame(123450, $directoryItem->getLastModified());
     }
 
+    public function testReplacingMetadataOnACopy(): void
+    {
+        $original = new FilesystemItem(true, 'manual', 123, 42, 'text/plain');
+        $copy = $original
+            ->withLastModified(456)
+            ->withFileSize(static fn (FilesystemItem $item) => $item->isPdf() ? 100 : 50)
+            ->withMimeType('application/pdf')
+        ;
+
+        $this->assertSame(123, $original->getLastModified());
+        $this->assertSame(42, $original->getFileSize());
+        $this->assertSame('text/plain', $original->getMimeType());
+        $this->assertSame(456, $copy->getLastModified());
+        $this->assertSame('application/pdf', $copy->getMimeType());
+        $this->assertSame(100, $copy->getFileSize());
+    }
+
     public function testWithMetadataIfNotDefined(): void
     {
         $item = new FilesystemItem(true, 'some/path');
@@ -337,14 +362,14 @@ class FilesystemItemTest extends TestCase
         $this->assertSame('image/png', $item->getMimeType());
     }
 
-    public function testAccessingStorageIFNotSetResultsInAnException(): void
+    public function testGettingAReferenceWithoutStorageThrows(): void
     {
         $item = new FilesystemItem(true, 'some/path');
 
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('No storage was set for this filesystem item.');
 
-        $item->getStorage();
+        $item->getReference();
     }
 
     public static function provideSchemaOrgData(): iterable
