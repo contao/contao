@@ -74,6 +74,7 @@ class InsertTagSuggestionsTest extends AbstractContaoMonorepoE2ETestCase
         $keyboard->type('{{link');
         $options->first()->waitFor();
         $this->assertSame('list', $page->locator('#ctrl_headline')->getAttribute('aria-autocomplete'));
+        $this->assertSame('off', $page->locator('#ctrl_headline')->getAttribute('autocomplete'));
 
         $last = $options->count() - 1;
 

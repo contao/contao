@@ -1275,6 +1275,7 @@ abstract class Widget extends Controller
 
 		if ($objDca instanceof DataContainer && ($arrData['eval']['insertTagSuggestions'] ?? null))
 		{
+			$arrAttributes['autocomplete'] ??= 'off';
 			$arrAttributes['aria-autocomplete'] = 'list';
 			$arrAttributes['data-action'] = trim(($arrAttributes['data-action'] ?? '') . ' selectionchange->contao--insert-tag-suggestions#suggest keydown->contao--insert-tag-suggestions#navigate blur->contao--insert-tag-suggestions#close');
 		}
