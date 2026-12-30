@@ -201,6 +201,7 @@ final class GlobalStateWatcher implements Extension
                 'DASPRiD\Enum\AbstractEnum',
                 'Doctrine\Deprecations\Deprecation',
                 'Doctrine\Instantiator\\',
+                'Egulias\EmailValidator\Parser\PartParser',
                 'Imagine\\',
                 'Mock_',
                 'Nette\Schema\TypeExpression',

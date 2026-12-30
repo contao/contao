@@ -159,6 +159,7 @@ class CheckBox extends Widget
 
 			$class = 'foldable';
 			$display = 'none';
+			$title = $GLOBALS['TL_LANG']['MSC']['expandNode'];
 
 			$blnIsOpen = ($state[$id] ?? null) || ($this->collapseUncheckedGroups && $blnFirst && empty($this->varValue));
 
@@ -178,9 +179,10 @@ class CheckBox extends Widget
 			{
 				$class = 'foldable foldable--open';
 				$display = 'block';
+				$title = $GLOBALS['TL_LANG']['MSC']['collapseNode'];
 			}
 
-			$arrOptions[] = '<div class="checkbox_toggler' . ($blnFirst ? '_first' : '') . '"><a href="' . StringUtil::ampersand(Backend::addToUrl('cbc=' . $id)) . '" class="' . $class . '" aria-label="' . StringUtil::specialchars(strip_tags($i)) . '" data-contao--toggle-checkbox-group-target="toggle" data-action="contao--scroll-offset#store contao--toggle-checkbox-group#toggle:prevent">' . Image::getHtml('chevron-right.svg') . '</a>' . $i . '</div><fieldset id="' . $id . '" class="tl_checkbox_container checkbox_options" style="display:' . $display . '" data-controller="contao--check-all" data-contao--toggle-checkbox-group-target="group"><input type="checkbox" id="check_all_' . $id . '" class="tl_checkbox" data-action="contao--check-all#toggleAll"> <label for="check_all_' . $id . '" class="check-all"><em>' . $GLOBALS['TL_LANG']['MSC']['selectAll'] . '</em></label>';
+			$arrOptions[] = '<div class="checkbox_toggler' . ($blnFirst ? '_first' : '') . '"><a href="' . StringUtil::ampersand(Backend::addToUrl('cbc=' . $id)) . '" title="' . StringUtil::specialchars($title) . '" class="' . $class . '" aria-label="' . StringUtil::specialchars(strip_tags($i)) . '" data-contao--toggle-checkbox-group-target="toggle" data-action="contao--scroll-offset#store contao--toggle-checkbox-group#toggle:prevent">' . Image::getHtml('chevron-right.svg') . '</a>' . $i . '</div><fieldset id="' . $id . '" class="tl_checkbox_container checkbox_options" style="display:' . $display . '" data-controller="contao--check-all" data-contao--toggle-checkbox-group-target="group"><input type="checkbox" id="check_all_' . $id . '" class="tl_checkbox" data-action="contao--check-all#toggleAll"> <label for="check_all_' . $id . '" class="check-all"><em>' . $GLOBALS['TL_LANG']['MSC']['selectAll'] . '</em></label>';
 
 			// Multidimensional array
 			foreach ($arrOption as $k=>$v)
