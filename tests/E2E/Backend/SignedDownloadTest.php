@@ -55,7 +55,7 @@ class SignedDownloadTest extends AbstractContaoMonorepoE2ETestCase
                 $scope,
             );
 
-            $this->assertSame(['/_file_stream/'.$scope.'/private/dummy.jpg', 'backend' === $scope, 200, 'image/jpeg'], $result);
+            $this->assertSame(['/_file_download/'.$scope.'/private/dummy.jpg', 'backend' === $scope, 200, 'image/jpeg'], $result);
         }
     }
 }

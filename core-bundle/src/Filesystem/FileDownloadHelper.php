@@ -118,7 +118,7 @@ class FileDownloadHelper
             $parameters[self::TOKEN_PARAM] = $tokenHash;
         }
 
-        $url = $this->router->generate('contao_file_stream', $parameters, UrlGeneratorInterface::ABSOLUTE_URL);
+        $url = $this->router->generate('contao_file_download', $parameters, UrlGeneratorInterface::ABSOLUTE_URL);
 
         return $this->signer->sign($url, new \DateInterval('PT'.$temporaryAccessOption->getTtl().'S'));
     }
@@ -151,13 +151,8 @@ class FileDownloadHelper
 
     public function handleRequest(Request $request, string $path): Response
     {
-        if (!$this->signer->checkRequest($request)) {
-            return new Response('The provided file URL is not valid.', Response::HTTP_FORBIDDEN);
-        }
-
-        // Token does not match
-        if ($this->getSecurityTokenHash() !== $request->query->get(self::TOKEN_PARAM)) {
-            return new Response('The provided token is not valid.', Response::HTTP_FORBIDDEN);
+        if ($error = $this->validateRequest($request)) {
+            return $error;
         }
 
         if (!$storage = $this->filesystems->getByNameHash($request->query->getString(self::PARAM_VIEW))) {
@@ -171,6 +166,22 @@ class FileDownloadHelper
         }
 
         return $this->generateResponse($storage->readStream($path), $request, $file);
+    }
+
+    /**
+     * @internal remove in Contao 7 together with the legacy route
+     */
+    public function handleLegacyRequest(Request $request, string $path, MountManager $mountManager): Response
+    {
+        if ($error = $this->validateRequest($request)) {
+            return $error;
+        }
+
+        if (!$file = $mountManager->get($path)) {
+            return new Response('The requested resource does not exist.', Response::HTTP_NOT_FOUND);
+        }
+
+        return $this->generateResponse($mountManager->readStream($path), $request, $file);
     }
 
     /**
@@ -216,6 +227,19 @@ class FileDownloadHelper
         }
 
         return $this->generateResponse($storage->readStream($file->getPath()), $request, $file);
+    }
+
+    private function validateRequest(Request $request): Response|null
+    {
+        if (!$this->signer->checkRequest($request)) {
+            return new Response('The provided file URL is not valid.', Response::HTTP_FORBIDDEN);
+        }
+
+        if ($this->getSecurityTokenHash() !== $request->query->get(self::TOKEN_PARAM)) {
+            return new Response('The provided token is not valid.', Response::HTTP_FORBIDDEN);
+        }
+
+        return null;
     }
 
     private function getSecurityTokenHash(): string|null
