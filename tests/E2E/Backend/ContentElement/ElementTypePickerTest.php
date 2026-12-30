@@ -24,7 +24,6 @@ class ElementTypePickerTest extends AbstractContaoMonorepoE2ETestCase
         $database = self::managedEdition()->database();
         $fixtures = $database->fixtures();
 
-        $database->connection()->update('tl_user', ['jsonData' => null], ['id' => $fixtures->value('kevin_jones')]);
 
         [$backend] = $this->openArticle($fixtures, 'article_string_mount_home');
         $page = $backend->page();
@@ -91,7 +90,6 @@ class ElementTypePickerTest extends AbstractContaoMonorepoE2ETestCase
         $fixtures = $database->fixtures();
         $articleId = (int) $fixtures->value('article_string_mount_home', 'id');
 
-        $connection->update('tl_user', ['jsonData' => null], ['id' => $fixtures->value('kevin_jones')]);
         $connection->delete('tl_content', ['pid' => $articleId, 'ptable' => 'tl_article']);
 
         for ($i = 1; $i <= 31; ++$i) {

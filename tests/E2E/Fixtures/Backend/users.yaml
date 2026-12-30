@@ -82,8 +82,6 @@ tl_user:
         admin: 1
         disable: 0
         dateAdded: 1257428510
-        # Turn off the element type picker, because the tests create elements with the default type
-        jsonData: '{"doNotUseTypePicker":true}'
     james_wilson:
         tstamp: 1709063927
         username: j.wilson

@@ -28,7 +28,6 @@ use Contao\Model\Collection;
  * @property boolean           $useCE
  * @property boolean           $doNotCollapse
  * @property boolean           $doNotHideMessages
- * @property boolean           $doNotUseTypePicker
  * @property string            $password
  * @property boolean           $pwChange
  * @property boolean           $admin

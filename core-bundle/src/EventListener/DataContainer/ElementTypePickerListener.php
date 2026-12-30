@@ -60,7 +60,7 @@ class ElementTypePickerListener
     {
         $user = $this->security->getUser();
 
-        if (!$user instanceof BackendUser || $user->doNotUseTypePicker || !$this->canEditType()) {
+        if (!$user instanceof BackendUser || !$this->canEditType()) {
             return;
         }
 

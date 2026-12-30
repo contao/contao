@@ -152,9 +152,9 @@ class BackendTest extends AbstractContaoMonorepoE2ETestCase
         $backend->clickLink('Articles');
         $backend->clickButton('.header_toggle');
         $backend->clickTitlePrefix('Edit the content elements');
-        $backend->submitNew();
-        $backend->submitAction('Paste at the top');
-        $backend->selectAndWaitForAjax('type', 'text');
+
+        $this->createElement($backend, 'text');
+
         $backend->waitFor('textarea[name="text"]');
         $backend->checkAndWaitForAjax('addImage');
         $backend->waitFor('#ctrl_singleSRC');

@@ -74,12 +74,6 @@
       <trans-unit id="tl_user.doNotHideMessages.1">
         <source>Do not automatically hide pop-up messages.</source>
       </trans-unit>
-      <trans-unit id="tl_user.doNotUseTypePicker.0">
-        <source>Do not use the element type picker</source>
-      </trans-unit>
-      <trans-unit id="tl_user.doNotUseTypePicker.1">
-        <source>Create elements with the default type and show the element type as a select menu.</source>
-      </trans-unit>
       <trans-unit id="tl_user.pwChange.0">
         <source>Password change required</source>
       </trans-unit>
