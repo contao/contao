@@ -31,7 +31,7 @@ use Symfony\Component\Routing\RouterInterface;
 
 /**
  * Signs temporary download URLs and serves them through the originating view. The
- * signature covers the scope, the view name and the path relative to its root.
+ * signature covers the scope, the view name hash and the path relative to its root.
  *
  * @internal
  */
@@ -42,7 +42,7 @@ class FileDownloadHelper
      */
     private const PARAM_PATH = 'p';
 
-    private const PARAM_VIEW = 'vfs';
+    private const PARAM_VIEW = 'v';
 
     private const PARAM_CONTEXT = 'ctx';
 
@@ -91,7 +91,7 @@ class FileDownloadHelper
 
         // Only registered filesystem views can be resolved again when the signed
         // URL is requested.
-        if (null === ($viewName = $this->filesystems->getName($reference->filesystem))) {
+        if (null === ($viewHash = $this->filesystems->getNameHash($reference->filesystem))) {
             return null;
         }
 
@@ -99,7 +99,7 @@ class FileDownloadHelper
             // The download must use the same firewall to restore the issuing user's token.
             '_scope' => $this->scopeMatcher->isBackendRequest() ? ContaoCoreBundle::SCOPE_BACKEND : ContaoCoreBundle::SCOPE_FRONTEND,
             'path' => \is_string($reference->location) ? $reference->location : $reference->filesystem->resolveUuid($reference->location),
-            self::PARAM_VIEW => $viewName,
+            self::PARAM_VIEW => $viewHash,
             self::PARAM_DISPOSITION => $disposition,
             self::PARAM_CONTEXT => $temporaryAccessOption->getContentHash(),
         ];
@@ -160,13 +160,10 @@ class FileDownloadHelper
             return new Response('The provided token is not valid.', Response::HTTP_FORBIDDEN);
         }
 
-        $viewName = $request->query->get(self::PARAM_VIEW);
-
-        if (null === $viewName || !$this->filesystems->has($viewName)) {
+        if (!$storage = $this->filesystems->getByNameHash($request->query->getString(self::PARAM_VIEW))) {
             return new Response('The requested resource does not exist.', Response::HTTP_NOT_FOUND);
         }
 
-        $storage = $this->filesystems->get($viewName);
         $file = $storage->get($path, VirtualFilesystemInterface::BYPASS_DBAFS);
 
         if (!$file || !$file->isFile()) {

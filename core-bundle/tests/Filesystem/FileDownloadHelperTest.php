@@ -111,7 +111,7 @@ class FileDownloadHelperTest extends TestCase
             $this->mockScopeMatcher(),
         );
 
-        $response = $helper->handleRequest(Request::create('https://example.com/?vfs=files'), 'files/missing.txt');
+        $response = $helper->handleRequest(Request::create('https://example.com/?v=GmzVJ1v-3FA'), 'files/missing.txt');
 
         $this->assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
         $this->assertSame('The requested resource does not exist.', $response->getContent());
@@ -161,7 +161,7 @@ class FileDownloadHelperTest extends TestCase
             $this->mockScopeMatcher(),
         );
 
-        $request = Request::create('https://example.com/?vfs=files&d=attachment&f=custom_name.txt');
+        $request = Request::create('https://example.com/?v=GmzVJ1v-3FA&d=attachment&f=custom_name.txt');
         $response = $helper->handleRequest($request, 'files/my_file.txt');
 
         $this->assertInstanceOf(StreamedResponse::class, $response);
@@ -222,8 +222,9 @@ class FileDownloadHelperTest extends TestCase
 
         $this->assertSame('/_file_stream/'.$scope.'/public/manual.txt', $request->getPathInfo());
         $this->assertSame(403, $helper->handleRequest(Request::create(str_replace('/'.$scope.'/', '/'.$otherScope.'/', $url)), 'public/manual.txt')->getStatusCode());
-        $this->assertSame('files#readonly', $request->query->get('vfs'));
-        $this->assertSame(403, $helper->handleRequest(Request::create(str_replace('files%23readonly', 'files', $url)), 'public/manual.txt')->getStatusCode());
+        $this->assertStringNotContainsString('readonly', $url);
+        $this->assertSame('Q3OqE_GJbfA', $request->query->get('v'));
+        $this->assertSame(403, $helper->handleRequest(Request::create(str_replace('Q3OqE_GJbfA', 'GmzVJ1v-3FA', $url)), 'public/manual.txt')->getStatusCode());
         $this->assertSame('from the view', $this->getResponseContent($helper->handleRequest($request, 'public/manual.txt')));
 
         // A valid signature does not bypass the view's directory filter.
@@ -242,7 +243,7 @@ class FileDownloadHelperTest extends TestCase
             $this->mockScopeMatcher(),
         );
 
-        $response = $helper->handleRequest(Request::create('https://example.com/?vfs=missing'), 'manual.txt');
+        $response = $helper->handleRequest(Request::create('https://example.com/?v=missing'), 'manual.txt');
 
         $this->assertSame(404, $response->getStatusCode());
     }
