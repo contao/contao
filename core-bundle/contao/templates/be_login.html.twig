@@ -22,7 +22,6 @@
         <script>{{ getLocaleString.invoke()|raw }}</script>
         <script src="{{ asset('js/mootools.min.js', 'contao-components/mootools') }}"></script>
         <script src="{{ asset('backend.js', 'contao_core') }}"></script>
-        <script>{{ getDateString.invoke()|raw }}</script>
         {{ javascripts|default|raw }}
     {% endblock %}
 

@@ -87,7 +87,7 @@ class AutoSubmitTest extends AbstractContaoMonorepoE2ETestCase
         ];
 
         yield 'date picker' => [
-            ['#toggle_auto_submit_date', '.datepicker_bootstrap .day >> nth=15'],
+            ['#toggle_auto_submit_date', '.air-datepicker-cell.-day-:not(.-other-month-) >> nth=15'],
             '() => document.querySelector("#ctrl_auto_submit_date").value !== ""',
         ];
     }
