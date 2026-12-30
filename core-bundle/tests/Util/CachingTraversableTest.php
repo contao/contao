@@ -127,6 +127,8 @@ class CachingTraversableTest extends TestCase
      * @param list<array{0: TKey, 1: TValue}> $items
      *
      * @param-out list<int> $generatorLog
+     *
+     * @return \Generator<TKey, TValue, mixed, void>
      */
     private function generateItems(array $items, array|null &$generatorLog = null): iterable
     {

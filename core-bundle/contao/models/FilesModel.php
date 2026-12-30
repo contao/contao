@@ -429,7 +429,10 @@ class FilesModel extends Model
 	{
 		Controller::loadDataContainer('tl_files');
 
-		return array_keys($GLOBALS['TL_DCA']['tl_files']['fields']['meta']['eval']['metaFields'] ?? array());
+		$fields = $GLOBALS['TL_DCA']['tl_files']['fields']['meta']['eval']['metaFields'] ?? array();
+
+		// MetaWizard accepts both a list of field names and a configuration keyed by field name.
+		return array_is_list($fields) ? $fields : array_keys($fields);
 	}
 
 	/**

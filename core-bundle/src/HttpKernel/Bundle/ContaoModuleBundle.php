@@ -17,6 +17,8 @@ use Symfony\Component\HttpKernel\Bundle\Bundle;
 
 /**
  * Allows registering legacy Contao modules as bundle.
+ *
+ * @deprecated Deprecated since Contao 6.0, to be removed in Contao 7.
  */
 final class ContaoModuleBundle extends Bundle
 {
@@ -25,6 +27,8 @@ final class ContaoModuleBundle extends Bundle
      */
     public function __construct(string $name, string $projectDir)
     {
+        trigger_deprecation('contao/core-bundle', '6.0', 'Using the legacy module "%s" is deprecated and will no longer work in Contao 7. Use a bundle instead.', $name);
+
         $this->name = $name;
         $this->path = Path::join($projectDir, 'system/modules', $this->name);
 

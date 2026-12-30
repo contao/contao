@@ -91,7 +91,11 @@ class DownloadsController extends AbstractDownloadContentElementController
         // Optionally filter out files without metadata
         if ('downloads' === $model->type && $model->metaIgnore) {
             $filesystemItems = $filesystemItems->filter(
-                static fn (FilesystemItem $item): bool => (bool) $item->getExtraMetadata()->getLocalized()?->getDefault(),
+                static function (FilesystemItem $item): bool {
+                    $metadata = $item->getExtraMetadata();
+
+                    return (bool) array_intersect_key($metadata->getTranslations(), array_flip($metadata->defaultLocales));
+                },
             );
         }
 

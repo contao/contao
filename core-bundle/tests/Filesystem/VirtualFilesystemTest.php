@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Filesystem;
 
+use Contao\CoreBundle\Filesystem\CompositeMetadataValidator;
 use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
@@ -19,10 +20,13 @@ use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemDecoratorTrait;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemException;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Tests\TestCase;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -41,15 +45,44 @@ class VirtualFilesystemTest extends TestCase
         $this->defaultUuid = Uuid::v1();
     }
 
-    public function testGetPrefix(): void
+    public function testDecoratorOverridesLazyAndPreloadedMimeTypes(): void
     {
-        $virtualFilesystem = new VirtualFilesystem(
-            $this->createStub(MountManager::class),
-            $this->createStub(DbafsManager::class),
-            'some/prefix',
-        );
+        $inner = $this->createStub(VirtualFilesystemInterface::class);
+        $inner
+            ->method('get')
+            ->willReturn(new FilesystemItem(true, 'manual', mimeType: fn () => $this->fail('Unexpected MIME type lookup.')))
+        ;
+        $inner
+            ->method('listContents')
+            ->willReturn(new FilesystemItemIterator([new FilesystemItem(true, 'manual', mimeType: 'text/plain')]))
+        ;
 
-        $this->assertSame('some/prefix', $virtualFilesystem->getPrefix());
+        $storage = new class($inner) implements VirtualFilesystemInterface {
+            /** @phpstan-use VirtualFilesystemDecoratorTrait<VirtualFilesystemInterface> */
+            use VirtualFilesystemDecoratorTrait;
+
+            public function __construct(VirtualFilesystemInterface $inner)
+            {
+                $this->inner = $inner;
+            }
+
+            public function getMimeType(Uuid|string $location, int $accessFlags = self::NONE): string
+            {
+                return 'application/pdf';
+            }
+
+            protected function decorateItem(FilesystemItem $item): FilesystemItem
+            {
+                return $item->isFile() ? $item->withMimeType('application/pdf') : $item;
+            }
+        };
+
+        $this->assertSame('application/pdf', $storage->getMimeType('manual'));
+
+        foreach ([$storage->get('manual'), $storage->listContents('')->first()] as $item) {
+            $this->assertSame('application/pdf', $item->getMimeType());
+            $this->assertSame($storage, $item->getReference()->filesystem);
+        }
     }
 
     public function testDefaultsToEmptyPrefix(): void
@@ -65,8 +98,6 @@ class VirtualFilesystemTest extends TestCase
             $mountManager,
             $this->createStub(DbafsManager::class),
         );
-
-        $this->assertSame('', $virtualFilesystem->getPrefix());
 
         $virtualFilesystem->write('foo', 'bar');
     }
@@ -494,10 +525,10 @@ class VirtualFilesystemTest extends TestCase
             ->willReturn(new ChangeSet([], [], []))
         ;
 
-        $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
-        $dbafsManager->register($dbafs, 'foo');
-
+        $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class), $this->createStub(VirtualFilesystemRegistry::class), new CompositeMetadataValidator());
         $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'foo');
+
+        $dbafsManager->register($dbafs, 'foo', $filesystem);
 
         // Read from the MountManager
         $this->assertNull($filesystem->get('non-existing', VirtualFilesystemInterface::BYPASS_DBAFS));
@@ -561,16 +592,14 @@ class VirtualFilesystemTest extends TestCase
             ->method('listContents')
         ;
         $dbafsManager
-            ->expects($this->once())
+            ->expects($this->never())
             ->method('getExtraMetadata')
-            ->with('prefix/foo/bar/file')
-            ->willReturn(new ExtraMetadata(['extra' => 'data']))
         ;
 
         $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
         $listedContents = $filesystem->listContents('foo/bar', $deep, VirtualFilesystemInterface::BYPASS_DBAFS)->toArray();
 
-        $this->assertSame(['extra' => 'data'], $listedContents[0]->getExtraMetadata()->all());
+        $this->assertSame([], $listedContents[0]->getExtraMetadata()->all());
 
         // Normalize listing for comparison
         $listing = array_map(
@@ -644,11 +673,24 @@ class VirtualFilesystemTest extends TestCase
             ->with('prefix/foo/bar', $deep)
             ->willReturn($this->getGenerator($listing))
         ;
+        $dbafsManager
+            ->expects($this->once())
+            ->method('getExtraMetadata')
+            ->with('prefix/foo/bar/file')
+            ->willReturn(new ExtraMetadata(['extra' => 'merged']))
+        ;
+        $dbafsManager
+            ->expects($this->once())
+            ->method('getUuid')
+            ->with('prefix/foo/bar/file', 'prefix')
+            ->willReturn($this->defaultUuid)
+        ;
 
         $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
         $listedContents = $filesystem->listContents('foo/bar', $deep)->toArray();
 
-        $this->assertSame(['extra' => 'data'], $listedContents[0]->getExtraMetadata()->all());
+        $this->assertSame(['extra' => 'merged'], $listedContents[0]->getExtraMetadata()->all());
+        $this->assertSame($this->defaultUuid, $listedContents[0]->getUuid());
         $this->assertSame(1024, $listedContents[0]->getFileSize());
 
         // Normalize listing for comparison
@@ -729,11 +771,19 @@ class VirtualFilesystemTest extends TestCase
             ->expects($this->once())
             ->method('listContents')
             ->with('prefix/foo/bar', false)
-            ->willReturn($this->getGenerator([]))
+            ->willReturn($this->getGenerator([new FilesystemItem(true, 'prefix/foo/bar/file')]))
+        ;
+        $dbafsManager
+            ->expects($this->once())
+            ->method('getExtraMetadata')
+            ->with('prefix/foo/bar/file')
+            ->willReturn(new ExtraMetadata(['extra' => 'data']))
         ;
 
         $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
-        $filesystem->listContents('foo/bar', false, VirtualFilesystemInterface::FORCE_SYNC)->toArray();
+        $items = $filesystem->listContents('foo/bar', false, VirtualFilesystemInterface::FORCE_SYNC)->toArray();
+
+        $this->assertSame(['extra' => 'data'], $items[0]->getExtraMetadata()->all());
     }
 
     #[DataProvider('provideAccessFlags')]

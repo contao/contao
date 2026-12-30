@@ -45,7 +45,7 @@ class FilePickerProviderTest extends TestCase
         $picker = $this->getPicker();
         $item = $picker->createMenuItem(new PickerConfig('link', [], '', 'filePicker'));
 
-        $uri = 'contao_backend?do=files&popup=1&picker='.strtr(base64_encode($config), '+/=', '-_,');
+        $uri = 'contao_backend?do=files&popup=1&picker='.rtrim(strtr(base64_encode($config), '+/', '-_'), '=');
 
         $this->assertSame('File picker', $item->getLabel());
         $this->assertSame(['class' => 'filePicker'], $item->getLinkAttributes());
@@ -178,6 +178,17 @@ class FilePickerProviderTest extends TestCase
             ],
             $picker->getDcaAttributes(new PickerConfig('link', [], __DIR__.'/foobar.jpg')),
         );
+    }
+
+    public function testPreselectsUrlEncodedFilePathsWithoutEncodingThemTwice(): void
+    {
+        $picker = $this->getPicker();
+        $path = 'files/my%20folder/photo%20%231%2C%20100%25.jpg';
+        $extras = ['urlEncoded' => true];
+
+        $this->assertSame([$path], $picker->getDcaAttributes(new PickerConfig('file', $extras, $path))['value']);
+        $this->assertSame($path, $picker->getDcaAttributes(new PickerConfig('link', $extras, $path))['value']);
+        $this->assertSame(['files/my%2520image.jpg'], $picker->getDcaAttributes(new PickerConfig('file', [], 'files/my%20image.jpg'))['value']);
     }
 
     public function testConvertsTheDcaValue(): void

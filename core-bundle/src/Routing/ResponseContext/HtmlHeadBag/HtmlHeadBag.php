@@ -146,6 +146,9 @@ final class HtmlHeadBag
         return $request->getUri();
     }
 
+    /**
+     * @return list<HtmlAttributes>
+     */
     public function getMetaTags(): array
     {
         return $this->metaTags;
@@ -172,6 +175,9 @@ final class HtmlHeadBag
         return $this;
     }
 
+    /**
+     * @return list<HtmlAttributes>
+     */
     public function getLinkTags(): array
     {
         return $this->linkTags;

@@ -19,7 +19,7 @@
                     Backend.openModalSelector({
                         'id': 'tl_listing',
                         'title': document.querySelector('.tox-dialog__title')?.textContent ?? '',
-                        'url': Contao.routes.backend_picker + '?context=' + (meta.filetype === 'file' ? 'link' : 'file') + '&extras[fieldType]=radio&extras[filesOnly]=true&extras[source]={{ source|e('js') }}&value=' + value + '&popup=1',
+                        'url': Contao.routes.backend_picker + '?context=' + (meta.filetype === 'file' ? 'link' : 'file') + '&extras[fieldType]=radio&extras[filesOnly]=true&extras[source]={{ source|url_encode|e('js') }}&value=' + encodeURIComponent(value) + '&popup=1',
                         'callback': function (table, val) {
                             document.querySelector('.tox-dialog input')?.focus();
                             callback(val.join(','));
@@ -29,8 +29,13 @@
                 file_picker_types: '{{ fileBrowserTypes|e('js') }}',
                 {% endblock %}
 
+                insert_tag_suggestions: {
+                    title: '{{ 'insert_tags_menu'|trans({}, 'contao_insert_tags')|e('js') }}',
+                    groups: JSON.parse('{{ insertTagSuggestions|default([])|json_encode|e('js') }}'),
+                },
+
                 {% block plugins %}
-                plugins: 'link code stripnbsp',
+                plugins: 'link code stripnbsp contao_insert_tags',
                 {% endblock %}
 
                 {% block valid_elements %}

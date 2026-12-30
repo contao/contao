@@ -14,7 +14,7 @@ namespace Contao\ApiBundle\Tests\Serializer;
 
 use Contao\ApiBundle\Serializer\SchemaAwareObjectNormalizer;
 use Contao\ApiBundle\Serializer\VirtualFilesystemMetadataNormalizationHandler;
-use Contao\CoreBundle\File\MetadataBag;
+use Contao\CoreBundle\File\LocalizedValue;
 use Contao\CoreBundle\File\TextTrack;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\Image\ImportantPart;
@@ -27,17 +27,17 @@ final class SchemaAwareObjectNormalizerTest extends TestCase
     public function testSerializesAndDeserializesObjects(): void
     {
         $data = [
-            'localized' => ['en' => ['title' => 'Example']],
             'importantPart' => ['x' => 0.1, 'y' => 0.2, 'width' => 0.3, 'height' => 0.4],
             'textTrack' => ['sourceLanguage' => 'en', 'type' => 'subtitles'],
             'custom' => ['enabled' => true],
+            'localized' => ['en' => ['title' => 'Example']],
         ];
 
         $normalizer = new SchemaAwareObjectNormalizer(new Validator(), [new VirtualFilesystemMetadataNormalizationHandler()]);
         $metadata = $normalizer->fromArray(ExtraMetadata::class, $data);
 
         $this->assertInstanceOf(ExtraMetadata::class, $metadata);
-        $this->assertInstanceOf(MetadataBag::class, $metadata->getLocalized());
+        $this->assertInstanceOf(LocalizedValue::class, $metadata->get('title'));
         $this->assertInstanceOf(ImportantPart::class, $metadata->getImportantPart());
         $this->assertInstanceOf(TextTrack::class, $metadata->getTextTrack());
         $this->assertSame($data, $normalizer->toArray($metadata));
@@ -50,6 +50,21 @@ final class SchemaAwareObjectNormalizerTest extends TestCase
         $metadata = new ExtraMetadata(['supported' => 'value', 'unsupported' => new \stdClass()]);
 
         $this->assertSame(['supported' => 'value'], $normalizer->toArray($metadata));
+    }
+
+    public function testOmitsTheEntireFieldIfOneTranslationCannotBeNormalized(): void
+    {
+        $normalizer = new SchemaAwareObjectNormalizer(new Validator(), [new VirtualFilesystemMetadataNormalizationHandler()]);
+
+        $metadata = new ExtraMetadata()->withTranslations([
+            'fr' => ['credit' => [], 'title' => 'Munich'],
+            'en' => ['credit' => [new \stdClass()], 'title' => 'Munich'],
+        ]);
+
+        $this->assertSame(
+            ['localized' => ['fr' => ['title' => 'Munich'], 'en' => ['title' => 'Munich']]],
+            $normalizer->toArray($metadata),
+        );
     }
 
     public function testRejectsUuidWhenDenormalizingLocalizedMetadata(): void

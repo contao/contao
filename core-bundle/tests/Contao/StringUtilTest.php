@@ -419,6 +419,8 @@ class StringUtilTest extends TestCase
     #[DataProvider('getAddBasePathData')]
     public function testAddsTheBasePath(string $expected, string $data): void
     {
+        $this->expectUserDeprecationMessageMatches('/StringUtil::addBasePath\(\)" is deprecated/');
+
         $this->assertSame($expected, StringUtil::addBasePath($data));
     }
 
@@ -443,6 +445,8 @@ class StringUtilTest extends TestCase
     #[DataProvider('getRemoveBasePathData')]
     public function testRemovesTheBasePath(string $expected, string $data): void
     {
+        $this->expectUserDeprecationMessageMatches('/StringUtil::removeBasePath\(\)" is deprecated/');
+
         $this->assertSame($expected, StringUtil::removeBasePath($data));
     }
 
@@ -563,6 +567,13 @@ class StringUtilTest extends TestCase
         );
     }
 
+    public function testDeprecatesSrcToInsertTag(): void
+    {
+        $this->expectUserDeprecationMessageMatches('/StringUtil::srcToInsertTag\(\)" is deprecated/');
+
+        $this->assertSame('<p>Text</p>', StringUtil::srcToInsertTag('<p>Text</p>'));
+    }
+
     public function testInsertTagToSrc(): void
     {
         $container = $this->getContainerWithFixtures();
@@ -582,6 +593,8 @@ class StringUtilTest extends TestCase
         ]);
 
         Registry::getInstance()->registerAlias($file, 'uuid', $file->uuid);
+
+        $this->expectUserDeprecationMessageMatches('/StringUtil::insertTagToSrc\(\)" is deprecated/');
 
         $this->assertSame(
             'Foo <img src="files/test.jpg" /> Bar',
@@ -737,5 +750,24 @@ class StringUtilTest extends TestCase
             StringUtil::uuidToBin('0f075396-ed26-11ee-a657-14ac60298720').'-foobar',
             StringUtil::uuidToBin('0f075396-ed26-11ee-a657-14ac60298720').'-foobar',
         ];
+    }
+
+    #[DataProvider('substrProvider')]
+    public function testShortensStrings(string $string, int $numberOfChars, string $expected, string $ellipsis = ' …'): void
+    {
+        $this->assertSame($expected, StringUtil::substr($string, $numberOfChars, $ellipsis));
+    }
+
+    public static function substrProvider(): iterable
+    {
+        yield 'Short string' => ['Tom and Jerry', 13, 'Tom and Jerry'];
+        yield 'Long string' => ['Tom and Jerry', 12, 'Tom and …'];
+        yield 'Custom ellipsis' => ['Tom and Jerry', 12, 'Tom and...', '...'];
+        yield 'First word too long' => ['Supercalifragilistic', 5, 'Super …'];
+        yield 'HTML tags' => ['<b>Tom</b> and Jerry', 13, 'Tom and Jerry'];
+        yield 'Short string with entities' => ['Tom &amp; Jerry', 11, 'Tom &amp; Jerry'];
+        yield 'Short string with non-breaking spaces' => ['10&nbsp;€ and 20&nbsp;€', 13, '10&nbsp;€ and 20&nbsp;€'];
+        yield 'Long string with entities' => ['Tom &amp; Jerry', 10, 'Tom &amp; …'];
+        yield 'Empty string' => ['', 0, ''];
     }
 }

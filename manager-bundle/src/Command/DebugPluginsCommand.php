@@ -210,6 +210,9 @@ class DebugPluginsCommand extends Command
         return Command::SUCCESS;
     }
 
+    /**
+     * @return array{string, BundlePluginInterface}|null
+     */
     private function findPlugin(string $name): array|null
     {
         $plugins = $this->kernel->getPluginLoader()->getInstances();

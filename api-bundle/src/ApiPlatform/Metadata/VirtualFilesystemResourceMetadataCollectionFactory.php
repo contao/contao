@@ -78,7 +78,7 @@ final class VirtualFilesystemResourceMetadataCollectionFactory implements Resour
             $prefix.'_metadata' => $this->createMetadataOperation($path),
         ];
 
-        $metadata = ['filesystem' => $name, 'relation_filesystem' => $tags['api_relation_filesystem'] ?? $name];
+        $metadata = ['filesystem' => $name, 'relation_filesystem' => $tags['identity'] ?? $name];
 
         foreach ($operations as $key => $operation) {
             $operation = $operation->withExtraProperties([

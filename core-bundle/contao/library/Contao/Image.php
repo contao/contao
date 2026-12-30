@@ -93,7 +93,7 @@ class Image
 
 		$icons = System::getContainer()->getParameter('contao.backend.icons');
 
-		$attributesObject = $attributes instanceof HtmlAttributes ? $attributes : new HtmlAttributes($attributes);
+		$attributesObject = $attributes instanceof HtmlAttributes ? clone $attributes : new HtmlAttributes($attributes);
 
 		if (isset($attributesObject['width']))
 		{

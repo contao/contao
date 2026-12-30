@@ -21,8 +21,8 @@
 
 {% block javascript %}
     {% if (reDocEnabled and not swaggerUiEnabled) or (reDocEnabled and 're_doc' == active_ui) %}
-        <script src="{{ asset('bundles/apiplatform/redoc/redoc.standalone.js', assetPackage) }}"{{ csp_nonce_attr|raw }}></script>
-        <script src="{{ asset('bundles/contaoapi/api-docs.js') }}"{{ csp_nonce_attr|raw }}></script>
+        <script type="module" id="redoc-standalone" src="{{ asset('bundles/apiplatform/redoc/redoc.standalone.js', assetPackage) }}"{{ csp_nonce_attr|raw }}></script>
+        <script type="module" src="{{ asset('bundles/contaoapi/api-docs.js') }}"{{ csp_nonce_attr|raw }}></script>
         <script src="{{ asset('bundles/apiplatform/init-common-ui.js', assetPackage) }}" defer{{ csp_nonce_attr|raw }}></script>
     {% else %}
         {{ parent() }}

@@ -139,7 +139,7 @@ $GLOBALS['TL_DCA']['tl_form_field'] = array
 		(
 			'search'                  => true,
 			'inputType'               => 'text',
-			'eval'                    => array('maxlength' => 255, 'tl_class' => 'w50', 'basicEntities' => true),
+			'eval'                    => array('maxlength' => 255, 'insertTagSuggestions' => true, 'tl_class' => 'w50', 'basicEntities' => true),
 			'sql'                     => array('type' => 'string', 'length' => 255, 'default' => '')
 		),
 		'name' => array
@@ -481,7 +481,7 @@ class tl_form_field extends Backend
 			}
 			else
 			{
-				$label->htmlPreview = StringUtil::insertTagToSrc($strWidget);
+				$label->htmlPreview = System::getContainer()->get('contao.insert_tag.rich_text_url_converter')->toEditor($strWidget);
 			}
 		}
 

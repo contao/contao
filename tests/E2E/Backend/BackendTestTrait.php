@@ -50,6 +50,9 @@ trait BackendTestTrait
             ->withConfigFile(self::configDirectory().'/content_elements.yaml')
             ->withFileMapping(new FileMapping(self::controllerDirectory().'/ContentElement/RowWizardMandatoryController.php', 'src/Controller/ContentElement/RowWizardMandatoryController.php'))
             ->withFileMapping(new FileMapping($dummyImage, self::DUMMY_IMAGE))
+            ->withFileMapping(new FileMapping($dummyImage, 'files/images/picker image.jpg'))
+            ->withFileMapping(new FileMapping(self::projectDirectory().'/core-bundle/tests/Fixtures/files/.public', 'files/images/.public'))
+            ->withFileMapping(new FileMapping($dummyImage, 'public/preview.jpg'))
             ->withFileMapping(new FileMapping($dummyImage, 'files/media/dummy.jpg'))
             ->withFileMapping(new FileMapping($dummyImage, 'files/private/dummy.jpg'))
         ;

@@ -35,11 +35,11 @@ class LinkInsertTag
     ) {
     }
 
-    #[AsInsertTag('link')]
-    #[AsInsertTag('link_open')]
-    #[AsInsertTag('link_title')]
-    #[AsInsertTag('link_name')]
-    #[AsInsertTag('link_url')]
+    #[AsInsertTag('link', suggestions: ['{{link::*}}'], group: 'link')]
+    #[AsInsertTag('link_open', suggestions: ['{{link_open::*}}{{link_close}}'], group: 'link')]
+    #[AsInsertTag('link_title', suggestions: ['{{link_title::*}}'], group: 'link')]
+    #[AsInsertTag('link_name', suggestions: ['{{link_name::*}}'], group: 'link')]
+    #[AsInsertTag('link_url', suggestions: ['{{link_url::*}}'], group: 'link')]
     public function replaceInsertTag(ResolvedInsertTag $insertTag): InsertTagResult
     {
         $strTarget = null;
@@ -72,6 +72,10 @@ class LinkInsertTag
             $objNextPage = $this->framework->getAdapter(PageModel::class)->findByIdOrAlias($urlParam);
 
             if (!$objNextPage) {
+                if ('link_url' === $insertTag->getName()) {
+                    trigger_deprecation('contao/core-bundle', '6.1', 'Returning an empty string for "%s" because the page does not exist is deprecated. Contao 7 will return "https://missing-page.invalid/" instead.', $insertTag->serialize());
+                }
+
                 // Prevent broken markup with link_open and link_close (see #92)
                 if ('link_open' === $insertTag->getName()) {
                     return new InsertTagResult('<a>', OutputType::html);

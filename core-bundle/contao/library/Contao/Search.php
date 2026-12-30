@@ -37,6 +37,12 @@ class Search
 	 */
 	public static function indexPage($arrData)
 	{
+		// The search tables do not exist if there is no search indexer
+		if (!System::getContainer()->has('contao.search.indexer'))
+		{
+			return false;
+		}
+
 		$objDatabase = Database::getInstance();
 
 		$arrSet['tstamp'] = time();
@@ -254,19 +260,22 @@ class Search
 				$arrIndex[$strWord] = 1;
 			}
 
-			// Decrement document frequency counts
-			$objDatabase
-				->prepare("
-					UPDATE tl_search_term
-					INNER JOIN tl_search_index ON tl_search_term.id = tl_search_index.termId AND tl_search_index.pid = ?
-					SET documentFrequency = GREATEST(1, documentFrequency) - 1
-				")
-				->execute($intInsertId);
+			if ($objIndex->numRows)
+			{
+				// Decrement document frequency counts
+				$objDatabase
+					->prepare("
+						UPDATE tl_search_term
+						INNER JOIN tl_search_index ON tl_search_term.id = tl_search_index.termId AND tl_search_index.pid = ?
+						SET documentFrequency = GREATEST(1, documentFrequency) - 1
+					")
+					->execute($intInsertId);
 
-			// Remove the existing index
-			$objDatabase
-				->prepare("DELETE FROM tl_search_index WHERE pid=?")
-				->execute($intInsertId);
+				// Remove the existing index
+				$objDatabase
+					->prepare("DELETE FROM tl_search_index WHERE pid=?")
+					->execute($intInsertId);
+			}
 
 			// Add new terms and increment frequency counts of existing terms
 			$objDatabase
@@ -377,16 +386,13 @@ class Search
 		$iterator = \IntlRuleBasedBreakIterator::createWordInstance($strLocale);
 		$iterator->setText($strText);
 
+		static $transliterator;
+
 		// As the search index is shared across all languages, we cannot use
 		// locale-specific rules here (like de-ASCII or tr-Lower).
-		if (\in_array('Latin-ASCII', \Transliterator::listIDs(), true))
-		{
-			$transliterator = \Transliterator::createFromRules('::Latin-ASCII; ::Lower;');
-		}
-		else
-		{
-			$transliterator = \Transliterator::create('Lower');
-		}
+		$transliterator ??= \in_array('Latin-ASCII', \Transliterator::listIDs(), true)
+			? \Transliterator::createFromRules('::Latin-ASCII; ::Lower;')
+			: \Transliterator::create('Lower');
 
 		$words = array();
 
@@ -471,6 +477,12 @@ class Search
 	 */
 	public static function query(string $strKeywords, bool $blnOrSearch=false, array $arrPid=array(), bool $blnFuzzy=false, int $intMinlength=0): SearchResult
 	{
+		// The search tables do not exist if there is no search indexer
+		if (!System::getContainer()->has('contao.search.indexer'))
+		{
+			return new SearchResult(array());
+		}
+
 		// Check keyword string
 		if (!\strlen($strKeywords))
 		{
@@ -763,6 +775,12 @@ class Search
 	 */
 	public static function removeEntry($strUrl, Connection|null $connection = null)
 	{
+		// The search tables do not exist if there is no search indexer
+		if (!System::getContainer()->has('contao.search.indexer'))
+		{
+			return;
+		}
+
 		$connection = $connection ?? System::getContainer()->get('database_connection');
 		$result = $connection->executeQuery('SELECT id FROM tl_search WHERE url = :url', array('url' => $strUrl));
 

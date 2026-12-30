@@ -76,7 +76,7 @@ class BackendFavoritesListener
             ->setExtra('translation_domain', 'contao_default')
         ;
 
-        $requestUri = UrlUtil::getNormalizePathAndQuery($request->getRequestUri());
+        $requestUri = UrlUtil::getNormalizePathAndQuery($request->getUri());
 
         $items = $this->createFavoriteItems($factory, $requestUri, $user->id);
 

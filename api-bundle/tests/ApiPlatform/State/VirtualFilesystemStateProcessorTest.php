@@ -14,6 +14,7 @@ namespace Contao\ApiBundle\Tests\ApiPlatform\State;
 
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\Put;
+use ApiPlatform\Validator\Exception\ValidationException;
 use Contao\ApiBundle\ApiPlatform\State\VirtualFilesystemStateProcessor;
 use Contao\ApiBundle\Dto\VirtualFilesystemItemFactory;
 use Contao\ApiBundle\Dto\VirtualFilesystemLocation;
@@ -22,16 +23,19 @@ use Contao\ApiBundle\Exception\ResourceNotFoundException;
 use Contao\ApiBundle\Serializer\SchemaAwareObjectNormalizer;
 use Contao\ApiBundle\Serializer\VirtualFilesystemMetadataNormalizationHandler;
 use Contao\CoreBundle\Exception\AccessDeniedException;
-use Contao\CoreBundle\File\Metadata;
-use Contao\CoreBundle\File\MetadataBag;
 use Contao\CoreBundle\File\UploadSizeProvider;
+use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
-use Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystem;
+use Contao\CoreBundle\Filesystem\FilesystemPermissionChecker;
+use Contao\CoreBundle\Filesystem\InvalidMetadataException;
+use Contao\CoreBundle\Filesystem\MountManager;
+use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Opis\JsonSchema\Validator;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\ServiceLocator;
@@ -40,6 +44,8 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\ConstraintViolationList;
 
 final class VirtualFilesystemStateProcessorTest extends TestCase
 {
@@ -71,7 +77,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
 
         $registry = new VirtualFilesystemRegistry(
             new ServiceLocator([
-                'files' => fn () => new PermissionCheckingVirtualFilesystem($files, $this->createSecurityStub(), 'files'),
+                'files' => static fn () => $files,
                 'test_files' => static fn () => $testFilesystem,
             ]),
             ['files' => [], 'test_files' => []],
@@ -86,14 +92,21 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
 
     public function testChecksPermissionsBeforeWritingTheFilesystem(): void
     {
-        $filesystem = $this->createMock(VirtualFilesystemInterface::class);
-        $filesystem
+        $mounts = $this->createMock(MountManager::class);
+        $mounts
             ->expects($this->never())
             ->method('writeStream')
         ;
 
+        $filesystem = new VirtualFilesystem(
+            $mounts,
+            $this->createStub(DbafsManager::class),
+            'files',
+            permissionChecker: new FilesystemPermissionChecker($this->createStub(Security::class), 'files'),
+        );
+
         $normalizer = $this->createObjectNormalizer();
-        $processor = new VirtualFilesystemStateProcessor($this->createRegistry(new PermissionCheckingVirtualFilesystem($filesystem, $this->createStub(Security::class), 'files')), new RequestStack(), $normalizer, new VirtualFilesystemItemFactory($normalizer), $this->createUploadSizeProvider(1234));
+        $processor = new VirtualFilesystemStateProcessor($this->createRegistry($filesystem), new RequestStack(), $normalizer, new VirtualFilesystemItemFactory($normalizer), $this->createUploadSizeProvider(1234));
 
         $this->expectException(AccessDeniedException::class);
 
@@ -158,12 +171,6 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
 
         $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
-            ->expects($this->exactly(2))
-            ->method('resolveUuid')
-            ->with($uuid)
-            ->willReturn('documents/example.txt')
-        ;
-        $storage
             ->expects($this->once())
             ->method('writeStream')
             ->with(
@@ -215,13 +222,10 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
 
         $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
-            ->expects($this->exactly(2))
+            ->expects($this->once())
             ->method('resolveUuid')
-            ->willReturnCallback(static fn (Uuid $uuid): string => match ($uuid->toRfc4122()) {
-                $destinationUuid->toRfc4122() => 'archive/example.txt',
-                $sourceUuid->toRfc4122() => 'documents/example.txt',
-                default => throw new \LogicException(\sprintf('Unexpected UUID "%s".', $uuid->toRfc4122())),
-            })
+            ->with($destinationUuid)
+            ->willReturn('archive/example.txt')
         ;
         $storage
             ->expects($this->once())
@@ -248,7 +252,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
         $storage = $this->createMock(VirtualFilesystemInterface::class);
         $storage
             ->expects($this->once())
-            ->method('resolveUuid')
+            ->method('writeStream')
             ->with($uuid)
             ->willThrowException(new UnableToResolveUuidException($uuid))
         ;
@@ -262,25 +266,12 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
 
     public function testUpdatesLocalizedMetadataWithoutLosingOtherMetadata(): void
     {
-        $extra = new ExtraMetadata(['custom' => 'kept']);
+        $extra = new ExtraMetadata(['custom' => 'kept'])->withTranslations([
+            'en' => ['title' => 'Old title', 'alt' => 'Old alt'],
+            'de' => ['title' => 'Deutscher Titel'],
+        ]);
 
-        $extra->setLocalized(new MetadataBag([
-            'en' => new Metadata(['title' => 'Old title', 'alt' => 'Old alt']),
-            'de' => new Metadata(['title' => 'Deutscher Titel']),
-        ]));
-
-        $storage = $this->createMock(VirtualFilesystemInterface::class);
-        $storage
-            ->expects($this->once())
-            ->method('setExtraMetadata')
-            ->with('images/example.jpg', $extra)
-        ;
-        $storage
-            ->expects($this->exactly(2))
-            ->method('get')
-            ->with('images/example.jpg')
-            ->willReturn(new FilesystemItem(true, 'images/example.jpg', 123, 7, 'image/jpeg', $extra))
-        ;
+        $storage = $this->createMetadataStorage('images/example.jpg', $extra);
 
         $processor = $this->createProcessor($storage);
 
@@ -290,33 +281,42 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
             context: ['request' => Request::create('/', 'POST', content: '{"path":"images/example.jpg","data":{"localized":{"en":{"title":"New title"}}}}')],
         );
 
-        $this->assertSame('New title', $result->metadata['localized']['en']['title']);
+        $this->assertSame(['en' => ['title' => 'New title']], $result->metadata['localized']);
         $this->assertSame('kept', $result->metadata['custom']);
+    }
+
+    public function testReplacingTranslationsPreservesFieldsHiddenFromTheApi(): void
+    {
+        $metadata = new ExtraMetadata()->withTranslations([
+            'en' => ['location' => new \stdClass(), 'credit' => [new \stdClass()]],
+            'fr' => ['credit' => [], 'title' => 'Ancien titre'],
+        ]);
+
+        $expected = $metadata->without('title')->withLocalized('alt', 'en', 'Skyline');
+
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
+        $storage
+            ->method('get')
+            ->willReturn(new FilesystemItem(true, 'photo.jpg', 123, 7, 'image/jpeg', $metadata))
+        ;
+        $storage
+            ->expects($this->once())
+            ->method('setExtraMetadata')
+            ->with('photo.jpg', $expected)
+        ;
+
+        $this->createProcessor($storage)->process(
+            null,
+            $this->createMetadataOperation(),
+            context: ['request' => Request::create('/', 'POST', content: '{"path":"photo.jpg","data":{"localized":{"en":{"alt":"Skyline"}}}}')],
+        );
     }
 
     public function testUpdatesMetadataByUuid(): void
     {
         $uuid = Uuid::fromString('171bb68d-0094-4f6c-88f5-9b83c0d01521');
-        $extra = new ExtraMetadata();
 
-        $storage = $this->createMock(VirtualFilesystemInterface::class);
-        $storage
-            ->expects($this->exactly(3))
-            ->method('resolveUuid')
-            ->with($uuid)
-            ->willReturn('images/example.jpg')
-        ;
-        $storage
-            ->expects($this->once())
-            ->method('setExtraMetadata')
-            ->with($uuid, $extra)
-        ;
-        $storage
-            ->expects($this->exactly(2))
-            ->method('get')
-            ->with($uuid)
-            ->willReturn(new FilesystemItem(true, 'images/example.jpg', 123, 7, 'image/jpeg', $extra))
-        ;
+        $storage = $this->createMetadataStorage($uuid);
 
         $processor = $this->createProcessor($storage);
 
@@ -331,20 +331,7 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
 
     public function testUpdatesImportantPartAndTextTrackMetadata(): void
     {
-        $extra = new ExtraMetadata();
-
-        $storage = $this->createMock(VirtualFilesystemInterface::class);
-        $storage
-            ->expects($this->once())
-            ->method('setExtraMetadata')
-            ->with('images/example.jpg', $extra)
-        ;
-        $storage
-            ->expects($this->exactly(2))
-            ->method('get')
-            ->with('images/example.jpg')
-            ->willReturn(new FilesystemItem(true, 'images/example.jpg', 123, 7, 'image/jpeg', $extra))
-        ;
+        $storage = $this->createMetadataStorage('images/example.jpg');
 
         $processor = $this->createProcessor($storage);
 
@@ -379,6 +366,71 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
             null,
             $this->createMetadataOperation(),
             context: ['request' => Request::create('/', 'POST', content: '{"path":"images/example.jpg","data":{"uuid":"changed"}}')],
+        );
+    }
+
+    public function testReportsMetadataViolationsFromTheFilesystem(): void
+    {
+        $violations = new ConstraintViolationList([
+            new ConstraintViolation('Invalid license URL.', null, [], null, '[license][en]', 'javascript:alert(1)'),
+            new ConstraintViolation('Title too long.', null, [], null, '[title][de]', str_repeat('x', 256)),
+        ]);
+
+        $metadata = new ExtraMetadata()->withTranslations([
+            'en' => ['license' => 'javascript:alert(1)'],
+            'de' => ['title' => str_repeat('x', 256)],
+        ]);
+
+        $error = new InvalidMetadataException($metadata, $violations);
+
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
+        $storage
+            ->expects($this->once())
+            ->method('get')
+            ->willReturn(new FilesystemItem(true, 'image.jpg'))
+        ;
+        $storage
+            ->expects($this->once())
+            ->method('setExtraMetadata')
+            ->with('image.jpg', $metadata)
+            ->willThrowException($error)
+        ;
+
+        $body = json_encode(['path' => 'image.jpg', 'data' => ['localized' => $metadata->getTranslations()]], JSON_THROW_ON_ERROR);
+
+        try {
+            $this->createProcessor($storage)->process(
+                null,
+                $this->createMetadataOperation(),
+                context: ['request' => Request::create('/', 'POST', content: $body)],
+            );
+
+            $this->fail('Expected metadata validation to fail.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(422, $exception->getStatusCode());
+            $this->assertSame($violations, $exception->getConstraintViolationList());
+            $this->assertSame($error, $exception->getPrevious());
+        }
+    }
+
+    public function testPropagatesMetadataPermissionDenials(): void
+    {
+        $storage = $this->createStub(VirtualFilesystemInterface::class);
+        $storage
+            ->method('get')
+            ->willReturn(new FilesystemItem(true, 'image.jpg'))
+        ;
+        $storage
+            ->method('setExtraMetadata')
+            ->willThrowException(new AccessDeniedException())
+        ;
+
+        $this->expectException(AccessDeniedException::class);
+
+        $this->createProcessor($storage)->process(
+            null,
+            $this->createMetadataOperation(),
+            context: ['request' => Request::create('/', 'POST', content: '{"path":"image.jpg","data":{"localized":{"en":{"license":"javascript:alert(1)"}}}}')],
         );
     }
 
@@ -426,6 +478,33 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
         );
     }
 
+    private function createMetadataStorage(Uuid|string $location, ExtraMetadata $extra = new ExtraMetadata()): MockObject&VirtualFilesystemInterface
+    {
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
+        $storage
+            ->expects($this->once())
+            ->method('setExtraMetadata')
+            ->with($location, $this->isInstanceOf(ExtraMetadata::class))
+            ->willReturnCallback(
+                static function ($path, ExtraMetadata $metadata) use (&$extra): void {
+                    $extra = $metadata;
+                },
+            )
+        ;
+        $storage
+            ->expects($this->exactly(2))
+            ->method('get')
+            ->with($location)
+            ->willReturnCallback(
+                static function () use (&$extra): FilesystemItem {
+                    return new FilesystemItem(true, 'images/example.jpg', 123, 7, 'image/jpeg', $extra);
+                },
+            )
+        ;
+
+        return $storage;
+    }
+
     private function createMetadataOperation(): Post
     {
         return new Post(extraProperties: ['contao' => ['filesystem' => 'files', 'operation' => 'metadata']]);
@@ -436,22 +515,11 @@ final class VirtualFilesystemStateProcessorTest extends TestCase
         return new VirtualFilesystemRegistry(new ServiceLocator(['files' => static fn () => $filesystem]), ['files' => []]);
     }
 
-    private function createSecurityStub(): Security
-    {
-        $security = $this->createStub(Security::class);
-        $security
-            ->method('isGranted')
-            ->willReturn(true)
-        ;
-
-        return $security;
-    }
-
     private function createProcessor(VirtualFilesystemInterface $storage, int $maximumUploadSize = 1234): VirtualFilesystemStateProcessor
     {
         $normalizer = $this->createObjectNormalizer();
 
-        return new VirtualFilesystemStateProcessor($this->createRegistry(new PermissionCheckingVirtualFilesystem($storage, $this->createSecurityStub(), 'files')), new RequestStack(), $normalizer, new VirtualFilesystemItemFactory($normalizer), $this->createUploadSizeProvider($maximumUploadSize));
+        return new VirtualFilesystemStateProcessor($this->createRegistry($storage), new RequestStack(), $normalizer, new VirtualFilesystemItemFactory($normalizer), $this->createUploadSizeProvider($maximumUploadSize));
     }
 
     private function createUploadSizeProvider(int $maximumUploadSize): UploadSizeProvider

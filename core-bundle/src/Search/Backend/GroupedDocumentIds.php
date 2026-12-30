@@ -49,6 +49,9 @@ final class GroupedDocumentIds
         return $this->typeToIds[$type] ?? [];
     }
 
+    /**
+     * @return list<int|string>
+     */
     public function getTypes(): array
     {
         return array_keys($this->typeToIds);

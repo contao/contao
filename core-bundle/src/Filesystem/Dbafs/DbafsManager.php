@@ -13,13 +13,19 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Filesystem\Dbafs;
 
 use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataChangeSet;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\InvalidMetadataException;
+use Contao\CoreBundle\Filesystem\MetadataValidatorInterface;
+use Contao\CoreBundle\Filesystem\Reference\PathReference;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
  * This class manages access to multiple DBAFS instances. Each instance can be
@@ -35,19 +41,24 @@ use Symfony\Component\Uid\Uuid;
 class DbafsManager
 {
     /**
-     * @var array<string|int, DbafsInterface>
+     * @var array<array-key, array{dbafs: DbafsInterface, filesystem: VirtualFilesystemInterface}>
      */
     private array $dbafs = [];
 
     public function __construct(
         private readonly EventDispatcherInterface $eventDispatcher,
-        private readonly VirtualFilesystemRegistry|null $filesystems = null,
+        private readonly VirtualFilesystemRegistry $filesystems,
+        private readonly MetadataValidatorInterface $metadataValidator,
     ) {
     }
 
-    public function register(DbafsInterface $dbafs, string $pathPrefix): void
+    public function register(DbafsInterface $dbafs, string $pathPrefix, VirtualFilesystemInterface $filesystem): void
     {
-        $this->dbafs[$pathPrefix] = $dbafs;
+        if (isset($this->dbafs[$pathPrefix])) {
+            throw new \LogicException(\sprintf('A DBAFS is already registered at "%s".', $pathPrefix));
+        }
+
+        $this->dbafs[$pathPrefix] = ['dbafs' => $dbafs, 'filesystem' => $filesystem];
 
         krsort($this->dbafs, SORT_NATURAL);
 
@@ -89,13 +100,8 @@ class DbafsManager
     }
 
     /**
-     * Resolves a UUID to a path.
-     *
-     * All registered DBAFS are queried until the request can be fulfilled, otherwise
-     * an UnableToResolveUuidException will be thrown. You can constrain querying only
-     * a subset by providing a path $prefix.
-     *
-     * The returned path will always be relative to the provided prefix:
+     * Resolves a UUID to a path relative to the requested root. An ancestor DBAFS can
+     * own the UUID as long as the resource itself lies inside that root.
      *
      *     resolveUuid($uuid); // returns "files/foo/bar"
      *     resolveUuid($uuid, 'files/foo'); // returns "bar"
@@ -104,13 +110,19 @@ class DbafsManager
      */
     public function resolveUuid(Uuid $uuid, string $prefix = ''): string
     {
-        foreach ($this->getCandidatesForPrefix($prefix) as $dbafsPrefix => $dbafs) {
-            if (null !== ($path = $dbafs->getPathFromUuid($uuid))) {
-                return Path::makeRelative(Path::join($dbafsPrefix, $path), $prefix);
-            }
-        }
+        [, $path] = $this->locateUuid($uuid, $prefix);
 
-        throw new UnableToResolveUuidException($uuid);
+        return Path::makeRelative($path, $prefix);
+    }
+
+    /**
+     * @internal
+     */
+    public function getFilesystem(Uuid $uuid): VirtualFilesystemInterface
+    {
+        [$prefix] = $this->locateUuid($uuid, '');
+
+        return $this->dbafs[$prefix]['filesystem'];
     }
 
     /**
@@ -171,54 +183,143 @@ class DbafsManager
     }
 
     /**
+     * Prefer the broadest store rooted within the view, so moving a file out of a
+     * nested store can preserve its UUID.
+     */
+    public function getUuid(string $path, string $prefix = ''): Uuid|null
+    {
+        foreach (array_reverse(iterator_to_array($this->getCandidatesForPrefix($prefix)), true) as $dbafsPrefix => $dbafs) {
+            if (!Path::isBasePath("/$dbafsPrefix", "/$path")) {
+                continue;
+            }
+
+            if ($uuid = $dbafs->getRecord(Path::makeRelative($path, (string) $dbafsPrefix))?->getUuid()) {
+                return $uuid;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Returns merged extra metadata from all DBAFS that are able to serve the given $path.
      */
     public function getExtraMetadata(string $path): ExtraMetadata
     {
-        $metadataChunks = [];
-        $metadataKeys = [];
+        $values = [];
 
-        foreach ($this->getDbafsForPath($path) as $prefix => $dbafs) {
-            if ($record = $dbafs->getRecord(Path::makeRelative($path, $prefix))) {
-                $chunk = $record->getExtraMetadata()->all();
-                $keys = array_keys($chunk);
-
-                if ($duplicates = array_intersect($metadataKeys, $keys)) {
-                    throw new \LogicException(\sprintf('The metadata key(s) "%s" appeared in more than one matching DBAFS for path "%s".', implode('", "', $duplicates), $path));
-                }
-
-                $metadataChunks[] = $chunk;
-                $metadataKeys = [...$metadataKeys, ...$keys];
-            }
+        foreach ($this->getMetadataRecords($path) as $record) {
+            $values = [...$record['values'], ...$values];
         }
 
-        return new ExtraMetadata(array_merge(...array_reverse($metadataChunks)));
+        return new ExtraMetadata($values);
     }
 
     /**
-     * Sets extra metadata to all DBAFS that are able to serve the given $path.
+     * Replaces mapped metadata in each DBAFS with a record for the given path. Each
+     * DBAFS receives the fields it declares or already stores, plus any unclaimed
+     * fields for legacy listeners.
+     *
+     * Once all changes have been computed, the callback runs for each non-empty
+     * change set before validation starts. A callback exception or validation failure
+     * prevents all writes. Each DBAFS persists its own changes, so earlier writes may
+     * remain if a later write fails.
+     *
+     * @param (\Closure(MetadataChangeSet): void)|null $beforeApply
+     *
+     * @throws InvalidMetadataException
      */
-    public function setExtraMetadata(string $path, ExtraMetadata $metadata): void
+    public function setExtraMetadata(string $path, ExtraMetadata $metadata, \Closure|null $beforeApply = null): void
     {
-        $success = false;
+        $records = $this->getMetadataRecords($path);
 
-        foreach ($this->getDbafsForPath($path) as $prefix => $dbafs) {
-            $resolvedPath = Path::makeRelative($path, $prefix);
+        if (!$records) {
+            throw new \InvalidArgumentException(\sprintf('No resource exists for the given path "%s".', $path));
+        }
 
-            try {
-                $dbafs->setExtraMetadata($resolvedPath, $metadata);
-                $success = true;
-            } catch (\InvalidArgumentException) {
-                // ignore
+        // TODO: Stop forwarding unclaimed fields to legacy listeners in Contao 7.
+        $unclaimed = $metadata->all();
+
+        foreach ($records as $record) {
+            $unclaimed = array_diff_key($unclaimed, $record['fields']);
+        }
+
+        $updates = [];
+
+        foreach ($records as $record) {
+            $values = array_intersect_key($metadata->all(), [...$record['fields'], ...$unclaimed]);
+            $recordMetadata = new ExtraMetadata($values, $metadata->defaultLocales);
+            $changeSet = $record['dbafs']->computeExtraMetadataChangeSet($record['path'], $recordMetadata);
+
+            if ($changeSet->changes) {
+                $updates[] = [$record, $changeSet];
             }
         }
 
-        if (!$success) {
-            throw new \InvalidArgumentException(\sprintf('No resource exists for the given path "%s".', $path));
+        if (!$updates) {
+            return;
+        }
+
+        if ($beforeApply) {
+            foreach ($updates as [, $changeSet]) {
+                $beforeApply($changeSet);
+            }
+        }
+
+        $violations = new ConstraintViolationList();
+
+        foreach ($updates as [$record, $changeSet]) {
+            $reference = new PathReference($this->filesystems->getIdentity($record['filesystem']), $record['path']);
+            $violations->addAll($this->metadataValidator->validate($reference, $changeSet));
+        }
+
+        if (\count($violations)) {
+            throw new InvalidMetadataException($metadata, $violations);
+        }
+
+        foreach ($updates as [$record, $changeSet]) {
+            $record['dbafs']->applyExtraMetadataChangeSet($record['path'], $changeSet);
         }
 
         $changeSet = new ChangeSet([], [$path => []], []);
         $this->dispatchFilesystemChanges($changeSet);
+    }
+
+    /**
+     * Resolve ownership before the first write, including fields without a value yet.
+     *
+     * @return list<array{dbafs: DbafsInterface, filesystem: VirtualFilesystemInterface, path: string, values: array<string, mixed>, fields: array<string, mixed>}>
+     */
+    private function getMetadataRecords(string $path): array
+    {
+        $records = [];
+        $claimed = [];
+
+        foreach ($this->getDbafsForPath($path) as $prefix => $dbafs) {
+            $relativePath = Path::makeRelative($path, $prefix);
+
+            if (!$record = $dbafs->getRecord($relativePath)) {
+                continue;
+            }
+
+            $values = $record->getExtraMetadata()->all();
+            $fields = $dbafs->getMetadataFields() + $values;
+
+            if ($duplicates = array_intersect_key($claimed, $fields)) {
+                throw new \LogicException(\sprintf('The metadata key(s) "%s" appeared in more than one matching DBAFS for path "%s".', implode('", "', array_keys($duplicates)), $path));
+            }
+
+            $claimed = [...$claimed, ...$fields];
+
+            $records[] = [
+                ...$this->dbafs[$prefix],
+                'path' => $relativePath,
+                'values' => $values,
+                'fields' => $fields,
+            ];
+        }
+
+        return $records;
     }
 
     /**
@@ -258,7 +359,7 @@ class DbafsManager
         // Sync all DBAFS if no paths are supplied, otherwise individually match paths
         // according to the configured DBAFS prefixes
         if (!$paths) {
-            foreach ($this->dbafs as $prefix => $dbafs) {
+            foreach ($this->dbafs as $prefix => ['dbafs' => $dbafs]) {
                 $dbafsAndPathsByPrefix[$prefix] = [$dbafs, []];
             }
         } else {
@@ -288,7 +389,7 @@ class DbafsManager
 
     private function dispatchFilesystemChanges(ChangeSet $changeSet): void
     {
-        if (!$this->filesystems || $changeSet->isEmpty()) {
+        if ($changeSet->isEmpty()) {
             return;
         }
 
@@ -367,11 +468,43 @@ class DbafsManager
     }
 
     /**
+     * @return array{string, string} The owning DBAFS prefix and root-relative path
+     */
+    private function locateUuid(Uuid $uuid, string $prefix): array
+    {
+        $match = null;
+
+        foreach ($this->dbafs as $dbafsPrefix => ['dbafs' => $dbafs]) {
+            if (!Path::isBasePath("/$prefix", "/$dbafsPrefix") && !Path::isBasePath("/$dbafsPrefix", "/$prefix")) {
+                continue;
+            }
+
+            if (null === ($path = $dbafs->getPathFromUuid($uuid))) {
+                continue;
+            }
+
+            $path = Path::join((string) $dbafsPrefix, $path);
+
+            if (!Path::isBasePath("/$prefix", "/$path") || !Path::isBasePath("/$dbafsPrefix", "/$path")) {
+                continue;
+            }
+
+            if (null !== $match) {
+                throw new \LogicException(\sprintf('The UUID "%s" belongs to multiple DBAFS instances.', $uuid));
+            }
+
+            $match = [(string) $dbafsPrefix, $path];
+        }
+
+        return $match ?? throw new UnableToResolveUuidException($uuid);
+    }
+
+    /**
      * @return \Generator<string, DbafsInterface>
      */
     private function getCandidatesForPrefix(string $prefix): \Generator
     {
-        foreach ($this->dbafs as $dbafsPrefix => $dbafs) {
+        foreach ($this->dbafs as $dbafsPrefix => ['dbafs' => $dbafs]) {
             if (Path::isBasePath("/$prefix", "/$dbafsPrefix")) {
                 yield (string) $dbafsPrefix => $dbafs;
             }
@@ -379,11 +512,11 @@ class DbafsManager
     }
 
     /**
-     * @return \Generator<string, DbafsInterface|null>
+     * @return \Generator<string, DbafsInterface>
      */
     private function getDbafsForPath(string $path): \Generator
     {
-        foreach ($this->dbafs as $dbafsPrefix => $dbafs) {
+        foreach ($this->dbafs as $dbafsPrefix => ['dbafs' => $dbafs]) {
             if (Path::isBasePath("/$dbafsPrefix", "/$path")) {
                 yield (string) $dbafsPrefix => $dbafs;
             }
@@ -403,7 +536,7 @@ class DbafsManager
         $currentPrefix = '';
         $supportedFeatures = DbafsInterface::FEATURES_NONE;
 
-        foreach (array_reverse($this->dbafs, true) as $prefix => $dbafs) {
+        foreach (array_reverse($this->dbafs, true) as $prefix => ['dbafs' => $dbafs]) {
             if (Path::isBasePath("/$currentPrefix", "/$prefix")) {
                 // Find all feature flags that are required but not supported
                 $nonTransitive = $supportedFeatures & ~$dbafs->getSupportedFeatures();

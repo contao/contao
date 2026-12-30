@@ -104,10 +104,11 @@ class FilePickerProvider extends AbstractInsertTagPickerProvider implements DcaP
     /**
      * Converts the UUID value to a file path if possible.
      */
-    private function convertValueToPath(string $value): string
+    private function convertValueToPath(string $value, PickerConfig $config): string
     {
         if (!Validator::isUuid($value)) {
-            return $value;
+            // HugeRTE submits URL paths, whereas other pickers can submit literal file names
+            return $config->getExtra('urlEncoded') ? rawurldecode($value) : $value;
         }
 
         $filesAdapter = $this->framework->getAdapter(FilesModel::class);
@@ -147,7 +148,7 @@ class FilePickerProvider extends AbstractInsertTagPickerProvider implements DcaP
             $attributes['value'] = [];
 
             foreach (explode(',', $value) as $v) {
-                $attributes['value'][] = $this->urlEncode($this->convertValueToPath($v));
+                $attributes['value'][] = $this->urlEncode($this->convertValueToPath($v, $config));
             }
         }
 
@@ -171,11 +172,7 @@ class FilePickerProvider extends AbstractInsertTagPickerProvider implements DcaP
                 $value = $this->getInsertTagValue($config);
             }
 
-            if (Path::isBasePath($this->uploadPath, $value)) {
-                $attributes['value'] = $this->urlEncode($value);
-            } else {
-                $attributes['value'] = $this->urlEncode($this->convertValueToPath($value));
-            }
+            $attributes['value'] = $this->urlEncode($this->convertValueToPath($value, $config));
 
             if ($flags = $this->getInsertTagFlags($config)) {
                 $attributes['flags'] = $flags;

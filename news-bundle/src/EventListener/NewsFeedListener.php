@@ -33,6 +33,7 @@ use FeedIo\Feed\Item;
 use FeedIo\Feed\Item\Author;
 use FeedIo\Feed\Item\AuthorInterface;
 use FeedIo\Feed\Item\Media;
+use FeedIo\Feed\Item\MediaInterface;
 use FeedIo\Feed\ItemInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\Filesystem\Path;
@@ -145,6 +146,9 @@ class NewsFeedListener
         return null;
     }
 
+    /**
+     * @return list<MediaInterface>
+     */
     private function getEnclosures(NewsModel $article, TransformArticleForFeedEvent $event): array
     {
         $uuids = [];

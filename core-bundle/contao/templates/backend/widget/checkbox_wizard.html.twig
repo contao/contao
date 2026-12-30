@@ -32,8 +32,8 @@
                     .set('value', option.value|default)
                     .set('checked', true, option.checked|default)
                     .set('data-contao--check-all-target', 'input')
-                    .set('data-action', 'focus->contao--scroll-offset#store contao--check-all#toggleInput')
                     .mergeWith(attributes)
+                    .add('data-action', 'focus->contao--scroll-offset#store contao--check-all#toggleInput')
                 %}
                 <input{{ input_attributes }}>
 

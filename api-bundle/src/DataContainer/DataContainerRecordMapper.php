@@ -16,7 +16,10 @@ use Contao\ApiBundle\Dto\DataContainerRecord;
 use Contao\ApiBundle\Exception\InvalidInputException;
 use Contao\ApiBundle\Relation\RelationResolverInterface;
 use Contao\ApiBundle\Schema\DataContainerSchemaFactory;
+use Contao\ApiBundle\Widget\FilterableWidgetConverterInterface;
+use Contao\ApiBundle\Widget\FilterDateTime;
 use Contao\ApiBundle\Widget\WidgetConverterRegistry;
+use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 
 /**
  * Each mapping method builds the schema first, which initializes the framework
@@ -33,12 +36,15 @@ final class DataContainerRecordMapper
     ) {
     }
 
-    public function fromRow(string $table, array $row): DataContainerRecord
+    /**
+     * @param list<string>|null $properties
+     */
+    public function fromRow(string $table, array $row, array|null $properties = null): DataContainerRecord
     {
         $data = [];
 
         foreach ($this->schemaFactory->create($table)['properties'] as $field => $schema) {
-            if ('id' === $field || !\array_key_exists($field, $row) || ($schema['writeOnly'] ?? false)) {
+            if ('id' === $field || !\array_key_exists($field, $row) || ($schema['writeOnly'] ?? false) || (null !== $properties && !\in_array($field, $properties, true))) {
                 continue;
             }
 
@@ -66,6 +72,20 @@ final class DataContainerRecordMapper
         return new DataContainerRecord($table, $data, $row['id']);
     }
 
+    /**
+     * @param list<string> $properties
+     */
+    public function validateProperties(string $table, array $properties): void
+    {
+        $schema = $this->schemaFactory->create($table)['properties'];
+
+        foreach ($properties as $property) {
+            if ('id' !== $property && (!isset($schema[$property]) || ($schema[$property]['writeOnly'] ?? false))) {
+                throw new InvalidInputException(\sprintf('The requested property "%s" is not available in this data container.', $property));
+            }
+        }
+    }
+
     public function toFormValues(string $table, array $values): array
     {
         $form = [];
@@ -91,6 +111,43 @@ final class DataContainerRecordMapper
         }
 
         return $form;
+    }
+
+    /**
+     * @param array<string, string> $filter
+     *
+     * @return array<string, string>
+     */
+    public function toFilterValues(string $table, array $filter): array
+    {
+        $recordSchema = $this->schemaFactory->create($table);
+
+        foreach ($filter as $field => $value) {
+            $config = $GLOBALS['TL_DCA'][$table]['fields'][$field] ?? [];
+
+            if ('' === $value || !($config['filter'] ?? false)) {
+                continue;
+            }
+
+            $config = $this->schemaFactory->resolveFieldConfig($table, (string) $field);
+            $schema = $this->schemaFactory->createFieldFilterSchema($config, $recordSchema['properties'][$field] ?? []);
+
+            $converter = $this->converters->get($config);
+
+            try {
+                $value = $this->toRelationIdentifier($table, $field, $value);
+
+                $filter[$field] = match (true) {
+                    $converter instanceof FilterableWidgetConverterInterface => $converter->convertToFilterValue($value, $config, $schema),
+                    'date-time' === ($schema['format'] ?? null) => (string) FilterDateTime::toTimestamp($value),
+                    default => $value,
+                };
+            } catch (InvalidInputException $exception) {
+                throw new InvalidInputException(\sprintf('The filter value for "%s" is invalid. %s', $field, $exception->getMessage()), previous: $exception);
+            }
+        }
+
+        return $filter;
     }
 
     /**
@@ -177,5 +234,20 @@ final class DataContainerRecordMapper
         }
 
         return $form;
+    }
+
+    private function toRelationIdentifier(string $table, string $field, string $value): string
+    {
+        $relation = $this->relationDefinitionFactory->create(new DataContainerFieldContext($GLOBALS['TL_DCA'][$table]['fields'][$field] ?? [], $table, $field));
+
+        if (!$relation) {
+            return $value;
+        }
+
+        try {
+            return (string) $this->relationResolver->resolveToIdentifier($value, $relation);
+        } catch (BadRequestException|InvalidInputException) {
+            throw new InvalidInputException('Use the IRI of a related record.');
+        }
     }
 }

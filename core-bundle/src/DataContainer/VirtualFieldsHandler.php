@@ -33,7 +33,17 @@ class VirtualFieldsHandler
     public function expandFields(array $record, string $table): array
     {
         $expanded = [];
+
         $dcaExtractor = $this->contaoFramework->createInstance(DcaExtractor::class, [$table]);
+        $virtualFields = $dcaExtractor->getVirtualFields();
+
+        // Set missing virtual fields of existing target columns to NULL, this is
+        // especially important for voting on expanded records.
+        foreach ($virtualFields as $field => $target) {
+            if (\array_key_exists($target, $record)) {
+                $expanded[$field] = null;
+            }
+        }
 
         foreach ($dcaExtractor->getVirtualTargets() as $target) {
             if ($record[$target] ?? null) {
@@ -56,7 +66,7 @@ class VirtualFieldsHandler
         }
 
         // Unset non-virtual fields
-        $expanded = array_intersect_key($expanded, $dcaExtractor->getVirtualFields());
+        $expanded = array_intersect_key($expanded, $virtualFields);
 
         return [...$record, ...$expanded];
     }

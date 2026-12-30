@@ -1,0 +1,17 @@
+{% trans_default_domain 'contao_default' %}
+
+{% set button_attributes = attrs()
+    .set('type', 'button')
+    .set('id', 'toggle_' ~ id)
+    .addClass('image-button')
+    .set('data-contao--tooltips-target', 'tooltip')
+    .set('data-controller', 'contao--date-picker')
+    .set('data-action', 'mousedown->contao--date-picker#keepFocus contao--date-picker#toggle keydown.esc@document->contao--date-picker#closeOnEscape:capture')
+    .set('data-contao--date-picker-input-value', 'ctrl_' ~ id)
+    .set('data-contao--date-picker-type-value', type)
+    .set('data-contao--date-picker-format-value', format)
+    .set('data-contao--date-picker-first-day-value', 'MSC.weekOffset'|trans)
+    .set('data-contao--date-picker-options-value', options|default({})|json_encode, options|default)
+    .mergeWith(button_attributes|default)
+%}
+<button{{ button_attributes }}>{{ backend_icon('pickdate.svg', 'MSC.datepicker'|trans) }}</button>

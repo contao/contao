@@ -121,6 +121,8 @@ services:
         arguments:
             - '@contao.search.indexer'
             - '@translator'
+        tags:
+            - contao.requires_search_indexer
 
     contao.cron:
         class: Contao\CoreBundle\Cron\Cron
@@ -384,11 +386,36 @@ services:
         arguments:
             - !service { class: Symfony\Component\HttpClient\Psr18Client, arguments: ['@contao.http_client.no_private_network_except_root_pages'] }
 
+    contao.file.metadata_locale_provider:
+        class: Contao\CoreBundle\File\MetadataLocaleProvider
+        arguments:
+            - '@contao.routing.page_finder'
+
     contao.file.upload_size_provider:
         class: Contao\CoreBundle\File\UploadSizeProvider
         public: true
         arguments:
             - '%contao.max_file_upload_size%'
+
+    contao.filesystem.composite_metadata_validator:
+        class: Contao\CoreBundle\Filesystem\CompositeMetadataValidator
+
+    contao.filesystem.dbafs.localized_metadata_mapper:
+        class: Contao\CoreBundle\Filesystem\Dbafs\Metadata\LocalizedMetadataMapper
+        arguments:
+            - '@contao.framework'
+        tags:
+            - { name: contao.filesystem.dbafs_metadata_mapper, dbafs: files }
+
+    contao.filesystem.dbafs.metadata.important_part_mapper:
+        class: Contao\CoreBundle\Filesystem\Dbafs\Metadata\ImportantPartMapper
+        tags:
+            - { name: contao.filesystem.dbafs_metadata_mapper, dbafs: files }
+
+    contao.filesystem.dbafs.metadata.text_track_mapper:
+        class: Contao\CoreBundle\Filesystem\Dbafs\Metadata\TextTrackMapper
+        tags:
+            - { name: contao.filesystem.dbafs_metadata_mapper, dbafs: files }
 
     contao.filesystem.dbafs_factory:
         class: Contao\CoreBundle\Filesystem\Dbafs\DbafsFactory
@@ -402,6 +429,16 @@ services:
         arguments:
             - '@event_dispatcher'
             - '@contao.filesystem.virtual_registry'
+            - '@contao.filesystem.composite_metadata_validator'
+
+    contao.filesystem.files_metadata_validator:
+        class: Contao\CoreBundle\Filesystem\FilesMetadataValidator
+        factory: [Contao\CoreBundle\Filesystem\FilesMetadataValidator, createWithDefaults]
+        arguments:
+            - '@validator'
+            - '@contao.filesystem.legacy_metadata_constraints'
+        tags:
+            - { name: contao.filesystem.metadata_validator, filesystem: files }
 
     contao.filesystem.file_download_helper:
         class: Contao\CoreBundle\Filesystem\FileDownloadHelper
@@ -411,6 +448,13 @@ services:
             - '@router'
             - '@security.helper'
             - '@contao.filesystem.mount_manager'
+
+    contao.filesystem.legacy_metadata_constraints:
+        class: Contao\CoreBundle\Filesystem\LegacyMetadataConstraints
+        arguments:
+            - '@contao.framework'
+            - '@translator'
+            - '@contao.intl.locales'
 
     contao.filesystem.mount_manager:
         class: Contao\CoreBundle\Filesystem\MountManager
@@ -432,11 +476,18 @@ services:
         tags:
             - { name: contao.public_file_uri_provider }
 
+    contao.filesystem.reference_serializer:
+        class: Contao\CoreBundle\Filesystem\Reference\FilesystemReferenceSerializer
+        arguments:
+            - '@contao.filesystem.virtual_registry'
+            - '@contao.filesystem.dbafs_manager'
+
     contao.filesystem.virtual_factory:
         class: Contao\CoreBundle\Filesystem\VirtualFilesystemFactory
         arguments:
             - '@contao.filesystem.mount_manager'
             - '@contao.filesystem.dbafs_manager'
+            - '@contao.file.metadata_locale_provider'
 
     contao.filesystem.virtual_registry:
         class: Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry
@@ -632,9 +683,9 @@ services:
               contao.image.factory: '@contao.image.factory'
               contao.image.resizer: '@contao.image.resizer'
               contao.assets.files_context: '@contao.assets.files_context'
+              contao.file.metadata_locale_provider: '@contao.file.metadata_locale_provider'
               contao.routing.page_finder: '@contao.routing.page_finder'
               contao.framework: '@contao.framework'
-              contao.filesystem.virtual.files: '@contao.filesystem.virtual.files'
               contao.insert_tag.parser: '@contao.insert_tag.parser'
               event_dispatcher: '@event_dispatcher'
               contao.string.html_decoder: '@contao.string.html_decoder'
@@ -724,13 +775,35 @@ services:
             - '@contao.security.token_checker'
             - '@contao.routing.content_url_generator'
 
+    contao.insert_tag.resolver.link_root_prefix:
+        class: Contao\CoreBundle\InsertTag\Resolver\LinkRootPrefixInsertTag
+        arguments:
+            - '@contao.routing.content_url_generator'
+            - '@monolog.logger.contao.error'
+
     contao.insert_tag.resolver.translation:
         class: Contao\CoreBundle\InsertTag\Resolver\TranslationInsertTag
         arguments:
             - '@translator'
 
+    contao.insert_tag.rich_text_url_converter:
+        class: Contao\CoreBundle\InsertTag\RichTextUrlConverter
+        public: true
+        arguments:
+            - '@contao.routing.content_url_generator'
+            - '@contao.framework'
+            - '@request_stack'
+
     contao.insert_tag.string_util_flag:
         class: Contao\CoreBundle\InsertTag\Flag\StringUtilFlag
+
+    contao.insert_tag.suggestions:
+        class: Contao\CoreBundle\InsertTag\InsertTagSuggestions
+        public: true
+        arguments:
+            - '@contao.insert_tag.parser'
+            - '@translator'
+            - []
 
     contao.intl.countries:
         class: Contao\CoreBundle\Intl\Countries
@@ -769,12 +842,21 @@ services:
             - '@contao.mailer.inner'
             - '@contao.mailer.available_transports'
             - '@request_stack'
+            - '@contao.framework'
+            - '@contao.mailer.inline_image_embedder'
 
     contao.mailer.available_transports:
         class: Contao\CoreBundle\Mailer\AvailableTransports
         public: true
         arguments:
             - '@?translator'
+
+    contao.mailer.inline_image_embedder:
+        class: Contao\CoreBundle\Mailer\InlineImageEmbedder
+        public: true
+        arguments:
+            - '@contao.framework'
+            - '%kernel.project_dir%'
 
     contao.menu.backend_builder:
         class: Contao\CoreBundle\Menu\BackendMenuBuilder
@@ -858,6 +940,7 @@ services:
         public: true
         arguments:
             - '@request_stack'
+            - '@contao.routing.response_context_accessor'
 
     contao.picker.article_provider:
         class: Contao\CoreBundle\Picker\ArticlePickerProvider
@@ -1011,6 +1094,7 @@ services:
             - '@router'
             - '@contao.routing.page_registry'
             - '@doctrine.orm.entity_manager'
+            - '@contao.framework'
             - !tagged_iterator contao.content_url_resolver
 
     contao.routing.frontend_api_matcher:
@@ -1193,6 +1277,8 @@ services:
 
     contao.search.delegating_indexer:
         class: Contao\CoreBundle\Search\Indexer\DelegatingIndexer
+        tags:
+            - contao.requires_search_indexer
 
     contao.security.access_denied_handler:
         class: Contao\CoreBundle\Security\Authentication\AccessDeniedHandler
@@ -1252,6 +1338,15 @@ services:
         arguments:
             - '@contao.framework'
             - '@contao.data_container.dca_hierarchy'
+
+    contao.security.backend_preview_authenticator:
+        class: Contao\CoreBundle\Security\Authenticator\BackendPreviewAuthenticator
+        arguments:
+            - '@contao.security.backend_user_provider'
+            - '@contao.security.authentication_success_handler'
+            - '@contao.security.authentication_failure_handler'
+            - '@router.default'
+            - '@uri_signer'
 
     contao.security.backend_user_provider:
         class: Contao\CoreBundle\Security\User\ContaoUserProvider
@@ -1380,6 +1475,12 @@ services:
             - '@security.access.decision_manager'
             - '@database_connection'
 
+    contao.security.data_container.user_implicit_admin_voter:
+        class: Contao\CoreBundle\Security\Voter\DataContainer\UserImplicitAdminVoter
+        arguments:
+            - '@security.access.decision_manager'
+            - '@contao.security.implicit_admin_users'
+
     contao.security.data_container.user_profile_voter:
         class: Contao\CoreBundle\Security\Voter\DataContainer\UserProfileVoter
 
@@ -1389,6 +1490,18 @@ services:
             - '@security.access.decision_manager'
         tags:
             - { name: security.voter, priority: -1024 } # Should always come last
+
+    contao.security.files_metadata_voter:
+        class: Contao\CoreBundle\Security\Voter\FilesMetadataVoter
+        arguments:
+            - '@security.access.decision_manager'
+            - '@contao.framework'
+
+    contao.security.files_path_voter:
+        class: Contao\CoreBundle\Security\Voter\FilesPathVoter
+        arguments:
+            - '@security.access.decision_manager'
+            - '%contao.upload_path%'
 
     contao.security.frontend_preview_authenticator:
         class: Contao\CoreBundle\Security\Authentication\FrontendPreviewAuthenticator
@@ -1406,6 +1519,12 @@ services:
         arguments:
             - '@contao.framework'
             - Contao\FrontendUser
+
+    contao.security.implicit_admin_users:
+        class: Contao\CoreBundle\Security\User\ImplicitAdminUsers
+        public: true
+        arguments:
+            - '@database_connection'
 
     contao.security.legacy_backend_access_voter:
         class: Contao\CoreBundle\Security\Voter\LegacyBackendAccessVoter
@@ -1767,6 +1886,7 @@ services:
     Contao\CoreBundle\Doctrine\DBAL\Hierarchy: '@contao.doctrine.dbal.hierarchy'
     Contao\CoreBundle\File\UploadSizeProvider: '@contao.file.upload_size_provider'
     Contao\CoreBundle\Filesystem\FileDownloadHelper: '@contao.filesystem.file_download_helper'
+    Contao\CoreBundle\Filesystem\Reference\FilesystemReferenceSerializer: '@contao.filesystem.reference_serializer'
     Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry: '@contao.filesystem.virtual_registry'
     Contao\CoreBundle\Fragment\FragmentCompositor: '@contao.fragment.compositor'
     Contao\CoreBundle\Framework\ContaoFramework: '@contao.framework'
@@ -1780,6 +1900,7 @@ services:
     Contao\CoreBundle\Intl\Locales: '@contao.intl.locales'
     Contao\CoreBundle\Job\Jobs: '@contao.job.jobs'
     Contao\CoreBundle\Mailer\AvailableTransports: '@contao.mailer.available_transports'
+    Contao\CoreBundle\Mailer\InlineImageEmbedder: '@contao.mailer.inline_image_embedder'
     Contao\CoreBundle\OptIn\OptIn: '@contao.opt_in'
     Contao\CoreBundle\Pagination\PaginationFactoryInterface: '@contao.pagination.factory'
     Contao\CoreBundle\Picker\PickerBuilderInterface: '@contao.picker.builder'

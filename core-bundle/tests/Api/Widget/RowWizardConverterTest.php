@@ -34,7 +34,6 @@ use Contao\CoreBundle\Api\Widget\CoreWidgetConverter;
 use Contao\CoreBundle\Api\Widget\RowWizardConverter;
 use Contao\CoreBundle\DataContainer\DcaHierarchy;
 use Contao\CoreBundle\DataContainer\ForeignKeyParser;
-use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
@@ -362,7 +361,7 @@ class RowWizardConverterTest extends TestCase
             ->willReturnCallback(static fn (Uuid|string $location): FilesystemItem => new FilesystemItem(
                 true,
                 $location instanceof Uuid ? 'documents/example.txt' : $location,
-                extraMetadata: new ExtraMetadata($location instanceof Uuid ? ['uuid' => $location] : []),
+                uuid: $location instanceof Uuid ? $location : null,
             ))
         ;
 
