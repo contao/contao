@@ -32,6 +32,7 @@ class AddInsertTagsPass implements CompilerPassInterface
         }
 
         $definition = $container->findDefinition('contao.insert_tag.parser');
+        $suggestions = [];
 
         foreach (['contao.insert_tag', 'contao.block_insert_tag'] as $serviceTag) {
             $serviceIds = $container->findTaggedServiceIds($serviceTag);
@@ -62,6 +63,7 @@ class AddInsertTagsPass implements CompilerPassInterface
                     ]);
 
                     $priorities[] = $attributes['priority'] ?? 0;
+                    $suggestions += array_fill_keys((array) ($attributes['suggestions'] ?? []), $attributes['group'] ?? null);
                 }
             }
 
@@ -71,6 +73,12 @@ class AddInsertTagsPass implements CompilerPassInterface
             foreach ($subscriptions as $subscription) {
                 $definition->addMethodCall('contao.block_insert_tag' === $serviceTag ? 'addBlockSubscription' : 'addSubscription', [$subscription]);
             }
+        }
+
+        if ($container->hasDefinition('contao.insert_tag.suggestions')) {
+            uksort($suggestions, static fn (string $a, string $b): int => [null === $suggestions[$a], $a] <=> [null === $suggestions[$b], $b]);
+
+            $container->getDefinition('contao.insert_tag.suggestions')->setArgument('$suggestions', $suggestions);
         }
 
         $serviceIds = $container->findTaggedServiceIds('contao.insert_tag_flag');

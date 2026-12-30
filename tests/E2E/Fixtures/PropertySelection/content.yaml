@@ -1,0 +1,8 @@
+tl_content:
+    content_hyperlink:
+        pid: '@article_main_home'
+        ptable: tl_article
+        sorting: 128
+        tstamp: 1704067200
+        type: hyperlink
+        url: https://contao.org

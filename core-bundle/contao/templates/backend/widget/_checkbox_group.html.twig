@@ -4,8 +4,10 @@
     .set('href', group.href)
     .addClass('foldable')
     .addClass('foldable--open', group.open)
-    .set('data-action', 'contao--scroll-offset#store')
-    .set('onclick', "AjaxRequest.toggleCheckboxGroup(this,'#{group.id}');return false")
+    .set('title', (group.open ? 'MSC.collapseNode' : 'MSC.expandNode')|trans)
+    .set('aria-label', group.label|striptags)
+    .set('data-contao--toggle-checkbox-group-target', 'toggle')
+    .set('data-action', 'contao--scroll-offset#store contao--toggle-checkbox-group#toggle:prevent')
 %}
 <div class="checkbox_toggler{{ group.first ? '_first' }}">
     <a{{ toggle_attributes }}>{{ backend_icon('chevron-right.svg') }}</a>
@@ -17,6 +19,7 @@
     .addClass('tl_checkbox_container checkbox_options')
     .addStyle({display: group.open ? 'block' : 'none'})
     .set('data-controller', 'contao--check-all')
+    .set('data-contao--toggle-checkbox-group-target', 'group')
 %}
 <fieldset{{ group_attributes }}>
     <input type="checkbox" id="check_all_{{ group.id }}" class="tl_checkbox" data-action="contao--check-all#toggleAll">

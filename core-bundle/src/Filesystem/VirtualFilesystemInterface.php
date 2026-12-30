@@ -18,6 +18,13 @@ use Psr\Http\Message\UriInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
+ * Items returned by get() and listContents() must reference the view that
+ * returned them, including any decorators, via FilesystemItem::getReference().
+ *
+ * Decorators that change metadata must apply the same changes to direct metadata
+ * queries and to items returned by get() and listContents(). Items may already
+ * contain metadata or load it on demand.
+ *
  * @experimental
  */
 interface VirtualFilesystemInterface

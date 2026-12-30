@@ -207,7 +207,7 @@ $GLOBALS['TL_DCA']['tl_page'] = array
 		(
 			'search'                  => true,
 			'inputType'               => 'text',
-			'eval'                    => array('maxlength' => 255, 'basicEntities' => true, 'tl_class' => 'w50'),
+			'eval'                    => array('maxlength' => 255, 'basicEntities' => true, 'insertTagSuggestions' => true, 'tl_class' => 'w50'),
 			'sql'                     => array('type' => 'string', 'length' => 255, 'default' => '')
 		),
 		'language' => array
@@ -243,7 +243,7 @@ $GLOBALS['TL_DCA']['tl_page'] = array
 		(
 			'search'                  => true,
 			'inputType'               => 'textarea',
-			'eval'                    => array('style' => 'height:60px', 'tl_class' => 'clr'),
+			'eval'                    => array('style' => 'height:60px', 'insertTagSuggestions' => true, 'tl_class' => 'clr'),
 			'sql'                     => array('type' => 'text', 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_TEXT, 'notnull' => false)
 		),
 		'serpPreview' => array
