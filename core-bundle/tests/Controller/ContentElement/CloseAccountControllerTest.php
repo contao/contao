@@ -16,7 +16,6 @@ use Contao\ContentModel;
 use Contao\CoreBundle\Cache\CacheTagManager;
 use Contao\CoreBundle\Controller\ContentElement\CloseAccountController;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
-use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Framework\ContaoFramework;
@@ -199,7 +198,7 @@ class CloseAccountControllerTest extends ContentElementTestCase
             ->willReturn('/')
         ;
 
-        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class))->mount(new InMemoryFilesystemAdapter());
+        $mountManager = (new MountManager())->mount(new InMemoryFilesystemAdapter());
 
         $virtualFileSystem = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'files');
         $virtualFileSystem->createDirectory('path/to/homedir');
