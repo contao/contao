@@ -1,7 +1,9 @@
 /* Modal window */
 dialog.modal {
+    --modal-offset: max(0px, (100vw - var(--backend-width, 100vw)) / 2);
+
     position: fixed;
-    inset: 0 0 0 auto;
+    inset: 0 var(--modal-offset) 0 auto;
     flex-direction: column;
     width: min(var(--modal-width), 100%);
     max-width: none;
@@ -17,7 +19,7 @@ dialog.modal {
     color: var(--text);
     line-height: 1;
     overflow: hidden;
-    transform: translateX(100%);
+    transform: translateX(calc(100% + var(--modal-offset)));
     transition: transform 0.2s ease-out, display 0.2s allow-discrete, overlay 0.2s allow-discrete;
 
     &[open] {
@@ -25,7 +27,7 @@ dialog.modal {
         transform: none;
 
         @starting-style {
-            transform: translateX(100%);
+            transform: translateX(calc(100% + var(--modal-offset)));
         }
     }
 
