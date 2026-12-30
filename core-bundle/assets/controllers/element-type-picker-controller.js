@@ -122,9 +122,13 @@ export default class extends Controller {
 
     place() {
         if (this.dialogTarget.open) {
-            this.#setPosition(this.#trigger, this.dialogTarget, 'bottom-end', [
+            const [placement, ...fallbackPlacements] = this.hasSelectValue
+                ? ['bottom-start', 'top-start']
+                : ['bottom-end', 'top-end', 'left-start'];
+
+            this.#setPosition(this.#trigger, this.dialogTarget, placement, [
                 offset(12),
-                flip({ crossAxis: false, fallbackPlacements: ['top-end', 'left-start'], padding: 12 }),
+                flip({ crossAxis: false, fallbackPlacements, padding: 12 }),
                 shift({ crossAxis: true, padding: 12 }),
             ]);
         }
@@ -174,7 +178,20 @@ export default class extends Controller {
         this.#updateFavorites();
         this.filter();
 
-        this.typeTargets.findLast((type) => type.ariaCurrent === 'true')?.scrollIntoView({ block: 'center' });
+        this.#scrollToCurrent();
+    }
+
+    #scrollToCurrent() {
+        const current = this.typeTargets.findLast((type) => type.ariaCurrent === 'true');
+
+        if (!current) {
+            return;
+        }
+
+        // Unlike scrollIntoView(), this does not scroll the page
+        const list = this.frameTarget.parentElement;
+        const { top, height } = current.getBoundingClientRect();
+        list.scrollTop += top - list.getBoundingClientRect().top - (list.clientHeight - height) / 2;
     }
 
     #updateFavorites() {

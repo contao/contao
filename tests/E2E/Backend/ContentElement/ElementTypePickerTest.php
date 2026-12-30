@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\E2eTests\Backend\ContentElement;
 
+use Contao\E2eTesting\Browser\BrowserOptions;
 use Contao\E2eTests\AbstractContaoMonorepoE2ETestCase;
 use Contao\E2eTests\Backend\BackendTestTrait;
 
@@ -114,5 +115,27 @@ class ElementTypePickerTest extends AbstractContaoMonorepoE2ETestCase
         $backend->waitFor('.tl_content');
 
         $this->assertSame(0, $page->locator('.append-record')->count());
+    }
+
+    public function testOpensAtTheFieldWithoutScrollingThePage(): void
+    {
+        $database = self::managedEdition()->database();
+        $connection = $database->connection();
+
+        $fixtures = $database->fixtures();
+
+        $connection->update('tl_user', ['jsonData' => null], ['id' => $fixtures->value('kevin_jones')]);
+        $connection->insert('tl_content', ['pid' => $fixtures->value('article_string_mount_home', 'id'), 'ptable' => 'tl_article', 'tstamp' => time(), 'type' => 'list']);
+
+        $backend = $this->login(options: BrowserOptions::create()->withViewport(1280, 720), path: '/contao?do=article&table=tl_content&act=edit&id='.$connection->lastInsertId());
+        $page = $backend->page();
+
+        $backend->clickButton('.element-type > button');
+        $backend->waitFor('.element-types .type[aria-current="true"]');
+
+        $page->waitForFunction('() => document.querySelector(".element-types .types").scrollTop > 0');
+
+        $this->assertSame(0, (int) $page->evaluate('window.scrollY'));
+        $this->assertTrue($page->evaluate('Math.abs(document.querySelector(".element-types").getBoundingClientRect().left - document.querySelector(".element-type > button").getBoundingClientRect().left) < 1'));
     }
 }
