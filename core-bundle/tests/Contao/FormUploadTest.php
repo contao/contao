@@ -111,7 +111,6 @@ class FormUploadTest extends TestCase
             'uploadFolder' => StringUtil::binToUuid($this->uuid),
         ]);
 
-        $widget->deferStorage = true;
         $widget->validate();
 
         $this->assertFalse($widget->hasErrors());
@@ -120,33 +119,6 @@ class FormUploadTest extends TestCase
         // The file is only stored once the whole form has been validated
         $widget->storeFiles();
 
-        $this->assertSame('new', file_get_contents($this->uploadFolder.'/test.txt'));
-        $this->assertTrue($widget->value['uploaded']);
-    }
-
-    public function testStoresTheFileDuringValidationByDefault(): void
-    {
-        $tmpFile = $this->getTempDir().'/php-upload';
-        file_put_contents($tmpFile, 'new');
-
-        $_FILES['upload'] = [
-            'name' => 'test.txt',
-            'type' => 'text/plain',
-            'tmp_name' => $tmpFile,
-            'error' => 0,
-            'size' => 3,
-        ];
-
-        $widget = new FormUpload([
-            'name' => 'upload',
-            'extensions' => 'txt',
-            'storeFile' => true,
-            'uploadFolder' => StringUtil::binToUuid($this->uuid),
-        ]);
-
-        $widget->validate();
-
-        $this->assertFalse($widget->hasErrors());
         $this->assertSame('new', file_get_contents($this->uploadFolder.'/test.txt'));
         $this->assertTrue($widget->value['uploaded']);
     }
@@ -172,7 +144,6 @@ class FormUploadTest extends TestCase
             'uploadFolder' => StringUtil::binToUuid($this->uuid),
         ]);
 
-        $widget->deferStorage = true;
         $widget->validate();
         $widget->storeFiles();
 
