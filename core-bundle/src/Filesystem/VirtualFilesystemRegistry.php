@@ -44,18 +44,23 @@ class VirtualFilesystemRegistry
     }
 
     /**
-     * Also recognizes directly injected services without instantiating other views.
+     * Returns the registry key of this exact view, or null for anonymous views.
      */
+    public function getName(VirtualFilesystemInterface $filesystem): string|null
+    {
+        foreach ($this->findNames($filesystem) as $name) {
+            return $name;
+        }
+
+        return null;
+    }
+
     public function getIdentity(VirtualFilesystemInterface $filesystem): string
     {
         $identity = null;
 
-        foreach ($this->tags as $key => $tags) {
-            if (($this->initialized ?? $this->filesystems)->get((string) $key) !== $filesystem) {
-                continue;
-            }
-
-            $candidate = $tags['identity'] ?? (string) $key;
+        foreach ($this->findNames($filesystem) as $key) {
+            $candidate = $this->tags[$key]['identity'] ?? $key;
 
             if (null !== $identity && $identity !== $candidate) {
                 throw new \LogicException('The filesystem has multiple identities.');
@@ -114,5 +119,19 @@ class VirtualFilesystemRegistry
                 return true;
             },
         );
+    }
+
+    /**
+     * Recognize directly injected services without initializing other views.
+     *
+     * @return \Generator<string>
+     */
+    private function findNames(VirtualFilesystemInterface $filesystem): \Generator
+    {
+        foreach ($this->tags as $key => $tags) {
+            if (($this->initialized ?? $this->filesystems)->get((string) $key) === $filesystem) {
+                yield (string) $key;
+            }
+        }
     }
 }

@@ -231,6 +231,7 @@ class RegisterVirtualFilesystemsPassTest extends TestCase
         $container->set('contao.file.metadata_locale_provider', new MetadataLocaleProvider($this->createStub(PageFinder::class)));
 
         $this->assertSame('direct', $registry->getIdentity($container->get('contao.filesystem.virtual.direct')));
+        $this->assertSame('direct', $registry->getName($container->get('contao.filesystem.virtual.direct')));
         $this->assertFalse($container->initialized('contao.filesystem.virtual.backups'));
 
         $files = $registry->get('files');

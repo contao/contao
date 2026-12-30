@@ -54,6 +54,9 @@ class VirtualFilesystemRegistryTest extends TestCase
             ['files' => ['identity' => 'files'], 'api_files' => ['identity' => 'files']],
         );
 
+        $this->assertSame('api_files', $registry->getName($view));
+        $this->assertSame('files', $registry->getName($files));
+        $this->assertNull($registry->getName($this->createStub(VirtualFilesystemInterface::class)));
         $this->assertSame($view, $registry->get('api_files'));
         $this->assertSame($files, $registry->getCanonical($registry->getIdentity($view)));
     }
