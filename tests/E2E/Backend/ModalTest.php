@@ -124,6 +124,10 @@ class ModalTest extends AbstractContaoMonorepoE2ETestCase
         $page->locator('.modal')->waitFor(['state' => 'detached']);
     }
 
+    // TODO: use ".modal" in the DatePickerTest once #10773 has been merged
+    // $frame = $page->frameLocator('.modal iframe');
+    // $this->assertTrue($page->locator('.modal')->evaluate('…'));
+
     public function testOpensANestedPickerInTheOuterPage(): void
     {
         $fixtures = self::managedEdition()->database()->fixtures();
