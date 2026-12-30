@@ -35,11 +35,11 @@ class LinkInsertTag
     ) {
     }
 
-    #[AsInsertTag('link')]
-    #[AsInsertTag('link_open')]
-    #[AsInsertTag('link_title')]
-    #[AsInsertTag('link_name')]
-    #[AsInsertTag('link_url')]
+    #[AsInsertTag('link', suggestions: ['{{link::*}}'], group: 'link')]
+    #[AsInsertTag('link_open', suggestions: ['{{link_open::*}}{{link_close}}'], group: 'link')]
+    #[AsInsertTag('link_title', suggestions: ['{{link_title::*}}'], group: 'link')]
+    #[AsInsertTag('link_name', suggestions: ['{{link_name::*}}'], group: 'link')]
+    #[AsInsertTag('link_url', suggestions: ['{{link_url::*}}'], group: 'link')]
     public function replaceInsertTag(ResolvedInsertTag $insertTag): InsertTagResult
     {
         $strTarget = null;

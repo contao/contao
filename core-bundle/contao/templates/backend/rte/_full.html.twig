@@ -44,15 +44,20 @@
                 {% endblock %}
 
                 {% block plugins %}
-                plugins: 'autosave charmap code fullscreen help image importcss link lists searchreplace stripnbsp table visualblocks visualchars',
+                plugins: 'autosave charmap code fullscreen help image importcss link lists searchreplace stripnbsp table visualblocks visualchars contao_insert_tags',
                 {% endblock %}
 
                 {% block valid_elements %}
                 extended_valid_elements: 'q[cite|class|title],article,section,hgroup,figure,figcaption',
                 {% endblock %}
 
+                insert_tag_suggestions: {
+                    title: '{{ 'insert_tags_menu'|trans({}, 'contao_insert_tags')|e('js') }}',
+                    groups: JSON.parse('{{ insertTagSuggestions|default([])|json_encode|e('js') }}'),
+                },
+
                 {% block menubar %}
-                menubar: 'file edit insert view format table help',
+                menubar: 'file edit insert view format table contao_insert_tags help',
                 {% endblock %}
 
                 {% block toolbar %}

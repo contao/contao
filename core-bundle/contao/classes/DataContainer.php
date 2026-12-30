@@ -697,6 +697,7 @@ abstract class DataContainer extends Backend
 			$objTemplate->aceType = Backend::getAceType($type);
 			$objTemplate->enableHugeRte = $GLOBALS['TL_CONFIG']['useRTE'] ?? false;
 			$objTemplate->hugeRteLanguage = Backend::getHugeRteLanguage();
+			$objTemplate->insertTagSuggestions = System::getContainer()->get('contao.insert_tag.suggestions')->getAll();
 
 			$updateMode = $objTemplate->parse();
 

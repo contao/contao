@@ -45,6 +45,12 @@ services:
             package: contao/core-bundle
             version: 5.7
 
+    Contao\CoreBundle\Controller\Backend\InsertTagSuggestionsController:
+        arguments:
+            - '@contao.insert_tag.suggestions'
+        tags:
+            - controller.service_arguments
+
     Contao\CoreBundle\Controller\Backend\JobsController:
         arguments:
             - '@contao.job.jobs'

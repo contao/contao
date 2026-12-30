@@ -797,6 +797,14 @@ services:
     contao.insert_tag.string_util_flag:
         class: Contao\CoreBundle\InsertTag\Flag\StringUtilFlag
 
+    contao.insert_tag.suggestions:
+        class: Contao\CoreBundle\InsertTag\InsertTagSuggestions
+        public: true
+        arguments:
+            - '@contao.insert_tag.parser'
+            - '@translator'
+            - []
+
     contao.intl.countries:
         class: Contao\CoreBundle\Intl\Countries
         public: true
