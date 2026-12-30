@@ -57,7 +57,7 @@ use Symfony\Component\Uid\Uuid;
  *
  * @template T of VirtualFilesystemInterface
  *
- * @internal
+ * @experimental
  */
 trait VirtualFilesystemDecoratorTrait
 {
