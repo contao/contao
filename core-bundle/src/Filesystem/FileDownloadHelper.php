@@ -12,8 +12,10 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Filesystem;
 
+use Contao\CoreBundle\ContaoCoreBundle;
 use Contao\CoreBundle\Filesystem\PublicUri\TemporaryAccessOption;
 use Contao\CoreBundle\Filesystem\Reference\FilesystemReference;
+use Contao\CoreBundle\Routing\ScopeMatcher;
 use Contao\StringUtil;
 use Nyholm\Psr7\Uri;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -29,7 +31,7 @@ use Symfony\Component\Routing\RouterInterface;
 
 /**
  * Signs temporary download URLs and serves them through the originating view. The
- * signature covers the view name and the path relative to its root.
+ * signature covers the scope, the view name and the path relative to its root.
  *
  * @internal
  */
@@ -55,6 +57,7 @@ class FileDownloadHelper
         private readonly RouterInterface $router,
         private readonly Security $security,
         private readonly VirtualFilesystemRegistry $filesystems,
+        private readonly ScopeMatcher $scopeMatcher,
     ) {
     }
 
@@ -93,6 +96,8 @@ class FileDownloadHelper
         }
 
         $parameters = [
+            // The download must use the same firewall to restore the issuing user's token.
+            '_scope' => $this->scopeMatcher->isBackendRequest() ? ContaoCoreBundle::SCOPE_BACKEND : ContaoCoreBundle::SCOPE_FRONTEND,
             'path' => \is_string($reference->location) ? $reference->location : $reference->filesystem->resolveUuid($reference->location),
             self::PARAM_VIEW => $viewName,
             self::PARAM_DISPOSITION => $disposition,

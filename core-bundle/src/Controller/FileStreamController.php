@@ -17,10 +17,9 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
-#[Route('_file_stream/{path}',
+#[Route('_file_stream/{_scope}/{path}',
     name: 'contao_file_stream',
-    requirements: ['path' => '.+'],
-    defaults: ['_scope' => 'frontend'],
+    requirements: ['_scope' => 'frontend|backend', 'path' => '.+'],
     methods: ['GET'],
 )]
 class FileStreamController

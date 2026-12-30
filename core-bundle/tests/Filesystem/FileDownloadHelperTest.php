@@ -22,6 +22,7 @@ use Contao\CoreBundle\Filesystem\Reference\FilesystemReference;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
+use Contao\CoreBundle\Routing\ScopeMatcher;
 use Contao\CoreBundle\Tests\TestCase;
 use League\Flysystem\Config;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
@@ -66,6 +67,7 @@ class FileDownloadHelperTest extends TestCase
             $this->createStub(RouterInterface::class),
             $this->createStub(Security::class),
             $this->createStub(VirtualFilesystemRegistry::class),
+            $this->mockScopeMatcher(),
         );
 
         $response = $helper->handleRequest(Request::create('https://example.com/?token='), 'files/my_file.txt');
@@ -81,6 +83,7 @@ class FileDownloadHelperTest extends TestCase
             $this->createStub(RouterInterface::class),
             $this->mockSecurity($this->createStub(TokenInterface::class)),
             $this->createStub(VirtualFilesystemRegistry::class),
+            $this->mockScopeMatcher(),
         );
 
         $request = Request::create('https://example.com/?token=incorrect');
@@ -105,6 +108,7 @@ class FileDownloadHelperTest extends TestCase
             $this->createStub(RouterInterface::class),
             $this->mockSecurity(),
             $this->registryFor($storage),
+            $this->mockScopeMatcher(),
         );
 
         $response = $helper->handleRequest(Request::create('https://example.com/?vfs=files'), 'files/missing.txt');
@@ -154,6 +158,7 @@ class FileDownloadHelperTest extends TestCase
             $this->createStub(RouterInterface::class),
             $this->mockSecurity(),
             $this->registryFor($storage),
+            $this->mockScopeMatcher(),
         );
 
         $request = Request::create('https://example.com/?vfs=files&d=attachment&f=custom_name.txt');
@@ -166,7 +171,9 @@ class FileDownloadHelperTest extends TestCase
         $this->assertSame('foo', $this->getResponseContent($response));
     }
 
-    public function testSignedDownloadUsesTheRegisteredView(): void
+    #[TestWith(['frontend', 'backend'])]
+    #[TestWith(['backend', 'frontend'])]
+    public function testSignedDownloadUsesTheRegisteredViewAndScope(string $scope, string $otherScope): void
     {
         $inner = $this->getInMemoryStorage();
         $inner->write('public/manual.txt', 'from the view');
@@ -183,12 +190,18 @@ class FileDownloadHelperTest extends TestCase
             ->method('generate')
             ->willReturnCallback(
                 static function (string $route, array $params): string {
-                    $path = $params['path'];
-                    unset($params['path']);
+                    $path = $params['_scope'].'/'.$params['path'];
+                    unset($params['_scope'], $params['path']);
 
                     return 'https://example.com/_file_stream/'.$path.'?'.http_build_query($params);
                 },
             )
+        ;
+
+        $scopeMatcher = $this->createStub(ScopeMatcher::class);
+        $scopeMatcher
+            ->method('isBackendRequest')
+            ->willReturn('backend' === $scope)
         ;
 
         $helper = new FileDownloadHelper(
@@ -196,6 +209,7 @@ class FileDownloadHelperTest extends TestCase
             $router,
             $this->mockSecurity($this->createStub(TokenInterface::class)),
             $registry,
+            $scopeMatcher,
         );
 
         $access = new TemporaryAccessOption(60, 'hash');
@@ -206,7 +220,8 @@ class FileDownloadHelperTest extends TestCase
 
         $request = Request::create($url);
 
-        $this->assertSame('/_file_stream/public/manual.txt', $request->getPathInfo());
+        $this->assertSame('/_file_stream/'.$scope.'/public/manual.txt', $request->getPathInfo());
+        $this->assertSame(403, $helper->handleRequest(Request::create(str_replace('/'.$scope.'/', '/'.$otherScope.'/', $url)), 'public/manual.txt')->getStatusCode());
         $this->assertSame('files#readonly', $request->query->get('vfs'));
         $this->assertSame(403, $helper->handleRequest(Request::create(str_replace('files%23readonly', 'files', $url)), 'public/manual.txt')->getStatusCode());
         $this->assertSame('from the view', $this->getResponseContent($helper->handleRequest($request, 'public/manual.txt')));
@@ -224,6 +239,7 @@ class FileDownloadHelperTest extends TestCase
             $this->createStub(RouterInterface::class),
             $this->mockSecurity(),
             new VirtualFilesystemRegistry(new ServiceLocator([]), []),
+            $this->mockScopeMatcher(),
         );
 
         $response = $helper->handleRequest(Request::create('https://example.com/?vfs=missing'), 'manual.txt');
@@ -240,6 +256,7 @@ class FileDownloadHelperTest extends TestCase
             $this->createStub(RouterInterface::class),
             $this->createStub(Security::class),
             $this->registryFor($storage),
+            $this->mockScopeMatcher(),
         );
 
         $this->expectException(\InvalidArgumentException::class);
@@ -262,6 +279,7 @@ class FileDownloadHelperTest extends TestCase
                 'contao_file_stream',
                 $this->callback(
                     static fn (array $params): bool => 'files/my_file.txt' === ($params['path'] ?? null)
+                    && 'frontend' === ($params['_scope'] ?? null)
                     && $fileName === ($params['f'] ?? null)
                     && HeaderUtils::DISPOSITION_INLINE === ($params['d'] ?? null)
                     && 'content-hash' === ($params['ctx'] ?? null)
@@ -279,6 +297,7 @@ class FileDownloadHelperTest extends TestCase
             $router,
             $this->mockSecurity(),
             $this->registryFor($storage),
+            $this->mockScopeMatcher(),
         );
 
         $url = $helper->generateUrl(
@@ -310,6 +329,7 @@ class FileDownloadHelperTest extends TestCase
             $router,
             $this->mockSecurity($this->createStub(TokenInterface::class)),
             $this->registryFor($storage),
+            $this->mockScopeMatcher(),
         );
 
         $url = $helper->generateUrl(new FilesystemReference($storage, 'manual.txt'), new TemporaryAccessOption(60, 'hash'), 'custom.txt');
@@ -330,6 +350,7 @@ class FileDownloadHelperTest extends TestCase
             $this->createStub(RouterInterface::class),
             $this->createStub(Security::class),
             $this->registryFor($storage),
+            $this->mockScopeMatcher(),
         );
 
         $this->expectException(\InvalidArgumentException::class);
@@ -548,6 +569,7 @@ class FileDownloadHelperTest extends TestCase
             $this->createStub(RouterInterface::class),
             $this->createStub(Security::class),
             $this->createStub(VirtualFilesystemRegistry::class),
+            $this->mockScopeMatcher(),
         );
     }
 }

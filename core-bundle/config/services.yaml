@@ -448,6 +448,7 @@ services:
             - '@router'
             - '@security.helper'
             - '@contao.filesystem.virtual_registry'
+            - '@contao.routing.scope_matcher'
 
     contao.filesystem.legacy_metadata_constraints:
         class: Contao\CoreBundle\Filesystem\LegacyMetadataConstraints
