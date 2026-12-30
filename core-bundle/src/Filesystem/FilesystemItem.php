@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Filesystem;
 
 use Contao\CoreBundle\Filesystem\Reference\FilesystemReference;
-use Contao\CoreBundle\Util\DeprecationHelper;
 use League\Flysystem\FileAttributes;
 use League\Flysystem\StorageAttributes;
 use Symfony\Component\Filesystem\Path;
@@ -67,6 +66,39 @@ class FilesystemItem implements \Stringable
         }
 
         return new self(false, $path, $attributes->lastModified());
+    }
+
+    /**
+     * @param int|(\Closure(self): int|null)|null $lastModified
+     */
+    public function withLastModified(\Closure|int|null $lastModified): self
+    {
+        $item = clone $this;
+        $item->lastModified = $lastModified;
+
+        return $item;
+    }
+
+    /**
+     * @param int|(\Closure(self): int)|null $fileSize
+     */
+    public function withFileSize(\Closure|int|null $fileSize): self
+    {
+        $item = clone $this;
+        $item->fileSize = $fileSize;
+
+        return $item;
+    }
+
+    /**
+     * @param string|(\Closure(self): string)|null $mimeType
+     */
+    public function withMimeType(\Closure|string|null $mimeType): self
+    {
+        $item = clone $this;
+        $item->mimeType = $mimeType;
+
+        return $item;
     }
 
     /**
@@ -136,8 +168,18 @@ class FilesystemItem implements \Stringable
      */
     public function withStorage(VirtualFilesystemInterface $storage): self
     {
-        DeprecationHelper::triggerIfCalledFromOutside('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Pass the VFS storage explicitly to consumers instead.', __METHOD__);
+        trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Pass the VFS storage explicitly to consumers instead.', __METHOD__);
 
+        return $this->withFilesystemView($storage);
+    }
+
+    /**
+     * Bind the item to the view returning it without resolving any metadata.
+     *
+     * @internal
+     */
+    public function withFilesystemView(VirtualFilesystemInterface $storage): self
+    {
         return new self(
             $this->isFile,
             $this->path,
@@ -153,19 +195,29 @@ class FilesystemItem implements \Stringable
     /**
      * @internal
      *
-     * @todo Remove in Contao 7 along with FigureBuilder::fromFilesystemItem().
+     * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7;
+     *             use getReference()->filesystem instead.
      */
     public function getStorage(): VirtualFilesystemInterface
     {
+        trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "getReference()->filesystem" instead.', __METHOD__);
+
         return $this->storage ?? throw new \RuntimeException('No storage was set for this filesystem item.');
     }
 
     /**
-     * Keeps the view that returned the item without triggering a UUID lookup.
+     * References the path through the view that returned this item without resolving
+     * its UUID or loading metadata.
+     *
+     * @throws \RuntimeException If the item is not associated with a filesystem view
      */
     public function getReference(): FilesystemReference
     {
-        return new FilesystemReference($this->getStorage(), $this->path);
+        if (!$this->storage) {
+            throw new \RuntimeException('No storage was set for this filesystem item.');
+        }
+
+        return new FilesystemReference($this->storage, $this->path);
     }
 
     public function isFile(): bool

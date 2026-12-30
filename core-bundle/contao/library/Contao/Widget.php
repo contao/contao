@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\Database\Result;
 use Doctrine\DBAL\Types\Types;
 use Symfony\Component\Validator\ConstraintViolation;
@@ -334,6 +335,7 @@ abstract class Widget extends Controller
 				break;
 
 			case str_starts_with($strKey, 'ng-'):
+			case str_starts_with($strKey, 'aria-'):
 			case str_starts_with($strKey, 'data-'):
 				$this->arrAttributes[$strKey] = $varValue;
 				break;
@@ -1272,6 +1274,13 @@ abstract class Widget extends Controller
 			$arrAttributes['data-action'] = trim(($arrAttributes['data-action'] ?? '') . ' change->contao--scroll-offset#store change->contao--auto-submit#submit');
 		}
 
+		if ($objDca instanceof DataContainer && ($arrData['eval']['insertTagSuggestions'] ?? null))
+		{
+			$arrAttributes['autocomplete'] ??= 'off';
+			$arrAttributes['aria-autocomplete'] = 'list';
+			$arrAttributes['data-action'] = trim(($arrAttributes['data-action'] ?? '') . ' selectionchange->contao--insert-tag-suggestions#suggest keydown->contao--insert-tag-suggestions#navigate blur->contao--insert-tag-suggestions#close');
+		}
+
 		if (!empty($arrData['eval']['preserveTags']))
 		{
 			$arrAttributes['allowHtml'] = true;
@@ -1291,7 +1300,15 @@ abstract class Widget extends Controller
 		// Add Ajax event
 		if ($blnToggleSubpalette)
 		{
-			$arrAttributes['onclick'] = "AjaxRequest.toggleSubpalette(this, 'sub_" . $strName . "', '" . $strField . "')";
+			$attributes = (new HtmlAttributes(array_intersect_key($arrAttributes, array('data-controller' => true, 'data-action' => true))))
+				->add('data-controller', 'contao--toggle-subpalette')
+				->add('data-action', 'click->contao--toggle-subpalette#preventToggle contao--toggle-subpalette#toggle submit@document->contao--toggle-subpalette#preventSubmit:capture')
+				->set('data-contao--toggle-subpalette-id-value', 'sub_' . $strName)
+				->set('data-contao--toggle-subpalette-field-value', $strField)
+				->set('data-contao--toggle-subpalette-loading-class', 'tl_checkbox--loading')
+			;
+
+			$arrAttributes = array_replace($arrAttributes, iterator_to_array($attributes));
 		}
 
 		// Options callback

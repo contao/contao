@@ -27,9 +27,10 @@
         .addClass('tl_form tl_edit_form')
         .set('method', 'post')
         .set('enctype', 'multipart/form-data', is_upload_form)
-        .set('data-controller', 'contao--auto-submit')
+        .set('data-contao--insert-tag-suggestions-url-value', path('contao_backend_insert_tag_suggestions'))
         .set('onsubmit', form_onsubmit|default([])|join(' '), form_onsubmit|default)
         .mergeWith(form_attributes|default)
+        .add('data-controller', 'contao--auto-submit contao--insert-tag-suggestions')
     %}
     <form{{ form_attributes }}>
         {% set form_body_attributes = attrs()
@@ -39,6 +40,14 @@
         <div{{ form_body_attributes }}>
             {% block form_body %}{% endblock %}
         </div>
+
+        <div role="listbox" class="insert-tag-suggestions" aria-label="{{ 'insert_tags_menu'|trans({}, 'contao_insert_tags') }}" popover="manual" data-contao--insert-tag-suggestions-target="list" data-action="mousedown->contao--insert-tag-suggestions#choose"></div>
+        <template data-contao--insert-tag-suggestions-target="groupTemplate">
+            <div role="group"></div>
+        </template>
+        <template data-contao--insert-tag-suggestions-target="optionTemplate">
+            <div role="option"><span class="suggestion-label"></span><code class="suggestion-snippet"></code></div>
+        </template>
 
         {% block form_buttons %}
             {{ form_buttons|default|raw }}

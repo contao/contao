@@ -1,0 +1,7 @@
+insert_tags:
+    news: Link
+    news_open: Link around text
+    news_url: URL
+    news_title: Title
+insert_tag_groups:
+    news: News

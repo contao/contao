@@ -1,0 +1,7 @@
+insert_tags:
+    faq: Link
+    faq_open: Link around text
+    faq_url: URL
+    faq_title: Title
+insert_tag_groups:
+    faq: FAQ
