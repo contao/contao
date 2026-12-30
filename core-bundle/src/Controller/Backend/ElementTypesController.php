@@ -14,6 +14,7 @@ namespace Contao\CoreBundle\Controller\Backend;
 
 use Contao\Controller;
 use Contao\CoreBundle\DataContainer\ElementTypes;
+use Contao\System;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -38,6 +39,7 @@ class ElementTypesController extends AbstractBackendController
     public function __invoke(Request $request): Response
     {
         $this->initializeContaoFramework();
+        $this->getContaoAdapter(System::class)->loadLanguageFile('modules');
         $this->getContaoAdapter(Controller::class)->loadDataContainer('tl_content');
 
         return $this->render(
