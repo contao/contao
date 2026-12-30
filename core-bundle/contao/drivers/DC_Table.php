@@ -4770,14 +4770,23 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 
 		$parameters['records'] = $records;
 
-		// Add the type picker and a button to add the first record (see #10794)
+		// Add the type picker and a button to append a record (see #10794)
 		if (Input::get('act') != 'select' && !$this->strPickerFieldType && ($typePicker = $GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['typePicker'] ?? null))
 		{
 			$parameters['type_picker'] = $typePicker;
 
-			if (!$records && !$this->panelActive && $blnHasSorting && $canAddNew && $security->isGranted(ContaoCorePermissions::DC_PREFIX . $this->strTable, new CreateAction($this->strTable, $this->addDynamicPtable(array('pid' => $objParent->id, 'sorting' => 0)))))
+			$last = $row[\count($records) - 1] ?? null;
+			$parent = $this->addDynamicPtable(array('pid' => $objParent->id));
+
+			$total = $db
+				->prepare("SELECT COUNT(*) AS count FROM " . $this->strTable . " WHERE " . implode('=? AND ', array_keys($parent)) . "=?")
+				->execute(...array_values($parent))
+				->count;
+
+			// Only append after the last record of the parent
+			if ($blnHasSorting && $canAddNew && (int) $this->limit + \count($records) === (int) $total && $security->isGranted(ContaoCorePermissions::DC_PREFIX . $this->strTable, new CreateAction($this->strTable, array(...$parent, 'sorting' => ($last['sorting'] ?? -1) + 1))))
 			{
-				$parameters['append_href'] = $this->addToUrl('act=create&mode=' . self::PASTE_INTO . '&pid=' . $objParent->id . '&id=' . $objParent->id . (Input::get('nb') ? '&nc=1' : ''), true, array(), false);
+				$parameters['append_href'] = $this->addToUrl('act=create&mode=' . ($last ? self::PASTE_AFTER : self::PASTE_INTO) . '&pid=' . ($last['id'] ?? $objParent->id) . '&id=' . $objParent->id . (Input::get('nb') ? '&nc=1' : ''), true, array(), false);
 			}
 		}
 

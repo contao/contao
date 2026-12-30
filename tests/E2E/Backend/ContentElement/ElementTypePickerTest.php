@@ -85,7 +85,7 @@ class ElementTypePickerTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertSame('html', $page->locator('#ctrl_type')->inputValue());
     }
 
-    public function testShowsTheAppendButtonIfThereAreNoElements(): void
+    public function testAppendsAnElementOnTheLastPageOnly(): void
     {
         $database = self::managedEdition()->database();
         $connection = $database->connection();
@@ -96,25 +96,43 @@ class ElementTypePickerTest extends AbstractContaoMonorepoE2ETestCase
         $connection->update('tl_user', ['jsonData' => null], ['id' => $fixtures->value('kevin_jones')]);
         $connection->delete('tl_content', ['pid' => $articleId, 'ptable' => 'tl_article']);
 
-        [$backend, $articleUrl] = $this->openArticle($fixtures, 'article_string_mount_home');
+        for ($i = 1; $i <= 31; ++$i) {
+            $connection->insert('tl_content', [
+                'pid' => $articleId,
+                'ptable' => 'tl_article',
+                'sorting' => $i * 128,
+                'tstamp' => time(),
+                'type' => 31 === $i ? 'text' : 'html',
+            ]);
+        }
+
+        [$backend] = $this->openArticle($fixtures, 'article_string_mount_home');
 
         $page = $backend->page();
+        $appendRow = $page->locator('.append-record');
 
-        $this->assertSame(1, $page->locator('.append-record')->count());
+        // The panel reloads the list in a Turbo frame
+        $select = static function (string $name, string $value, int $count) use ($page): void {
+            $page->locator('select[name="'.$name.'"]')->selectOption($value, ['force' => true]);
+            $page->waitForFunction('(count) => document.querySelectorAll(".tl_content").length === count', $count);
+        };
+
+        $this->assertSame(0, $appendRow->count());
+
+        $select('type', 'text', 1);
+
+        $this->assertSame(0, $appendRow->count());
+
+        $select('type', 'tl_type', 30);
+        $select('tl_limit', '30,30', 1);
+
+        $this->assertSame(1, $appendRow->count());
 
         $backend->clickButton('.append-record');
         $backend->waitFor('.element-types .favorites .type[value="headline"]');
         $backend->waitForNavigation(static fn () => $page->locator('.element-types .favorites .type[value="headline"]')->click());
 
-        $this->assertSame('headline', $connection->fetchOne('SELECT type FROM tl_content WHERE pid=? AND ptable=?', [$articleId, 'tl_article']));
-
-        // New records are only listed after they have been saved
-        $connection->update('tl_content', ['tstamp' => time()], ['pid' => $articleId, 'ptable' => 'tl_article']);
-
-        $backend->visit($articleUrl);
-        $backend->waitFor('.tl_content');
-
-        $this->assertSame(0, $page->locator('.append-record')->count());
+        $this->assertSame('headline', $connection->fetchOne('SELECT type FROM tl_content WHERE pid=? AND ptable=? ORDER BY sorting DESC LIMIT 1', [$articleId, 'tl_article']));
     }
 
     public function testOpensAtTheFieldWithoutScrollingThePage(): void
