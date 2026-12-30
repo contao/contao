@@ -43,6 +43,11 @@ export default class extends Controller {
     }
 
     navigate(event) {
+        // Let the HugeRTE autocompleter through
+        if (event.currentTarget.hasAttribute('aria-owns')) {
+            return;
+        }
+
         const row = this.#getRow(event);
 
         if ('Enter' === event.key) {

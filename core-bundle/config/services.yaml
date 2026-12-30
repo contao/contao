@@ -692,7 +692,6 @@ services:
               contao.file.metadata_locale_provider: '@contao.file.metadata_locale_provider'
               contao.routing.page_finder: '@contao.routing.page_finder'
               contao.framework: '@contao.framework'
-              contao.filesystem.virtual.files: '@contao.filesystem.virtual.files'
               contao.insert_tag.parser: '@contao.insert_tag.parser'
               event_dispatcher: '@event_dispatcher'
               contao.string.html_decoder: '@contao.string.html_decoder'
@@ -803,6 +802,14 @@ services:
 
     contao.insert_tag.string_util_flag:
         class: Contao\CoreBundle\InsertTag\Flag\StringUtilFlag
+
+    contao.insert_tag.suggestions:
+        class: Contao\CoreBundle\InsertTag\InsertTagSuggestions
+        public: true
+        arguments:
+            - '@contao.insert_tag.parser'
+            - '@translator'
+            - []
 
     contao.intl.countries:
         class: Contao\CoreBundle\Intl\Countries

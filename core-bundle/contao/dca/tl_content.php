@@ -184,7 +184,7 @@ $GLOBALS['TL_DCA']['tl_content'] = array
 			'search'                  => true,
 			'inputType'               => 'inputUnit',
 			'options'                 => array('h1', 'h2', 'h3', 'h4', 'h5', 'h6'),
-			'eval'                    => array('maxlength' => 200, 'basicEntities' => true, 'tl_class' => 'w50 clr'),
+			'eval'                    => array('maxlength' => 200, 'basicEntities' => true, 'insertTagSuggestions' => true, 'tl_class' => 'w50 clr'),
 			'sql'                     => array('type' => 'string', 'length' => 255, 'default' => 'a:2:{s:5:"value";s:0:"";s:4:"unit";s:2:"h2";}')
 		),
 		'sectionHeadline' => array
@@ -240,14 +240,14 @@ $GLOBALS['TL_DCA']['tl_content'] = array
 		(
 			'search'                  => true,
 			'inputType'               => 'text',
-			'eval'                    => array('maxlength' => 255, 'tl_class' => 'w50'),
+			'eval'                    => array('maxlength' => 255, 'insertTagSuggestions' => true, 'tl_class' => 'w50'),
 			'sql'                     => array('type' => 'text', 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_TEXT, 'notnull' => false)
 		),
 		'imageTitle' => array
 		(
 			'search'                  => true,
 			'inputType'               => 'text',
-			'eval'                    => array('maxlength' => 255, 'tl_class' => 'w50'),
+			'eval'                    => array('maxlength' => 255, 'insertTagSuggestions' => true, 'tl_class' => 'w50'),
 			'sql'                     => array('type' => 'text', 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_TEXT, 'notnull' => false)
 		),
 		'size' => array
@@ -275,7 +275,7 @@ $GLOBALS['TL_DCA']['tl_content'] = array
 		(
 			'search'                  => true,
 			'inputType'               => 'text',
-			'eval'                    => array('maxlength' => 255, 'allowHtml' => true, 'tl_class' => 'w50'),
+			'eval'                    => array('maxlength' => 255, 'allowHtml' => true, 'insertTagSuggestions' => true, 'tl_class' => 'w50'),
 			'sql'                     => array('type' => 'text', 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_TEXT, 'notnull' => false)
 		),
 		'floating' => array
@@ -330,7 +330,7 @@ $GLOBALS['TL_DCA']['tl_content'] = array
 		(
 			'search'                  => true,
 			'inputType'               => 'text',
-			'eval'                    => array('maxlength' => 255, 'tl_class' => 'w50'),
+			'eval'                    => array('maxlength' => 255, 'insertTagSuggestions' => true, 'tl_class' => 'w50'),
 			'sql'                     => array('type' => 'string', 'length' => 255, 'default' => '')
 		),
 		'thead' => array

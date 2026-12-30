@@ -49,6 +49,12 @@ services:
         arguments:
             - '@contao.data_container.element_types'
 
+    Contao\CoreBundle\Controller\Backend\InsertTagSuggestionsController:
+        arguments:
+            - '@contao.insert_tag.suggestions'
+        tags:
+            - controller.service_arguments
+
     Contao\CoreBundle\Controller\Backend\JobsController:
         arguments:
             - '@contao.job.jobs'
