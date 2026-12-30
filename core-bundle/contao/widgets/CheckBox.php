@@ -10,6 +10,8 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\String\HtmlAttributes;
+
 /**
  * Provide methods to handle check boxes.
  *
@@ -157,6 +159,7 @@ class CheckBox extends Widget
 
 			$class = 'foldable';
 			$display = 'none';
+			$title = $GLOBALS['TL_LANG']['MSC']['expandNode'];
 
 			$blnIsOpen = ($state[$id] ?? null) || ($this->collapseUncheckedGroups && $blnFirst && empty($this->varValue));
 
@@ -176,9 +179,10 @@ class CheckBox extends Widget
 			{
 				$class = 'foldable foldable--open';
 				$display = 'block';
+				$title = $GLOBALS['TL_LANG']['MSC']['collapseNode'];
 			}
 
-			$arrOptions[] = '<div class="checkbox_toggler' . ($blnFirst ? '_first' : '') . '"><a href="' . StringUtil::ampersand(Backend::addToUrl('cbc=' . $id)) . '" class="' . $class . '" data-action="contao--scroll-offset#store" onclick="AjaxRequest.toggleCheckboxGroup(this,\'' . $id . '\');return false">' . Image::getHtml('chevron-right.svg') . '</a>' . $i . '</div><fieldset id="' . $id . '" class="tl_checkbox_container checkbox_options" style="display:' . $display . '" data-controller="contao--check-all"><input type="checkbox" id="check_all_' . $id . '" class="tl_checkbox" data-action="contao--check-all#toggleAll"> <label for="check_all_' . $id . '" class="check-all"><em>' . $GLOBALS['TL_LANG']['MSC']['selectAll'] . '</em></label>';
+			$arrOptions[] = '<div class="checkbox_toggler' . ($blnFirst ? '_first' : '') . '"><a href="' . StringUtil::ampersand(Backend::addToUrl('cbc=' . $id)) . '" title="' . StringUtil::specialchars($title) . '" class="' . $class . '" aria-label="' . StringUtil::specialchars(strip_tags($i)) . '" data-contao--toggle-checkbox-group-target="toggle" data-action="contao--scroll-offset#store contao--toggle-checkbox-group#toggle:prevent">' . Image::getHtml('chevron-right.svg') . '</a>' . $i . '</div><fieldset id="' . $id . '" class="tl_checkbox_container checkbox_options" style="display:' . $display . '" data-controller="contao--check-all" data-contao--toggle-checkbox-group-target="group"><input type="checkbox" id="check_all_' . $id . '" class="tl_checkbox" data-action="contao--check-all#toggleAll"> <label for="check_all_' . $id . '" class="check-all"><em>' . $GLOBALS['TL_LANG']['MSC']['selectAll'] . '</em></label>';
 
 			// Multidimensional array
 			foreach ($arrOption as $k=>$v)
@@ -201,7 +205,7 @@ class CheckBox extends Widget
 		if ($this->multiple)
 		{
 			return \sprintf(
-				'<fieldset id="ctrl_%s" class="tl_checkbox_container%s" data-controller="contao--check-all"><legend>%s%s%s%s</legend><input type="hidden" name="%s" value="">%s%s</fieldset>%s',
+				'<fieldset id="ctrl_%s" class="tl_checkbox_container%s" data-controller="contao--check-all contao--toggle-checkbox-group" data-contao--toggle-checkbox-group-open-class="foldable--open"><legend>%s%s%s%s</legend><input type="hidden" name="%s" value="">%s%s</fieldset>%s',
 				$this->strId,
 				$this->strClass ? ' ' . StringUtil::specialchars($this->strClass) : '',
 				$this->mandatory ? '<span class="invisible">' . $GLOBALS['TL_LANG']['MSC']['mandatory'] . ' </span>' : '',
@@ -209,7 +213,7 @@ class CheckBox extends Widget
 				$this->mandatory ? '<span class="mandatory">*</span>' : '',
 				$this->xlabel,
 				$this->strName,
-				$blnCheckAll ? '<span><input type="checkbox" id="check_all_' . $this->strId . '" class="tl_checkbox" data-action="focus->contao--scroll-offset#store contao--check-all#toggleAll"' . ($this->onclick ? ' onclick="' . $this->onclick . '"' : '') . '> <label for="check_all_' . $this->strId . '" class="check-all"><em>' . $GLOBALS['TL_LANG']['MSC']['selectAll'] . '</em></label></span>' : '',
+				$blnCheckAll ? '<span><input type="checkbox" id="check_all_' . $this->strId . '" class="tl_checkbox"' . (new HtmlAttributes($this->getAttribute('data-action')))->add('data-action', 'focus->contao--scroll-offset#store contao--check-all#toggleAll') . ($this->onclick ? ' onclick="' . $this->onclick . '"' : '') . '> <label for="check_all_' . $this->strId . '" class="check-all"><em>' . $GLOBALS['TL_LANG']['MSC']['selectAll'] . '</em></label></span>' : '',
 				implode(' ', $arrOptions),
 				$this->wizard
 			);
@@ -236,13 +240,12 @@ class CheckBox extends Widget
 	protected function generateCheckbox($arrOption, $i)
 	{
 		return \sprintf(
-			'<span><input type="checkbox" name="%s" id="opt_%s" class="tl_checkbox" value="%s"%s%s data-action="focus->contao--scroll-offset#store%s"%s> <label for="opt_%s">%s%s%s</label>%s</span>',
+			'<span><input type="checkbox" name="%s" id="opt_%s" class="tl_checkbox" value="%s"%s%s%s> <label for="opt_%s">%s%s%s</label>%s</span>',
 			$this->strName . ($this->multiple ? '[]' : ''),
 			$this->strId . '_' . $i,
 			$this->multiple ? self::specialcharsValue($arrOption['value']) : 1,
 			$this->isChecked($arrOption),
-			$this->getAttributes(),
-			$this->multiple ? ' contao--check-all#toggleInput' : '',
+			(new HtmlAttributes($this->getAttributes()))->add('data-action', 'focus->contao--scroll-offset#store')->add('data-action', 'contao--check-all#toggleInput', $this->multiple),
 			$this->multiple ? ' data-contao--check-all-target="input"' : '',
 			$this->strId . '_' . $i,
 			$this->mandatory && !$this->multiple ? '<span class="invisible">' . $GLOBALS['TL_LANG']['MSC']['mandatory'] . ' </span>' : '',

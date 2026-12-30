@@ -16,6 +16,7 @@ use Contao\BackendUser;
 use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\File\TextTrack;
 use Contao\CoreBundle\File\TextTrackType;
+use Contao\CoreBundle\Filesystem\CompositeMetadataValidator;
 use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\Dbafs\Dbafs;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
@@ -25,6 +26,7 @@ use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemPermissionChecker;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\Image\ImportantPart;
 use Contao\System;
 use Contao\TestCase\FunctionalTestCase;
@@ -49,9 +51,15 @@ class DbafsTest extends FunctionalTestCase
     {
         parent::setUp();
 
+        $registry = $this->createStub(VirtualFilesystemRegistry::class);
+        $registry
+            ->method('getIdentity')
+            ->willReturn('files')
+        ;
+
         $this->filesystem = new VirtualFilesystem(
             $this->mountManager = new MountManager($this->createStub(FileDownloadHelper::class))->mount($this->adapter = new InMemoryFilesystemAdapter()),
-            $this->dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class)),
+            $this->dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class), $registry, new CompositeMetadataValidator()),
         );
 
         $container = $this->createClient()->getContainer();

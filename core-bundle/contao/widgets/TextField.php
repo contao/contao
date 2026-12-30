@@ -11,6 +11,7 @@
 namespace Contao;
 
 use Contao\CoreBundle\EventListener\Widget\HttpUrlListener;
+use Contao\CoreBundle\String\HtmlAttributes;
 
 /**
  * Provide methods to handle text fields.
@@ -160,13 +161,13 @@ class TextField extends Widget
 			}
 
 			return \sprintf(
-				'<input type="%s" name="%s" id="ctrl_%s" class="tl_text%s" value="%s"%s data-action="focus->contao--scroll-offset#store" data-contao--scroll-offset-target="autoFocus">%s',
+				'<input type="%s" name="%s" id="ctrl_%s" class="tl_text%s" value="%s"%s data-contao--scroll-offset-target="autoFocus">%s',
 				$strType,
 				$this->strName,
 				$this->strId,
 				$this->strClass ? ' ' . $this->strClass : '',
 				self::specialcharsValue($this->varValue),
-				$this->getAttributes(),
+				(new HtmlAttributes($this->getAttributes()))->add('data-action', 'focus->contao--scroll-offset#store'),
 				$this->wizard
 			);
 		}
@@ -188,14 +189,14 @@ class TextField extends Widget
 		for ($i=0; $i<$this->size; $i++)
 		{
 			$arrFields[] = \sprintf(
-				'<input type="%s" name="%s[]" id="ctrl_%s" class="tl_text_%s" value="%s"%s%s data-action="focus->contao--scroll-offset#store">',
+				'<input type="%s" name="%s[]" id="ctrl_%s" class="tl_text_%s" value="%s"%s%s>',
 				$strType,
 				$this->strName,
 				$this->strId . '_' . $i,
 				$this->size,
 				self::specialcharsValue(@$this->varValue[$i]), // see #4979
 				$blnPlaceholderArray && isset($this->arrAttributes['placeholder'][$i]) ? ' placeholder="' . StringUtil::specialcharsAttribute($this->arrAttributes['placeholder'][$i]) . '"' : '',
-				$this->getAttributes($blnPlaceholderArray ? array('placeholder') : array())
+				(new HtmlAttributes($this->getAttributes($blnPlaceholderArray ? array('placeholder') : array())))->add('data-action', 'focus->contao--scroll-offset#store')
 			);
 		}
 

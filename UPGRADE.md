@@ -61,6 +61,41 @@ the `ExtraMetadata` object before calling `setExtraMetadata()`.
 Custom implementations of `DbafsInterface` must replace `setExtraMetadata()` with `getMetadataFields()`,
 `computeExtraMetadataChangeSet()` and `applyExtraMetadataChangeSet()`.
 
+### File metadata validation
+
+`setExtraMetadata()` now validates logical changes on all filesystem views, including those without permission
+checks. All permission checks complete before validation. If validation fails, no matching DBAFS writes its
+changes. Catch `Contao\CoreBundle\Filesystem\InvalidMetadataException` and call `getViolations()` to inspect
+the Symfony violations. The File API reports these violations with HTTP 422.
+
+On the `files` filesystem, deriving validation rules from `rgxp` and HTML `maxlength` attributes in
+`tl_files.fields.meta.eval.metaFields` is deprecated and will stop working in Contao 7. Keep presentation
+settings in the DCA and register Symfony constraints in a compiler pass. For example, to limit each
+translation of an existing `credit` field to 100 characters:
+
+```php
+use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\Validator\Constraints\Length;
+
+$container->getDefinition('contao.filesystem.files_metadata_validator')
+    ->addMethodCall('addField', ['credit', new Definition(Length::class, ['$max' => 100])])
+;
+```
+
+`addField()` appends constraints. They apply to created and updated values, including explicit `null`.
+Unchanged values and deleted fields or translations are skipped. Use `Valid` to validate a value object's
+own constraints. When migrating a regular expression that rejects empty strings, also register
+`NotBlank(allowNull: true)` because Symfony's `Regex` skips empty strings.
+
+For rules that depend on the path, other fields or deletions, implement
+`Contao\CoreBundle\Filesystem\MetadataValidatorInterface`. Tag the service with
+`contao.filesystem.metadata_validator` and set `filesystem` to the canonical filesystem name (e.g. `files`).
+Each call receives a `PathReference` and the non-empty `MetadataChangeSet` of one DBAFS. Use violation paths
+such as `[rating]` or `[credit][de]` so editors can identify the field and translation.
+
+If you instantiate `DbafsManager` directly, pass the `VirtualFilesystemRegistry` and a
+`MetadataValidatorInterface` as the second and third constructor arguments.
+
 ## Version 5.* to 6.0
 
 ### Input encoding

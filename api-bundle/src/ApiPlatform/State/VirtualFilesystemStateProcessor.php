@@ -14,6 +14,7 @@ namespace Contao\ApiBundle\ApiPlatform\State;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use ApiPlatform\Validator\Exception\ValidationException;
 use Contao\ApiBundle\Dto\VirtualFilesystemItem;
 use Contao\ApiBundle\Dto\VirtualFilesystemItemFactory;
 use Contao\ApiBundle\Dto\VirtualFilesystemLocation;
@@ -24,6 +25,7 @@ use Contao\CoreBundle\File\LocalizedValue;
 use Contao\CoreBundle\File\UploadSizeProvider;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
+use Contao\CoreBundle\Filesystem\InvalidMetadataException;
 use Contao\CoreBundle\Filesystem\MaximumStreamSizeExceededException;
 use Contao\CoreBundle\Filesystem\SizeLimitingVirtualFilesystemWriter;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
@@ -110,7 +112,11 @@ final class VirtualFilesystemStateProcessor implements ProcessorInterface
             }
         }
 
-        $filesystem->setExtraMetadata($location, $metadata);
+        try {
+            $filesystem->setExtraMetadata($location, $metadata);
+        } catch (InvalidMetadataException $exception) {
+            throw new ValidationException($exception->getViolations(), previous: $exception);
+        }
 
         return $this->getItem($location, $filesystem);
     }

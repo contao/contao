@@ -22,6 +22,13 @@ type = XLIFF
 source_lang = en
 resource_name = v6_1-explain
 
+[o:contao:p:core-bundle:r:v6_1-insert_tags]
+file_filter = translations/contao_insert_tags.<lang>.yaml
+source_file = translations/contao_insert_tags.en.yaml
+type = YAML_GENERIC
+source_lang = en
+resource_name = v6_1-insert_tags
+
 [o:contao:p:core-bundle:r:v6_1-jobs]
 file_filter = contao/languages/<lang>/jobs.xlf
 source_file = contao/languages/en/jobs.xlf

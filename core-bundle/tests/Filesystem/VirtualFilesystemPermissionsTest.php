@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Filesystem;
 
 use Contao\CoreBundle\Exception\AccessDeniedException;
+use Contao\CoreBundle\Filesystem\CompositeMetadataValidator;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataChangeSet;
@@ -26,6 +27,7 @@ use Contao\CoreBundle\Filesystem\Reference\PathReference;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemDecoratorTrait;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\Filesystem\MetadataFieldReference;
 use Contao\CoreBundle\Tests\TestCase;
@@ -40,7 +42,14 @@ class VirtualFilesystemPermissionsTest extends TestCase
     public function testDecoratorsBindReturnedItemsToThemselves(): void
     {
         $storage = $this->createStub(VirtualFilesystemInterface::class);
-        $item = new FilesystemItem(true, 'example.jpg', storage: $storage);
+
+        $item = new FilesystemItem(
+            true,
+            'example.jpg',
+            mimeType: fn () => $this->fail('Unexpected MIME type lookup.'),
+            uuid: fn () => $this->fail('Unexpected UUID lookup.'),
+            storage: $storage,
+        );
 
         $storage
             ->method('get')
@@ -64,8 +73,8 @@ class VirtualFilesystemPermissionsTest extends TestCase
         $reference = $decorator->get('example.jpg')->getReference();
         $this->assertSame($decorator, $reference->filesystem);
         $this->assertSame('example.jpg', $reference->location);
-        $this->assertSame($decorator, $decorator->listContents('')->toArray()[0]->getStorage());
-        $this->assertSame($storage, $item->getStorage());
+        $this->assertSame($decorator, $decorator->listContents('')->first()->getReference()->filesystem);
+        $this->assertSame($storage, $item->getReference()->filesystem);
     }
 
     #[DataProvider('provideOperationsThatShouldBeDenied')]
@@ -459,7 +468,7 @@ class VirtualFilesystemPermissionsTest extends TestCase
     public function testAuthorizesAllChangeSetsBeforeApplyingAny(): void
     {
         $uuid = Uuid::v4();
-        $manager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
+        $manager = new DbafsManager($this->createStub(EventDispatcherInterface::class), $this->createStub(VirtualFilesystemRegistry::class), new CompositeMetadataValidator());
         $location = new MetadataChangeSet(new ExtraMetadata(), new ExtraMetadata()->withLocalized('location', 'en', 'Munich')->withLocalized('location', 'de', 'München'));
         $deletion = new MetadataChangeSet(new ExtraMetadata()->withLocalized('title', 'en', 'Title'), new ExtraMetadata());
 

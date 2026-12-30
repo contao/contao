@@ -20,8 +20,8 @@ use Contao\CoreBundle\Util\LocaleUtil;
 use Contao\StringUtil;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
-#[AsBlockInsertTag('iflng', endTag: 'iflng')]
-#[AsBlockInsertTag('ifnlng', endTag: 'ifnlng')]
+#[AsBlockInsertTag('iflng', endTag: 'iflng', suggestions: ['{{iflng::*}}{{iflng}}'], group: 'language')]
+#[AsBlockInsertTag('ifnlng', endTag: 'ifnlng', suggestions: ['{{ifnlng::*}}{{ifnlng}}'], group: 'language')]
 class IfLanguageInsertTag implements BlockInsertTagResolverNestedResolvedInterface
 {
     public function __construct(private readonly TranslatorInterface $translator)

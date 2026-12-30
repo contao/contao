@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Filesystem;
 
+use Contao\CoreBundle\Filesystem\CompositeMetadataValidator;
 use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
@@ -19,10 +20,13 @@ use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemDecoratorTrait;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemException;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Tests\TestCase;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -41,15 +45,44 @@ class VirtualFilesystemTest extends TestCase
         $this->defaultUuid = Uuid::v1();
     }
 
-    public function testGetPrefix(): void
+    public function testDecoratorOverridesLazyAndPreloadedMimeTypes(): void
     {
-        $virtualFilesystem = new VirtualFilesystem(
-            $this->createStub(MountManager::class),
-            $this->createStub(DbafsManager::class),
-            'some/prefix',
-        );
+        $inner = $this->createStub(VirtualFilesystemInterface::class);
+        $inner
+            ->method('get')
+            ->willReturn(new FilesystemItem(true, 'manual', mimeType: fn () => $this->fail('Unexpected MIME type lookup.')))
+        ;
+        $inner
+            ->method('listContents')
+            ->willReturn(new FilesystemItemIterator([new FilesystemItem(true, 'manual', mimeType: 'text/plain')]))
+        ;
 
-        $this->assertSame('some/prefix', $virtualFilesystem->getPrefix());
+        $storage = new class($inner) implements VirtualFilesystemInterface {
+            /** @phpstan-use VirtualFilesystemDecoratorTrait<VirtualFilesystemInterface> */
+            use VirtualFilesystemDecoratorTrait;
+
+            public function __construct(VirtualFilesystemInterface $inner)
+            {
+                $this->inner = $inner;
+            }
+
+            public function getMimeType(Uuid|string $location, int $accessFlags = self::NONE): string
+            {
+                return 'application/pdf';
+            }
+
+            protected function decorateItem(FilesystemItem $item): FilesystemItem
+            {
+                return $item->isFile() ? $item->withMimeType('application/pdf') : $item;
+            }
+        };
+
+        $this->assertSame('application/pdf', $storage->getMimeType('manual'));
+
+        foreach ([$storage->get('manual'), $storage->listContents('')->first()] as $item) {
+            $this->assertSame('application/pdf', $item->getMimeType());
+            $this->assertSame($storage, $item->getReference()->filesystem);
+        }
     }
 
     public function testDefaultsToEmptyPrefix(): void
@@ -65,8 +98,6 @@ class VirtualFilesystemTest extends TestCase
             $mountManager,
             $this->createStub(DbafsManager::class),
         );
-
-        $this->assertSame('', $virtualFilesystem->getPrefix());
 
         $virtualFilesystem->write('foo', 'bar');
     }
@@ -494,7 +525,7 @@ class VirtualFilesystemTest extends TestCase
             ->willReturn(new ChangeSet([], [], []))
         ;
 
-        $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class));
+        $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class), $this->createStub(VirtualFilesystemRegistry::class), new CompositeMetadataValidator());
         $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'foo');
 
         $dbafsManager->register($dbafs, 'foo', $filesystem);
