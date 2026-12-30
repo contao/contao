@@ -155,5 +155,6 @@ class ElementTypePickerTest extends AbstractContaoMonorepoE2ETestCase
 
         $this->assertSame(0, (int) $page->evaluate('window.scrollY'));
         $this->assertTrue($page->evaluate('Math.abs(document.querySelector(".element-types").getBoundingClientRect().left - document.querySelector(".element-type > button").getBoundingClientRect().left) < 1'));
+        $this->assertTrue($page->evaluate('Math.abs(document.querySelector(".element-types").getBoundingClientRect().width - document.querySelector(".element-type > button").getBoundingClientRect().width) < 1'));
     }
 }

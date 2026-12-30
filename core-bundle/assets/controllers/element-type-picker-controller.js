@@ -126,6 +126,10 @@ export default class extends Controller {
                 ? ['bottom-start', 'top-start']
                 : ['bottom-end', 'top-end', 'left-start'];
 
+            if (this.hasSelectValue) {
+                this.dialogTarget.style.setProperty('--width', `${this.#trigger.offsetWidth}px`);
+            }
+
             this.#setPosition(this.#trigger, this.dialogTarget, placement, [
                 offset(12),
                 flip({ crossAxis: false, fallbackPlacements, padding: 12 }),

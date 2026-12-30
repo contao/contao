@@ -4,7 +4,7 @@
     position: absolute;
     inset: var(--top, 0) auto auto var(--left, 0);
     box-sizing: border-box;
-    width: min(27rem, 100vw - 24px);
+    width: min(var(--width, 27rem), 100vw - 24px);
     height: min(36rem, 100dvh - 24px);
     max-width: none;
     max-height: none;
@@ -212,9 +212,8 @@
     align-items: center;
     gap: 12px;
     width: 100%;
-    max-width: 27rem;
-    margin: 6px 0;
-    padding: 6px 30px 6px 9px;
+    margin: 3px 0;
+    padding: 6px 30px 6px 3px;
     border: 1px solid var(--form-border);
     border-radius: var(--border-radius);
     background: var(--form-bg) var(--icon-chevron-down) right 6px center / 12px no-repeat;
