@@ -241,6 +241,12 @@ class Form extends Hybrid
 				$objWidget = new $strClass($arrData);
 				$objWidget->required = $objField->mandatory;
 
+				// Store uploads only after the whole form has been validated
+				if ($objWidget instanceof FormUpload)
+				{
+					$objWidget->deferStorage = true;
+				}
+
 				// HOOK: load form field callback
 				if (isset($GLOBALS['TL_HOOKS']['loadFormField']) && \is_array($GLOBALS['TL_HOOKS']['loadFormField']))
 				{
@@ -282,7 +288,7 @@ class Form extends Hybrid
 						$arrFiles[$objField->name] = $objWidget->value;
 					}
 
-					if ($objWidget instanceof StoreFilesWidgetInterface)
+					if ($objWidget instanceof FormUpload)
 					{
 						$arrUploadWidgets[$objField->name] = $objWidget;
 					}

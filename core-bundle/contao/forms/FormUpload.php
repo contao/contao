@@ -22,7 +22,7 @@ namespace Contao;
  * @property string  $uploadFolder
  * @property boolean $doNotOverwrite
  */
-class FormUpload extends Widget implements UploadableWidgetInterface, StoreFilesWidgetInterface
+class FormUpload extends Widget implements UploadableWidgetInterface
 {
 	/**
 	 * Template
@@ -30,6 +30,13 @@ class FormUpload extends Widget implements UploadableWidgetInterface, StoreFiles
 	 * @var string
 	 */
 	protected $strTemplate = 'form_upload';
+
+	/**
+	 * Whether the file is stored by calling storeFiles() instead of validate()
+	 *
+	 * @var boolean
+	 */
+	public $deferStorage = false;
 
 	/**
 	 * The CSS class prefix
@@ -206,6 +213,11 @@ class FormUpload extends Widget implements UploadableWidgetInterface, StoreFiles
 		if (!$this->hasErrors())
 		{
 			$this->varValue = $_FILES[$this->strName];
+
+			if (!$this->deferStorage)
+			{
+				$this->storeFiles();
+			}
 		}
 	}
 
