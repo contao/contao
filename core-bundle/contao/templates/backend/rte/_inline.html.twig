@@ -30,7 +30,7 @@
                 {% endblock %}
 
                 insert_tag_suggestions: {
-                    title: '{{ 'INSERT_TAGS_MENU'|trans({}, 'contao_insert_tags')|e('js') }}',
+                    title: '{{ 'insert_tags_menu'|trans({}, 'contao_insert_tags')|e('js') }}',
                     groups: JSON.parse('{{ insertTagSuggestions|default([])|json_encode|e('js') }}'),
                 },
 

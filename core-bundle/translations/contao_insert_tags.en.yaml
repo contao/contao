@@ -1,5 +1,5 @@
-INSERT_TAGS_MENU: Insert tags
-INSERT_TAGS:
+insert_tags_menu: Insert tags
+insert_tags:
     link: Link
     link_open: Link around text
     link_url: URL
@@ -40,7 +40,7 @@ INSERT_TAGS:
     'env::base': Base URL
     'env::request': Current path
     'env::url': Scheme and hostname
-INSERT_TAG_GROUPS:
+insert_tag_groups:
     article: Articles
     date: Date
     email: E-mail

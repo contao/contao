@@ -44,8 +44,8 @@ class InsertTagSuggestions
             $group ??= 'more';
             $name = $this->getName($snippet);
 
-            $groups[$group]['label'] ??= $this->trans('INSERT_TAG_GROUPS.', $group);
-            $groups[$group]['tags'][] = ['name' => $name, 'snippet' => $snippet, 'label' => $this->trans('INSERT_TAGS.', $name)];
+            $groups[$group]['label'] ??= $this->trans('insert_tag_groups.', $group);
+            $groups[$group]['tags'][] = ['name' => $name, 'snippet' => $snippet, 'label' => $this->trans('insert_tags.', $name)];
         }
 
         return array_values($groups);

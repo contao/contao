@@ -1,7 +1,7 @@
-INSERT_TAGS:
+insert_tags:
     event: Link
     event_open: Link around text
     event_url: URL
     event_title: Title
-INSERT_TAG_GROUPS:
+insert_tag_groups:
     event: Events
