@@ -103,7 +103,7 @@ class FileDownloadHelper
             // Call makeDisposition() here to check if the file name is valid
             HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $fileName);
 
-            $parameters[self::TOKEN_PARAM] = $fileName;
+            $parameters[self::PARAM_FILE_NAME] = $fileName;
         }
 
         // When user is logged in, ensure the URL is private

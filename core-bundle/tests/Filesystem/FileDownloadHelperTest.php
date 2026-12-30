@@ -23,6 +23,7 @@ use League\Flysystem\Config;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -171,7 +172,9 @@ class FileDownloadHelperTest extends TestCase
         $helper->generateUrl('files/my_file.txt', new TemporaryAccessOption(60, 'hash'), null, 'invalid');
     }
 
-    public function testGenerateUrlGeneratesSignedUrlWithExpectedParametersWhenAnonymous(): void
+    #[TestWith([null])]
+    #[TestWith(['manual.txt'])]
+    public function testGenerateUrlGeneratesSignedUrlWithExpectedParametersWhenAnonymous(string|null $fileName): void
     {
         $signer = new UriSigner('secret');
 
@@ -182,8 +185,8 @@ class FileDownloadHelperTest extends TestCase
             ->with(
                 'contao_file_stream',
                 $this->callback(
-                    // No token when anonymous and no filename
                     static fn (array $params): bool => 'files/my_file.txt' === ($params['path'] ?? null)
+                    && $fileName === ($params['f'] ?? null)
                     && HeaderUtils::DISPOSITION_INLINE === ($params['d'] ?? null)
                     && 'content-hash' === ($params['ctx'] ?? null)
                     && !isset($params['t']),
@@ -203,6 +206,7 @@ class FileDownloadHelperTest extends TestCase
         $url = $helper->generateUrl(
             'files/my_file.txt',
             new TemporaryAccessOption(60, 'content-hash'),
+            $fileName,
         );
 
         $this->assertStringContainsString('path=files%2Fmy_file.txt', $url);
@@ -210,6 +214,29 @@ class FileDownloadHelperTest extends TestCase
         $this->assertStringContainsString('ctx=content-hash', $url);
 
         $this->assertTrue($signer->checkRequest(Request::create($url)));
+    }
+
+    public function testAuthenticatedDownloadKeepsBothTokenAndFileName(): void
+    {
+        $router = $this->createStub(RouterInterface::class);
+        $router
+            ->method('generate')
+            ->willReturnCallback(static fn (string $route, array $params): string => 'https://example.com/?'.http_build_query($params))
+        ;
+
+        $helper = new FileDownloadHelper(
+            new UriSigner('secret'),
+            $router,
+            $this->mockSecurity($this->createStub(TokenInterface::class)),
+            $this->createStub(MountManager::class),
+        );
+
+        $url = $helper->generateUrl('manual.txt', new TemporaryAccessOption(60, 'hash'), 'custom.txt');
+
+        $request = Request::create($url);
+
+        $this->assertSame('custom.txt', $request->query->get('f'));
+        $this->assertTrue($request->query->has('t'));
     }
 
     public function testGenerateUrlThrowsIfFileNameIsInvalid(): void
