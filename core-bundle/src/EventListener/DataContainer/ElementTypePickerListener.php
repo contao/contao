@@ -67,7 +67,6 @@ class ElementTypePickerListener
         $GLOBALS['TL_DCA']['tl_content']['list']['sorting']['typePicker'] = $this->getParameters($dc, $user);
 
         $GLOBALS['TL_DCA']['tl_content']['list']['operations']['new'] = [
-            'listAttributes' => 'class="has-separator"',
             'primary' => true,
             ...$GLOBALS['TL_DCA']['tl_content']['list']['operations']['new'] ?? [],
         ];
