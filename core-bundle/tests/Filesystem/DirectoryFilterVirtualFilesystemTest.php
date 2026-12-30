@@ -14,6 +14,7 @@ namespace Contao\CoreBundle\Tests\Filesystem;
 
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\DirectoryFilterVirtualFilesystem;
+use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\MountManager;
@@ -31,7 +32,13 @@ class DirectoryFilterVirtualFilesystemTest extends TestCase
         $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
         $mountManager->mount(new InMemoryFilesystemAdapter());
 
-        $baseStorage = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), '');
+        $dbafs = $this->createStub(DbafsManager::class);
+        $dbafs
+            ->method('getExtraMetadata')
+            ->willReturn(new ExtraMetadata())
+        ;
+
+        $baseStorage = new VirtualFilesystem($mountManager, $dbafs);
         $baseStorage->createDirectory('images');
         $baseStorage->createDirectory('images/photos');
         $baseStorage->createDirectory('images/photos/foo');
@@ -96,6 +103,12 @@ class DirectoryFilterVirtualFilesystemTest extends TestCase
             $this->getListingAsArray($filterStorage),
         );
 
+        // Both virtual directories and delegated items belong to the filtered view.
+        foreach ($filterStorage->listContents('', true) as $item) {
+            $this->assertSame($filterStorage, $item->getReference()->filesystem);
+            $this->assertSame($filterStorage, $filterStorage->get($item->getPath())->getReference()->filesystem);
+        }
+
         // Test that anything outside the filter scope does not exist
         $this->assertFalse($filterStorage->directoryExists('secret'));
         $this->assertFalse($filterStorage->fileExists('root-file'));
@@ -133,6 +146,93 @@ class DirectoryFilterVirtualFilesystemTest extends TestCase
         $this->assertTrue($filterStorage->directoryExists('random/foo'));
         $this->assertSame('list', $filterStorage->read('private/documents/list'));
         $this->assertSame('thing', $filterStorage->read('random/foo/thing'));
+    }
+
+    public function testExtraMetadataIsConsistentAcrossLookupsAndListings(): void
+    {
+        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $mountManager->mount(new InMemoryFilesystemAdapter());
+
+        $dbafs = $this->createStub(DbafsManager::class);
+        $dbafs
+            ->method('getExtraMetadata')
+            ->willReturnCallback(static fn (string $path) => new ExtraMetadata(['title' => $path]))
+        ;
+
+        $storage = new VirtualFilesystem($mountManager, $dbafs);
+        $storage->write('images/photos/trip/beach.jpg', 'image');
+
+        $view = new DirectoryFilterVirtualFilesystem($storage, ['images/photos']);
+        $items = $view->listContents('', true)->toArray();
+
+        $this->assertCount(4, $items);
+
+        foreach ($items as $item) {
+            $path = $item->getPath();
+            $expected = 'images' === $path ? [] : ['title' => $path];
+
+            $this->assertSame($expected, $view->getExtraMetadata($path)->all());
+            $this->assertSame($expected, $view->get($path)->getExtraMetadata()->all());
+            $this->assertSame($expected, $item->getExtraMetadata()->all());
+        }
+    }
+
+    public function testAllowedDirectoryMetadataIsLoadedOnDemandWithAccessFlags(): void
+    {
+        $flags = VirtualFilesystemInterface::BYPASS_DBAFS;
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
+
+        $view = new DirectoryFilterVirtualFilesystem($storage, ['images/photos']);
+        $item = $view->get('images/photos', $flags);
+        $listed = $view->listContents('images', false, $flags)->first();
+
+        $storage
+            ->expects($this->exactly(2))
+            ->method('getExtraMetadata')
+            ->with('images/photos', $flags)
+            ->willReturn(new ExtraMetadata())
+        ;
+        $storage
+            ->expects($this->exactly(3))
+            ->method('getLastModified')
+            ->with('images/photos', $flags)
+            ->willReturn(123)
+        ;
+
+        $this->assertNull($view->get('images')->getLastModified());
+        $this->assertNull($view->listContents('')->first()->getLastModified());
+        $this->assertSame(123, $view->getLastModified('images/photos', $flags));
+        $this->assertSame(123, $item->getLastModified());
+        $this->assertSame(123, $listed->getLastModified());
+
+        $item->getExtraMetadata();
+        $listed->getExtraMetadata();
+    }
+
+    public function testPropagatesTimestampErrorsForExistingAllowedDirectories(): void
+    {
+        $exception = VirtualFilesystemException::unableToRetrieveMetadata('images/photos');
+
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
+        $storage
+            ->expects($this->once())
+            ->method('getLastModified')
+            ->with('images/photos', VirtualFilesystemInterface::FORCE_SYNC)
+            ->willThrowException($exception)
+        ;
+        $storage
+            ->expects($this->once())
+            ->method('directoryExists')
+            ->with('images/photos', VirtualFilesystemInterface::NONE)
+            ->willReturn(true)
+        ;
+
+        $view = new DirectoryFilterVirtualFilesystem($storage, ['images/photos']);
+        $item = $view->get('images/photos', VirtualFilesystemInterface::FORCE_SYNC);
+
+        $this->expectExceptionObject($exception);
+
+        $item->getLastModified();
     }
 
     #[DataProvider('provideIllegalOperations')]

@@ -57,15 +57,6 @@ class VirtualFilesystem implements VirtualFilesystemInterface
     ) {
     }
 
-    /**
-     * @internal Use storage-relative paths with VirtualFilesystemInterface instead.
-     * This method will be removed in a future version.
-     */
-    public function getPrefix(): string
-    {
-        return $this->prefix;
-    }
-
     public function isReadOnly(): bool
     {
         return $this->readonly;
@@ -388,7 +379,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
 
                 $item = $item
                     ->withPath($relativePath = Path::makeRelative($path, $this->prefix))
-                    ->withStorage($this)
+                    ->withFilesystemView($this)
                     ->withExtraMetadata(fn () => $this->getExtraMetadata($relativePath, $accessFlags))
                     ->withUuid(fn () => $this->dbafsManager->getUuid($path, $this->prefix))
                 ;
@@ -420,7 +411,7 @@ class VirtualFilesystem implements VirtualFilesystemInterface
 
             yield $item
                 ->withPath($relativePath = Path::makeRelative($path, $this->prefix))
-                ->withStorage($this)
+                ->withFilesystemView($this)
                 ->withExtraMetadata(fn () => $this->getExtraMetadata($relativePath, $accessFlags))
                 ->withUuid($accessFlags & self::BYPASS_DBAFS ? null : fn () => $this->dbafsManager->getUuid($path, $this->prefix))
             ;
