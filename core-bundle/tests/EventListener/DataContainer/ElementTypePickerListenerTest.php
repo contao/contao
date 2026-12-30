@@ -53,7 +53,7 @@ class ElementTypePickerListenerTest extends TestCase
 
     public function testEnablesThePicker(): void
     {
-        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['id' => 7]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['id' => 7, 'doNotUseTypePicker' => null]);
 
         $this->getListener(user: $user)->enablePicker($this->getDataContainer());
 
@@ -64,11 +64,20 @@ class ElementTypePickerListenerTest extends TestCase
         $this->assertTrue($dca['list']['operations']['new']['primary']);
     }
 
+    public function testDoesNotEnableThePickerIfTheUserHasDisabledIt(): void
+    {
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['id' => 7, 'doNotUseTypePicker' => true]);
+
+        $this->getListener(user: $user)->enablePicker($this->getDataContainer());
+
+        $this->assertArrayNotHasKey('TL_DCA', $GLOBALS);
+    }
+
     public function testRespectsThePermissionToEditTheType(): void
     {
         $GLOBALS['TL_DCA']['tl_content']['fields']['type']['exclude'] = true;
 
-        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['id' => 7]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['id' => 7, 'doNotUseTypePicker' => null]);
         $request = Request::create('/contao?act=create', 'POST', ['type' => 'image']);
 
         $listener = $this->getListener($request, $user, false);
@@ -80,7 +89,7 @@ class ElementTypePickerListenerTest extends TestCase
 
     public function testKeepsTheSelectMenuWhenOverridingMultipleElements(): void
     {
-        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['id' => 7]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['id' => 7, 'doNotUseTypePicker' => null]);
 
         $this->getListener(Request::create('/contao?act=overrideAll'), $user)->enablePicker($this->getDataContainer());
 

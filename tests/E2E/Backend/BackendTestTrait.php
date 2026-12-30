@@ -170,20 +170,14 @@ trait BackendTestTrait
         $this->assertSame($enabled, $backend->page()->locator(\sprintf('%s button img[src*="/%s."]', $container, $icon))->count() > 0);
     }
 
-    /**
-     * Creates an element at the top of the list and opens its edit form.
-     */
-    private function createElement(BackendBrowser $backend, string $type): void
-    {
-        $backend->submitNew();
-        $backend->page()->getByRole('button', ['name' => 'Paste at the top'])->click();
-        $backend->waitForNavigation(static fn () => $backend->clickButton('.element-types section:not(.favorites) .type[value="'.$type.'"]'));
-    }
-
     private function createElementGroup(BackendBrowser $backend): void
     {
-        $this->createElement($backend, 'element_group');
+        $backend->submitNew();
+        $backend->submitAction('Paste at the top');
 
+        // Changing the type auto-submits the form so we wait until the text palette is gone
+        $backend->select('type', 'element_group');
+        $backend->page()->locator('textarea[name="text"]')->waitFor(['state' => 'detached']);
         $backend->submitForm('Save and close');
 
         $this->assertSelectorTextContains('.cte_type', 'Element group');
@@ -191,8 +185,8 @@ trait BackendTestTrait
 
     private function createTextElement(BackendBrowser $backend, string $text = 'Lorem ipsum'): void
     {
-        $this->createElement($backend, 'text');
-
+        $backend->submitNew();
+        $backend->submitAction('Paste at the top');
         $backend->waitFor('textarea[name="text"]');
         $backend->fillRichText('text', $text);
         $backend->submitForm('Save and close');

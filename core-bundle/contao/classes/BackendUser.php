@@ -28,6 +28,7 @@ use Symfony\Component\Security\Core\User\UserInterface;
  * @property array   $cud
  * @property array   $imageSizes
  * @property string  $doNotHideMessages
+ * @property string  $doNotUseTypePicker
  */
 class BackendUser extends User
 {
