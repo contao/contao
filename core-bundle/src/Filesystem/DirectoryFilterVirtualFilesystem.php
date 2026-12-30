@@ -370,6 +370,26 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
 
     private function getTrailItem(string $path, int $accessFlags): FilesystemItem
     {
-        return new FilesystemItem(false, $path, extraMetadata: fn () => $this->getExtraMetadata($path, $accessFlags));
+        if (!$this->isAllowedPath($path)) {
+            return new FilesystemItem(false, $path);
+        }
+
+        return new FilesystemItem(
+            false,
+            $path,
+            lastModified: function () use ($path, $accessFlags): int|null {
+                try {
+                    return $this->getLastModified($path, $accessFlags);
+                } catch (VirtualFilesystemException $e) {
+                    // Allowed directories can be visible before they exist in storage.
+                    if (!$this->inner->directoryExists($path, $accessFlags & ~self::FORCE_SYNC)) {
+                        return null;
+                    }
+
+                    throw $e;
+                }
+            },
+            extraMetadata: fn () => $this->getExtraMetadata($path, $accessFlags),
+        );
     }
 }

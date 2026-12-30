@@ -192,9 +192,47 @@ class DirectoryFilterVirtualFilesystemTest extends TestCase
             ->with('images/photos', $flags)
             ->willReturn(new ExtraMetadata())
         ;
+        $storage
+            ->expects($this->exactly(3))
+            ->method('getLastModified')
+            ->with('images/photos', $flags)
+            ->willReturn(123)
+        ;
+
+        $this->assertNull($view->get('images')->getLastModified());
+        $this->assertNull($view->listContents('')->first()->getLastModified());
+        $this->assertSame(123, $view->getLastModified('images/photos', $flags));
+        $this->assertSame(123, $item->getLastModified());
+        $this->assertSame(123, $listed->getLastModified());
 
         $item->getExtraMetadata();
         $listed->getExtraMetadata();
+    }
+
+    public function testPropagatesTimestampErrorsForExistingAllowedDirectories(): void
+    {
+        $exception = VirtualFilesystemException::unableToRetrieveMetadata('images/photos');
+
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
+        $storage
+            ->expects($this->once())
+            ->method('getLastModified')
+            ->with('images/photos', VirtualFilesystemInterface::FORCE_SYNC)
+            ->willThrowException($exception)
+        ;
+        $storage
+            ->expects($this->once())
+            ->method('directoryExists')
+            ->with('images/photos', VirtualFilesystemInterface::NONE)
+            ->willReturn(true)
+        ;
+
+        $view = new DirectoryFilterVirtualFilesystem($storage, ['images/photos']);
+        $item = $view->get('images/photos', VirtualFilesystemInterface::FORCE_SYNC);
+
+        $this->expectExceptionObject($exception);
+
+        $item->getLastModified();
     }
 
     #[DataProvider('provideIllegalOperations')]
