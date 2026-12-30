@@ -216,6 +216,7 @@ class DataContainerOperationsBuilder extends AbstractDataContainerOperationsBuil
             'label' => $label,
             'title' => $title,
             'attributes' => new HtmlAttributes($GLOBALS['TL_DCA'][$table]['list']['operations']['new']['attributes'] ?? null)->set('data-action', 'contao--scroll-offset#store'),
+            'listAttributes' => new HtmlAttributes($GLOBALS['TL_DCA'][$table]['list']['operations']['new']['listAttributes'] ?? null),
             'icon' => $GLOBALS['TL_DCA'][$table]['list']['operations']['new']['icon'] ?? 'new.svg',
             'href' => $this->getNewHref($mode, $pid, $id),
             'method' => $GLOBALS['TL_DCA'][$table]['list']['operations']['new']['method'] ?? 'POST',

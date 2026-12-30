@@ -275,6 +275,12 @@ services:
             - '@request_stack'
             - '@contao.data_container.virtual_fields_handler'
 
+    contao.data_container.element_types:
+        class: Contao\CoreBundle\DataContainer\ElementTypes
+        arguments:
+            - '@contao.listener.data_container.content_element_type'
+            - '%contao.backend.icons%'
+
     contao.data_container.foreign_key_parser:
         class: Contao\CoreBundle\DataContainer\ForeignKeyParser
         public: true
