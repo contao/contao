@@ -3,4 +3,4 @@ services:
         arguments:
             - '@contao.filesystem.file_download_helper'
             - '@contao.filesystem.virtual.files'
-        tags: ['controller.service_arguments']
+        tags: [controller.service_arguments]

@@ -31,7 +31,7 @@ final class AuthorizeControllerTest extends ContaoTestCase
 {
     protected function tearDown(): void
     {
-        $this->resetStaticProperties([[Request::class, ['formats']]]);
+        $this->resetStaticProperties([[Request::class, ['formats', 'indexedFormats', 'formatsByMimeType']]]);
 
         parent::tearDown();
     }
