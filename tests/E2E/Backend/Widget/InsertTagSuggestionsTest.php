@@ -159,6 +159,39 @@ class InsertTagSuggestionsTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertSame('Foo {{link_url::1}}', $this->text($editor->body()));
     }
 
+    public function testRichTextEditorScrollsToTheSelectedInsertTag(): void
+    {
+        $backend = $this->openTextElement();
+        $page = $backend->page();
+
+        $editor = $backend->richTextEditor('text');
+        $editor->focus();
+        $editor->moveCaretToEnd();
+        $editor->type(' {{');
+
+        // The item under the mouse pointer must not be selected when the list scrolls
+        $page->locator(self::EDITOR_OPTION)->nth(3)->hover();
+
+        for ($i = 0; $i < 20; ++$i) {
+            $page->keyboard()->press('ArrowDown');
+        }
+
+        $page->waitForFunction(
+            <<<'JS'
+                () => {
+                    const items = [...document.querySelectorAll('.tox-autocompleter [role="menuitem"]')];
+                    const active = items.findIndex((item) => item.matches('.tox-collection__item--active'));
+                    const item = items[active].getBoundingClientRect();
+                    const list = items[active].closest('[role="menu"]').getBoundingClientRect();
+
+                    return active >= 20 && item.top >= list.top && item.bottom <= list.bottom;
+                }
+                JS,
+        );
+
+        $this->addToAssertionCount(1);
+    }
+
     public function testRichTextEditorMenuInsertsAnInsertTag(): void
     {
         $backend = $this->openTextElement();

@@ -27,6 +27,8 @@ const addMenu = (editor, title, groups, insert) => {
     editor.options.set('menu', menu);
 };
 
+const stopPropagation = (event) => event.stopPropagation();
+
 const addAutocompleter = (editor, groups, insert) => {
     editor.ui.registry.addAutocompleter('contao_insert_tags', {
         trigger: '{{',
@@ -44,6 +46,24 @@ const addAutocompleter = (editor, groups, insert) => {
             api.hide();
         },
     });
+
+    const scrollToActive = () => {
+        const item = document.querySelector('.tox-autocompleter .tox-collection__item--active');
+
+        if (!item) {
+            return;
+        }
+
+        const menu = item.closest('[role="menu"]');
+        menu.addEventListener('mouseover', stopPropagation, true);
+        menu.addEventListener('mousemove', () => menu.removeEventListener('mouseover', stopPropagation, true), {
+            once: true,
+        });
+
+        item.scrollIntoView({ block: 'nearest' });
+    };
+
+    editor.on('keydown', () => requestAnimationFrame(scrollToActive), true);
 };
 
 window.hugerte?.PluginManager.add('contao_insert_tags', (editor) => {
