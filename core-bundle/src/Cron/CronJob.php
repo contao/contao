@@ -36,16 +36,28 @@ class CronJob
             $name .= '::'.$method;
         }
 
+        if (preg_match('/[^\x00-\x7F]/', $name)) {
+            trigger_deprecation('contao/core-bundle', '5.3', 'Using non-ASCII characters in cron job names is deprecated and will no longer work in Contao 7.');
+
+            $name = preg_replace_callback('/[^\x00-\x7F]+/', static fn (array $match): string => bin2hex($match[0]), $name);
+        }
+
         $this->name = $name;
     }
 
     public function __invoke(string $scope): PromiseInterface|null
     {
         if (\is_callable($this->service)) {
-            return ($this->service)($scope);
+            $result = ($this->service)($scope);
+        } else {
+            $result = $this->service->{$this->method}($scope);
         }
 
-        return $this->service->{$this->method}($scope);
+        if (null === $result || $result instanceof PromiseInterface) {
+            return $result;
+        }
+
+        throw new \UnexpectedValueException(\sprintf('Invalid return value from "%s": expected null or PromiseInterface, got %s', $this->name, get_debug_type($result)));
     }
 
     public function getService(): object

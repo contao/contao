@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Filesystem\PublicUri;
 
 use Contao\CoreBundle\Filesystem\PublicUri\FlysystemDefaultProvider;
-use Contao\CoreBundle\Tests\Fixtures\FilesystemAdapterAndPublicUrlGeneratorInterface;
+use Contao\CoreBundle\Fixtures\FilesystemAdapterAndPublicUrlGeneratorInterface;
 use Contao\CoreBundle\Tests\TestCase;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 
@@ -26,6 +26,7 @@ class FlysystemDefaultProviderTest extends TestCase
     {
         $adapter = $this->createMock(FilesystemAdapterAndPublicUrlGeneratorInterface::class);
         $adapter
+            ->expects($this->once())
             ->method('publicUrl')
             ->with('path/to/resource.txt')
             ->willReturn('https://some.bucket/some.key')
@@ -42,7 +43,7 @@ class FlysystemDefaultProviderTest extends TestCase
         $provider = new FlysystemDefaultProvider();
 
         $uri = $provider->getUri(
-            $this->createMock(LocalFilesystemAdapter::class),
+            $this->createStub(LocalFilesystemAdapter::class),
             'path/to/resource.txt',
             null,
         );

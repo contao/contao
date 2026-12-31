@@ -22,6 +22,7 @@ use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Result;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\HttpFoundation\Request;
 
 class PageCandidatesTest extends TestCase
@@ -377,7 +378,6 @@ class PageCandidatesTest extends TestCase
             ->with('type IN (:types)')
             ->willReturnSelf()
         ;
-
         $queryBuilder
             ->expects($this->once())
             ->method('setParameter')
@@ -411,7 +411,6 @@ class PageCandidatesTest extends TestCase
             ->with('type IN (:types)')
             ->willReturnSelf()
         ;
-
         $queryBuilder
             ->expects($this->once())
             ->method('setParameter')
@@ -445,7 +444,6 @@ class PageCandidatesTest extends TestCase
             ->with('type IN (:types)')
             ->willReturnSelf()
         ;
-
         $queryBuilder
             ->expects($this->once())
             ->method('setParameter')
@@ -468,14 +466,13 @@ class PageCandidatesTest extends TestCase
         $this->assertSame(['bar/baz', 'bar', 15], $candidates->getCandidates($request));
     }
 
-    private function mockRequest(string $pathInfo): Request&MockObject
+    private function mockRequest(string $pathInfo): Request&Stub
     {
         $request = $this->createMock(Request::class);
         $request
             ->method('getHttpHost')
             ->willReturn('www.example.com')
         ;
-
         $request
             ->expects($this->atLeastOnce())
             ->method('getPathinfo')
@@ -485,7 +482,7 @@ class PageCandidatesTest extends TestCase
         return $request;
     }
 
-    private function mockPageRegistry(array|null $urlPrefixes, array|null $urlSuffixes): PageRegistry&MockObject
+    private function mockPageRegistry(array|null $urlPrefixes, array|null $urlSuffixes): MockObject&PageRegistry
     {
         $pageRegistry = $this->createMock(PageRegistry::class);
         $pageRegistry
@@ -493,7 +490,6 @@ class PageCandidatesTest extends TestCase
             ->method('getUrlPrefixes')
             ->willReturn($urlPrefixes ?: [])
         ;
-
         $pageRegistry
             ->expects(null === $urlSuffixes ? $this->never() : $this->once())
             ->method('getUrlSuffixes')
@@ -506,11 +502,11 @@ class PageCandidatesTest extends TestCase
     /**
      * @param QueryBuilder&MockObject $queryBuilder
      */
-    private function mockConnection(QueryBuilder|null $queryBuilder = null): Connection&MockObject
+    private function mockConnection(QueryBuilder|null $queryBuilder = null): Connection&Stub
     {
         $queryBuilder ??= $this->createMock(QueryBuilder::class);
 
-        $result = $this->createMock(Result::class);
+        $result = $this->createStub(Result::class);
         $result
             ->method('fetchFirstColumn')
             ->willReturn([15])
@@ -522,20 +518,18 @@ class PageCandidatesTest extends TestCase
             ->with('id')
             ->willReturnSelf()
         ;
-
         $queryBuilder
             ->expects($this->once())
             ->method('from')
             ->with('tl_page')
             ->willReturnSelf()
         ;
-
         $queryBuilder
             ->method('executeQuery')
             ->willReturn($result)
         ;
 
-        $connection = $this->createMock(Connection::class);
+        $connection = $this->createStub(Connection::class);
         $connection
             ->method('createQueryBuilder')
             ->willReturn($queryBuilder)

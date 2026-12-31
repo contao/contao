@@ -23,6 +23,7 @@ use Contao\Model\Collection;
 use Contao\PageModel;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Cmf\Component\Routing\Candidates\CandidatesInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
@@ -40,7 +41,7 @@ class RouteProviderTest extends TestCase
 
     public function testGetsARouteByName(): void
     {
-        $page = $this->mockClassWithProperties(PageModel::class, [
+        $page = $this->createClassWithPropertiesStub(PageModel::class, [
             'id' => 17,
             'rootId' => 1,
             'language' => 'en',
@@ -51,7 +52,7 @@ class RouteProviderTest extends TestCase
 
         $route = new PageRoute($page);
 
-        $pageAdapter = $this->mockAdapter(['findById']);
+        $pageAdapter = $this->createAdapterMock(['findById']);
         $pageAdapter
             ->expects($this->once())
             ->method('findById')
@@ -66,7 +67,6 @@ class RouteProviderTest extends TestCase
             ->with($page)
             ->willReturn($route)
         ;
-
         $pageRegistry
             ->expects($this->once())
             ->method('isRoutable')
@@ -91,7 +91,7 @@ class RouteProviderTest extends TestCase
 
     public function testThrowsAnExceptionIfThePageIdIsInvalid(): void
     {
-        $pageAdapter = $this->mockAdapter(['findById']);
+        $pageAdapter = $this->createAdapterMock(['findById']);
         $pageAdapter
             ->expects($this->once())
             ->method('findById')
@@ -108,7 +108,7 @@ class RouteProviderTest extends TestCase
 
     public function testGetsMultipleRoutesByNames(): void
     {
-        $page1 = $this->mockClassWithProperties(PageModel::class);
+        $page1 = $this->createClassWithPropertiesStub(PageModel::class);
         $page1->id = 17;
         $page1->rootId = 1;
         $page1->urlPrefix = '';
@@ -116,7 +116,7 @@ class RouteProviderTest extends TestCase
         $page1->language = 'en';
         $page1->rootLanguage = 'en';
 
-        $page2 = $this->mockClassWithProperties(PageModel::class);
+        $page2 = $this->createClassWithPropertiesStub(PageModel::class);
         $page2->id = 21;
         $page2->rootId = 1;
         $page2->urlPrefix = '';
@@ -124,7 +124,7 @@ class RouteProviderTest extends TestCase
         $page2->language = 'en';
         $page2->rootLanguage = 'en';
 
-        $pageAdapter = $this->mockAdapter(['findBy']);
+        $pageAdapter = $this->createAdapterMock(['findBy']);
         $pageAdapter
             ->expects($this->once())
             ->method('findBy')
@@ -138,7 +138,6 @@ class RouteProviderTest extends TestCase
             ->method('getRoute')
             ->willReturnMap([[$page1, new PageRoute($page1)], [$page2, new PageRoute($page2)]])
         ;
-
         $pageRegistry
             ->expects($this->exactly(2))
             ->method('isRoutable')
@@ -153,7 +152,7 @@ class RouteProviderTest extends TestCase
 
     public function testHandlesRoutesWithDomain(): void
     {
-        $page = $this->mockClassWithProperties(PageModel::class, [
+        $page = $this->createClassWithPropertiesStub(PageModel::class, [
             'id' => 17,
             'rootId' => 1,
             'domain' => 'example.org',
@@ -163,7 +162,7 @@ class RouteProviderTest extends TestCase
             'urlSuffix' => '',
         ]);
 
-        $pageAdapter = $this->mockAdapter(['findById']);
+        $pageAdapter = $this->createAdapterMock(['findById']);
         $pageAdapter
             ->expects($this->once())
             ->method('findById')
@@ -180,7 +179,6 @@ class RouteProviderTest extends TestCase
             ->with($page)
             ->willReturn($route)
         ;
-
         $pageRegistry
             ->expects($this->once())
             ->method('isRoutable')
@@ -195,7 +193,7 @@ class RouteProviderTest extends TestCase
 
     public function testHandlesRoutesWithDomainAndPort(): void
     {
-        $page = $this->mockClassWithProperties(PageModel::class, [
+        $page = $this->createClassWithPropertiesStub(PageModel::class, [
             'id' => 17,
             'rootId' => 1,
             'domain' => 'example.org:8080',
@@ -205,7 +203,7 @@ class RouteProviderTest extends TestCase
             'urlSuffix' => '',
         ]);
 
-        $pageAdapter = $this->mockAdapter(['findById']);
+        $pageAdapter = $this->createAdapterMock(['findById']);
         $pageAdapter
             ->expects($this->once())
             ->method('findById')
@@ -222,7 +220,6 @@ class RouteProviderTest extends TestCase
             ->with($page)
             ->willReturn($route)
         ;
-
         $pageRegistry
             ->expects($this->once())
             ->method('isRoutable')
@@ -237,7 +234,7 @@ class RouteProviderTest extends TestCase
 
     public function testSelectsAllPagesIfNoPageNamesAreGiven(): void
     {
-        $pageAdapter = $this->mockAdapter(['findAll']);
+        $pageAdapter = $this->createAdapterMock(['findAll']);
         $pageAdapter
             ->expects($this->once())
             ->method('findAll')
@@ -249,7 +246,7 @@ class RouteProviderTest extends TestCase
 
     public function testReturnsAnEmptyArrayIfThereAreNoMatchingPages(): void
     {
-        $pageAdapter = $this->mockAdapter(['findBy']);
+        $pageAdapter = $this->createAdapterMock(['findBy']);
         $pageAdapter
             ->expects($this->never())
             ->method('findBy')
@@ -270,7 +267,7 @@ class RouteProviderTest extends TestCase
     public function testReturnsAnEmptyCollectionIfTheUrlSuffixDoesNotMatch(): void
     {
         $request = $this->mockRequestWithPath('/foo.php');
-        $provider = $this->getRouteProvider($this->mockFramework($this->mockAdapter(['findBy'])));
+        $provider = $this->getRouteProvider($this->mockFramework($this->createAdapterStub(['findBy'])));
 
         $this->assertEmpty($provider->getRouteCollectionForRequest($request));
     }
@@ -278,7 +275,7 @@ class RouteProviderTest extends TestCase
     public function testReturnsAnEmptyCollectionIfTheLanguageIsNotGiven(): void
     {
         $request = $this->mockRequestWithPath('/foo.html');
-        $provider = $this->getRouteProvider($this->mockFramework($this->mockAdapter(['findBy'])));
+        $provider = $this->getRouteProvider($this->mockFramework($this->createAdapterStub(['findBy'])));
 
         $this->assertEmpty($provider->getRouteCollectionForRequest($request));
     }
@@ -288,7 +285,7 @@ class RouteProviderTest extends TestCase
     {
         $pages = array_map(fn (array $page) => $this->mockPage(...$page), $pages);
 
-        $pageAdapter = $this->mockAdapter(['findBy']);
+        $pageAdapter = $this->createAdapterMock(['findBy']);
         $pageAdapter
             ->expects($this->once())
             ->method('findBy')
@@ -304,7 +301,6 @@ class RouteProviderTest extends TestCase
             ->method('getRoute')
             ->willReturnMap(array_map(static fn ($page) => [$page, new PageRoute($page)], $pages))
         ;
-
         $pageRegistry
             ->expects($this->exactly(\count($pages)))
             ->method('isRoutable')
@@ -317,6 +313,7 @@ class RouteProviderTest extends TestCase
         $this->assertCount(\count($pages), $collection);
 
         $i = 0;
+
         ksort($pages);
 
         foreach ($collection as $name => $route) {
@@ -485,21 +482,24 @@ class RouteProviderTest extends TestCase
         ];
     }
 
-    public function testSortsTheRootRoutes(): void
+    #[DataProvider('getRootRoutes')]
+    public function testSortsTheRootRoutes(array $pages, array $languages, bool $withFallbacks): void
     {
-        $pages = [
-            2 => $this->mockRootPage('en', 'english-root'),
-            1 => $this->mockPage('en', 'index'),
-            0 => $this->mockRootPage('de', 'german-root', false),
-        ];
+        $pages = array_map(
+            function (array $page) {
+                [$type, $arguments, $properties] = $page;
+                $model = 'root' === $type ? $this->mockRootPage(...$arguments) : $this->mockPage(...$arguments);
 
-        $expectedNames = [
-            'tl_page.'.$pages[0]->id.'.root',
-            'tl_page.'.$pages[1]->id.'.root',
-            'tl_page.'.$pages[2]->id.'.root',
-        ];
+                foreach ($properties as $name => $value) {
+                    $model->$name = $value;
+                }
 
-        $pageAdapter = $this->mockAdapter(['findBy']);
+                return $model;
+            },
+            $pages,
+        );
+
+        $pageAdapter = $this->createAdapterMock(['findBy']);
         $pageAdapter
             ->expects($this->exactly(2))
             ->method('findBy')
@@ -507,7 +507,7 @@ class RouteProviderTest extends TestCase
         ;
 
         $framework = $this->mockFramework($pageAdapter);
-        $request = $this->mockRequestWithPath('/', ['de', 'en']);
+        $request = $this->mockRequestWithPath('/', $languages);
 
         $pageRegistry = $this->createMock(PageRegistry::class);
         $pageRegistry
@@ -519,10 +519,11 @@ class RouteProviderTest extends TestCase
         $provider = $this->getRouteProvider($framework, $pageRegistry);
         $collection = $provider->getRouteCollectionForRequest($request);
 
-        $this->assertCount(\count($expectedNames), $collection);
+        $this->assertCount(\count($pages) * ($withFallbacks ? 2 : 1), $collection);
 
         $i = 0;
         $c = \count($pages);
+
         ksort($pages);
 
         foreach ($collection as $name => $route) {
@@ -556,82 +557,38 @@ class RouteProviderTest extends TestCase
         }
     }
 
-    public function testSortsTheRootRoutesWithFallbacks(): void
+    public static function getRootRoutes(): iterable
     {
-        $pages = [
-            2 => $this->mockRootPage('en', 'english-root'),
-            1 => $this->mockPage('en', 'index'),
-            0 => $this->mockRootPage('de', 'german-root', false),
+        yield 'Sorts index before root with other domains and unmatched languages' => [
+            [
+                2 => ['root', ['nl', 'domain-b'], ['domain' => 'b.example.com', 'rootSorting' => 256]],
+                0 => ['regular', ['nl', 'index', true, 'c.example.com'], ['rootSorting' => 384]],
+                3 => ['regular', ['zh', 'index', true, 'a.example.com'], ['rootSorting' => 128]],
+                1 => ['regular', ['nl', 'index', true, 'b.example.com'], ['rootSorting' => 256]],
+            ],
+            ['en', 'de'],
+            false,
         ];
 
-        $pages[0]->urlPrefix = 'en';
-        $pages[1]->urlPrefix = 'en';
-        $pages[2]->urlPrefix = 'de';
-
-        $expectedNames = [
-            'tl_page.'.$pages[0]->id.'.root',
-            'tl_page.'.$pages[1]->id.'.root',
-            'tl_page.'.$pages[2]->id.'.root',
-            'tl_page.'.$pages[0]->id.'.fallback',
-            'tl_page.'.$pages[1]->id.'.fallback',
-            'tl_page.'.$pages[2]->id.'.fallback',
+        yield 'Sorts the root routes' => [
+            [
+                2 => ['root', ['en', 'english-root'], []],
+                1 => ['regular', ['en', 'index'], []],
+                0 => ['root', ['de', 'german-root', false], []],
+            ],
+            ['de', 'en'],
+            false,
         ];
 
-        $pageAdapter = $this->mockAdapter(['findBy']);
-        $pageAdapter
-            ->expects($this->exactly(2))
-            ->method('findBy')
-            ->willReturnOnConsecutiveCalls(new Collection(array_values($pages), 'tl_page'), null)
-        ;
-
-        $framework = $this->mockFramework($pageAdapter);
-        $request = $this->mockRequestWithPath('/', ['de', 'en']);
-
-        $pageRegistry = $this->createMock(PageRegistry::class);
-        $pageRegistry
-            ->expects($this->exactly(\count($pages)))
-            ->method('getRoute')
-            ->willReturnMap(array_map(static fn ($page) => [$page, new PageRoute($page)], $pages))
-        ;
-
-        $provider = $this->getRouteProvider($framework, $pageRegistry);
-        $collection = $provider->getRouteCollectionForRequest($request);
-
-        $this->assertCount(\count($expectedNames), $collection);
-
-        $i = 0;
-        $c = \count($pages);
-        ksort($pages);
-
-        foreach ($collection as $name => $route) {
-            $routedPage = $route->getDefault('pageModel');
-
-            if ($i > $c - 1) {
-                $suffix = '.fallback';
-                $page = $pages[$i - $c];
-            } else {
-                $suffix = '.root';
-                $page = $pages[$i];
-            }
-
-            $this->assertInstanceOf(PageModel::class, $routedPage);
-            $this->assertSame('tl_page.'.$page->id.$suffix, $name);
-
-            $this->assertSame(
-                $page,
-                $routedPage,
-                \sprintf(
-                    'Position %s should be %s/%s but is %s/%s',
-                    $i,
-                    $page->rootLanguage,
-                    $page->alias,
-                    $routedPage->rootLanguage,
-                    $routedPage->alias,
-                ),
-            );
-
-            ++$i;
-        }
+        yield 'Sorts the root routes with fallbacks' => [
+            [
+                2 => ['root', ['en', 'english-root'], ['urlPrefix' => 'de']],
+                1 => ['regular', ['en', 'index'], ['urlPrefix' => 'en']],
+                0 => ['root', ['de', 'german-root', false], ['urlPrefix' => 'en']],
+            ],
+            ['de', 'en'],
+            true,
+        ];
     }
 
     #[DataProvider('getPageRoutes')]
@@ -640,12 +597,7 @@ class RouteProviderTest extends TestCase
         $pageModel = $this->mockPage($language, $alias, true, $domain, $scheme, $urlSuffix);
         $pageModel->urlPrefix = $prependLocale ? $language : '';
 
-        $pageModel
-            ->expects($this->atLeastOnce())
-            ->method('loadDetails')
-        ;
-
-        $pageAdapter = $this->mockAdapter(['findBy']);
+        $pageAdapter = $this->createAdapterMock(['findBy']);
         $pageAdapter
             ->expects($this->once())
             ->method('findBy')
@@ -667,7 +619,6 @@ class RouteProviderTest extends TestCase
             ->with($pageModel)
             ->willReturn($route)
         ;
-
         $pageRegistry
             ->expects($this->once())
             ->method('isRoutable')
@@ -685,7 +636,7 @@ class RouteProviderTest extends TestCase
 
     public function testDoesNotAddRouteForUnroutablePage(): void
     {
-        $routablePage = $this->mockClassWithProperties(PageModel::class, [
+        $routablePage = $this->createClassWithPropertiesStub(PageModel::class, [
             'id' => 17,
             'rootId' => 1,
             'language' => 'en',
@@ -694,7 +645,7 @@ class RouteProviderTest extends TestCase
             'urlSuffix' => '',
         ]);
 
-        $unroutablePage = $this->mockClassWithProperties(PageModel::class, [
+        $unroutablePage = $this->createClassWithPropertiesStub(PageModel::class, [
             'id' => 18,
             'rootId' => 1,
             'language' => 'en',
@@ -705,7 +656,7 @@ class RouteProviderTest extends TestCase
 
         $route = new PageRoute($routablePage);
 
-        $pageAdapter = $this->mockAdapter(['findById']);
+        $pageAdapter = $this->createAdapterMock(['findById']);
         $pageAdapter
             ->expects($this->exactly(2))
             ->method('findById')
@@ -719,7 +670,6 @@ class RouteProviderTest extends TestCase
             ->with($routablePage)
             ->willReturn($route)
         ;
-
         $pageRegistry
             ->expects($this->exactly(2))
             ->method('isRoutable')
@@ -764,12 +714,7 @@ class RouteProviderTest extends TestCase
         $page = $this->mockPage('de', 'foo');
         $page->rootId = 0;
 
-        $page
-            ->expects($this->once())
-            ->method('loadDetails')
-        ;
-
-        $pageAdapter = $this->mockAdapter(['findBy']);
+        $pageAdapter = $this->createAdapterMock(['findBy']);
         $pageAdapter
             ->expects($this->once())
             ->method('findBy')
@@ -792,7 +737,7 @@ class RouteProviderTest extends TestCase
             ->willThrowException(new NoRootPageFoundException())
         ;
 
-        $pageAdapter = $this->mockAdapter(['findBy']);
+        $pageAdapter = $this->createAdapterMock(['findBy']);
         $pageAdapter
             ->expects($this->once())
             ->method('findBy')
@@ -806,19 +751,17 @@ class RouteProviderTest extends TestCase
         $this->assertEmpty($routes);
     }
 
-    private function mockRequestWithPath(string $path, array $languages = ['en']): Request&MockObject
+    private function mockRequestWithPath(string $path, array $languages = ['en']): Request&Stub
     {
-        $request = $this->createMock(Request::class);
+        $request = $this->createStub(Request::class);
         $request
             ->method('getPathInfo')
             ->willReturn($path)
         ;
-
         $request
             ->method('getLanguages')
             ->willReturn($languages)
         ;
-
         $request
             ->method('getHttpHost')
             ->willReturn('example.com')
@@ -830,16 +773,16 @@ class RouteProviderTest extends TestCase
     /**
      * @param Adapter<PageModel> $pageAdapter
      */
-    private function mockFramework(Adapter|null $pageAdapter = null): ContaoFramework&MockObject
+    private function mockFramework(Adapter|null $pageAdapter = null): ContaoFramework&Stub
     {
-        return $this->mockContaoFramework([PageModel::class => $pageAdapter]);
+        return $this->createContaoFrameworkStub([PageModel::class => $pageAdapter]);
     }
 
-    private function mockPage(string $language, string $alias, bool $fallback = true, string $domain = '', string|null $scheme = null, string $urlSuffix = '.html'): PageModel&MockObject
+    private function mockPage(string $language, string $alias, bool $fallback = true, string $domain = '', string|null $scheme = null, string $urlSuffix = '.html'): MockObject&PageModel
     {
         mt_srand(++$this->pageModelAutoIncrement);
 
-        $page = $this->mockClassWithProperties(PageModel::class);
+        $page = $this->createClassWithPropertiesMock(PageModel::class);
         $page->id = $this->pageModelAutoIncrement;
         $page->rootId = 1;
         $page->type = 'regular';
@@ -853,6 +796,7 @@ class RouteProviderTest extends TestCase
         $page->rootSorting = mt_rand();
 
         $page
+            ->expects($this->atLeastOnce())
             ->method('loadDetails')
             ->willReturnSelf()
         ;
@@ -860,9 +804,9 @@ class RouteProviderTest extends TestCase
         return $page;
     }
 
-    private function mockRootPage(string $language, string $alias, bool $fallback = true): PageModel&MockObject
+    private function mockRootPage(string $language, string $alias, bool $fallback = true): MockObject&PageModel
     {
-        $page = $this->mockClassWithProperties(PageModel::class);
+        $page = $this->createClassWithPropertiesMock(PageModel::class);
         $page->id = ++$this->pageModelAutoIncrement;
         $page->rootId = 1;
         $page->type = 'root';
@@ -873,9 +817,10 @@ class RouteProviderTest extends TestCase
         $page->rootLanguage = $language;
         $page->rootIsFallback = $fallback;
         $page->rootUseSSL = false;
-        $page->rootSorting = array_reduce((array) $language, static fn ($c, $i) => $c + \ord($i), 0);
+        $page->rootSorting = array_reduce(str_split($language), static fn ($c, $i) => $c + \ord($i), 0);
 
         $page
+            ->expects($this->atLeastOnce())
             ->method('loadDetails')
             ->willReturnSelf()
         ;
@@ -885,16 +830,16 @@ class RouteProviderTest extends TestCase
 
     private function getRouteProvider(ContaoFramework|null $framework = null, PageRegistry|null $pageRegistry = null): RouteProvider
     {
-        $candidates = $this->createMock(CandidatesInterface::class);
+        $candidates = $this->createStub(CandidatesInterface::class);
         $candidates
             ->method('getCandidates')
             ->willReturn(['foo'])
         ;
 
-        $framework ??= $this->mockContaoFramework();
+        $framework ??= $this->createContaoFrameworkStub();
 
         if (!$pageRegistry) {
-            $pageRegistry = $this->createMock(PageRegistry::class);
+            $pageRegistry = $this->createStub(PageRegistry::class);
             $pageRegistry
                 ->method('isRoutable')
                 ->willReturn(true)

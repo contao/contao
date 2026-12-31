@@ -2,6 +2,14 @@
 
 declare(strict_types=1);
 
+/*
+ * This file is part of Contao.
+ *
+ * (c) Leo Feyer
+ *
+ * @license LGPL-3.0-or-later
+ */
+
 namespace Contao\CoreBundle\Tests\Twig\Studio\Operation;
 
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
@@ -9,6 +17,7 @@ use Contao\CoreBundle\Twig\Loader\ContaoFilesystemLoader;
 use Contao\CoreBundle\Twig\Studio\Operation\AbstractCreateVariantOperation;
 use Contao\CoreBundle\Twig\Studio\Operation\OperationContext;
 use Contao\CoreBundle\Twig\Studio\TemplateSkeletonFactory;
+use Contao\TestCase\AbstractOperationTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Request;
 use Twig\Environment;
@@ -54,18 +63,21 @@ class CreateVariantOperationTest extends AbstractOperationTestCase
 
     public function testStreamDialogWhenCreatingVariantTemplate(): void
     {
-        $loader = $this->mockContaoFilesystemLoader();
+        $loader = $this->createStub(ContaoFilesystemLoader::class);
         $loader
             ->method('exists')
             ->willReturnCallback(
-                static fn (string $name) => \in_array($name, [
-                    '@Contao/prefix/foo.html.twig',
-                    '@Contao/prefix/foo/new_variant.html.twig',
-                    '@Contao/prefix/foo/new_variant2.html.twig',
-                ], true),
+                static fn (string $name) => \in_array(
+                    $name,
+                    [
+                        '@Contao/prefix/foo.html.twig',
+                        '@Contao/prefix/foo/new_variant.html.twig',
+                        '@Contao/prefix/foo/new_variant2.html.twig',
+                    ],
+                    true,
+                ),
             )
         ;
-
         $loader
             ->method('getInheritanceChains')
             ->willReturn([
@@ -90,7 +102,7 @@ class CreateVariantOperationTest extends AbstractOperationTestCase
             ->method('write')
         ;
 
-        $twig = $this->mockTwigEnvironment();
+        $twig = $this->createMock(Environment::class);
         $twig
             ->expects($this->once())
             ->method('render')
@@ -126,7 +138,7 @@ class CreateVariantOperationTest extends AbstractOperationTestCase
             ->method('write')
         ;
 
-        $twig = $this->mockTwigEnvironment();
+        $twig = $this->createMock(Environment::class);
         $twig
             ->expects($this->once())
             ->method('render')
@@ -149,7 +161,7 @@ class CreateVariantOperationTest extends AbstractOperationTestCase
 
     public function testCreateVariantTemplate(): void
     {
-        $loader = $this->mockContaoFilesystemLoader();
+        $loader = $this->createContaoFilesystemLoaderMock();
         $loader
             ->expects($this->once())
             ->method('warmUp')
@@ -163,7 +175,7 @@ class CreateVariantOperationTest extends AbstractOperationTestCase
             ->with('prefix/foo/my_variant.html.twig', 'new template content')
         ;
 
-        $twig = $this->mockTwigEnvironment();
+        $twig = $this->createMock(Environment::class);
         $twig
             ->expects($this->once())
             ->method('render')
@@ -178,7 +190,7 @@ class CreateVariantOperationTest extends AbstractOperationTestCase
             $loader,
             $storage,
             $twig,
-            $this->mockTemplateSkeletonFactory('@Contao/prefix/foo.html.twig'),
+            $this->createTemplateSkeletonFactoryStub('@Contao/prefix/foo.html.twig'),
         );
 
         $response = $operation->execute(
@@ -191,7 +203,7 @@ class CreateVariantOperationTest extends AbstractOperationTestCase
 
     private function getCreateVariantOperation(ContaoFilesystemLoader|null $loader = null, VirtualFilesystemInterface|null $storage = null, Environment|null $twig = null, TemplateSkeletonFactory|null $skeletonFactory = null): AbstractCreateVariantOperation
     {
-        $operation = new class() extends AbstractCreateVariantOperation {
+        $operation = new class extends AbstractCreateVariantOperation {
             protected function getPrefix(): string
             {
                 return 'prefix';

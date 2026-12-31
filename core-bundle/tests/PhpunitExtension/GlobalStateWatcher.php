@@ -76,10 +76,10 @@ final class GlobalStateWatcher implements Extension
     {
         $this->globalKeys = $this->buildGlobalKeys();
         $this->globals = $this->buildGlobals();
-        $this->staticMembers = $this->buildStaticMembers();
+        $this->staticMembers ??= $this->buildStaticMembers();
         $this->phpIni = $this->buildPhpIni();
         $this->setFunctions = $this->buildSetFunctions();
-        $this->fileSystem = $this->buildFileSystem();
+        $this->fileSystem ??= $this->buildFileSystem();
         $this->constants = $this->buildConstants();
         $this->env = $this->buildEnv();
     }
@@ -102,7 +102,7 @@ final class GlobalStateWatcher implements Extension
             'toFile' => 'after',
         ];
 
-        return (new Differ(new StrictUnifiedDiffOutputBuilder($options)))->diff($before, $after);
+        return new Differ(new StrictUnifiedDiffOutputBuilder($options))->diff($before, $after);
     }
 
     private function buildGlobalKeys(): string
@@ -193,19 +193,25 @@ final class GlobalStateWatcher implements Extension
             /** @noinspection ClassnameLiteralInspection */
             foreach ([
                 'Composer\InstalledVersions',
+                'Contao\CoreBundle\Tests\DependencyInjection\ContaoCoreExtensionTest',
+                'Contao\CoreBundle\Tests\Twig\Studio\TemplateSnapshotsTest',
                 'Contao\CoreBundle\Util\LocaleUtil',
+                'Contao\ImagineSvg\DriverInfo',
                 'Contao\TestCase\\',
                 'DASPRiD\Enum\AbstractEnum',
-                'Doctrine\Deprecations\\Deprecation',
+                'Doctrine\Deprecations\Deprecation',
                 'Doctrine\Instantiator\\',
+                'Egulias\EmailValidator\Parser\PartParser',
                 'Imagine\\',
                 'Mock_',
+                'Nette\Schema\TypeExpression',
                 'PHPUnit\\',
                 'ScssPhp\\',
                 'SebastianBergmann\\',
                 'Symfony\Bridge\PhpUnit\\',
                 'Symfony\Component\Cache\Adapter\\',
                 'Symfony\Component\Clock\Clock',
+                'Symfony\Component\Config\Resource\ClassExistenceResource',
                 'Symfony\Component\Config\Resource\ComposerResource',
                 'Symfony\Component\Console\Helper\\',
                 'Symfony\Component\Console\Terminal',
@@ -214,11 +220,20 @@ final class GlobalStateWatcher implements Extension
                 'Symfony\Component\ErrorHandler\\',
                 'Symfony\Component\Filesystem\\',
                 'Symfony\Component\HttpClient\Response\MockResponse',
+                'Symfony\Component\HttpFoundation\Request',
+                'Symfony\Component\HttpKernel\ControllerMetadata\ArgumentMetadataFactory',
                 'Symfony\Component\Mime\Address',
                 'Symfony\Component\Mime\MimeTypes\\',
+                'Symfony\Component\Mime\Part\File',
+                'Symfony\Component\Process\Process',
+                'Symfony\Component\PropertyAccess\PropertyAccessor',
+                'Symfony\Component\PropertyInfo\Extractor\ReflectionExtractor',
                 'Symfony\Component\String\\',
+                'Symfony\Component\Uid\\',
                 'Symfony\Component\VarDumper\\',
                 'Symfony\Component\Yaml\\',
+                'Symfony\Polyfill\DeepClone\DeepClone',
+                'VStelmakh\UrlHighlight\Matcher\Domains\TopLevelDomains',
                 'Webmozart\PathUtil\\',
             ] as $ignorePrefix) {
                 if (0 === strncmp($ignorePrefix, $class, \strlen($ignorePrefix))) {
@@ -226,7 +241,7 @@ final class GlobalStateWatcher implements Extension
                 }
             }
 
-            foreach ((new \ReflectionClass($class))->getProperties(\ReflectionProperty::IS_STATIC) as $property) {
+            foreach (new \ReflectionClass($class)->getProperties(\ReflectionProperty::IS_STATIC) as $property) {
                 if (!$property->isInitialized()) {
                     continue;
                 }
@@ -241,7 +256,7 @@ final class GlobalStateWatcher implements Extension
 
                 $value = $property->getValue();
 
-                if ($value === $property->getDefaultValue()) {
+                if ($property->hasDefaultValue() && $value === $property->getDefaultValue()) {
                     continue;
                 }
 

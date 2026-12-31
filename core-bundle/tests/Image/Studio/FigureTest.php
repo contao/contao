@@ -19,6 +19,7 @@ use Contao\CoreBundle\Image\ImageFactory;
 use Contao\CoreBundle\Image\Studio\Figure;
 use Contao\CoreBundle\Image\Studio\ImageResult;
 use Contao\CoreBundle\Image\Studio\LightboxResult;
+use Contao\CoreBundle\String\HtmlDecoder;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\File;
 use Contao\Files;
@@ -29,7 +30,7 @@ use Contao\System;
 use Imagine\Image\BoxInterface;
 use Imagine\Image\ImagineInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
 
@@ -38,11 +39,11 @@ class FigureTest extends TestCase
     protected function setUp(): void
     {
         $imageFactory = new ImageFactory(
-            $this->createMock(ResizerInterface::class),
-            $this->createMock(ImagineInterface::class),
-            $this->createMock(ImagineInterface::class),
+            $this->createStub(ResizerInterface::class),
+            $this->createStub(ImagineInterface::class),
+            $this->createStub(ImagineInterface::class),
             new Filesystem(),
-            $this->createMock(ContaoFramework::class),
+            $this->createStub(ContaoFramework::class),
             false,
             ['jpeg_quality' => 80],
             ['jpg', 'svg'],
@@ -68,7 +69,7 @@ class FigureTest extends TestCase
 
     public function testGetImage(): void
     {
-        $image = $this->createMock(ImageResult::class);
+        $image = $this->createStub(ImageResult::class);
         $figure = new Figure($image);
 
         $this->assertSame($image, $figure->getImage());
@@ -76,7 +77,7 @@ class FigureTest extends TestCase
 
     public function testHasNoLightboxOrMetadataByDefault(): void
     {
-        $image = $this->createMock(ImageResult::class);
+        $image = $this->createStub(ImageResult::class);
         $figure = new Figure($image);
 
         $this->assertFalse($figure->hasLightbox());
@@ -85,8 +86,8 @@ class FigureTest extends TestCase
 
     public function testGetLightbox(): void
     {
-        $image = $this->createMock(ImageResult::class);
-        $lightbox = $this->createMock(LightboxResult::class);
+        $image = $this->createStub(ImageResult::class);
+        $lightbox = $this->createStub(LightboxResult::class);
         $figure = new Figure($image, null, null, $lightbox);
 
         $this->assertTrue($figure->hasLightbox());
@@ -95,8 +96,8 @@ class FigureTest extends TestCase
 
     public function testGetLightboxSetViaCallback(): void
     {
-        $image = $this->createMock(ImageResult::class);
-        $lightbox = $this->createMock(LightboxResult::class);
+        $image = $this->createStub(ImageResult::class);
+        $lightbox = $this->createStub(LightboxResult::class);
         $called = 0;
 
         $lightboxClosure = function ($figure) use (&$called, $lightbox): LightboxResult {
@@ -117,7 +118,7 @@ class FigureTest extends TestCase
 
     public function testGetLightboxReturnsNullIfNotSet(): void
     {
-        $image = $this->createMock(ImageResult::class);
+        $image = $this->createStub(ImageResult::class);
         $figure = new Figure($image);
 
         $this->assertNull($figure->getLightbox());
@@ -125,7 +126,7 @@ class FigureTest extends TestCase
 
     public function testGetMetadata(): void
     {
-        $image = $this->createMock(ImageResult::class);
+        $image = $this->createStub(ImageResult::class);
         $metadata = new Metadata(['foo' => 'bar']);
         $figure = new Figure($image, $metadata);
 
@@ -135,7 +136,7 @@ class FigureTest extends TestCase
 
     public function testGetMetadataSetViaCallback(): void
     {
-        $image = $this->createMock(ImageResult::class);
+        $image = $this->createStub(ImageResult::class);
         $metadata = new Metadata(['foo' => 'bar']);
         $called = 0;
 
@@ -157,7 +158,7 @@ class FigureTest extends TestCase
 
     public function testGetMetadataReturnsNullIfNotSet(): void
     {
-        $image = $this->createMock(ImageResult::class);
+        $image = $this->createStub(ImageResult::class);
         $figure = new Figure($image);
 
         $this->assertNull($figure->getMetadata());
@@ -169,19 +170,18 @@ class FigureTest extends TestCase
         $lightbox = null;
 
         if ($withLightbox) {
-            $lightbox = $this->createMock(LightboxResult::class);
+            $lightbox = $this->createStub(LightboxResult::class);
             $lightbox
                 ->method('getLinkHref')
                 ->willReturn('path/from/lightbox')
             ;
-
             $lightbox
                 ->method('getGroupIdentifier')
                 ->willReturn('12345')
             ;
         }
 
-        $image = $this->createMock(ImageResult::class);
+        $image = $this->createStub(ImageResult::class);
 
         $figure = new Figure($image, $metadata, $attributes, $lightbox);
 
@@ -305,7 +305,7 @@ class FigureTest extends TestCase
 
     public function testGetOptions(): void
     {
-        $image = $this->createMock(ImageResult::class);
+        $image = $this->createStub(ImageResult::class);
         $options = ['attributes' => ['class' => 'foo'], 'custom' => new \stdClass()];
         $figure = new Figure($image, null, null, null, $options);
 
@@ -314,7 +314,7 @@ class FigureTest extends TestCase
 
     public function testGetOptionsSetViaCallback(): void
     {
-        $image = $this->createMock(ImageResult::class);
+        $image = $this->createStub(ImageResult::class);
         $options = ['attributes' => ['class' => 'foo'], 'custom' => new \stdClass()];
         $called = 0;
 
@@ -336,7 +336,7 @@ class FigureTest extends TestCase
 
     public function testGetOptionsReturnsEmptySetIfNotDefined(): void
     {
-        $image = $this->createMock(ImageResult::class);
+        $image = $this->createStub(ImageResult::class);
         $figure = new Figure($image);
 
         $this->assertSame([], $figure->getOptions());
@@ -432,7 +432,7 @@ class FigureTest extends TestCase
         $data = $figure->getLegacyTemplateData();
 
         $this->assertSame('Here <b>is</b> some <i>HTML</i>!', $data['caption']);
-        $this->assertSame('Here &lt;b&gt;is&lt;/b&gt; some &lt;i&gt;HTML&lt;/i&gt;!', $data['alt']);
+        $this->assertSame('Here <b>is</b> some <i>HTML</i>!', $data['alt']);
     }
 
     public function testWithHrefLinkAttribute(): void
@@ -485,33 +485,29 @@ class FigureTest extends TestCase
 
     public function testWithLightbox(): void
     {
-        $lightboxImage = $this->createMock(ImageResult::class);
+        $lightboxImage = $this->createStub(ImageResult::class);
         $lightboxImage
             ->method('getImg')
             ->willReturn(['lightbox img'])
         ;
-
         $lightboxImage
             ->method('getSources')
             ->willReturn(['lightbox sources'])
         ;
 
-        $lightbox = $this->createMock(LightboxResult::class);
+        $lightbox = $this->createStub(LightboxResult::class);
         $lightbox
             ->method('hasImage')
             ->willReturn(true)
         ;
-
         $lightbox
             ->method('getImage')
             ->willReturn($lightboxImage)
         ;
-
         $lightbox
             ->method('getGroupIdentifier')
             ->willReturn('12345')
         ;
-
         $lightbox
             ->method('getLinkHref')
             ->willReturn('foo://bar')
@@ -641,7 +637,45 @@ class FigureTest extends TestCase
         );
     }
 
-    private function mockImage(): ImageResult&MockObject
+    public function testTransformsSchemaOrgData(): void
+    {
+        $htmlDecoder = $this->createMock(HtmlDecoder::class);
+        $htmlDecoder
+            ->expects($this->once())
+            ->method('htmlToPlainText')
+            ->with('caption')
+            ->willReturn('plain-text-caption')
+        ;
+        $htmlDecoder
+            ->expects($this->once())
+            ->method('inputEncodedToPlainText')
+            ->with('title')
+            ->willReturn('plain-text-title')
+        ;
+
+        $figure = new Figure(
+            $this->mockImage(),
+            new Metadata([
+                Metadata::VALUE_ALT => 'alt',
+                Metadata::VALUE_TITLE => 'title',
+                Metadata::VALUE_CAPTION => 'caption',
+            ]),
+            htmlDecoder: $htmlDecoder,
+        );
+
+        $this->assertSame(
+            [
+                '@type' => 'ImageObject',
+                'caption' => 'plain-text-caption',
+                'contentUrl' => 'https://assets.url/files/public/foo.jpg',
+                'identifier' => 'https://assets.url/files/public/foo.jpg',
+                'name' => 'plain-text-title',
+            ],
+            $figure->getSchemaOrgData(),
+        );
+    }
+
+    private function mockImage(): ImageResult&Stub
     {
         $img = ['img foo'];
         $sources = ['sources foo'];
@@ -650,44 +684,39 @@ class FigureTest extends TestCase
         $originalWidth = 100;
         $originalHeight = 50;
 
-        $originalSize = $this->createMock(BoxInterface::class);
+        $originalSize = $this->createStub(BoxInterface::class);
         $originalSize
             ->method('getWidth')
             ->willReturn($originalWidth)
         ;
-
         $originalSize
             ->method('getHeight')
             ->willReturn($originalHeight)
         ;
 
-        $originalDimensions = $this->createMock(ImageDimensions::class);
+        $originalDimensions = $this->createStub(ImageDimensions::class);
         $originalDimensions
             ->method('getSize')
             ->willReturn($originalSize)
         ;
 
-        $image = $this->createMock(ImageResult::class);
+        $image = $this->createStub(ImageResult::class);
         $image
             ->method('getOriginalDimensions')
             ->willReturn($originalDimensions)
         ;
-
         $image
             ->method('getImg')
             ->willReturn($img)
         ;
-
         $image
             ->method('getSources')
             ->willReturn($sources)
         ;
-
         $image
             ->method('getFilePath')
             ->willReturn($filePath)
         ;
-
         $image
             ->method('getImageSrc')
             ->willReturnMap([

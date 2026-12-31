@@ -13,9 +13,9 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\EventListener\DataContainer;
 
 use Contao\CoreBundle\EventListener\DataContainer\EnumOptionsListener;
-use Contao\CoreBundle\Tests\Fixtures\Enum\IntBackedEnum;
-use Contao\CoreBundle\Tests\Fixtures\Enum\StringBackedEnum;
-use Contao\CoreBundle\Tests\Fixtures\Enum\TranslatableEnum;
+use Contao\CoreBundle\Fixtures\Enum\IntBackedEnum;
+use Contao\CoreBundle\Fixtures\Enum\StringBackedEnum;
+use Contao\CoreBundle\Fixtures\Enum\TranslatableEnum;
 use Contao\CoreBundle\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -37,7 +37,7 @@ class EnumOptionsListenerTest extends TestCase
             ],
         ];
 
-        $listener = new EnumOptionsListener($this->createMock(TranslatorInterface::class));
+        $listener = new EnumOptionsListener($this->createStub(TranslatorInterface::class));
         $listener('tl_foo');
 
         $this->assertSame($dca, $GLOBALS['TL_DCA']['tl_foo']);
@@ -58,7 +58,7 @@ class EnumOptionsListenerTest extends TestCase
             ],
         ];
 
-        $listener = new EnumOptionsListener($this->createMock(TranslatorInterface::class));
+        $listener = new EnumOptionsListener($this->createStub(TranslatorInterface::class));
         $listener('tl_foo');
 
         $this->assertSame(
@@ -78,7 +78,7 @@ class EnumOptionsListenerTest extends TestCase
             ],
         ];
 
-        $listener = new EnumOptionsListener($this->createMock(TranslatorInterface::class));
+        $listener = new EnumOptionsListener($this->createStub(TranslatorInterface::class));
         $listener('tl_foo');
 
         $this->assertSame($dca, $GLOBALS['TL_DCA']['tl_foo']);
@@ -95,7 +95,7 @@ class EnumOptionsListenerTest extends TestCase
             ],
         ];
 
-        $listener = new EnumOptionsListener($this->createMock(TranslatorInterface::class));
+        $listener = new EnumOptionsListener($this->createStub(TranslatorInterface::class));
         $listener('tl_foo');
 
         $this->assertSame($dca, $GLOBALS['TL_DCA']['tl_foo']);
@@ -157,7 +157,7 @@ class EnumOptionsListenerTest extends TestCase
             ],
         ];
 
-        $listener = new EnumOptionsListener($this->createMock(TranslatorInterface::class));
+        $listener = new EnumOptionsListener($this->createStub(TranslatorInterface::class));
         $listener('tl_foo');
 
         $this->assertSame(

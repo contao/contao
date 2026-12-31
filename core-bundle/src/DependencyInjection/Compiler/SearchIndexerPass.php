@@ -38,17 +38,17 @@ class SearchIndexerPass implements CompilerPassInterface
         );
 
         if (!$indexers || !$container->hasDefinition(self::DELEGATING_SERVICE_ID)) {
-            // Remove delegating indexer
-            $container->removeDefinition(self::DELEGATING_SERVICE_ID);
-
-            // Remove search index listener
-            $container->removeDefinition('contao.listener.search_index');
-
-            // Remove search index crawl subscriber
-            $container->removeDefinition('contao.crawl.escargot.search_index_subscriber');
+            // Remove services that access the search index tables, which do not exist
+            // without an indexer
+            foreach (array_keys($container->findTaggedServiceIds('contao.requires_search_indexer')) as $serviceId) {
+                $container->removeDefinition($serviceId);
+            }
 
             return;
         }
+
+        // Keep the search DCA and purge job if indexing is enabled
+        $container->removeDefinition('contao.listener.data_container.disable_search_index');
 
         $definition = $container->findDefinition(self::DELEGATING_SERVICE_ID);
 

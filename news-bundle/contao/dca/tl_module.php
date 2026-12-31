@@ -9,12 +9,12 @@
  */
 
 use Contao\Backend;
-use Contao\BackendUser;
 use Contao\Controller;
 use Contao\Database;
 use Contao\DataContainer;
 use Contao\NewsBundle\Security\ContaoNewsPermissions;
 use Contao\System;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 
 // Add a palette selector
 $GLOBALS['TL_DCA']['tl_module']['palettes']['__selector__'][] = 'news_format';
@@ -31,9 +31,9 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['news_archives'] = array
 (
 	'inputType'               => 'checkbox',
 	'options_callback'        => array('tl_module_news', 'getNewsArchives'),
-	'eval'                    => array('multiple'=>true, 'mandatory'=>true),
-	'sql'                     => "blob NULL",
-	'relation'                => array('table'=>'tl_news_archive', 'type'=>'hasMany', 'load'=>'lazy')
+	'eval'                    => array('multiple' => true, 'mandatory' => true),
+	'sql'                     => array('type' => 'blob', 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_BLOB, 'notnull' => false),
+	'relation'                => array('table' => 'tl_news_archive', 'type' => 'hasMany', 'load' => 'lazy')
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['news_featured'] = array
@@ -41,8 +41,8 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['news_featured'] = array
 	'inputType'               => 'select',
 	'options'                 => array('all_items', 'featured', 'unfeatured', 'featured_first'),
 	'reference'               => &$GLOBALS['TL_LANG']['tl_module'],
-	'eval'                    => array('tl_class'=>'w50 clr'),
-	'sql'                     => "varchar(16) COLLATE ascii_bin NOT NULL default 'all_items'"
+	'eval'                    => array('tl_class' => 'w50 clr'),
+	'sql'                     => array('type' => 'string', 'length' => 16, 'default' => 'all_items', 'platformOptions' => array('collation' => 'ascii_bin'))
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['news_jumpToCurrent'] = array
@@ -50,8 +50,8 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['news_jumpToCurrent'] = array
 	'inputType'               => 'select',
 	'options'                 => array('hide_module', 'show_current', 'all_items'),
 	'reference'               => &$GLOBALS['TL_LANG']['tl_module'],
-	'eval'                    => array('tl_class'=>'w50'),
-	'sql'                     => "varchar(16) COLLATE ascii_bin NOT NULL default ''"
+	'eval'                    => array('tl_class' => 'w50'),
+	'sql'                     => array('type' => 'string', 'length' => 16, 'default' => '', 'platformOptions' => array('collation' => 'ascii_bin'))
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['news_readerModule'] = array
@@ -59,8 +59,8 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['news_readerModule'] = array
 	'inputType'               => 'select',
 	'options_callback'        => array('tl_module_news', 'getReaderModules'),
 	'reference'               => &$GLOBALS['TL_LANG']['tl_module'],
-	'eval'                    => array('includeBlankOption'=>true, 'tl_class'=>'w50'),
-	'sql'                     => "int(10) unsigned NOT NULL default 0"
+	'eval'                    => array('includeBlankOption' => true, 'tl_class' => 'w50'),
+	'sql'                     => array('type' => 'integer', 'unsigned' => true, 'default' => 0)
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['news_template'] = array
@@ -69,8 +69,8 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['news_template'] = array
 	'options_callback' => static function () {
 		return Controller::getTemplateGroup('news_');
 	},
-	'eval'                    => array('includeBlankOption'=>true, 'chosen'=>true, 'tl_class'=>'w50'),
-	'sql'                     => "varchar(64) COLLATE ascii_bin NOT NULL default ''"
+	'eval'                    => array('includeBlankOption' => true, 'chosen' => true, 'tl_class' => 'w50'),
+	'sql'                     => array('type' => 'string', 'length' => 64, 'default' => '', 'platformOptions' => array('collation' => 'ascii_bin'))
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['news_format'] = array
@@ -78,8 +78,8 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['news_format'] = array
 	'inputType'               => 'select',
 	'options'                 => array('news_day', 'news_month', 'news_year'),
 	'reference'               => &$GLOBALS['TL_LANG']['tl_module'],
-	'eval'                    => array('tl_class'=>'w50 clr', 'submitOnChange'=>true),
-	'sql'                     => "varchar(32) COLLATE ascii_bin NOT NULL default 'news_month'"
+	'eval'                    => array('tl_class' => 'w50 clr', 'submitOnChange' => true),
+	'sql'                     => array('type' => 'string', 'length' => 32, 'default' => 'news_month', 'platformOptions' => array('collation' => 'ascii_bin'))
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['news_startDay'] = array
@@ -87,8 +87,8 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['news_startDay'] = array
 	'inputType'               => 'select',
 	'options'                 => array(0, 1, 2, 3, 4, 5, 6),
 	'reference'               => &$GLOBALS['TL_LANG']['DAYS'],
-	'eval'                    => array('tl_class'=>'w50'),
-	'sql'                     => "smallint(5) unsigned NOT NULL default 0"
+	'eval'                    => array('tl_class' => 'w50'),
+	'sql'                     => array('type' => 'smallint', 'unsigned' => true, 'default' => 0)
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['news_order'] = array
@@ -96,8 +96,8 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['news_order'] = array
 	'inputType'               => 'select',
 	'options_callback'        => array('tl_module_news', 'getSortingOptions'),
 	'reference'               => &$GLOBALS['TL_LANG']['tl_module'],
-	'eval'                    => array('tl_class'=>'w50'),
-	'sql'                     => "varchar(32) COLLATE ascii_bin NOT NULL default 'order_date_desc'"
+	'eval'                    => array('tl_class' => 'w50'),
+	'sql'                     => array('type' => 'string', 'length' => 32, 'default' => 'order_date_desc', 'platformOptions' => array('collation' => 'ascii_bin'))
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['news_showQuantity'] = array
@@ -109,7 +109,7 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['news_showQuantity'] = array
 $GLOBALS['TL_DCA']['tl_module']['fields']['news_keepCanonical'] = array
 (
 	'inputType'               => 'checkbox',
-	'eval'                    => array('tl_class'=>'w50'),
+	'eval'                    => array('tl_class' => 'w50'),
 	'sql'                     => array('type' => 'boolean', 'default' => false)
 );
 
@@ -127,13 +127,6 @@ class tl_module_news extends Backend
 	 */
 	public function getNewsArchives()
 	{
-		$user = BackendUser::getInstance();
-
-		if (!$user->isAdmin && !is_array($user->news))
-		{
-			return array();
-		}
-
 		$arrArchives = array();
 		$objArchives = Database::getInstance()->execute("SELECT id, title FROM tl_news_archive ORDER BY title");
 		$security = System::getContainer()->get('security.helper');

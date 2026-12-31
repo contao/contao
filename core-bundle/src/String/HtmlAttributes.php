@@ -12,23 +12,40 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\String;
 
+use Contao\StringUtil;
+
 /**
- * @implements \IteratorAggregate<string, string>
- * @implements \ArrayAccess<string, string|int|bool|\Stringable|null>
+ * @implements \IteratorAggregate<string, string|false>
+ * @implements \ArrayAccess<string, \Stringable|bool|float|int|string|null>
  */
 class HtmlAttributes implements \Stringable, \JsonSerializable, \IteratorAggregate, \ArrayAccess
 {
+    private const ATTRIBUTE_SEPARATORS = [
+        'accept' => ', ',
+        'exportparts' => ', ',
+        'imagesizes' => ', ',
+        'imagesrcset' => ', ',
+        'media' => ', ',
+        'sizes' => ', ',
+        'srcset' => ', ',
+        'allow' => '; ',
+        'csp' => '; ',
+        'coords' => ',',
+    ];
+
+    private const ESCAPED_VALUE_CACHE_LIMIT = 4096;
+
+    private const VALIDATED_NAME_CACHE_LIMIT = 256;
+
     /**
      * @var array<array-key, string>
      */
     private array $attributes = [];
 
-    private bool $doubleEncoding = false;
-
     /**
-     * @param iterable<string, string|int|bool|\Stringable|null>|string|self|null $attributes
+     * @param iterable<string, \Stringable|bool|float|int|string|null>|string|self|null $attributes
      */
-    public function __construct(self|iterable|string|null $attributes = null)
+    public function __construct(iterable|self|string|null $attributes = null)
     {
         $this->mergeWith($attributes);
     }
@@ -49,29 +66,32 @@ class HtmlAttributes implements \Stringable, \JsonSerializable, \IteratorAggrega
      *
      * If a falsy $condition is specified, the method is a no-op.
      *
-     * @param iterable<string, string|int|bool|\Stringable|null>|string|self|null $attributes
+     * @param iterable<string, \Stringable|bool|float|int|string|null>|string|self|null $attributes
      */
-    public function mergeWith(self|iterable|string|null $attributes = null, mixed $condition = true): self
+    public function mergeWith(iterable|self|string|null $attributes = null, mixed $condition = true): self
     {
         if (empty($attributes) || !$this->test($condition)) {
             return $this;
         }
 
-        // Merge values if possible, set them otherwise
-        $mergeSet = function (string $name, \Stringable|bool|int|string|null $value): void {
-            if ('class' === $name) {
-                $this->addClass($value);
-            } elseif ('style' === $name) {
-                $this->addStyle($value);
-            } else {
-                $this->set($name, $value);
+        if ($attributes instanceof RecordingHtmlAttributes) {
+            $attributes->replay($this);
+
+            return $this;
+        }
+
+        if ($attributes instanceof self) {
+            foreach ($attributes->attributes as $name => $value) {
+                $this->mergeAttribute((string) $name, $value, true);
             }
-        };
+
+            return $this;
+        }
 
         if (\is_string($attributes)) {
             foreach ($this->parseString($attributes) as $name => $value) {
                 try {
-                    $mergeSet($name, $value);
+                    $this->mergeAttribute($name, $value);
                 } catch (\InvalidArgumentException) {
                     // Skip invalid attributes
                 }
@@ -81,7 +101,7 @@ class HtmlAttributes implements \Stringable, \JsonSerializable, \IteratorAggrega
         }
 
         foreach ($attributes as $name => $value) {
-            $mergeSet((string) $name, $value);
+            $this->mergeAttribute((string) $name, $value);
         }
 
         return $this;
@@ -94,17 +114,23 @@ class HtmlAttributes implements \Stringable, \JsonSerializable, \IteratorAggrega
      *
      * If a falsy $condition is specified, the method is a no-op.
      */
-    public function set(string $name, \Stringable|bool|int|string|null $value = true, mixed $condition = true): self
+    public function set(string $name, \Stringable|bool|float|int|string|null $value = true, mixed $condition = true): self
     {
         if (!$this->test($condition)) {
             return $this;
         }
 
+        if (\is_float($value)) {
+            try {
+                $value = StringUtil::numberToString($value);
+            } catch (\InvalidArgumentException) {
+                $value = false;
+            }
+        }
+
         $name = strtolower($name);
 
-        if (!preg_match('(^[^>\s/][^>\s/=]*$)', $name) || !preg_match('//u', $name) || str_contains($name, "\x00")) {
-            throw new \InvalidArgumentException(\sprintf('An HTML attribute name must be valid UTF-8 and not contain the characters >, /, = or whitespace, got "%s".', $name));
-        }
+        $this->validateAttributeName($name);
 
         // Unset if value is set to false
         if (false === $value) {
@@ -113,7 +139,13 @@ class HtmlAttributes implements \Stringable, \JsonSerializable, \IteratorAggrega
             return $this;
         }
 
-        $this->attributes[$name] = true === $value ? '' : (string) $value;
+        $normalizedValue = true === $value ? '' : (string) $value;
+
+        if (($this->attributes[$name] ?? null) === $normalizedValue) {
+            return $this;
+        }
+
+        $this->attributes[$name] = $normalizedValue;
 
         // Normalize class names and style attributes
         if ('class' === $name) {
@@ -128,7 +160,7 @@ class HtmlAttributes implements \Stringable, \JsonSerializable, \IteratorAggrega
     /**
      * Set the property $name to $value if the value is truthy.
      */
-    public function setIfExists(string $name, \Stringable|bool|int|string|null $value): self
+    public function setIfExists(string $name, \Stringable|bool|float|int|string|null $value): self
     {
         if ($this->test($value)) {
             $this->set($name, $value);
@@ -151,6 +183,127 @@ class HtmlAttributes implements \Stringable, \JsonSerializable, \IteratorAggrega
         unset($this->attributes[strtolower($name)]);
 
         return $this;
+    }
+
+    /**
+     * Adds $values to a list in the property $name. The used separator depends on the
+     * attribute name and defaults to a single space character. Class and style use
+     * their respective syntax.
+     *
+     * If a falsy $condition is specified, the method is a no-op.
+     *
+     * @param \Stringable|array<string>|float|int|string|null $values
+     */
+    public function add(string $name, \Stringable|array|float|int|string|null $values = null, mixed $condition = true, string|null $separator = null): self
+    {
+        if (!$this->test($condition)) {
+            return $this;
+        }
+
+        if (\is_float($values)) {
+            try {
+                $values = StringUtil::numberToString($values);
+            } catch (\InvalidArgumentException) {
+                return $this;
+            }
+        }
+
+        $name = strtolower($name);
+
+        $this->validateAttributeName($name);
+
+        $values = \is_array($values) ? $values : (string) $values;
+
+        if ('' === $values || [] === $values) {
+            return $this;
+        }
+
+        if ('class' === $name) {
+            return $this->addClass($values);
+        }
+
+        if ('style' === $name) {
+            return $this->addStyle($values);
+        }
+
+        $separator ??= self::ATTRIBUTE_SEPARATORS[$name] ?? ' ';
+
+        if ('' !== ($previousValue = $this->attributes[$name] ?? '')) {
+            $previousValue .= $separator;
+        }
+
+        if (\is_array($values)) {
+            $values = implode($separator, $values);
+        }
+
+        return $this->set($name, "$previousValue$values");
+    }
+
+    /**
+     * Removes $values from a list in the property $name. The used separator depends
+     * on the attribute name and defaults to a single space character. Class and style
+     * use their respective syntax. Empty attributes get unset.
+     *
+     * If a falsy $condition is specified, the method is a no-op.
+     *
+     * @param \Stringable|array<string>|float|int|string|null $values
+     */
+    public function remove(string $name, \Stringable|array|float|int|string|null $values = null, mixed $condition = true, string|null $separator = null): self
+    {
+        if (!$this->test($condition)) {
+            return $this;
+        }
+
+        if (\is_float($values)) {
+            try {
+                $values = StringUtil::numberToString($values);
+            } catch (\InvalidArgumentException) {
+                return $this;
+            }
+        }
+
+        $name = strtolower($name);
+
+        $this->validateAttributeName($name);
+
+        $values = \is_array($values) ? $values : (string) $values;
+
+        if ('' === $values || [] === $values) {
+            return $this;
+        }
+
+        if ('class' === $name) {
+            return $this->removeClass($values);
+        }
+
+        if ('style' === $name) {
+            return $this->removeStyle($values);
+        }
+
+        $listValue = $this->attributes[$name] ?? '';
+        $separator ??= self::ATTRIBUTE_SEPARATORS[$name] ?? ' ';
+        $separatorTrimmed = trim($separator);
+
+        if ('' === $separatorTrimmed || $separatorTrimmed === $separator) {
+            $separatorRegex = preg_quote($separator, '/');
+        } else {
+            $separatorRegex = '\s*'.preg_quote($separatorTrimmed, '/').'\s*';
+        }
+
+        if (!\is_array($values)) {
+            $values = preg_split("/$separatorRegex/", $values, -1, PREG_SPLIT_NO_EMPTY);
+        }
+
+        foreach ($values as $item) {
+            $item = preg_quote($item, '/');
+            $listValue = preg_replace("/$separatorRegex$item(?=$separatorRegex|$)|(?:^|\\G)$item(?:$separatorRegex|$)/", '', $listValue);
+        }
+
+        if ('' === $listValue) {
+            $listValue = false;
+        }
+
+        return $this->set($name, $listValue);
     }
 
     /**
@@ -222,7 +375,7 @@ class HtmlAttributes implements \Stringable, \JsonSerializable, \IteratorAggrega
      *
      * If a falsy $condition is specified, the method is a no-op.
      *
-     * @param string|array<int|string, string> $styles
+     * @param string|list<string>|array<int|string, string|int|float|bool|null> $styles
      */
     public function addStyle(array|string $styles, mixed $condition = true): self
     {
@@ -230,14 +383,25 @@ class HtmlAttributes implements \Stringable, \JsonSerializable, \IteratorAggrega
             return $this;
         }
 
+        $stylesToRemove = [];
+
         if (\is_array($styles)) {
             foreach ($styles as $prop => $value) {
                 if (\is_string($prop)) {
-                    $styles[$prop] = "$prop:$value";
+                    if ('' === (string) $value) {
+                        $stylesToRemove[] = $prop;
+                        unset($styles[$prop]);
+                    } else {
+                        $styles[$prop] = "$prop:$value";
+                    }
                 }
             }
 
             $styles = implode(';', $styles);
+        }
+
+        if ($stylesToRemove) {
+            $this->removeStyle($stylesToRemove);
         }
 
         $mergedStyles = [...$this->parseStyles($this->attributes['style'] ?? ''), ...$this->parseStyles($styles)];
@@ -294,9 +458,12 @@ class HtmlAttributes implements \Stringable, \JsonSerializable, \IteratorAggrega
         return $this;
     }
 
+    /**
+     * @deprecated Deprecated since Contao 6.0, to be removed in Contao 7.
+     */
     public function setDoubleEncoding(bool $doubleEncoding): self
     {
-        $this->doubleEncoding = $doubleEncoding;
+        trigger_deprecation('contao/core-bundle', '6.0', 'Using "%s()" is a no-op and will no longer exist in Contao 7.', __METHOD__);
 
         return $this;
     }
@@ -310,7 +477,9 @@ class HtmlAttributes implements \Stringable, \JsonSerializable, \IteratorAggrega
     {
         $attributes = [];
 
-        foreach ($this->getIterator() as $name => $value) {
+        foreach ($this->attributes as $name => $value) {
+            $name = (string) $name;
+
             // Special case if the attribute name starts with an equals sign and the previous
             // attribute was a boolean attribute
             if ('=' === $name[0] && !str_ends_with($attributes[\count($attributes) - 1] ?? '"', '"')) {
@@ -326,7 +495,7 @@ class HtmlAttributes implements \Stringable, \JsonSerializable, \IteratorAggrega
     }
 
     /**
-     * @return \Generator<string, string>
+     * @return \Generator<string, string|false>
      */
     public function getIterator(): \Generator
     {
@@ -365,10 +534,27 @@ class HtmlAttributes implements \Stringable, \JsonSerializable, \IteratorAggrega
         return (object) $this->attributes;
     }
 
+    protected function validateAttributeName(string $name): void
+    {
+        static $validatedNames = [];
+
+        if (!isset($validatedNames[$name])) {
+            if (!preg_match('(^[^>\t\n\r\f /\x00][^>\t\n\r\f /\x00=]*$)u', $name)) {
+                throw new \InvalidArgumentException(\sprintf('An HTML attribute name must be valid UTF-8 and not contain the characters >, /, = or whitespace, got "%s".', $name));
+            }
+
+            $validatedNames[$name] = true;
+
+            if (\count($validatedNames) > self::VALIDATED_NAME_CACHE_LIMIT) {
+                unset($validatedNames[array_key_first($validatedNames)]);
+            }
+        }
+    }
+
     /**
      * Returns true if the argument is truthy.
      */
-    private function test(mixed $condition): bool
+    protected function test(mixed $condition): bool
     {
         if ($condition instanceof \Stringable) {
             $condition = (string) $condition;
@@ -383,6 +569,19 @@ class HtmlAttributes implements \Stringable, \JsonSerializable, \IteratorAggrega
     private function split(string $value): array
     {
         return array_filter(preg_split('/\s+/', $value));
+    }
+
+    private function mergeAttribute(string $name, \Stringable|bool|float|int|string|null $value, bool $trusted = false): void
+    {
+        if ('class' === $name && false !== $value && (!$trusted || isset($this->attributes[$name]))) {
+            $this->addClass((string) $value);
+        } elseif ('style' === $name && false !== $value && (!$trusted || isset($this->attributes[$name]))) {
+            $this->addStyle((string) $value);
+        } elseif ($trusted && false !== $value) {
+            $this->attributes[$name] = (string) $value;
+        } else {
+            $this->set($name, $value);
+        }
     }
 
     /**
@@ -437,13 +636,28 @@ class HtmlAttributes implements \Stringable, \JsonSerializable, \IteratorAggrega
 
     private function escapeValue(string $name, string $value): string
     {
+        static $escapedValues = [];
+
         if (!preg_match('//u', $value) || str_contains($value, "\x00")) {
             throw new \RuntimeException(\sprintf('The value of property "%s" is not a valid UTF-8 string.', $name));
         }
 
-        $value = htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, null, $this->doubleEncoding || 1 === preg_match('/["\'<>]/', $value));
+        $cacheKey = $value;
 
-        return str_replace(['{{', '}}'], ['&#123;&#123;', '&#125;&#125;'], $value);
+        if (isset($escapedValues[$cacheKey])) {
+            return $escapedValues[$cacheKey];
+        }
+
+        $value = htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
+        $value = str_replace(['{{', '}}'], ['&#123;&#123;', '&#125;&#125;'], $value);
+
+        $escapedValues[$cacheKey] = $value;
+
+        if (\count($escapedValues) > self::ESCAPED_VALUE_CACHE_LIMIT) {
+            unset($escapedValues[array_key_first($escapedValues)]);
+        }
+
+        return $value;
     }
 
     /**
@@ -503,7 +717,12 @@ class HtmlAttributes implements \Stringable, \JsonSerializable, \IteratorAggrega
                 // Spacing according to https://www.w3.org/TR/cssom-1/#serialize-a-css-declaration
                 $property = trim(substr($match[0], 0, -1), " \n\r\t\v\f");
                 $value = trim(substr($declaration, \strlen($match[0])), " \n\r\t\v\f");
-                $result[$this->decodeStyleProperty($match[1])][] = "$property: $value;";
+                $propertyDecoded = $this->decodeStyleProperty($match[1]);
+
+                $result[$propertyDecoded][] = match (true) {
+                    '' === $value && !str_starts_with($propertyDecoded, '--') => '',
+                    default => "$property: $value;",
+                };
             }
         }
 
@@ -536,6 +755,6 @@ class HtmlAttributes implements \Stringable, \JsonSerializable, \IteratorAggrega
     {
         // Serialize styles according to
         // https://www.w3.org/TR/cssom-1/#serialize-a-css-declaration-block
-        return implode(' ', array_merge(...array_values($styles)));
+        return implode(' ', array_filter(array_merge(...array_values($styles))));
     }
 }

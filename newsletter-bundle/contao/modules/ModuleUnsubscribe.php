@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Symfony\Component\Mime\Email;
 use Symfony\Component\Routing\Exception\ExceptionInterface;
 
 /**
@@ -44,7 +45,7 @@ class ModuleUnsubscribe extends Module
 			$objTemplate->title = $this->headline;
 			$objTemplate->id = $this->id;
 			$objTemplate->link = $this->name;
-			$objTemplate->href = StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id)));
+			$objTemplate->href = System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id));
 
 			return $objTemplate->parse();
 		}
@@ -85,10 +86,19 @@ class ModuleUnsubscribe extends Module
 				'name' => 'unsubscribe_' . $this->id,
 				'label' => $GLOBALS['TL_LANG']['MSC']['securityQuestion'],
 				'inputType' => 'captcha',
-				'eval' => array('mandatory'=>true)
+				'eval' => array('mandatory'=>true, 'required'=>true)
 			);
 
-			$objWidget = new FormCaptcha(FormCaptcha::getAttributesFromDca($arrField, $arrField['name']));
+			/** @var class-string<FormCaptcha> $strClass */
+			$strClass = $GLOBALS['TL_FFL']['captcha'] ?? null;
+
+			// Fallback to default if the class is not defined
+			if (!class_exists($strClass))
+			{
+				$strClass = FormCaptcha::class;
+			}
+
+			$objWidget = new $strClass($strClass::getAttributesFromDca($arrField, $arrField['name']));
 		}
 
 		$strFormId = 'tl_unsubscribe_' . $this->id;
@@ -117,9 +127,9 @@ class ModuleUnsubscribe extends Module
 		{
 			$flashBag = $session->getFlashBag();
 
-			if ($flashBag->has('nl_removed'))
+			if ($flashBag->has('nl_removed_' . $this->id))
 			{
-				$arrMessages = $flashBag->get('nl_removed');
+				$arrMessages = $flashBag->get('nl_removed_' . $this->id);
 
 				$this->Template->mclass = 'confirm';
 				$this->Template->message = $arrMessages[0];
@@ -142,11 +152,13 @@ class ModuleUnsubscribe extends Module
 		$this->Template->channels = $arrChannels;
 		$this->Template->showChannels = !$this->nl_hideChannels;
 		$this->Template->email = Input::get('email');
-		$this->Template->submit = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['unsubscribe']);
-		$this->Template->channelsLabel = $GLOBALS['TL_LANG']['MSC']['nl_channels'];
-		$this->Template->emailLabel = $GLOBALS['TL_LANG']['MSC']['emailAddress'];
+		$this->Template->submit = $GLOBALS['TL_LANG']['MSC']['unsubscribe'];
 		$this->Template->formId = $strFormId;
 		$this->Template->id = $this->id;
+
+		// Backwards compatibility
+		$this->Template->channelsLabel = $GLOBALS['TL_LANG']['MSC']['nl_channels'];
+		$this->Template->emailLabel = $GLOBALS['TL_LANG']['MSC']['emailAddress'];
 	}
 
 	/**
@@ -194,7 +206,18 @@ class ModuleUnsubscribe extends Module
 
 		$this->Template->selectedChannels = $arrChannels;
 
-		// Check if there are any new subscriptions
+		// Validate the captcha before checking for existing subscriptions
+		if ($objWidget !== null)
+		{
+			$objWidget->validate();
+
+			if ($objWidget->hasErrors())
+			{
+				return false;
+			}
+		}
+
+		// Check if there are any existing subscriptions
 		$arrSubscriptions = array();
 
 		if (($objSubscription = NewsletterRecipientsModel::findBy(array("email=? AND active=1"), $varInput)) !== null)
@@ -210,17 +233,6 @@ class ModuleUnsubscribe extends Module
 			$this->Template->message = $GLOBALS['TL_LANG']['ERR']['unsubscribed'];
 
 			return false;
-		}
-
-		// Validate the captcha
-		if ($objWidget !== null)
-		{
-			$objWidget->validate();
-
-			if ($objWidget->hasErrors())
-			{
-				return false;
-			}
 		}
 
 		return array($varInput, $arrChannels);
@@ -273,12 +285,13 @@ class ModuleUnsubscribe extends Module
 		$arrData['channel'] = $arrData['channels'] = implode("\n", $arrChannels);
 
 		// Confirmation e-mail
-		$objEmail = new Email();
-		$objEmail->from = $GLOBALS['TL_ADMIN_EMAIL'] ?? null;
-		$objEmail->fromName = $GLOBALS['TL_ADMIN_NAME'] ?? null;
-		$objEmail->subject = \sprintf($GLOBALS['TL_LANG']['MSC']['nl_subject'], Idna::decode(Environment::get('host')));
-		$objEmail->text = System::getContainer()->get('contao.string.simple_token_parser')->parse($this->nl_unsubscribe, $arrData);
-		$objEmail->sendTo($strEmail);
+		$objEmail = new Email()
+			->to($strEmail)
+			->subject(\sprintf($GLOBALS['TL_LANG']['MSC']['nl_subject'], Idna::decode(Environment::get('host'))))
+			->text(System::getContainer()->get('contao.string.simple_token_parser')->parse($this->nl_unsubscribe, $arrData))
+		;
+
+		System::getContainer()->get('mailer')->send($objEmail);
 
 		// Redirect to the jumpTo page
 		if ($objTarget = PageModel::findById($this->objModel->jumpTo))
@@ -293,7 +306,7 @@ class ModuleUnsubscribe extends Module
 			}
 		}
 
-		System::getContainer()->get('request_stack')->getSession()->getFlashBag()->set('nl_removed', $GLOBALS['TL_LANG']['MSC']['nl_removed']);
+		System::getContainer()->get('request_stack')->getSession()->getFlashBag()->set('nl_removed_' . $this->id, $GLOBALS['TL_LANG']['MSC']['nl_removed']);
 
 		$this->reload();
 	}

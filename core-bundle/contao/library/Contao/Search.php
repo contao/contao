@@ -37,6 +37,12 @@ class Search
 	 */
 	public static function indexPage($arrData)
 	{
+		// The search tables do not exist if there is no search indexer
+		if (!System::getContainer()->has('contao.search.indexer'))
+		{
+			return false;
+		}
+
 		$objDatabase = Database::getInstance();
 
 		$arrSet['tstamp'] = time();
@@ -204,7 +210,7 @@ class Search
 						->execute($objIndex->id);
 				}
 
-				// The same page has been indexed under a different URL already (see #8460)
+				// The same page has already been indexed under a different URL (see #8460)
 				return false;
 			}
 
@@ -254,19 +260,22 @@ class Search
 				$arrIndex[$strWord] = 1;
 			}
 
-			// Decrement document frequency counts
-			$objDatabase
-				->prepare("
-					UPDATE tl_search_term
-					INNER JOIN tl_search_index ON tl_search_term.id = tl_search_index.termId AND tl_search_index.pid = ?
-					SET documentFrequency = GREATEST(1, documentFrequency) - 1
-				")
-				->execute($intInsertId);
+			if ($objIndex->numRows)
+			{
+				// Decrement document frequency counts
+				$objDatabase
+					->prepare("
+						UPDATE tl_search_term
+						INNER JOIN tl_search_index ON tl_search_term.id = tl_search_index.termId AND tl_search_index.pid = ?
+						SET documentFrequency = GREATEST(1, documentFrequency) - 1
+					")
+					->execute($intInsertId);
 
-			// Remove the existing index
-			$objDatabase
-				->prepare("DELETE FROM tl_search_index WHERE pid=?")
-				->execute($intInsertId);
+				// Remove the existing index
+				$objDatabase
+					->prepare("DELETE FROM tl_search_index WHERE pid=?")
+					->execute($intInsertId);
+			}
 
 			// Add new terms and increment frequency counts of existing terms
 			$objDatabase
@@ -324,7 +333,7 @@ class Search
 
 		list($intMinId, $intMaxId, $intCount) = array_map('intval', $row);
 
-		// If the whole corpus has few documents we want to update the vector length of all documents
+		// If the whole corpus has few documents, we want to update the vector length of all documents
 		if ($intCount <= 200)
 		{
 			$arrRandomIds = $objDatabase->query("SELECT id FROM tl_search")->fetchEach('id');
@@ -377,16 +386,13 @@ class Search
 		$iterator = \IntlRuleBasedBreakIterator::createWordInstance($strLocale);
 		$iterator->setText($strText);
 
-		// As the search index is shared across all languages, we can not use
-		// locale specific rules here (like de-ASCII or tr-Lower).
-		if (\in_array('Latin-ASCII', \Transliterator::listIDs(), true))
-		{
-			$transliterator = \Transliterator::createFromRules('::Latin-ASCII; ::Lower;');
-		}
-		else
-		{
-			$transliterator = \Transliterator::create('Lower');
-		}
+		static $transliterator;
+
+		// As the search index is shared across all languages, we cannot use
+		// locale-specific rules here (like de-ASCII or tr-Lower).
+		$transliterator ??= \in_array('Latin-ASCII', \Transliterator::listIDs(), true)
+			? \Transliterator::createFromRules('::Latin-ASCII; ::Lower;')
+			: \Transliterator::create('Lower');
 
 		$words = array();
 
@@ -413,8 +419,8 @@ class Search
 		$iterator = \IntlRuleBasedBreakIterator::createWordInstance($strLocale);
 		$iterator->setText($strText);
 
-		// As the search index is shared across all languages, we can not use
-		// locale specific rules here (like de-ASCII or tr-Lower).
+		// As the search index is shared across all languages, we cannot use
+		// locale-specific rules here (like de-ASCII or tr-Lower).
 		if (\in_array('Latin-ASCII', \Transliterator::listIDs(), true))
 		{
 			$transliterator = \Transliterator::createFromRules('::Latin-ASCII; ::Lower;');
@@ -471,8 +477,11 @@ class Search
 	 */
 	public static function query(string $strKeywords, bool $blnOrSearch=false, array $arrPid=array(), bool $blnFuzzy=false, int $intMinlength=0): SearchResult
 	{
-		// Clean the keywords
-		$strKeywords = StringUtil::decodeEntities($strKeywords);
+		// The search tables do not exist if there is no search indexer
+		if (!System::getContainer()->has('contao.search.indexer'))
+		{
+			return new SearchResult(array());
+		}
 
 		// Check keyword string
 		if (!\strlen($strKeywords))
@@ -766,6 +775,12 @@ class Search
 	 */
 	public static function removeEntry($strUrl, Connection|null $connection = null)
 	{
+		// The search tables do not exist if there is no search indexer
+		if (!System::getContainer()->has('contao.search.indexer'))
+		{
+			return;
+		}
+
 		$connection = $connection ?? System::getContainer()->get('database_connection');
 		$result = $connection->executeQuery('SELECT id FROM tl_search WHERE url = :url', array('url' => $strUrl));
 

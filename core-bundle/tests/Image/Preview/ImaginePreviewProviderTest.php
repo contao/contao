@@ -19,7 +19,6 @@ use Contao\CoreBundle\Tests\TestCase;
 use Imagine\Gd\Imagine;
 use Imagine\Image\Box;
 use Imagine\Image\ImageInterface;
-use Imagine\Image\ImagineInterface;
 use Imagine\Image\LayersInterface;
 use Symfony\Component\Filesystem\Path;
 
@@ -38,7 +37,7 @@ class ImaginePreviewProviderTest extends TestCase
 
     public function testGetFileHeaderSize(): void
     {
-        $this->assertSame(0, (new FallbackPreviewProvider())->getFileHeaderSize());
+        $this->assertSame(0, new FallbackPreviewProvider()->getFileHeaderSize());
     }
 
     public function testGeneratePreviews(): void
@@ -55,12 +54,10 @@ class ImaginePreviewProviderTest extends TestCase
             ->method('layers')
             ->willReturn($layers)
         ;
-
         $image
             ->method('getSize')
             ->willReturn(new Box(1024, 1024))
         ;
-
         $image
             ->expects($this->exactly(2))
             ->method('resize')
@@ -84,14 +81,13 @@ class ImaginePreviewProviderTest extends TestCase
             ->method('has')
             ->willReturnMap([[0, true], [1, true]])
         ;
-
         $layers
             ->expects($this->exactly(2))
             ->method('get')
             ->willReturnMap([[0, $image], [1, $image]])
         ;
 
-        $imagine = $this->createMock(ImagineInterface::class);
+        $imagine = $this->createMock(Imagine::class);
         $imagine
             ->expects($this->once())
             ->method('open')
@@ -111,7 +107,7 @@ class ImaginePreviewProviderTest extends TestCase
     {
         $sourcePath = Path::join($this->getTempDir(), 'foo/bar.txt');
 
-        $imagine = $this->createMock(ImagineInterface::class);
+        $imagine = $this->createMock(Imagine::class);
         $imagine
             ->expects($this->once())
             ->method('open')
@@ -126,7 +122,7 @@ class ImaginePreviewProviderTest extends TestCase
         $provider->generatePreviews($sourcePath, 512, static fn (int $_) => '');
     }
 
-    private function createProvider(ImagineInterface|null $imagine = null): ImaginePreviewProvider
+    private function createProvider(Imagine|null $imagine = null): ImaginePreviewProvider
     {
         return new ImaginePreviewProvider($imagine ?? new Imagine());
     }

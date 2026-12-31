@@ -11,12 +11,20 @@
 namespace Contao;
 
 use Contao\CoreBundle\Exception\InternalServerErrorException;
-use Contao\CoreBundle\Monolog\ContaoContext;
+use Contao\CoreBundle\Mailer\ContaoMailer;
+use Contao\CoreBundle\Security\ContaoCorePermissions;
+use Contao\CoreBundle\Security\DataContainer\CreateAction;
+use Contao\CoreBundle\Security\DataContainer\ReadAction;
+use Contao\CoreBundle\Security\DataContainer\UpdateAction;
 use Contao\CoreBundle\Util\UrlUtil;
 use Contao\Database\Result;
 use Contao\NewsletterBundle\Event\SendNewsletterEvent;
 use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Messenger\Exception\HandlerFailedException;
+use Symfony\Component\Mime\Address;
+use Symfony\Component\Mime\Email as EmailMessage;
 use Symfony\Component\Mime\Exception\RfcComplianceException;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use TijsVerkoyen\CssToInlineStyles\CssToInlineStyles;
 
 /**
@@ -33,6 +41,8 @@ class Newsletter extends Backend
 	 */
 	public function send(DataContainer $dc)
 	{
+		$this->denyAccessUnlessGranted(ContaoCorePermissions::DC_PREFIX . $dc->table, new ReadAction($dc->table, $dc->getCurrentRecord()));
+
 		$db = Database::getInstance();
 
 		$objNewsletter = $db
@@ -106,7 +116,8 @@ class Newsletter extends Backend
 		try
 		{
 			// Replace insert tags
-			$html = System::getContainer()->get('contao.insert_tag.parser')->replaceInline($objNewsletter->content ?? '');
+			$html = System::getContainer()->get('contao.html_sanitizer')->sanitize($objNewsletter->content ?? '');
+			$html = System::getContainer()->get('contao.insert_tag.parser')->replaceInline($html);
 			$text = System::getContainer()->get('contao.insert_tag.parser')->replaceInline($objNewsletter->text ?? '');
 		}
 		finally
@@ -275,16 +286,18 @@ class Newsletter extends Backend
 			exit;
 		}
 
-		$strToken = md5(uniqid(mt_rand(), true));
+		$strToken = bin2hex(random_bytes(16));
 		$objSession->set('tl_newsletter_send', $strToken);
-		$sprintf = $objNewsletter->senderName ? $objNewsletter->senderName . ' &lt;%s&gt;' : '%s';
+		$sprintf = $objNewsletter->senderName ? $objNewsletter->senderName . ' <%s>' : '%s';
+		$user = System::getContainer()->get('security.helper')->getUser();
+		$email = $user instanceof BackendUser ? $user->email : '';
 
 		// Preview newsletter
 		$return = Message::generate() . '
 <div id="tl_buttons">
 <a href="' . $this->getReferer(true) . '" class="header_back" title="' . StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['backBTTitle']) . '" accesskey="b">' . $GLOBALS['TL_LANG']['MSC']['backBT'] . '</a>
 </div>
-<form action="' . System::getContainer()->get('router')->generate('contao_backend') . '" id="tl_newsletter_send" class="tl_form tl_edit_form" method="get">
+<form action="' . System::getContainer()->get('router')->generate('contao_backend') . '" id="tl_newsletter_send" class="tl_form tl_edit_form" method="get" data-turbo="false">
 <div class="tl_formbody_edit tl_newsletter_send">
 <input type="hidden" name="do" value="' . Input::get('do') . '">
 <input type="hidden" name="table" value="' . Input::get('table') . '">
@@ -294,11 +307,11 @@ class Newsletter extends Backend
 <table class="prev_header">
   <tr>
     <td>' . $GLOBALS['TL_LANG']['tl_newsletter']['from'] . '</td>
-    <td>' . \sprintf($sprintf, Idna::decodeEmail($objNewsletter->sender)) . '</td>
+    <td>' . StringUtil::specialchars(\sprintf($sprintf, Idna::decodeEmail($objNewsletter->sender))) . '</td>
   </tr>
   <tr>
     <td>' . $GLOBALS['TL_LANG']['tl_newsletter']['subject'][0] . '</td>
-    <td>' . $objNewsletter->subject . '</td>
+    <td>' . StringUtil::specialchars($objNewsletter->subject) . '</td>
   </tr>
   <tr>
     <td>' . $GLOBALS['TL_LANG']['tl_newsletter_channel']['template'][0] . '</td>
@@ -306,15 +319,15 @@ class Newsletter extends Backend
   </tr>' . ((!empty($arrAttachments) && \is_array($arrAttachments)) ? '
   <tr>
     <td>' . $GLOBALS['TL_LANG']['tl_newsletter']['attachments'] . '</td>
-    <td>' . implode(', ', $arrAttachments) . '</td>
+    <td>' . StringUtil::specialchars(implode(', ', $arrAttachments)) . '</td>
   </tr>' : '') . '
 </table>' . (!$objNewsletter->sendText ? '
 <div class="preview_html">' . ($objNewsletter->preheader ? '
-<p class="preheader">' . $objNewsletter->preheader . '</p>' : '') . '
+<p class="preheader">' . StringUtil::specialchars($objNewsletter->preheader) . '</p>' : '') . '
 ' . $html . '
 </div>' : '') . '
 <div class="preview_text">
-<pre style="white-space:pre-wrap">' . $text . '</pre>
+<pre style="white-space:pre-wrap">' . StringUtil::specialchars($text) . '</pre>
 </div>
 
 <fieldset class="tl_tbox nolegend">
@@ -335,7 +348,7 @@ class Newsletter extends Backend
 </div>
 <div class="w50 widget">
   <h3><label for="ctrl_recipient">' . $GLOBALS['TL_LANG']['tl_newsletter']['sendPreviewTo'][0] . '</label></h3>
-  <input type="text" name="recipient" id="ctrl_recipient" value="' . Idna::decodeEmail(BackendUser::getInstance()->email) . '" class="tl_text" data-action="focus->contao--scroll-offset#store">' . ($objSession->has('tl_preview_mail_error') ? '
+  <input type="text" name="recipient" id="ctrl_recipient" value="' . StringUtil::specialchars(Idna::decodeEmail($email)) . '" class="tl_text" data-action="focus->contao--scroll-offset#store">' . ($objSession->has('tl_preview_mail_error') ? '
   <div class="tl_error">' . $GLOBALS['TL_LANG']['ERR']['email'] . '</div>' : (($GLOBALS['TL_LANG']['tl_newsletter']['sendPreviewTo'][1] && Config::get('showHelp')) ? '
   <p class="tl_help tl_tip">' . $GLOBALS['TL_LANG']['tl_newsletter']['sendPreviewTo'][1] . '</p>' : '')) . '
 </div>
@@ -344,10 +357,10 @@ class Newsletter extends Backend
 
 		$return .= '
 
-<div class="tl_formbody_submit">
+<div class="tl_formbody_submit" data-controller="contao--sticky-observer">
 <div class="tl_submit_container">
 <button type="submit" name="preview" class="tl_submit" accesskey="p">' . $GLOBALS['TL_LANG']['tl_newsletter']['preview'] . '</button>
-<button type="submit" id="send" class="tl_submit" accesskey="s" onclick="return confirm(\'' . str_replace("'", "\\'", $GLOBALS['TL_LANG']['tl_newsletter']['sendConfirm']) . '\')">' . $GLOBALS['TL_LANG']['tl_newsletter']['send'][0] . '</button>
+<button type="submit" id="send" class="tl_submit" accesskey="s" onclick="return confirm(\'' . str_replace(array('\\', "'"), array('\\\\', "\\'"), $GLOBALS['TL_LANG']['tl_newsletter']['sendConfirm']) . '\')">' . $GLOBALS['TL_LANG']['tl_newsletter']['send'][0] . '</button>
 </div>
 </div>
 
@@ -364,22 +377,14 @@ class Newsletter extends Backend
 	 * @param Result $objNewsletter
 	 * @param array  $arrAttachments
 	 *
-	 * @return Email
+	 * @return EmailMessage
 	 */
 	protected function generateEmailObject(Result $objNewsletter, $arrAttachments)
 	{
-		$objEmail = new Email();
-		$objEmail->from = $objNewsletter->sender;
-		$objEmail->subject = $objNewsletter->subject;
-
-		// Add sender name
-		if ($objNewsletter->senderName)
-		{
-			$objEmail->fromName = $objNewsletter->senderName;
-		}
-
-		$objEmail->embedImages = !$objNewsletter->externalImages;
-		$objEmail->logFile = ContaoContext::NEWSLETTER . '_' . $objNewsletter->id;
+		$objEmail = new EmailMessage()
+			->from(new Address($objNewsletter->sender, $objNewsletter->senderName))
+			->subject($objNewsletter->subject)
+		;
 
 		// Attachments
 		if (!empty($arrAttachments) && \is_array($arrAttachments))
@@ -388,14 +393,20 @@ class Newsletter extends Backend
 
 			foreach ($arrAttachments as $strAttachment)
 			{
-				$objEmail->attachFile($projectDir . '/' . $strAttachment);
+				$objEmail->attachFromPath($projectDir . '/' . $strAttachment, basename($strAttachment), 'application/octet-stream');
 			}
 		}
 
 		// Add transport
 		if (!empty($objNewsletter->mailerTransport) || !empty($objNewsletter->channelMailerTransport))
 		{
-			$objEmail->addHeader('X-Transport', $objNewsletter->mailerTransport ?: $objNewsletter->channelMailerTransport);
+			$objEmail->getHeaders()->addTextHeader('X-Transport', $objNewsletter->mailerTransport ?: $objNewsletter->channelMailerTransport);
+		}
+
+		// Embed images
+		if (!$objNewsletter->externalImages)
+		{
+			$objEmail->getHeaders()->addTextHeader(ContaoMailer::EMBED_IMAGES_HEADER, '1');
 		}
 
 		return $objEmail;
@@ -404,32 +415,26 @@ class Newsletter extends Backend
 	/**
 	 * Compile the newsletter and send it
 	 *
-	 * @param Email  $objEmail
-	 * @param Result $objNewsletter
-	 * @param array  $arrRecipient
-	 * @param string $text
-	 * @param string $html
-	 * @param string $css
+	 * @param EmailMessage $objEmail
+	 * @param Result       $objNewsletter
+	 * @param array        $arrRecipient
+	 * @param string       $text
+	 * @param string       $html
 	 *
 	 * @return boolean
 	 */
-	protected function sendNewsletter(Email $objEmail, Result $objNewsletter, $arrRecipient, $text, $html, $css=null)
+	protected function sendNewsletter(EmailMessage $objEmail, Result $objNewsletter, $arrRecipient, $text, $html)
 	{
-		if (\count(\func_get_args()) > 5)
-		{
-			trigger_deprecation('contao/newsletter-bundle', '5.3', 'Passing CSS to the Newsletter::sendNewsletter() method has been deprecated and will no longer work in Contao 6. Add the CSS in the template instead.');
-		}
-
 		$simpleTokenParser = System::getContainer()->get('contao.string.simple_token_parser');
 
 		// Newsletters with an unsubscribe header are less likely to be blocked (see #2174)
 		if (isset($arrRecipient['recipient']))
 		{
-			$objEmail->addHeader('List-Unsubscribe', '<mailto:' . $objNewsletter->sender . '?subject=Unsubscribe%20ID%20' . $arrRecipient['recipient'] . '%20Channel%20' . $objNewsletter->pid . '>');
+			$objEmail->getHeaders()->addHeader('List-Unsubscribe', '<mailto:' . $objNewsletter->sender . '?subject=Unsubscribe%20ID%20' . $arrRecipient['recipient'] . '%20Channel%20' . $objNewsletter->pid . '>');
 		}
 
 		// Prepare the text content
-		$objEmail->text = $simpleTokenParser->parse($text, $arrRecipient);
+		$objEmail->text($simpleTokenParser->parse($text, $arrRecipient));
 
 		if (!$objNewsletter->sendText)
 		{
@@ -442,11 +447,10 @@ class Newsletter extends Backend
 			$objTemplate->recipient = $arrRecipient['email'];
 
 			// Parse the template
-			$objEmail->html = (new CssToInlineStyles())->convert($objTemplate->parse());
-			$objEmail->imageDir = System::getContainer()->getParameter('kernel.project_dir') . '/';
+			$objEmail->html(new CssToInlineStyles()->convert($objTemplate->parse()));
 		}
 
-		$event = (new SendNewsletterEvent($arrRecipient['email'], $objEmail->text, $objEmail->html ?? ''))
+		$event = (new SendNewsletterEvent($arrRecipient['email'], $objEmail->getTextBody(), $objEmail->getHtmlBody() ?? ''))
 			->setHtmlAllowed(!$objNewsletter->sendText)
 			->setNewsletterData($objNewsletter->row())
 			->setRecipientData($arrRecipient);
@@ -458,8 +462,8 @@ class Newsletter extends Backend
 			return false;
 		}
 
-		$objEmail->text = $event->getText();
-		$objEmail->html = $event->isHtmlAllowed() ? $event->getHtml() : '';
+		$objEmail->text($event->getText());
+		$objEmail->html($event->isHtmlAllowed() ? $event->getHtml() : null);
 		$arrRecipient = array_merge($event->getRecipientData(), array('email' => $event->getRecipientAddress()));
 
 		$objSession = System::getContainer()->get('request_stack')->getCurrentRequest()->getSession();
@@ -468,18 +472,16 @@ class Newsletter extends Backend
 		// Deactivate invalid addresses
 		try
 		{
-			$objEmail->sendTo($arrRecipient['email']);
-		}
-		catch (RfcComplianceException|TransportException $e)
-		{
-			$arrRejected[] = $arrRecipient['email'];
-			System::getContainer()->get('monolog.logger.contao.error')->error(\sprintf('Invalid recipient address "%s": %s', Idna::decodeEmail($arrRecipient['email']), $e->getMessage()));
-		}
+			$objEmail->to($arrRecipient['email']);
 
-		// Rejected recipients
-		if ($objEmail->hasFailures())
+			System::getContainer()->get('mailer')->send($objEmail);
+		}
+		catch (HandlerFailedException|RfcComplianceException|TransportException $e)
 		{
+			// Rejected recipients
 			$arrRejected[] = $arrRecipient['email'];
+
+			System::getContainer()->get('monolog.logger.contao.error')->error(\sprintf('Invalid recipient address "%s": %s', Idna::decodeEmail($arrRecipient['email']), $e->getMessage()));
 		}
 
 		$objSession->set('rejected_recipients', $arrRejected);
@@ -494,6 +496,8 @@ class Newsletter extends Backend
 	 */
 	public function importRecipients()
 	{
+		$this->denyAccessUnlessGranted(ContaoCorePermissions::DC_PREFIX . 'tl_newsletter_recipients', new CreateAction('tl_newsletter_recipients', array('pid' => Input::get('id'))));
+
 		if (Input::get('key') != 'import')
 		{
 			return '';
@@ -516,6 +520,7 @@ class Newsletter extends Backend
 			$intTotal = 0;
 			$intInvalid = 0;
 			$db = Database::getInstance();
+			$security = System::getContainer()->get('security.helper');
 
 			foreach ($arrUploaded as $strCsvFile)
 			{
@@ -593,9 +598,20 @@ class Newsletter extends Backend
 						continue;
 					}
 
-					$db
-						->prepare("INSERT INTO tl_newsletter_recipients SET pid=?, tstamp=$time, email=?, active=1")
-						->execute(Input::get('id'), $strRecipient);
+					$new = array
+					(
+						'pid' => Input::get('id'),
+						'tstamp' => $time,
+						'email' => $strRecipient,
+						'active' => 1,
+					);
+
+					if (!$security->isGranted(ContaoCorePermissions::DC_PREFIX . 'tl_newsletter_recipients', new CreateAction('tl_newsletter_recipients', $new)))
+					{
+						continue;
+					}
+
+					$db->prepare("INSERT INTO tl_newsletter_recipients %s")->set($new)->execute();
 
 					++$intTotal;
 				}
@@ -621,7 +637,7 @@ class Newsletter extends Backend
 <div class="tl_formbody_edit">
 <input type="hidden" name="FORM_SUBMIT" value="tl_recipients_import">
 <input type="hidden" name="REQUEST_TOKEN" value="' . htmlspecialchars(System::getContainer()->get('contao.csrf.token_manager')->getDefaultTokenValue(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5) . '">
-<input type="hidden" name="MAX_FILE_SIZE" value="' . Config::get('maxFileSize') . '">
+<input type="hidden" name="MAX_FILE_SIZE" value="' . System::getContainer()->get('contao.file.upload_size_provider')->getMaximumUploadSize() . '">
 
 <fieldset class="tl_tbox nolegend">
   <div class="widget w50">
@@ -642,7 +658,7 @@ class Newsletter extends Backend
 
 </div>
 
-<div class="tl_formbody_submit">
+<div class="tl_formbody_submit" data-controller="contao--sticky-observer">
 
 <div class="tl_submit_container">
   <button type="submit" name="save" id="save" class="tl_submit" accesskey="s">' . $GLOBALS['TL_LANG']['tl_newsletter_recipients']['import'][0] . '</button>
@@ -823,8 +839,14 @@ class Newsletter extends Backend
 			$blnIsFrontend = false;
 		}
 
-		// Nothing has changed or e-mail address is empty
-		if ($varValue == $objUser->newsletter || !$objUser->email)
+		// E-mail address is empty
+		if (!$objUser->email)
+		{
+			return $varValue;
+		}
+
+		// Nothing has changed (always synchronize in the back end, as the value stored in the member record might be outdated)
+		if ($blnIsFrontend && $varValue == $objUser->newsletter)
 		{
 			return $varValue;
 		}
@@ -870,11 +892,51 @@ class Newsletter extends Backend
 			{
 				$db
 					->prepare("INSERT INTO tl_newsletter_recipients SET pid=?, tstamp=$time, email=?, active=?, addedOn=?")
-					->execute($intId, $objUser->email, $objUser->disable ? '' : 1, $blnIsFrontend ? $time : '');
+					->execute($intId, $objUser->email, $objUser->disable ? 0 : 1, $blnIsFrontend ? $time : '');
 			}
 		}
 
 		return serialize($varValue);
+	}
+
+	/**
+	 * Load the newsletter subscriptions from the recipients table, as the value
+	 * stored in the member record might be outdated (e.g. in "edit multiple" mode)
+	 *
+	 * @param mixed $varValue
+	 * @param mixed $dc
+	 *
+	 * @return mixed
+	 */
+	public function loadSubscriptions($varValue, $dc)
+	{
+		// The front end passes the user object instead of a DataContainer
+		if (!$dc instanceof DataContainer)
+		{
+			return $varValue;
+		}
+
+		$arrUser = $dc->getCurrentRecord();
+
+		if (empty($arrUser['email']))
+		{
+			return $varValue;
+		}
+
+		$arrChannels = Database::getInstance()
+			->prepare("SELECT pid FROM tl_newsletter_recipients WHERE email=?")
+			->execute($arrUser['email'])
+			->fetchEach('pid');
+
+		$arrChannels = array_map('\strval', $arrChannels);
+
+		// The "override all" mode passes the deserialized value
+		if (\is_array($varValue))
+		{
+			return $arrChannels;
+		}
+
+		return empty($arrChannels) ? '' : serialize($arrChannels);
 	}
 
 	/**
@@ -885,11 +947,13 @@ class Newsletter extends Backend
 		$intUser = Input::get('id');
 		$request = System::getContainer()->get('request_stack')->getCurrentRequest();
 		$isFrontend = $request && System::getContainer()->get('contao.routing.scope_matcher')->isFrontendRequest($request);
+		$user = null;
 
 		// Front end call
 		if ($isFrontend)
 		{
-			$intUser = FrontendUser::getInstance()->id;
+			$user = System::getContainer()->get('security.helper')->getUser();
+			$intUser = $user instanceof FrontendUser ? $user->id : 0;
 		}
 
 		// Return if there is no user (e.g. upon registration)
@@ -913,25 +977,9 @@ class Newsletter extends Backend
 				$strEmail = Input::post('email', true);
 
 				// E-mail address has changed
-				if (Input::isPost() && $strEmail && $strEmail != $objUser->email)
+				if ($isFrontend && Input::isPost() && $strEmail && $strEmail != $objUser->email)
 				{
-					$objCount = $db
-						->prepare("SELECT COUNT(*) AS count FROM tl_newsletter_recipients WHERE email=?")
-						->execute($strEmail);
-
-					// Delete the old subscription if the new e-mail address exists (see #19)
-					if ($objCount->count > 0)
-					{
-						$db
-							->prepare("DELETE FROM tl_newsletter_recipients WHERE email=?")
-							->execute($objUser->email);
-					}
-					else
-					{
-						$db
-							->prepare("UPDATE tl_newsletter_recipients SET email=? WHERE email=?")
-							->execute($strEmail, $objUser->email);
-					}
+					$this->updateSubscriptionEmail($objUser->email, $strEmail);
 
 					$objUser->email = $strEmail;
 				}
@@ -956,7 +1004,10 @@ class Newsletter extends Backend
 				// Update the front end user object
 				if ($isFrontend)
 				{
-					FrontendUser::getInstance()->newsletter = $strNewsletters;
+					if ($user instanceof FrontendUser)
+					{
+						$user->newsletter = $strNewsletters;
+					}
 				}
 
 				// Check activation status
@@ -964,7 +1015,7 @@ class Newsletter extends Backend
 				{
 					$db
 						->prepare("UPDATE tl_newsletter_recipients SET active=? WHERE email=?")
-						->execute(Input::post('disable') ? '' : 1, $objUser->email);
+						->execute(Input::post('disable') ? 0 : 1, $objUser->email);
 
 					$objUser->disable = Input::post('disable');
 				}
@@ -989,28 +1040,69 @@ class Newsletter extends Backend
 	}
 
 	/**
-	 * Purge subscriptions that have not been activated within 24 hours
+	 * Update the newsletter recipient e-mail address before saving a member
 	 *
-	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 6;
-	 *             use NewsletterRecipientsModel::findExpiredSubscriptions() instead.
+	 * @param array         $arrValues
+	 * @param DataContainer $dc
+	 *
+	 * @return array
 	 */
-	public function purgeSubscriptions()
+	public function updateRecipientAddress($arrValues, DataContainer $dc)
 	{
-		trigger_deprecation('contao/newsletter-bundle', '5.0', 'Using "%s()" has been deprecated and will no longer work in Contao 6. Use "NewsletterRecipientsModel::findExpiredSubscriptions()" instead.', __METHOD__);
+		$currentRecord = $dc->getCurrentRecord() ?? array();
+		$strOldEmail = $currentRecord['email'] ?? '';
+		$strNewEmail = $arrValues['email'] ?? '';
 
-		$objRecipient = NewsletterRecipientsModel::findExpiredSubscriptions();
-
-		if ($objRecipient === null)
+		if ($strOldEmail && $strNewEmail && $strNewEmail != $strOldEmail)
 		{
+			if (!System::getContainer()->get('security.helper')->isGranted(ContaoCorePermissions::DC_PREFIX . $dc->table, new UpdateAction($dc->table, $currentRecord, $arrValues)))
+			{
+				return $arrValues;
+			}
+
+			$this->updateSubscriptionEmail($strOldEmail, $strNewEmail);
+		}
+
+		return $arrValues;
+	}
+
+	/**
+	 * Update the newsletter subscriptions e-mail address
+	 *
+	 * @param string $strOldEmail
+	 * @param string $strNewEmail
+	 */
+	private function updateSubscriptionEmail($strOldEmail, $strNewEmail): void
+	{
+		$db = Database::getInstance();
+
+		// If the address only differs in case, just update the record
+		if (mb_strtolower($strOldEmail) === mb_strtolower($strNewEmail))
+		{
+			$db
+				->prepare("UPDATE tl_newsletter_recipients SET email=? WHERE email=?")
+				->execute($strNewEmail, $strOldEmail);
+
 			return;
 		}
 
-		foreach ($objRecipient as $objModel)
-		{
-			$objModel->delete();
-		}
+		$objCount = $db
+			->prepare("SELECT COUNT(*) AS count FROM tl_newsletter_recipients WHERE email=?")
+			->execute($strNewEmail);
 
-		System::getContainer()->get('monolog.logger.contao.cron')->info('Purged the unactivated newsletter subscriptions');
+		// Delete the old subscription if the new e-mail address exists (see #19)
+		if ($objCount->count > 0)
+		{
+			$db
+				->prepare("DELETE FROM tl_newsletter_recipients WHERE email=?")
+				->execute($strOldEmail);
+		}
+		else
+		{
+			$db
+				->prepare("UPDATE tl_newsletter_recipients SET email=? WHERE email=?")
+				->execute($strNewEmail, $strOldEmail);
+		}
 	}
 
 	/**
@@ -1061,5 +1153,17 @@ class Newsletter extends Backend
 		natsort($arrNewsletters); // see #7864
 
 		return $arrNewsletters;
+	}
+
+	private function denyAccessUnlessGranted(mixed $attribute, mixed $subject = null): void
+	{
+		if (!System::getContainer()->get('security.helper')->isGranted($attribute, $subject))
+		{
+			$exception = new AccessDeniedException(\sprintf('Not enough permissions to access %s.', $subject));
+			$exception->setAttributes(array($attribute));
+			$exception->setSubject($subject);
+
+			throw $exception;
+		}
 	}
 }

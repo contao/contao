@@ -48,7 +48,7 @@ class ImageFactory implements ImageFactoryInterface
         private readonly array $validExtensions,
         private readonly string $uploadDir,
     ) {
-        $this->preserveMetadataFields = (new ResizeOptions())->getPreserveCopyrightMetadata();
+        $this->preserveMetadataFields = new ResizeOptions()->getPreserveCopyrightMetadata();
     }
 
     /**
@@ -196,6 +196,7 @@ class ImageFactory implements ImageFactoryInterface
 
                 if ($imageSize = $imageModel->findById($size[2])) {
                     $this->enhanceResizeConfig($config, $imageSize->row());
+
                     $options->setSkipIfDimensionsMatch((bool) $imageSize->skipIfDimensionsMatch);
 
                     if ('delete' === $imageSize->preserveMetadata) {
@@ -243,6 +244,7 @@ class ImageFactory implements ImageFactoryInterface
             // Predefined sizes
             if (isset($this->predefinedSizes[$size[2]])) {
                 $this->enhanceResizeConfig($config, $this->predefinedSizes[$size[2]]);
+
                 $options->setSkipIfDimensionsMatch($this->predefinedSizes[$size[2]]['skipIfDimensionsMatch'] ?? false);
 
                 $options->setPreserveCopyrightMetadata([
@@ -277,7 +279,7 @@ class ImageFactory implements ImageFactoryInterface
             return [$config, null, null];
         }
 
-        trigger_deprecation('contao/core-bundle', '5.0', 'Using the legacy resize mode "%s" has been deprecated and will no longer work in Contao 6.', $size[2]);
+        trigger_deprecation('contao/core-bundle', '5.0', 'Using the legacy resize mode "%s" is deprecated and will no longer work in Contao 7.', $size[2]);
 
         $config->setMode(ResizeConfiguration::MODE_CROP);
 

@@ -31,6 +31,7 @@ use PhpParser\Node\Stmt\InlineHTML;
 use PhpParser\Node\Stmt\Namespace_;
 use PhpParser\Node\Stmt\Use_;
 use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\NodeVisitorAbstract;
 use PhpParser\ParserFactory;
@@ -66,14 +67,14 @@ class PhpFileLoader extends Loader
      */
     private function parseFile(string $file): array
     {
-        $ast = (new ParserFactory())
+        $ast = new ParserFactory()
             ->createForHostVersion()
             ->parse(trim(file_get_contents($file)))
         ;
 
         $namespaceResolver = new NameResolver();
 
-        $nodeStripper = new class() extends NodeVisitorAbstract {
+        $nodeStripper = new class extends NodeVisitorAbstract {
             public function leaveNode(Node $node): array|int|null
             {
                 // Drop namespace and use declarations
@@ -94,18 +95,18 @@ class PhpFileLoader extends Loader
                     }
 
                     if ([] === $node->declares) {
-                        return NodeTraverser::REMOVE_NODE;
+                        return NodeVisitor::REMOVE_NODE;
                     }
                 }
 
                 // Drop any inline HTML
                 if ($node instanceof InlineHTML) {
-                    return NodeTraverser::REMOVE_NODE;
+                    return NodeVisitor::REMOVE_NODE;
                 }
 
                 // Drop legacy access check
                 if ($this->matchLegacyCheck($node)) {
-                    return NodeTraverser::REMOVE_NODE;
+                    return NodeVisitor::REMOVE_NODE;
                 }
 
                 return null;
@@ -133,7 +134,7 @@ class PhpFileLoader extends Loader
 
         // Add an if statement around all class declarations to skip them if they exist:
         // if (!\class_exists(tl_foo::class, false)) { class tl_foo … { … } }
-        $classWrapper = new class() extends NodeVisitorAbstract {
+        $classWrapper = new class extends NodeVisitorAbstract {
             public function leaveNode(Node $node): If_|null
             {
                 if ($node instanceof Class_) {
@@ -154,9 +155,7 @@ class PhpFileLoader extends Loader
                                 ],
                             ),
                         ),
-                        [
-                            'stmts' => [$node],
-                        ],
+                        ['stmts' => [$node]],
                     );
                 }
 

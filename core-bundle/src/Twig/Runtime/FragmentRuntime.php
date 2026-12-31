@@ -15,6 +15,7 @@ namespace Contao\CoreBundle\Twig\Runtime;
 use Contao\ContentModel;
 use Contao\Controller;
 use Contao\CoreBundle\Fragment\Reference\ContentElementReference;
+use Contao\CoreBundle\Fragment\Reference\FrontendModuleReference;
 use Contao\CoreBundle\Framework\Adapter;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\ModuleModel;
@@ -29,8 +30,12 @@ final class FragmentRuntime implements RuntimeExtensionInterface
     {
     }
 
-    public function renderModule(array $context, int|string $typeOrId, array $data = []): string
+    public function renderModule(array $context, FrontendModuleReference|int|string $typeOrId, array $data = []): string
     {
+        if ($typeOrId instanceof FrontendModuleReference) {
+            return $this->framework->getAdapter(Controller::class)->getFrontendModule($typeOrId);
+        }
+
         if ('article' === $typeOrId) {
             $typeOrId = 0;
         }
@@ -77,7 +82,7 @@ final class FragmentRuntime implements RuntimeExtensionInterface
     /**
      * @param class-string<ContentModel|ModuleModel> $class
      */
-    private function getModel(string $class, int|string $typeOrId, array $data = []): ContentModel|ModuleModel
+    private function getModel(string $class, int|string $typeOrId, array $data = []): ContentModel|ModuleModel|null
     {
         if (is_numeric($typeOrId)) {
             /** @var Adapter<ContentModel|ModuleModel> $adapter */
@@ -86,6 +91,10 @@ final class FragmentRuntime implements RuntimeExtensionInterface
         } else {
             $model = $this->framework->createInstance($class);
             $model->type = $typeOrId;
+        }
+
+        if (null === $model) {
+            return null;
         }
 
         foreach ($data as $k => $v) {

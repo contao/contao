@@ -24,8 +24,10 @@ class ReindexConfigTest extends TestCase
         $this->assertNull($config->getUpdateSince());
 
         $since = new \DateTimeImmutable();
+
         $config = new ReindexConfig();
         $config = $config->limitToDocumentsNewerThan($since);
+
         $this->assertSame($since, $config->getUpdateSince());
     }
 
@@ -36,6 +38,16 @@ class ReindexConfigTest extends TestCase
 
         $config = new ReindexConfig();
         $config = $config->limitToDocumentIds(new GroupedDocumentIds(['foo' => ['42']]));
+
         $this->assertSame(['foo' => ['42']], $config->getLimitedDocumentIds()->toArray());
+    }
+
+    public function testRequiresJob(): void
+    {
+        $config = new ReindexConfig();
+        $this->assertFalse($config->requiresJob());
+
+        $config = $config->withRequireJob(true);
+        $this->assertTrue($config->requiresJob());
     }
 }

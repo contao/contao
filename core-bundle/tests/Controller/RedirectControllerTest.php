@@ -15,77 +15,66 @@ namespace Contao\CoreBundle\Tests\Controller;
 use Contao\CoreBundle\Controller\RedirectController;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\PageModel;
-use Symfony\Bundle\FrameworkBundle\Controller\RedirectController as SymfonyRedirectController;
+use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
+use Symfony\Component\Routing\Controller\RedirectController as SymfonyRedirectController;
 
 class RedirectControllerTest extends TestCase
 {
     public function testAddsTheHeader(): void
     {
-        $response = $this->createMock(RedirectResponse::class);
+        $response = new RedirectResponse('https://example.com');
+        $response->headers = new ResponseHeaderBag();
 
-        $response->headers = $this->createMock(ResponseHeaderBag::class);
-        $response->headers
-            ->expects($this->once())
-            ->method('set')
-            ->with('Strict-Transport-Security', 'max-age=0')
-        ;
-
-        $inner = $this->createMock(SymfonyRedirectController::class);
+        $inner = $this->createRedirectControllerMock();
         $inner
             ->expects($this->once())
             ->method('urlRedirectAction')
             ->willReturn($response)
         ;
 
-        $pageModel = $this->mockClassWithProperties(PageModel::class, ['useSSL' => false]);
+        $pageModel = $this->createClassWithPropertiesStub(PageModel::class, ['useSSL' => false]);
 
         $request = Request::create('https://localhost/');
         $request->attributes->set('pageModel', $pageModel);
 
         $controller = new RedirectController($inner);
         $controller->urlRedirectAction($request, '/foo/bar');
+
+        $this->assertSame('max-age=0', $response->headers->get('Strict-Transport-Security'));
     }
 
     public function testDoesNotAddTheHeaderForInsecureRequess(): void
     {
-        $response = $this->createMock(RedirectResponse::class);
+        $response = new RedirectResponse('http://example.com');
+        $response->headers = new ResponseHeaderBag();
 
-        $response->headers = $this->createMock(ResponseHeaderBag::class);
-        $response->headers
-            ->expects($this->never())
-            ->method('set')
-        ;
-
-        $inner = $this->createMock(SymfonyRedirectController::class);
+        $inner = $this->createRedirectControllerMock();
         $inner
             ->expects($this->once())
             ->method('urlRedirectAction')
             ->willReturn($response)
         ;
 
-        $pageModel = $this->mockClassWithProperties(PageModel::class, ['useSSL' => false]);
+        $pageModel = $this->createClassWithPropertiesStub(PageModel::class, ['useSSL' => false]);
 
         $request = Request::create('http://localhost/');
         $request->attributes->set('pageModel', $pageModel);
 
         $controller = new RedirectController($inner);
         $controller->urlRedirectAction($request, '/foo/bar');
+
+        $this->assertNull($response->headers->get('Strict-Transport-Security'));
     }
 
     public function testDoesNotAddTheHeaderWithoutPageModel(): void
     {
-        $response = $this->createMock(RedirectResponse::class);
+        $response = new RedirectResponse('https://example.com');
+        $response->headers = new ResponseHeaderBag();
 
-        $response->headers = $this->createMock(ResponseHeaderBag::class);
-        $response->headers
-            ->expects($this->never())
-            ->method('set')
-        ;
-
-        $inner = $this->createMock(SymfonyRedirectController::class);
+        $inner = $this->createRedirectControllerMock();
         $inner
             ->expects($this->once())
             ->method('urlRedirectAction')
@@ -96,30 +85,45 @@ class RedirectControllerTest extends TestCase
 
         $controller = new RedirectController($inner);
         $controller->urlRedirectAction($request, '/foo/bar');
+
+        $this->assertNull($response->headers->get('Strict-Transport-Security'));
     }
 
     public function testDoesNotAddTheHeaderIfRootPageUsesSSL(): void
     {
-        $response = $this->createMock(RedirectResponse::class);
-        $response->headers = $this->createMock(ResponseHeaderBag::class);
-        $response->headers
-            ->expects($this->never())
-            ->method('set')
-        ;
+        $response = new RedirectResponse('https://example.com');
+        $response->headers = new ResponseHeaderBag();
 
-        $inner = $this->createMock(SymfonyRedirectController::class);
+        $inner = $this->createRedirectControllerMock();
         $inner
             ->expects($this->once())
             ->method('urlRedirectAction')
             ->willReturn($response)
         ;
 
-        $pageModel = $this->mockClassWithProperties(PageModel::class, ['useSSL' => true]);
+        $pageModel = $this->createClassWithPropertiesStub(PageModel::class, ['useSSL' => true]);
 
         $request = Request::create('https://localhost/');
         $request->attributes->set('pageModel', $pageModel);
 
         $controller = new RedirectController($inner);
         $controller->urlRedirectAction($request, '/foo/bar');
+
+        $this->assertNull($response->headers->get('Strict-Transport-Security'));
+    }
+
+    /**
+     * Backwards compatibility with symfony/routing <8.2: remove this method and mock the
+     * SymfonyRedirectController class directly once Symfony 8.2 is the minimum version.
+     *
+     * @return MockObject&SymfonyRedirectController
+     */
+    private function createRedirectControllerMock(): MockObject
+    {
+        $class = class_exists(SymfonyRedirectController::class)
+            ? SymfonyRedirectController::class
+            : \Symfony\Bundle\FrameworkBundle\Controller\RedirectController::class;
+
+        return $this->createMock($class);
     }
 }

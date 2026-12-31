@@ -12,25 +12,26 @@ declare(strict_types=1);
 
 namespace Contao\NewsBundle\Tests\Security\Voter;
 
+use Contao\CoreBundle\DataContainer\DcaHierarchy;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\DataContainer\CreateAction;
 use Contao\CoreBundle\Security\DataContainer\DeleteAction;
 use Contao\CoreBundle\Security\DataContainer\ReadAction;
 use Contao\CoreBundle\Security\DataContainer\UpdateAction;
-use Contao\CoreBundle\Tests\TestCase;
 use Contao\NewsBundle\Security\ContaoNewsPermissions;
 use Contao\NewsBundle\Security\Voter\NewsContentVoter;
+use Contao\TestCase\ContaoTestCase;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\AccessDecisionManagerInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
 
-class NewsContentVoterTest extends TestCase
+class NewsContentVoterTest extends ContaoTestCase
 {
     public function testSupportsAttributesAndTypes(): void
     {
-        $voter = new NewsContentVoter($this->createMock(AccessDecisionManagerInterface::class), $this->createMock(Connection::class));
+        $voter = new NewsContentVoter($this->createStub(AccessDecisionManagerInterface::class), $this->createStub(Connection::class), $this->createStub(DcaHierarchy::class));
 
         $this->assertTrue($voter->supportsAttribute(ContaoCorePermissions::DC_PREFIX.'tl_content'));
         $this->assertTrue($voter->supportsType(ReadAction::class));
@@ -44,7 +45,7 @@ class NewsContentVoterTest extends TestCase
     #[DataProvider('checksElementAccessPermissionProvider')]
     public function testChecksElementAccessPermission(CreateAction|DeleteAction|ReadAction|UpdateAction $action, array $parentRecords, array $newsArchives): void
     {
-        $token = $this->createMock(TokenInterface::class);
+        $token = $this->createStub(TokenInterface::class);
 
         $accessDecisionMap = [[$token, [ContaoNewsPermissions::USER_CAN_ACCESS_MODULE], null, true]];
 
@@ -59,34 +60,18 @@ class NewsContentVoterTest extends TestCase
             ->willReturnMap($accessDecisionMap)
         ;
 
-        $fetchAllAssociativeMap = [];
-        $fetchAssociativeMap = [];
+        $parentMap = [];
 
-        foreach ($parentRecords as $id => &$records) {
-            if (\count($records) > 1 && 'tl_content' !== end($records)['ptable']) {
-                $parent = array_pop($records);
-
-                $fetchAssociativeMap[] = [
-                    'SELECT id, pid, ptable FROM tl_content WHERE id=?',
-                    [(int) end($records)['pid']],
-                    [],
-                    $parent,
-                ];
-            }
-
-            $fetchAllAssociativeMap[] = [
-                'SELECT id, @pid:=pid AS pid, ptable FROM tl_content WHERE id=:id'.str_repeat(' UNION SELECT id, @pid:=pid AS pid, ptable FROM tl_content WHERE id=@pid AND ptable=:ptable', 9),
-                ['id' => $id, 'ptable' => 'tl_content'],
-                [],
-                $records,
-            ];
+        foreach ($parentRecords as $id => $records) {
+            $parent = end($records);
+            $parentMap[] = [$id, 'tl_content', [$parent['ptable'], (int) $parent['pid']]];
         }
 
         $fetchOneMap = [];
 
         foreach ($newsArchives as $id => $pid) {
             $fetchOneMap[] = [
-                'SELECT pid FROM tl_news WHERE id=?',
+                'SELECT pid FROM tl_news WHERE id = ?',
                 [$id],
                 [],
                 $pid,
@@ -95,24 +80,19 @@ class NewsContentVoterTest extends TestCase
 
         $connection = $this->createMock(Connection::class);
         $connection
-            ->expects($this->exactly(\count($parentRecords)))
-            ->method('fetchAllAssociative')
-            ->willReturnMap($fetchAllAssociativeMap)
-        ;
-
-        $connection
-            ->expects($this->exactly(\count($fetchAssociativeMap)))
-            ->method('fetchAssociative')
-            ->willReturnMap($fetchAssociativeMap)
-        ;
-
-        $connection
             ->expects($this->exactly(\count($newsArchives)))
             ->method('fetchOne')
             ->willReturnMap($fetchOneMap)
         ;
 
-        $voter = new NewsContentVoter($accessDecisionManager, $connection);
+        $dcaHierarchy = $this->createMock(DcaHierarchy::class);
+        $dcaHierarchy
+            ->expects($this->exactly(\count($parentRecords)))
+            ->method('getParentTableAndId')
+            ->willReturnMap($parentMap)
+        ;
+
+        $voter = new NewsContentVoter($accessDecisionManager, $connection, $dcaHierarchy);
         $decision = $voter->vote($token, $action, [ContaoCorePermissions::DC_PREFIX.'tl_content']);
 
         $this->assertSame(VoterInterface::ACCESS_ABSTAIN, $decision);
@@ -201,7 +181,7 @@ class NewsContentVoterTest extends TestCase
 
     public function testIgnoresOtherParentTables(): void
     {
-        $token = $this->createMock(TokenInterface::class);
+        $token = $this->createStub(TokenInterface::class);
 
         $accessDecisionManager = $this->createMock(AccessDecisionManagerInterface::class);
         $accessDecisionManager
@@ -211,7 +191,7 @@ class NewsContentVoterTest extends TestCase
 
         $action = new CreateAction('tl_content', ['ptable' => 'tl_article', 'pid' => 1]);
 
-        $voter = new NewsContentVoter($accessDecisionManager, $this->createMock(Connection::class));
+        $voter = new NewsContentVoter($accessDecisionManager, $this->createStub(Connection::class), $this->createStub(DcaHierarchy::class));
         $decision = $voter->vote($token, $action, [ContaoCorePermissions::DC_PREFIX.'tl_content']);
 
         $this->assertSame(VoterInterface::ACCESS_ABSTAIN, $decision);

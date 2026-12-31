@@ -1,0 +1,52 @@
+insert_tags_menu: Insert tags
+insert_tags:
+    link: Link
+    link_open: Link around text
+    link_url: URL
+    link_title: Title
+    link_name: Name
+    article: Link
+    article_open: Link around text
+    article_url: URL
+    article_title: Title
+    email: Link
+    email_open: Link around text
+    date: Current date
+    format_date: Formatted date
+    convert_date: Converted date
+    last_update: Last update
+    br: Line break
+    lang: Text in another language
+    abbr: Abbreviation
+    iflng: Only in this language
+    ifnlng: Not in this language
+    label: Contao label
+    trans: Translation
+    'page::alias': Alias
+    'page::description': Description
+    'page::id': ID
+    'page::language': Language
+    'page::mainTitle': Title of the main page
+    'page::pageTitle': Page title
+    'page::parentTitle': Title of the parent page
+    'page::rootTitle': Title of the website root
+    'page::title': Name
+    'user::firstname': First name
+    'user::lastname': Last name
+    'user::company': Company
+    'user::email': E-mail address
+    'user::username': Username
+    'env::host': Hostname
+    'env::base': Base URL
+    'env::request': Current path
+    'env::url': Scheme and hostname
+insert_tag_groups:
+    article: Articles
+    date: Date
+    email: E-mail
+    env: Environment
+    language: Language
+    link: Pages
+    more: More
+    page: Current page
+    user: Member

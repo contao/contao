@@ -15,10 +15,10 @@ namespace Contao\CoreBundle\Twig\Studio\Operation;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsOperationForTemplateStudioElement;
 
 /**
- * @experimental
+ * @internal
  */
 #[AsOperationForTemplateStudioElement]
-class RenameFrontendModuleVariantOperation extends AbstractRenameVariantOperation
+final class RenameFrontendModuleVariantOperation extends AbstractRenameVariantOperation
 {
     protected function getPrefix(): string
     {
@@ -27,6 +27,6 @@ class RenameFrontendModuleVariantOperation extends AbstractRenameVariantOperatio
 
     protected function getDatabaseReferencesThatShouldBeMigrated(): array
     {
-        return ['tl_modules.customTpl'];
+        return ['tl_module.customTpl'];
     }
 }

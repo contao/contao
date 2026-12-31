@@ -12,20 +12,22 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Routing\ResponseContext;
 
-use Contao\CoreBundle\Controller\CspReporterController;
+use Contao\CoreBundle\Image\Studio\Studio;
 use Contao\CoreBundle\InsertTag\InsertTagParser;
+use Contao\CoreBundle\InsertTag\OutputType;
 use Contao\CoreBundle\Routing\ResponseContext\Csp\CspHandlerFactory;
 use Contao\CoreBundle\Routing\ResponseContext\HtmlHeadBag\HtmlHeadBag;
 use Contao\CoreBundle\Routing\ResponseContext\JsonLd\ContaoPageSchema;
 use Contao\CoreBundle\Routing\ResponseContext\JsonLd\JsonLdManager;
 use Contao\CoreBundle\Security\Authentication\Token\TokenChecker;
-use Contao\CoreBundle\String\HtmlDecoder;
 use Contao\CoreBundle\Util\UrlUtil;
+use Contao\FrontendUser;
 use Contao\PageModel;
+use Contao\StringUtil;
+use Spatie\SchemaOrg\ImageObject;
 use Spatie\SchemaOrg\WebPage;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
-use Symfony\Component\Routing\Exception\RouteNotFoundException;
-use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 class CoreResponseContextFactory
@@ -34,11 +36,11 @@ class CoreResponseContextFactory
         private readonly ResponseContextAccessor $responseContextAccessor,
         private readonly EventDispatcherInterface $eventDispatcher,
         private readonly TokenChecker $tokenChecker,
-        private readonly HtmlDecoder $htmlDecoder,
         private readonly RequestStack $requestStack,
         private readonly InsertTagParser $insertTagParser,
         private readonly CspHandlerFactory $cspHandlerFactory,
-        private readonly UrlGeneratorInterface $urlGenerator,
+        private readonly Security $security,
+        private readonly Studio $studio,
     ) {
     }
 
@@ -73,12 +75,15 @@ class CoreResponseContextFactory
     public function createContaoWebpageResponseContext(PageModel $pageModel): ResponseContext
     {
         $context = $this->createWebpageResponseContext();
-        $title = $this->htmlDecoder->inputEncodedToPlainText(($pageModel->pageTitle ?: $pageModel->title) ?: '');
+
+        $name = $this->insertTagParser->replaceInline($pageModel->title ?: '', OutputType::text);
+        $title = $this->insertTagParser->replaceInline($pageModel->pageTitle ?: $pageModel->title ?: '', OutputType::text);
 
         $htmlHeadBag = $context->get(HtmlHeadBag::class);
         $htmlHeadBag
+            ->setName($name ?: '')
             ->setTitle($title ?: '')
-            ->setMetaDescription($this->htmlDecoder->inputEncodedToPlainText($pageModel->description ?: ''))
+            ->setMetaDescription($this->insertTagParser->replaceInline($pageModel->description ?: '', OutputType::text))
         ;
 
         if ($pageModel->robots) {
@@ -86,7 +91,7 @@ class CoreResponseContextFactory
         }
 
         if ($pageModel->enableCanonical && $pageModel->canonicalLink) {
-            $url = $this->insertTagParser->replaceInline($pageModel->canonicalLink);
+            $url = $this->insertTagParser->replaceInline($pageModel->canonicalLink, OutputType::url);
 
             // Ensure absolute links
             if (!preg_match('#^https?://#', $url)) {
@@ -105,52 +110,55 @@ class CoreResponseContextFactory
         }
 
         $jsonLdManager = $context->get(JsonLdManager::class);
+
+        if ($pageModel->primaryImage) {
+            $figureBuilder = $this->studio->createFigureBuilder()->fromUuid($pageModel->primaryImage);
+
+            if ($figure = $figureBuilder->buildIfResourceExists()) {
+                $imageObject = new ImageObject();
+
+                foreach ($figure->getSchemaOrgData() as $key => $value) {
+                    $imageObject->{$key}($value);
+                }
+
+                $jsonLdManager->getGraphForSchema(JsonLdManager::SCHEMA_ORG)->getNodes()[WebPage::class]['default']->primaryImageOfPage($imageObject);
+            }
+        }
+
         $jsonLdManager
             ->getGraphForSchema(JsonLdManager::SCHEMA_CONTAO)
             ->set(
                 new ContaoPageSchema(
                     $title ?: '',
                     $pageModel->id,
-                    $pageModel->noSearch,
+                    $pageModel->noSearch ?? false,
                     $pageModel->protected,
                     array_map(\intval(...), array_filter((array) $pageModel->groups)),
                     $this->tokenChecker->isPreviewMode(),
+                    $this->getMemberGroups(),
+                    $pageModel->searchIndexer,
                 ),
             )
         ;
 
-        $this->addCspHandler($context, $pageModel);
+        if ($cspHandler = $this->cspHandlerFactory->createFromPage($pageModel)) {
+            $context->add($cspHandler);
+        }
 
         return $context;
     }
 
-    private function addCspHandler(ResponseContext $context, PageModel $pageModel): void
+    /**
+     * @return array<int>
+     */
+    private function getMemberGroups(): array
     {
-        if (!$pageModel->enableCsp) {
-            return;
+        $user = $this->security->getUser();
+
+        if (!$user instanceof FrontendUser) {
+            return [];
         }
 
-        $cspHandler = $this->cspHandlerFactory->create((string) $pageModel->csp);
-        $cspHandler->getDirectives()->setLevel1Fallback(false);
-        $cspHandler->setReportOnly($pageModel->cspReportOnly);
-
-        if ($pageModel->cspReportLog) {
-            $urlContext = $this->urlGenerator->getContext();
-            $baseUrl = $urlContext->getBaseUrl();
-
-            // Remove preview script if present
-            $urlContext->setBaseUrl('');
-
-            try {
-                $reportUri = $this->urlGenerator->generate(CspReporterController::class, ['page' => $pageModel->id], UrlGeneratorInterface::ABSOLUTE_URL);
-                $cspHandler->getDirectives()->setDirective('report-uri', $reportUri);
-            } catch (RouteNotFoundException) {
-                // noop
-            } finally {
-                $urlContext->setBaseUrl($baseUrl);
-            }
-        }
-
-        $context->add($cspHandler);
+        return array_map(\intval(...), array_filter((array) StringUtil::deserialize($user->groups, true)));
     }
 }

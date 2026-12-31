@@ -78,8 +78,10 @@ class TwoFactorFrontendListener
                 throw new ForwardPageNotFoundException('No two-factor authentication page found');
             }
 
+            $currentPage = $request->attributes->get('pageModel');
+
             // Redirect to two-factor page
-            if ($rootPage->id !== $twoFactorPage->id) {
+            if ($currentPage?->id !== $twoFactorPage->id) {
                 $event->setResponse(new RedirectResponse($this->urlGenerator->generate($twoFactorPage, [], UrlGeneratorInterface::ABSOLUTE_URL)));
             }
 
@@ -93,7 +95,7 @@ class TwoFactorFrontendListener
 
         $currentPage = $request->attributes->get('pageModel');
 
-        // Return if we are on the 401 target page already
+        // Return if we already are on the 401 target page
         if ($currentPage instanceof PageModel) {
             $page401 = $this->pageFinder->findFirstPageOfTypeForRequest($request, 'error_401');
 
@@ -106,7 +108,7 @@ class TwoFactorFrontendListener
 
         if ($targetPath) {
             // Redirect to the target path
-            if ($targetPath !== $request->getSchemeAndHttpHost().$request->getRequestUri()) {
+            if ($targetPath !== $request->getUri()) {
                 $event->setResponse(new RedirectResponse($targetPath));
             }
 

@@ -13,35 +13,34 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Search\Backend\Provider;
 
 use Contao\CoreBundle\Filesystem\FilesystemItem;
-use Contao\CoreBundle\Filesystem\PermissionCheckingVirtualFilesystem;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\Reference\PathReference;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Image\Studio\Studio;
 use Contao\CoreBundle\Search\Backend\Document;
 use Contao\CoreBundle\Search\Backend\Hit;
 use Contao\CoreBundle\Search\Backend\ReindexConfig;
+use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Routing\RouterInterface;
-use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
+use Symfony\Component\Security\Core\User\UserInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * @experimental
  */
-class FilesStorageProvider implements ProviderInterface
+class FilesStorageProvider implements ProviderInterface, TagProvidingProviderInterface
 {
     public const TYPE = 'contao.vfs.files';
 
-    private readonly PermissionCheckingVirtualFilesystem $permissionCheckingFilesStorage;
-
     public function __construct(
-        private readonly VirtualFilesystem $filesStorage,
-        Security $security,
+        private readonly VirtualFilesystemInterface $filesStorage,
+        private readonly Security $security,
         private readonly Studio $studio,
         private readonly RouterInterface $router,
+        private readonly TranslatorInterface $translator,
         private readonly string $uploadPath,
     ) {
-        $this->permissionCheckingFilesStorage = new PermissionCheckingVirtualFilesystem(
-            $this->filesStorage, $security,
-        );
     }
 
     public function supportsType(string $type): bool
@@ -110,7 +109,7 @@ class FilesStorageProvider implements ProviderInterface
             'act' => 'edit',
         ]);
 
-        $hit = (new Hit($document, $item->getName(), $viewUrl))
+        $hit = new Hit($document, $item->getName(), $viewUrl)
             ->withEditUrl($editUrl)
             ->withContext($document->getSearchableContent())
             ->withMetadata([
@@ -131,10 +130,28 @@ class FilesStorageProvider implements ProviderInterface
         return $hit;
     }
 
-    public function isDocumentGranted(TokenInterface $token, Document $document): bool
+    public function isDocumentGranted(UserInterface $user, Document $document): bool
     {
-        return $this->permissionCheckingFilesStorage->canAccessLocation(
-            $document->getMetadata()['path'] ?? '',
-        );
+        try {
+            $reference = new PathReference('files', Path::canonicalize($document->getMetadata()['path'] ?? ''));
+        } catch (\InvalidArgumentException) {
+            return false;
+        }
+
+        return $this->security->isGrantedForUser($user, ContaoCorePermissions::USER_CAN_ACCESS_FILESYSTEM_PATH, $reference);
+    }
+
+    public function convertTypeToVisibleType(string $type): string
+    {
+        return $this->translator->trans('MSC.file', [], 'contao_default');
+    }
+
+    public function getFacetLabelForTag(string $tag): string
+    {
+        if (!str_starts_with($tag, 'extension:')) {
+            return $tag;
+        }
+
+        return substr($tag, 10);
     }
 }

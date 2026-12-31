@@ -29,7 +29,6 @@ class InstallCommandTest extends TestCase
         $fs->remove($this->getTempDir().'/system/cache');
         $fs->remove($this->getTempDir().'/system/config');
         $fs->remove($this->getTempDir().'/system/modules/.gitignore');
-        $fs->remove($this->getTempDir().'/system/themes');
         $fs->remove($this->getTempDir().'/system/tmp');
         $fs->remove($this->getTempDir().'/templates');
 
@@ -41,6 +40,7 @@ class InstallCommandTest extends TestCase
     public function testCreatesTheContaoFolders(): void
     {
         $command = new InstallCommand($this->getTempDir(), 'files');
+
         $tester = new CommandTester($command);
         $code = $tester->execute([]);
         $output = $tester->getDisplay();

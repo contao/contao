@@ -15,5 +15,9 @@
 /cypress/
 
 # PhpUnit
+/.contao-e2e/
 /.phpunit.cache/
 /phpunit.xml
+
+# Twig-CS
+/.twig-cs-fixer.cache

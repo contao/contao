@@ -16,6 +16,7 @@ use Contao\Model\Collection;
 use Contao\Model\QueryBuilder;
 use Contao\Model\Registry;
 use Doctrine\DBAL\Schema\Schema;
+use Doctrine\DBAL\Types\Type;
 use Doctrine\DBAL\Types\Types;
 use Symfony\Component\Filesystem\Path;
 
@@ -108,7 +109,7 @@ abstract class Model
 	/**
 	 * @var array<string, array<string, string>>
 	 */
-	private static $arrColumnCastTypes = array();
+	private static $arrColumnInfos = array();
 
 	/**
 	 * Load the relations and optionally process a result set
@@ -250,6 +251,8 @@ abstract class Model
 	 */
 	public function __set($strKey, $varValue)
 	{
+		$varValue = static::convertToPhpValue($strKey, $varValue);
+
 		if (isset($this->arrData[$strKey]) && $this->arrData[$strKey] === $varValue)
 		{
 			return;
@@ -259,11 +262,6 @@ abstract class Model
 		$this->arrData[$strKey] = $varValue;
 
 		unset($this->arrRelated[$strKey]);
-
-		if ($varValue !== ($varNewValue = static::convertToPhpValue($strKey, $varValue)))
-		{
-			trigger_deprecation('contao/core-bundle', '5.0', 'Setting "%s::$%s" to type %s has been deprecated and will no longer work in Contao 6. Use type "%s" instead.', static::class, $strKey, get_debug_type($varValue), get_debug_type($varNewValue));
-		}
 	}
 
 	/**
@@ -275,7 +273,14 @@ abstract class Model
 	 */
 	public function __get($strKey)
 	{
-		return $this->arrData[$strKey] ?? null;
+		if (\array_key_exists($strKey, $this->arrData))
+		{
+			return $this->arrData[$strKey];
+		}
+
+		self::loadColumnInfos();
+
+		return self::$arrColumnInfos[static::$strTable][$strKey][1] ?? null;
 	}
 
 	/**
@@ -388,7 +393,8 @@ abstract class Model
 			$arrData[$strKey] = static::convertToPhpValue($strKey, $varValue);
 		}
 
-		$this->arrData = $arrData;
+		// Expand virtual fields
+		$this->arrData = System::getContainer()->get('contao.data_container.virtual_fields_handler')->expandFields($arrData, static::$strTable);
 
 		return $this;
 	}
@@ -423,12 +429,12 @@ abstract class Model
 	 *
 	 * @return array<string, array<string, string>>
 	 */
-	public static function getColumnCastTypesFromDatabase(): array
+	public static function getColumnInfosFromDatabase(): array
 	{
 		$schemaManager = System::getContainer()->get('database_connection')->createSchemaManager();
 		$schema = $schemaManager->introspectSchema();
 
-		return static::getColumnCastTypesFromSchema($schema);
+		return static::getColumnInfosFromSchema($schema);
 	}
 
 	/**
@@ -436,29 +442,47 @@ abstract class Model
 	 *
 	 * @return array<string, array<string, string>>
 	 */
-	public static function getColumnCastTypesFromDca(): array
+	public static function getColumnInfosFromDca(): array
 	{
-		return static::getColumnCastTypesFromSchema(System::getContainer()->get('contao.doctrine.schema_provider')->createSchema());
+		return static::getColumnInfosFromSchema(System::getContainer()->get('contao.doctrine.schema_provider')->createSchema());
 	}
 
-	private static function getColumnCastTypesFromSchema(Schema $schema): array
+	private static function getColumnInfosFromSchema(Schema $schema): array
 	{
-		$types = array();
+		$infos = array();
 
 		foreach ($schema->getTables() as $table)
 		{
+			$tableName = $table->getObjectName()->getUnqualifiedName()->getValue();
+
 			foreach ($table->getColumns() as $column)
 			{
-				$type = strtolower($column->getType()->getName());
+				$columnName = $column->getObjectName()->getIdentifier()->getValue();
+				$type = strtolower(Type::getTypeRegistry()->lookupName($column->getType()));
+				$infos[$tableName][$columnName][0] = $type;
 
-				if (\in_array($type, array(Types::INTEGER, Types::SMALLINT, Types::FLOAT, Types::BOOLEAN), true))
+				if (null !== ($default = $column->getDefault()) || $column->getNotnull())
 				{
-					$types[$table->getName()][$column->getName()] = $type;
+					$default = match ($type)
+					{
+						Types::INTEGER, Types::SMALLINT, Types::BIGINT => \is_int($number = +$default) ? $number : $default,
+						Types::FLOAT => (float) $default,
+						Types::BOOLEAN => (bool) $default,
+						Types::ASCII_STRING, Types::BINARY, Types::BLOB, Types::STRING, Types::TEXT => \is_scalar($default ?? '') ? (string) $default : $default,
+						default => $default,
+					};
+
+					$infos[$tableName][$columnName][1] = $default;
+				}
+
+				if ($column->getNotnull())
+				{
+					$infos[$tableName][$columnName][2] = true;
 				}
 			}
 		}
 
-		return $types;
+		return $infos;
 	}
 
 	/**
@@ -474,32 +498,47 @@ abstract class Model
 	 */
 	public static function convertToPhpValue(string $strKey, mixed $varValue): mixed
 	{
-		if (null === $varValue)
+		self::loadColumnInfos();
+
+		if (null === $varValue && !(self::$arrColumnInfos[static::$strTable][$strKey][2] ?? null))
 		{
 			return null;
 		}
 
-		if (!self::$arrColumnCastTypes)
+		try
 		{
-			$path = Path::join(System::getContainer()->getParameter('kernel.cache_dir'), 'contao/config/column-types.php');
+			return match (self::$arrColumnInfos[static::$strTable][$strKey][0] ?? null)
+			{
+				Types::INTEGER, Types::SMALLINT, Types::BIGINT => \is_int($number = +$varValue) ? $number : $varValue,
+				Types::FLOAT => (float) $varValue,
+				Types::BOOLEAN => (bool) $varValue,
+				Types::ASCII_STRING, Types::BINARY, Types::BLOB, Types::STRING, Types::TEXT => \is_scalar($varValue ?? '') ? (string) $varValue : $varValue,
+				default => $varValue,
+			};
+		}
+		catch (\TypeError $exception)
+		{
+			throw new \InvalidArgumentException(\sprintf('Setting "%s::$%s" to type %s failed, expected type for %s column.', static::class, $strKey, get_debug_type($varValue), self::$arrColumnInfos[static::$strTable][$strKey][0] ?? ''), 0, $exception);
+		}
+	}
 
-			if (!System::getContainer()->getParameter('kernel.debug') && file_exists($path))
-			{
-				self::$arrColumnCastTypes = include $path;
-			}
-			else
-			{
-				self::$arrColumnCastTypes = self::getColumnCastTypesFromDatabase();
-			}
+	private static function loadColumnInfos()
+	{
+		if (self::$arrColumnInfos)
+		{
+			return;
 		}
 
-		return match (self::$arrColumnCastTypes[static::$strTable][$strKey] ?? null)
+		$path = Path::join(System::getContainer()->getParameter('kernel.build_dir'), 'contao/config/column-infos.php');
+
+		if (!System::getContainer()->getParameter('kernel.debug') && file_exists($path))
 		{
-			Types::INTEGER, Types::SMALLINT => (int) $varValue,
-			Types::FLOAT => (float) $varValue,
-			Types::BOOLEAN => (bool) $varValue,
-			default => $varValue,
-		};
+			self::$arrColumnInfos = include $path;
+		}
+		else
+		{
+			self::$arrColumnInfos = self::getColumnInfosFromDatabase();
+		}
 	}
 
 	/**
@@ -542,13 +581,27 @@ abstract class Model
 		}
 
 		$objDatabase = Database::getInstance();
+		$objDca = DcaExtractor::getInstance(static::$strTable);
 		$arrFields = $objDatabase->getFieldNames(static::$strTable);
+		$arrRow = $this->row();
+
+		// Combine virtual fields
+		$arrRow = System::getContainer()->get('contao.data_container.virtual_fields_handler')->combineFields($arrRow, static::$strTable);
 
 		// The model is in the registry
 		if (Registry::getInstance()->isRegistered($this))
 		{
 			$arrSet = array();
-			$arrRow = $this->row();
+			$arrTypes = array();
+
+			// Mark virtual field targets as modified, if virtual field is modified
+			foreach ($objDca->getVirtualFields() as $virtualField => $target)
+			{
+				if (\array_key_exists($virtualField, $this->arrModified))
+				{
+					$this->arrModified[$target] = $arrRow[$target];
+				}
+			}
 
 			// Only update modified fields
 			foreach ($this->arrModified as $k=>$v)
@@ -568,6 +621,9 @@ abstract class Model
 				return $this;
 			}
 
+			// Ensure JSON data type for virtual field targets when saving to database
+			$arrTypes = array_map(static fn (string $k) => \in_array($k, $objDca->getVirtualTargets()) ? Types::JSON : null, array_keys($arrSet));
+
 			// Track primary key changes
 			$intPk = $this->arrModified[static::$strPk] ?? $this->{static::$strPk};
 
@@ -577,9 +633,9 @@ abstract class Model
 			}
 
 			// Update the row
-			$objDatabase->prepare("UPDATE " . static::$strTable . " %s WHERE " . Database::quoteIdentifier(static::$strPk) . "=?")
+			$objDatabase->prepare("UPDATE " . static::$strTable . " %s WHERE " . Database::quoteIdentifier(static::$strPk) . " = ?")
 						->set($arrSet)
-						->execute($intPk);
+						->query('', array(...array_values($arrSet), $intPk), array_values($arrTypes));
 
 			$this->postSave(self::UPDATE);
 			$this->arrModified = array(); // reset after postSave()
@@ -588,7 +644,7 @@ abstract class Model
 		// The model is not yet in the registry
 		else
 		{
-			$arrSet = $this->row();
+			$arrSet = $arrRow;
 
 			// Remove fields that do not exist in the DB
 			foreach ($arrSet as $k=>$v)
@@ -607,10 +663,13 @@ abstract class Model
 				return $this;
 			}
 
+			// Ensure JSON data type for virtual field targets when saving to database
+			$arrTypes = array_map(static fn (string $k) => \in_array($k, $objDca->getVirtualTargets()) ? Types::JSON : null, array_keys($arrSet));
+
 			// Insert a new row
 			$stmt = $objDatabase->prepare("INSERT INTO " . static::$strTable . " %s")
 								->set($arrSet)
-								->execute();
+								->query('', array_values($arrSet), array_values($arrTypes));
 
 			if (static::$strPk == 'id')
 			{
@@ -662,7 +721,7 @@ abstract class Model
 		$intPk = $this->arrModified[static::$strPk] ?? $this->{static::$strPk};
 
 		// Delete the row
-		$intAffected = Database::getInstance()->prepare("DELETE FROM " . static::$strTable . " WHERE " . Database::quoteIdentifier(static::$strPk) . "=?")
+		$intAffected = Database::getInstance()->prepare("DELETE FROM " . static::$strTable . " WHERE " . Database::quoteIdentifier(static::$strPk) . " = ?")
 											   ->execute($intPk)
 											   ->affectedRows;
 
@@ -793,7 +852,7 @@ abstract class Model
 		$intPk = $this->arrModified[static::$strPk] ?? $this->{static::$strPk};
 
 		// Reload the database record
-		$res = Database::getInstance()->prepare("SELECT * FROM " . static::$strTable . " WHERE " . Database::quoteIdentifier(static::$strPk) . "=?")
+		$res = Database::getInstance()->prepare("SELECT * FROM " . static::$strTable . " WHERE " . Database::quoteIdentifier(static::$strPk) . " = ?")
 									   ->execute($intPk);
 
 		$this->setRow($res->row());
@@ -841,7 +900,7 @@ abstract class Model
 		{
 			$varAliasValue = $this->{$strColumn};
 
-			if (!$registry->isRegisteredAlias($this, $strColumn, $varAliasValue))
+			if (null !== $varAliasValue && !$registry->isRegisteredAlias($this, $strColumn, $varAliasValue))
 			{
 				$registry->registerAlias($this, $strColumn, $varAliasValue);
 			}
@@ -980,7 +1039,7 @@ abstract class Model
 			array
 			(
 				'limit'  => 1,
-				'column' => $isAlias ? array("CAST($t.alias AS BINARY)=?") : array("$t.id=?"),
+				'column' => $isAlias ? array("$t.alias = CAST(? AS BINARY)") : array("$t.id = ?"),
 				'value'  => $varId,
 				'return' => 'Model'
 			),
@@ -1263,7 +1322,7 @@ abstract class Model
 		{
 			if (($arrOptions['return'] ?? null) == 'Array')
 			{
-				trigger_deprecation('contao/core-bundle', '5.2', 'Using "Array" as return type for model queries has been deprecated and will no longer work in Contao 6. Use the "getModels()" method instead.');
+				trigger_deprecation('contao/core-bundle', '5.2', 'Using "Array" as return type for model queries is deprecated and will no longer work in Contao 7. Use the "getModels()" method instead.');
 
 				return array();
 			}
@@ -1288,7 +1347,7 @@ abstract class Model
 
 		if (($arrOptions['return'] ?? null) == 'Array')
 		{
-			trigger_deprecation('contao/core-bundle', '5.2', 'Using "Array" as return type for model queries has been deprecated and will no longer work in Contao 6. Use the "getModels()" method instead.');
+			trigger_deprecation('contao/core-bundle', '5.2', 'Using "Array" as return type for model queries is deprecated and will no longer work in Contao 7. Use the "getModels()" method instead.');
 
 			return static::createCollectionFromDbResult($objResult, static::$strTable)->getModels();
 		}
@@ -1371,13 +1430,12 @@ abstract class Model
 	 */
 	public static function getClassFromTable($strTable)
 	{
-		$models = System::getContainer()->get('contao.model')?->getModels() ?? [];
-
-		if (!isset($GLOBALS['TL_MODELS'][$strTable]) && !isset($models[$strTable])) {
+		if (!isset($GLOBALS['TL_MODELS'][$strTable]))
+		{
 			throw new \RuntimeException(\sprintf('There is no class for table "%s" registered in $GLOBALS[\'TL_MODELS\'].', $strTable));
 		}
 
-		return $GLOBALS['TL_MODELS'][$strTable] ?? $models[$strTable];
+		return $GLOBALS['TL_MODELS'][$strTable];
 	}
 
 	/**

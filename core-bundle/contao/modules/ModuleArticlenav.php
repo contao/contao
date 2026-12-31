@@ -43,13 +43,12 @@ class ModuleArticlenav extends Module
 			$objTemplate->title = $this->headline;
 			$objTemplate->id = $this->id;
 			$objTemplate->link = $this->name;
-			$objTemplate->href = StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id)));
+			$objTemplate->href = System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id));
 
 			return $objTemplate->parse();
 		}
 
-		global $objPage;
-
+		$objPage = System::getContainer()->get('contao.routing.page_finder')->getCurrentPage();
 		$this->objArticles = ArticleModel::findPublishedWithTeaserByPidAndColumn($objPage->id, $this->strColumn);
 
 		// Return if there are no articles
@@ -79,8 +78,6 @@ class ModuleArticlenav extends Module
 	 */
 	protected function compile()
 	{
-		global $objPage;
-
 		$urlGenerator = System::getContainer()->get('contao.routing.content_url_generator');
 		$intActive = null;
 		$articles = array();
@@ -97,7 +94,7 @@ class ModuleArticlenav extends Module
 				(
 					'isActive' => true,
 					'href' => $urlGenerator->generate($objArticle),
-					'title' => StringUtil::specialchars($objArticle->title, true),
+					'title' => StringUtil::stripInsertTags($objArticle->title),
 					'link' => $intCount
 				);
 
@@ -111,7 +108,7 @@ class ModuleArticlenav extends Module
 				(
 					'isActive' => false,
 					'href' => $urlGenerator->generate($objArticle),
-					'title' => StringUtil::specialchars($objArticle->title, true),
+					'title' => StringUtil::stripInsertTags($objArticle->title),
 					'link' => $intCount
 				);
 			}

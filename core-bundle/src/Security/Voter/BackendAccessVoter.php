@@ -14,18 +14,15 @@ namespace Contao\CoreBundle\Security\Voter;
 
 use Contao\BackendUser;
 use Contao\Config;
+use Contao\CoreBundle\DataContainer\DcaHierarchy;
+use Contao\CoreBundle\Doctrine\DBAL\ParentTraversalOptions;
 use Contao\CoreBundle\Framework\ContaoFramework;
-use Contao\Database;
 use Contao\PageModel;
 use Contao\StringUtil;
-use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
-use Symfony\Component\Security\Core\Authorization\Voter\Voter;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Contracts\Service\ResetInterface;
 
-/**
- * @extends Voter<string, mixed>
- */
-class BackendAccessVoter extends Voter implements ResetInterface
+class BackendAccessVoter extends AbstractBackendAccessVoter implements ResetInterface
 {
     private const PAGE_PERMISSIONS = [
         'can_edit_page' => 1,
@@ -40,8 +37,10 @@ class BackendAccessVoter extends Voter implements ResetInterface
 
     private array $pagemountsCache = [];
 
-    public function __construct(private readonly ContaoFramework $framework)
-    {
+    public function __construct(
+        private readonly ContaoFramework $framework,
+        private readonly DcaHierarchy $hierarchy,
+    ) {
     }
 
     public function reset(): void
@@ -55,30 +54,8 @@ class BackendAccessVoter extends Voter implements ResetInterface
         return str_starts_with($attribute, 'contao_user.');
     }
 
-    protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token): bool
+    protected function checkAccess(mixed $subject, string $field, BackendUser $user): bool
     {
-        $user = $token->getUser();
-
-        if (!$user instanceof BackendUser) {
-            return false;
-        }
-
-        $permission = explode('.', $attribute, 3);
-
-        if ('contao_user' !== $permission[0] || !isset($permission[1])) {
-            return false;
-        }
-
-        if ($user->isAdmin) {
-            return true;
-        }
-
-        $field = $permission[1];
-
-        if (!$subject && isset($permission[2])) {
-            $subject = $permission[2];
-        }
-
         if ('can_edit_fields' === $field) {
             return $this->canEditFieldsOf($subject, $user);
         }
@@ -87,49 +64,71 @@ class BackendAccessVoter extends Voter implements ResetInterface
             return $this->isAllowed($subject, self::PAGE_PERMISSIONS[$field], $user);
         }
 
-        return $this->hasAccess($subject, $field, $user);
+        return parent::checkAccess($subject, $field, $user);
     }
 
     /**
      * Checks the user permissions against a field in tl_user(_group).
      */
-    private function hasAccess(mixed $subject, string $field, BackendUser $user): bool
+    protected function hasAccess(array|null $subject, string $field, BackendUser $user): bool
     {
         if (null === $subject) {
             return \is_array($user->$field) && [] !== $user->$field;
         }
 
-        if (!\is_scalar($subject) && !\is_array($subject)) {
-            return false;
+        if ('subfilemounts' === $field) {
+            return $this->hasAccessToFilemount($user->filemounts, $subject[0], true);
         }
 
-        if (!\is_array($subject)) {
-            $subject = [$subject];
+        if ('filemounts' === $field) {
+            return $this->hasAccessToFilemount($user->filemounts, $subject[0], false);
         }
 
         if (\is_array($user->$field) && array_intersect($subject, $user->$field)) {
             return true;
         }
 
-        // Additionally check the subfolders of the mounted files
-        if ('filemounts' === $field) {
-            foreach ($user->filemounts as $folder) {
-                if (preg_match('/^'.preg_quote($folder, '/').'(\/|$)/i', $subject[0])) {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
         // Additionally check the child pages of the mounted pages
         if ('pagemounts' === $field) {
             if (!isset($this->pagemountsCache[$user->id]) || (!empty($this->pagemountsCache[$user->id]) && !array_intersect($subject, $this->pagemountsCache[$user->id]))) {
-                $database = $this->framework->createInstance(Database::class);
-                $this->pagemountsCache[$user->id] = $database->getChildRecords($user->pagemounts, 'tl_page');
+                $this->pagemountsCache[$user->id] = $this->hierarchy->getChildIds($user->pagemounts, 'tl_page');
             }
 
             return !empty($this->pagemountsCache[$user->id]) && array_intersect($subject, $this->pagemountsCache[$user->id]);
+        }
+
+        // Additionally check the "disablePermissionChecks" flag for modules
+        if ('modules' === $field) {
+            foreach ($subject as $module) {
+                foreach ($GLOBALS['BE_MOD'] as $modules) {
+                    if ($modules[$module]['disablePermissionChecks'] ?? false) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Additionally check the subfolders of the mounted files.
+     */
+    private function hasAccessToFilemount(array $filemounts, string $path, bool $subpath): bool
+    {
+        $path = Path::canonicalize($path);
+
+        foreach ($filemounts as $folder) {
+            if (!\is_string($folder) || '' === $folder) {
+                continue;
+            }
+
+            $regexp = '/^'.preg_quote($folder, '/');
+            $regexp .= $subpath ? '(\/.+)/i' : '(\/|$)/i';
+
+            if (preg_match($regexp, $path)) {
+                return true;
+            }
         }
 
         return false;
@@ -195,33 +194,9 @@ class BackendAccessVoter extends Voter implements ResetInterface
         }
 
         if (!($row['includeChmod'] ?? false)) {
-            $pid = $row['pid'] ?? null;
-
-            $row['chmod'] = false;
-            $row['cuser'] = false;
-            $row['cgroup'] = false;
-
-            $parentPage = $this->framework->getAdapter(PageModel::class)->findById($pid);
-
-            while ($parentPage && false === $row['chmod'] && $pid > 0) {
-                $cacheIds[] = $parentPage->id;
-                $pid = $parentPage->pid;
-
-                $row['chmod'] = $parentPage->includeChmod ? $parentPage->chmod : false;
-                $row['cuser'] = $parentPage->includeChmod ? $parentPage->cuser : false;
-                $row['cgroup'] = $parentPage->includeChmod ? $parentPage->cgroup : false;
-
-                $parentPage = $this->framework->getAdapter(PageModel::class)->findById($pid);
-            }
-
-            // Set default values
-            if (false === $row['chmod']) {
-                $config = $this->framework->getAdapter(Config::class);
-
-                $row['chmod'] = $config->get('defaultChmod');
-                $row['cuser'] = (int) $config->get('defaultUser');
-                $row['cgroup'] = (int) $config->get('defaultGroup');
-            }
+            [$permissions, $parentIds] = $this->getInheritedPagePermissions((int) ($row['pid'] ?? 0));
+            $row = [...$row, ...$permissions];
+            $cacheIds = [...$cacheIds, ...$parentIds];
         }
 
         $result = [(int) ($row['cuser'] ?? null), (int) ($row['cgroup'] ?? null), StringUtil::deserialize($row['chmod'] ?? null, true)];
@@ -231,5 +206,34 @@ class BackendAccessVoter extends Voter implements ResetInterface
         }
 
         return $result;
+    }
+
+    /**
+     * @return array{array{chmod: mixed, cuser: mixed, cgroup: mixed}, list<int>}
+     */
+    private function getInheritedPagePermissions(int $pid): array
+    {
+        $options = new ParentTraversalOptions()->withColumns('includeChmod', 'chmod', 'cuser', 'cgroup');
+        $parentIds = [];
+
+        foreach ($this->hierarchy->getParentRows($pid, 'tl_page', $options) as $parentPage) {
+            $parentIds[] = (int) $parentPage['id'];
+
+            if ($parentPage['includeChmod']) {
+                return [array_intersect_key($parentPage, array_flip(['chmod', 'cuser', 'cgroup'])), $parentIds];
+            }
+        }
+
+        // Set default values
+        $config = $this->framework->getAdapter(Config::class);
+
+        return [
+            [
+                'chmod' => $config->get('defaultChmod'),
+                'cuser' => (int) $config->get('defaultUser'),
+                'cgroup' => (int) $config->get('defaultGroup'),
+            ],
+            $parentIds,
+        ];
     }
 }

@@ -14,7 +14,6 @@ export default class extends Controller {
     static targets = ['operation', 'node'];
 
     initialize() {
-        super.initialize();
         this.togglerMap = new WeakMap();
         this.nextId = 1;
     }
@@ -25,7 +24,7 @@ export default class extends Controller {
 
     nodeTargetConnected(node) {
         const style = window.getComputedStyle(node, null);
-        const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+        const padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
         const height = node.clientHeight - padding;
 
         // Resize the element if it is higher than the maximum height
@@ -45,6 +44,7 @@ export default class extends Controller {
         button.title = this.expandValue;
         button.innerHTML = '<span>...</span>';
         button.classList.add('unselectable');
+        button.setAttribute('data-contao--tooltips-target', 'tooltip');
         button.setAttribute('aria-expanded', 'false');
         button.setAttribute('aria-controls', node.id);
 
@@ -109,13 +109,13 @@ export default class extends Controller {
         event.preventDefault();
         const isExpanded = this.hasExpanded() ^ event.altKey;
 
-        this.nodeTargets.forEach((node) => {
+        for (const node of this.nodeTargets) {
             if (isExpanded) {
                 this.collapse(node);
             } else {
                 this.expand(node);
             }
-        });
+        }
 
         this.updateOperation(event);
     }
@@ -129,23 +129,29 @@ export default class extends Controller {
             return;
         }
 
-        const hasTogglers = !!this.nodeTargets.find((el) => this.togglerMap.has(el));
+        const hasTogglers = this.nodeTargets.some((el) => this.togglerMap.has(el));
         const expanded = this.hasExpanded();
 
-        this.operationTarget.style.display = hasTogglers ? '' : 'none';
-        this.operationTarget.setAttribute('aria-controls', this.nodeTargets.map((el) => el.id).join(' '));
-        this.operationTarget.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        for (const operationTarget of this.operationTargets) {
+            operationTarget.style.display = hasTogglers ? '' : 'none';
+            operationTarget.setAttribute('aria-controls', this.nodeTargets.map((el) => el.id).join(' '));
+            operationTarget.setAttribute('aria-expanded', expanded ? 'true' : 'false');
 
-        if (expanded ^ (event ? event.altKey : false)) {
-            this.operationTarget.innerText = this.collapseAllValue;
-            this.operationTarget.title = this.collapseAllTitleValue;
-        } else {
-            this.operationTarget.innerText = this.expandAllValue;
-            this.operationTarget.title = this.expandAllTitleValue;
+            if (operationTarget.closest('#tl_buttons')) {
+                operationTarget.parentNode.style.display = hasTogglers ? '' : 'none';
+            }
+
+            if (expanded ^ (event ? event.altKey : false)) {
+                operationTarget.textContent = this.collapseAllValue;
+                operationTarget.title = this.collapseAllTitleValue;
+            } else {
+                operationTarget.textContent = this.expandAllValue;
+                operationTarget.title = this.expandAllTitleValue;
+            }
         }
     }
 
     hasExpanded() {
-        return !!this.nodeTargets.find((el) => this.togglerMap.has(el) && el.style.maxHeight === '');
+        return this.nodeTargets.some((el) => this.togglerMap.has(el) && el.style.maxHeight === '');
     }
 }

@@ -13,6 +13,7 @@ namespace Contao;
 use Contao\CoreBundle\Fragment\Reference\FrontendModuleReference;
 use Contao\Model\Collection;
 use Contao\Model\Registry;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Proxy for new front end module fragments, so they are accessible via $GLOBALS['FE_MOD'].
@@ -25,21 +26,29 @@ class ModuleProxy extends Module
 	private $reference;
 
 	/**
-	 * @param ModuleModel|Collection $objElement
+	 * @param ModuleModel|Collection|FrontendModuleReference $objElement
 	 */
 	public function __construct($objElement, $strColumn = 'main')
 	{
-		if ($objElement instanceof Collection)
+		if ($objElement instanceof FrontendModuleReference)
 		{
-			$objElement = $objElement->current();
+			$this->reference = $objElement;
+		}
+		else
+		{
+			if ($objElement instanceof Collection)
+			{
+				$objElement = $objElement->current();
+			}
+
+			if (!$objElement instanceof ModuleModel)
+			{
+				throw new \RuntimeException('ModuleProxy must be constructed with a ModuleModel');
+			}
+
+			$this->reference = new FrontendModuleReference($objElement, $strColumn, array(), $objElement->isModified() || !Registry::getInstance()->isRegistered($objElement));
 		}
 
-		if (!$objElement instanceof ModuleModel)
-		{
-			throw new \RuntimeException('ModuleProxy must be constructed with a ModuleModel');
-		}
-
-		$this->reference = new FrontendModuleReference($objElement, $strColumn, array(), !Registry::getInstance()->isRegistered($objElement));
 		$this->strColumn = $strColumn;
 
 		// Do not call parent constructor
@@ -81,5 +90,10 @@ class ModuleProxy extends Module
 	protected function compile()
 	{
 		// noop
+	}
+
+	public static function shouldPreload(string $type, PageModel $objPage, Request $request): bool
+	{
+		return System::getContainer()->get('contao.fragment.compositor')->shouldPreload(FrontendModuleReference::TAG_NAME . '.' . $type);
 	}
 }

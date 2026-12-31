@@ -39,6 +39,7 @@ class BackupCreateCommandTest extends TestCase
 
         $commandTester = new CommandTester($command);
         $code = $commandTester->execute($arguments);
+
         $normalizedOutput = preg_replace('/\\s\\s+/', ' ', $commandTester->getDisplay(true));
 
         $this->assertStringContainsString($expectedOutput, $normalizedOutput);
@@ -91,6 +92,7 @@ class BackupCreateCommandTest extends TestCase
 
         $commandTester = new CommandTester($command);
         $code = $commandTester->execute($arguments);
+
         $normalizedOutput = preg_replace("/\\s+\n/", "\n", $commandTester->getDisplay(true));
 
         $this->assertStringContainsString($expectedOutput, $normalizedOutput);
@@ -112,26 +114,26 @@ class BackupCreateCommandTest extends TestCase
 
     private function mockBackupManager(\Closure $expectedCreateConfig): BackupManager&MockObject
     {
-        $backupManager = $this->createMock(BackupManager::class);
-
-        $backup = $this
-            ->getMockBuilder(Backup::class)
-            ->setConstructorArgs(['test__20211101141254.sql.gz'])
-            ->onlyMethods(['getSize'])
-            ->getMock()
-        ;
-
+        $backup = $this->createStub(Backup::class);
         $backup
-            ->method('getSize')
-            ->willReturn(100)
+            ->method('getFilename')
+            ->willReturn('test__20211101141254.sql.gz')
+        ;
+        $backup
+            ->method('toArray')
+            ->willReturn([
+                'createdAt' => '2021-11-01T14:12:54+00:00',
+                'size' => 100,
+                'name' => 'test__20211101141254.sql.gz',
+            ])
         ;
 
+        $backupManager = $this->createMock(BackupManager::class);
         $backupManager
             ->expects($this->once())
             ->method('createCreateConfig')
             ->willReturn(new CreateConfig($backup))
         ;
-
         $backupManager
             ->expects($this->once())
             ->method('create')

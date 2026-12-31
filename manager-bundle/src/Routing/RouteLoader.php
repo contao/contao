@@ -56,8 +56,11 @@ class RouteLoader implements RouteLoaderInterface
             }
         }
 
+        /** @var array<RoutingPluginInterface> $plugins */
+        $plugins = $this->pluginLoader->getInstancesOf(PluginLoader::ROUTING_PLUGINS, true);
+
         $collection = array_reduce(
-            $this->pluginLoader->getInstancesOf(PluginLoader::ROUTING_PLUGINS, true),
+            $plugins,
             function (RouteCollection $collection, RoutingPluginInterface $plugin): RouteCollection {
                 $routes = $plugin->getRouteCollection($this->loader->getResolver(), $this->kernel);
 
@@ -83,12 +86,6 @@ class RouteLoader implements RouteLoaderInterface
     private function getConfigFile(): string|null
     {
         if (file_exists($path = Path::join($this->projectDir, 'config/routes.yaml'))) {
-            return $path;
-        }
-
-        if (file_exists($path = Path::join($this->projectDir, 'config/routes.yml'))) {
-            trigger_deprecation('contao/manager-bundle', '5.0', 'Using a routes.yml file has been deprecated and will no longer work in Contao 6. Use a routes.yaml file instead.');
-
             return $path;
         }
 

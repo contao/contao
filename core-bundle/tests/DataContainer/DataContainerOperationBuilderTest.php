@@ -12,13 +12,19 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\DataContainer;
 
+use Contao\CoreBundle\DataContainer\AbstractDataContainerOperationsBuilder;
 use Contao\CoreBundle\DataContainer\DataContainerOperationsBuilder;
+use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\CoreBundle\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Twig\Environment;
 
+/**
+ * @phpstan-import-type Operation from AbstractDataContainerOperationsBuilder
+ */
 class DataContainerOperationBuilderTest extends TestCase
 {
     #[DataProvider('parsesOperationsHtmlProvider')]
@@ -50,24 +56,24 @@ class DataContainerOperationBuilderTest extends TestCase
         ;
 
         $builder = new DataContainerOperationsBuilder(
+            $this->createContaoFrameworkStub(),
+            $this->createStub(RequestStack::class),
             $twig,
-            $this->createMock(Security::class),
-            $this->createMock(UrlGeneratorInterface::class),
+            $this->createStub(Security::class),
+            $this->createStub(UrlGeneratorInterface::class),
         );
 
-        $builder = $builder->initialize();
-        $builder->append(['html' => $html], true);
+        /** @var Operation $operation */
+        $operation = ['html' => $html];
+
+        $builder = $builder->initialize('tl_foo');
+        $builder->append($operation, true);
 
         $this->assertSame('success', (string) $builder);
     }
 
     public static function parsesOperationsHtmlProvider(): iterable
     {
-        yield [
-            '',
-            [''],
-        ];
-
         yield [
             '<a href="#">foo</a>',
             ['<a href="#">foo</a>'],
@@ -104,8 +110,96 @@ class DataContainerOperationBuilderTest extends TestCase
         ];
 
         yield [
+            'foo <a href="#">bar</a> <a href="#">baz</a>',
+            ['foo <a href="#">bar</a>', '<a href="#">baz</a>'],
+        ];
+
+        yield [
+            'foo <img src="foo.svg" alt="foo"> <img src="bar.svg" alt="bar">',
+            ['foo <img src="foo.svg" alt="foo">', '<img src="bar.svg" alt="bar">'],
+        ];
+
+        yield [
+            '<a href="#">foo</a><a href="#">bar</a>',
+            ['<a href="#">foo</a>', '<a href="#">bar</a>'],
+        ];
+
+        yield [
             '<a href="#"><img src="pasteinto.svg" alt="Einfügen">foo</a> <img src="pasteafter.svg" alt="Danach einfügen"> ',
             ['<a href="#"><img src="pasteinto.svg" alt="Einfügen">foo</a>', '<img src="pasteafter.svg" alt="Danach einfügen">'],
         ];
+    }
+
+    public function testRemovesEmptyHtml(): void
+    {
+        $expected = [['href' => 'foo', 'label' => 'foo', 'attributes' => new HtmlAttributes()]];
+
+        $twig = $this->createMock(Environment::class);
+        $twig
+            ->expects($this->once())
+            ->method('render')
+            ->with(
+                '@Contao/backend/data_container/operations.html.twig',
+                $this->callback(static fn (array $data) => $data['operations'] === $expected),
+            )
+            ->willReturn('success')
+        ;
+
+        $builder = new DataContainerOperationsBuilder(
+            $this->createContaoFrameworkStub(),
+            $this->createStub(RequestStack::class),
+            $twig,
+            $this->createStub(Security::class),
+            $this->createStub(UrlGeneratorInterface::class),
+        );
+
+        /** @var Operation $operation */
+        $operation = ['html' => ''];
+
+        $builder = $builder->initialize('tl_foo');
+        $builder->append($expected[0]);
+        $builder->append($operation, true);
+
+        $this->assertSame('success', (string) $builder);
+    }
+
+    public function testRemovesDuplicateSeparators(): void
+    {
+        $expected = [
+            ['href' => 'foo', 'label' => 'foo', 'attributes' => new HtmlAttributes()],
+            ['separator' => true],
+            ['href' => 'bar', 'label' => 'bar', 'attributes' => new HtmlAttributes()],
+        ];
+
+        $twig = $this->createMock(Environment::class);
+        $twig
+            ->expects($this->once())
+            ->method('render')
+            ->with(
+                '@Contao/backend/data_container/operations.html.twig',
+                $this->callback(static fn (array $data) => $data['operations'] === $expected),
+            )
+            ->willReturn('success')
+        ;
+
+        $builder = new DataContainerOperationsBuilder(
+            $this->createContaoFrameworkStub(),
+            $this->createStub(RequestStack::class),
+            $twig,
+            $this->createStub(Security::class),
+            $this->createStub(UrlGeneratorInterface::class),
+        );
+
+        /** @var Operation $operation */
+        $operation = ['html' => ''];
+
+        $builder = $builder->initialize('tl_foo');
+        $builder->append($expected[0]);
+        $builder->addSeparator();
+        $builder->append($operation, true);
+        $builder->addSeparator();
+        $builder->append($expected[2]);
+
+        $this->assertSame('success', (string) $builder);
     }
 }

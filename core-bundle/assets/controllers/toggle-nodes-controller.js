@@ -9,7 +9,6 @@ export default class extends Controller {
         toggleAction: String,
         loadAction: String,
         requestToken: String,
-        refererId: String,
         expand: String,
         collapse: String,
         expandAll: String,
@@ -34,18 +33,19 @@ export default class extends Controller {
     }
 
     toggleToggler(el, id, level, folder) {
-        const item = document.id(id);
+        const item = document.getElementById(id);
 
-        if (item && item.style.display === 'none') {
+        if (!item?.childElementCount) {
+            // Empty lists have not been loaded yet
+            this.fetchChild(el, id, level, folder);
+        } else if (item.style.display === 'none') {
             this.showChild(item);
             this.expandToggler(el);
             this.updateState(el, id, 1);
-        } else if (item) {
+        } else {
             this.hideChild(item);
             this.collapseToggler(el);
             this.updateState(el, id, 0);
-        } else {
-            this.fetchChild(el, id, level, folder);
         }
 
         this.updateOperation();
@@ -58,9 +58,9 @@ export default class extends Controller {
             el.title = this.collapseValue;
         }
 
-        el.getElements('img')?.forEach((image) => {
+        for (const image of el.querySelectorAll('img')) {
             image.alt = this.collapseValue;
-        });
+        }
     }
 
     collapseToggler(el) {
@@ -70,9 +70,9 @@ export default class extends Controller {
             el.title = this.expandValue;
         }
 
-        el.getElements('img')?.forEach((image) => {
+        for (const image of el.querySelectorAll('img')) {
             image.alt = this.expandValue;
-        });
+        }
     }
 
     loadToggler(el, enabled) {
@@ -88,14 +88,15 @@ export default class extends Controller {
     }
 
     async fetchChild(el, id, level, folder) {
+        const list = document.getElementById(id);
+
+        if (!list) {
+            return;
+        }
+
         this.loadToggler(el, true);
 
-        const url = new URL(location.href);
-        const search = url.searchParams;
-        search.set('ref', this.refererIdValue);
-        url.search = search.toString();
-
-        const response = await fetch(url, {
+        const response = await fetch(new URL(location.href), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
@@ -112,46 +113,14 @@ export default class extends Controller {
         });
 
         if (response.ok) {
-            const txt = await response.text();
-
-            const li = document.createElement('li');
-            li.id = id;
-            li.classList.add('parent');
-            li.style.display = 'inline';
-            li.setAttribute(`data-${this.identifier}-target`, level === 0 ? 'child rootChild' : 'child');
-
-            const ul = document.createElement('ul');
-            ul.classList.add('level_' + level);
-            ul.innerHTML = txt;
-            li.append(ul);
-
-            if (this.modeValue === 5) {
-                el.closest('li').after(li);
-            } else {
-                let isFolder = false,
-                    parent = el.closest('li'),
-                    next;
-
-                while (typeOf(parent) === 'element' && parent.tagName === 'LI' && (next = parent.nextElementSibling)) {
-                    parent = next;
-                    if (parent.classList.contains('tl_folder')) {
-                        isFolder = true;
-                        break;
-                    }
-                }
-
-                if (isFolder) {
-                    parent.before(li);
-                } else {
-                    parent.after(li);
-                }
-            }
+            list.innerHTML = await response.text();
+            this.showChild(list);
 
             window.dispatchEvent(new CustomEvent('structure'));
             this.expandToggler(el);
 
             // HOOK (see #6752)
-            window.fireEvent('ajax_change');
+            document.dispatchEvent(new CustomEvent('ajax_change', { bubbles: true }));
         }
 
         this.loadToggler(el, false);
@@ -162,16 +131,27 @@ export default class extends Controller {
 
         if (this.hasExpandedRoot() ^ (event ? event.altKey : false)) {
             this.updateAllState(href, 0);
-            this.toggleTargets.forEach((el) => this.collapseToggler(el));
-            this.childTargets.forEach((item) => (item.style.display = 'none'));
+
+            for (const el of this.toggleTargets) {
+                this.collapseToggler(el);
+            }
+
+            for (const item of this.childTargets) {
+                item.style.display = 'none';
+            }
         } else {
-            this.childTargets.forEach((el) => el.remove());
-            this.toggleTargets.forEach((el) => this.loadToggler(el, true));
+            for (const el of this.childTargets) {
+                el.innerHTML = '';
+            }
+
+            for (const el of this.toggleTargets) {
+                this.loadToggler(el, true);
+            }
 
             await this.updateAllState(href, 1);
             const promises = [];
 
-            this.toggleTargets.forEach((el) => {
+            for (const el of this.toggleTargets) {
                 promises.push(
                     this.fetchChild(
                         el,
@@ -180,7 +160,7 @@ export default class extends Controller {
                         el.getAttribute(`data-${this.identifier}-folder-param`),
                     ),
                 );
-            });
+            }
 
             await Promise.all(promises);
         }
@@ -192,7 +172,7 @@ export default class extends Controller {
         this.updateOperation(event);
     }
 
-    async updateState(el, id, state) {
+    async updateState(_el, id, state) {
         await fetch(location.href, {
             method: 'POST',
             headers: {
@@ -217,16 +197,18 @@ export default class extends Controller {
             return;
         }
 
-        if (this.hasExpandedRoot() ^ (event ? event.altKey : false)) {
-            this.operationTarget.innerText = this.collapseAllValue;
-            this.operationTarget.title = this.collapseAllTitleValue;
-        } else {
-            this.operationTarget.innerText = this.expandAllValue;
-            this.operationTarget.title = this.expandAllTitleValue;
+        for (const operationTarget of this.operationTargets) {
+            if (this.hasExpandedRoot() ^ (event ? event.altKey : false)) {
+                operationTarget.textContent = this.collapseAllValue;
+                operationTarget.title = this.collapseAllTitleValue;
+            } else {
+                operationTarget.textContent = this.expandAllValue;
+                operationTarget.title = this.expandAllTitleValue;
+            }
         }
     }
 
     hasExpandedRoot() {
-        return !!this.rootChildTargets.find((el) => el.style.display !== 'none');
+        return this.rootChildTargets.some((el) => el.style.display !== 'none');
     }
 }

@@ -10,7 +10,7 @@ declare(strict_types=1);
  * @license LGPL-3.0-or-later
  */
 
-namespace Contao\CoreBundle\Fixtures\Search\Backend\Event;
+namespace Contao\CoreBundle\Tests\Search\Backend\Event;
 
 use Contao\CoreBundle\Search\Backend\Event\FormatTableDataContainerDocumentEvent;
 use PHPUnit\Framework\TestCase;
@@ -32,9 +32,10 @@ class FormatTableDataContainerDocumentEventTest extends TestCase
     public function testSetSearchableContent(): void
     {
         $searchableContent = 'searchable content';
-        $event = new FormatTableDataContainerDocumentEvent('foobar', []);
 
+        $event = new FormatTableDataContainerDocumentEvent('foobar', []);
         $event->setSearchableContent($searchableContent);
+
         $this->assertSame($searchableContent, $event->getSearchableContent());
     }
 }

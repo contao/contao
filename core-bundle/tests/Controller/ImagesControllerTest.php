@@ -13,39 +13,33 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Controller;
 
 use Contao\CoreBundle\Controller\ImagesController;
+use Contao\CoreBundle\Image\DeferredImageResponseFactory;
 use Contao\CoreBundle\Image\ImageFactoryInterface;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\Image\DeferredImageInterface;
-use Contao\Image\DeferredResizerInterface;
 use Contao\Image\Exception\FileNotExistsException;
-use Contao\Image\ImageInterface;
-use Contao\Image\ResizerInterface;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class ImagesControllerTest extends TestCase
 {
     public function testReturnsResizedImage(): void
     {
-        $image = $this->createMock(DeferredImageInterface::class);
+        $image = $this->createStub(DeferredImageInterface::class);
         $image
             ->method('getPath')
             ->willReturn($this->getFixturesDir().'/images/dummy.jpg')
         ;
 
-        $factory = $this->createMock(ImageFactoryInterface::class);
+        $factory = $this->createStub(ImageFactoryInterface::class);
         $factory
             ->method('create')
             ->willReturn($image)
         ;
 
-        $resizer = $this->createMock(DeferredResizerInterface::class);
-        $resizer
-            ->method('resizeDeferredImage')
-            ->willReturn($this->createMock(ImageInterface::class))
-        ;
-
-        $controller = new ImagesController($factory, $resizer, $this->getFixturesDir().'/images');
+        $responseFactory = $this->createStub(DeferredImageResponseFactory::class);
+        $controller = new ImagesController($factory, $responseFactory, $this->getFixturesDir().'/images');
 
         $response = $controller('image.jpg');
 
@@ -63,42 +57,62 @@ class ImagesControllerTest extends TestCase
             $exception = new \InvalidArgumentException('Image does not exist');
         }
 
-        $factory = $this->createMock(ImageFactoryInterface::class);
+        $factory = $this->createStub(ImageFactoryInterface::class);
         $factory
             ->method('create')
             ->willThrowException($exception)
         ;
 
-        $resizer = $this->createMock(ResizerInterface::class);
-        $controller = new ImagesController($factory, $resizer, $this->getFixturesDir().'/images');
+        $controller = new ImagesController($factory, $this->createStub(DeferredImageResponseFactory::class), $this->getFixturesDir().'/images');
 
         $this->expectException(NotFoundHttpException::class);
 
         $controller('image.jpg');
     }
 
-    public function testReturns404IfImageDoesNotExistOnResize(): void
+    public function testReturnsUncachedPlaceholderForDeferredImage(): void
     {
-        if (!class_exists(FileNotExistsException::class)) {
-            $this->markTestSkipped();
-        }
+        $image = $this->createStub(DeferredImageInterface::class);
+        $image
+            ->method('getPath')
+            ->willReturn($this->getTempDir().'/missing.jpg')
+        ;
 
-        $factory = $this->createMock(ImageFactoryInterface::class);
+        $factory = $this->createStub(ImageFactoryInterface::class);
         $factory
             ->method('create')
-            ->willReturn($this->createMock(DeferredImageInterface::class))
+            ->willReturn($image)
         ;
 
-        $resizer = $this->createMock(DeferredResizerInterface::class);
-        $resizer
-            ->method('resizeDeferredImage')
-            ->willThrowException(new FileNotExistsException('Image does not exist'))
+        $response = new Response('', Response::HTTP_ACCEPTED);
+
+        $responseFactory = $this->createMock(DeferredImageResponseFactory::class);
+        $responseFactory
+            ->expects($this->once())
+            ->method('create')
+            ->with($image)
+            ->willReturn($response)
         ;
 
-        $controller = new ImagesController($factory, $resizer, $this->getFixturesDir().'/images');
+        $controller = new ImagesController($factory, $responseFactory, $this->getFixturesDir().'/images');
+        $response = $controller('image.jpg');
+
+        $this->assertSame(Response::HTTP_ACCEPTED, $response->getStatusCode());
+    }
+
+    public function testReturns404IfImageIsOutsidePath(): void
+    {
+        $factory = $this->createMock(ImageFactoryInterface::class);
+        $factory
+            ->expects($this->never())
+            ->method('create')
+        ;
+
+        $responseFactory = $this->createStub(DeferredImageResponseFactory::class);
+        $controller = new ImagesController($factory, $responseFactory, $this->getFixturesDir().'/images/sub-directory');
 
         $this->expectException(NotFoundHttpException::class);
 
-        $controller('image.jpg');
+        $controller('../dummy.jpg');
     }
 }

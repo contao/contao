@@ -13,6 +13,8 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Contao;
 
 use Contao\Config;
+use Contao\CoreBundle\DataContainer\DcaHierarchy;
+use Contao\CoreBundle\Doctrine\DBAL\ParentTraversalOptions;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
 use Contao\CoreBundle\Security\Authentication\Token\TokenChecker;
 use Contao\CoreBundle\Tests\TestCase;
@@ -44,18 +46,17 @@ class PageModelTest extends TestCase
 
         $GLOBALS['TL_MODELS']['tl_page'] = PageModel::class;
 
-        $schemaManager = $this->createMock(AbstractSchemaManager::class);
+        $schemaManager = $this->createStub(AbstractSchemaManager::class);
         $schemaManager
             ->method('introspectSchema')
             ->willReturn(new Schema())
         ;
 
-        $connection = $this->createMock(Connection::class);
+        $connection = $this->createStub(Connection::class);
         $connection
-            ->method('quoteIdentifier')
+            ->method('quoteSingleIdentifier')
             ->willReturnArgument(0)
         ;
-
         $connection
             ->method('createSchemaManager')
             ->willReturn($schemaManager)
@@ -63,12 +64,12 @@ class PageModelTest extends TestCase
 
         $container = $this->getContainerWithContaoConfiguration();
         $container->set('database_connection', $connection);
-        $container->set('contao.security.token_checker', $this->createMock(TokenChecker::class));
+        $container->set('contao.security.token_checker', $this->createStub(TokenChecker::class));
         $container->setParameter('contao.resources_paths', $this->getTempDir());
         $container->setParameter('kernel.cache_dir', $this->getTempDir().'/var/cache');
 
-        (new Filesystem())->mkdir($this->getTempDir().'/languages/en');
-        (new Filesystem())->dumpFile($this->getTempDir().'/var/cache/contao/sql/tl_page.php', '<?php $GLOBALS["TL_DCA"]["tl_page"] = [];');
+        new Filesystem()->mkdir($this->getTempDir().'/languages/en');
+        new Filesystem()->dumpFile($this->getTempDir().'/var/cache/contao/sql/tl_page.php', '<?php $GLOBALS["TL_DCA"]["tl_page"] = [];');
 
         System::setContainer($container);
     }
@@ -110,7 +111,7 @@ class PageModelTest extends TestCase
 
     public function testFindByPk(): void
     {
-        $statement = $this->createMock(Statement::class);
+        $statement = $this->createStub(Statement::class);
         $statement
             ->method('execute')
             ->willReturn(new Result([['id' => 1, 'alias' => 'alias']], ''))
@@ -131,6 +132,76 @@ class PageModelTest extends TestCase
         $this->assertSame('alias', $pageModel->alias);
     }
 
+    public function testFindsParentsFromTheRegistryWithoutQueryingTheHierarchy(): void
+    {
+        $parent = new PageModel(['id' => 1, 'pid' => 0]);
+        $page = new PageModel(['id' => 2, 'pid' => 1]);
+
+        $hierarchy = $this->createMock(DcaHierarchy::class);
+        $hierarchy
+            ->expects($this->never())
+            ->method('getParentRows')
+        ;
+
+        System::getContainer()->set('contao.data_container.dca_hierarchy', $hierarchy);
+
+        $this->assertSame([$page, $parent], PageModel::findParentsById(2)->getModels());
+    }
+
+    public function testOnlyQueriesTheUncachedPartOfTheParentHierarchy(): void
+    {
+        $page = new PageModel(['id' => 2, 'pid' => 1]);
+
+        $hierarchy = $this->createMock(DcaHierarchy::class);
+        $hierarchy
+            ->expects($this->once())
+            ->method('getParentRows')
+            ->with(
+                1,
+                'tl_page',
+                $this->callback(static fn (ParentTraversalOptions $options): bool => $options->includesAllColumns()),
+            )
+            ->willReturn([['id' => 1, 'pid' => 0]])
+        ;
+
+        System::getContainer()->set('contao.data_container.dca_hierarchy', $hierarchy);
+
+        $parents = PageModel::findParentsById(2)->getModels();
+
+        $this->assertSame($page, $parents[0]);
+        $this->assertSame(1, $parents[1]->id);
+        $this->assertSame($parents[1], Registry::getInstance()->fetch('tl_page', 1));
+    }
+
+    public function testUsesRegisteredModelsWithinTheQueriedParentHierarchy(): void
+    {
+        $registeredParent = new PageModel(['id' => 2, 'pid' => 1]);
+
+        $hierarchy = $this->createMock(DcaHierarchy::class);
+        $hierarchy
+            ->expects($this->once())
+            ->method('getParentRows')
+            ->with(
+                3,
+                'tl_page',
+                $this->callback(static fn (ParentTraversalOptions $options): bool => $options->includesAllColumns()),
+            )
+            ->willReturn([
+                ['id' => 3, 'pid' => 2],
+                ['id' => 2, 'pid' => 1],
+                ['id' => 1, 'pid' => 0],
+            ])
+        ;
+
+        System::getContainer()->set('contao.data_container.dca_hierarchy', $hierarchy);
+
+        $parents = PageModel::findParentsById(3)->getModels();
+
+        $this->assertSame(3, $parents[0]->id);
+        $this->assertSame($registeredParent, $parents[1]);
+        $this->assertSame(1, $parents[2]->id);
+    }
+
     #[DataProvider('similarAliasProvider')]
     public function testFindSimilarByAlias(array $page, string $alias, array $rootData): void
     {
@@ -140,7 +211,7 @@ class PageModelTest extends TestCase
         $database
             ->expects($this->once())
             ->method('execute')
-            ->with("SELECT urlPrefix, urlSuffix FROM tl_page WHERE type='root'")
+            ->with("SELECT urlPrefix, urlSuffix FROM tl_page WHERE type = 'root'")
             ->willReturn(new Result($rootData, ''))
         ;
 
@@ -155,13 +226,13 @@ class PageModelTest extends TestCase
         $database
             ->expects($this->once())
             ->method('prepare')
-            ->with('SELECT * FROM tl_page WHERE tl_page.alias LIKE ? AND tl_page.id!=?')
+            ->with('SELECT * FROM tl_page WHERE tl_page.alias LIKE ? AND tl_page.id != ?')
             ->willReturn($aliasStatement)
         ;
 
         $this->mockDatabase($database);
 
-        $sourcePage = $this->mockClassWithProperties(PageModel::class, $page);
+        $sourcePage = $this->createClassWithPropertiesStub(PageModel::class, $page);
         $result = PageModel::findSimilarByAlias($sourcePage);
 
         $this->assertInstanceOf(Collection::class, $result);
@@ -274,7 +345,6 @@ class PageModelTest extends TestCase
             ->expects($this->never())
             ->method('execute')
         ;
-
         $database
             ->expects($this->never())
             ->method('execute')
@@ -282,11 +352,10 @@ class PageModelTest extends TestCase
 
         $this->mockDatabase($database);
 
-        $sourcePage = $this->mockClassWithProperties(PageModel::class, [
+        $sourcePage = $this->createClassWithPropertiesMock(PageModel::class, [
             'id' => 1,
             'alias' => '',
         ]);
-
         $sourcePage
             ->expects($this->never())
             ->method('loadDetails')
@@ -303,26 +372,30 @@ class PageModelTest extends TestCase
         $page = new PageModel();
         $page->pid = 42;
 
-        $numberOfParents = \count($parents);
+        $parentRows = array_merge(...$parents);
 
-        $statement = $this->createMock(Statement::class);
-        $statement
-            ->method('execute')
-            ->willReturnCallback(
-                static function () use (&$parents) {
-                    return $parents ? new Result(array_shift($parents), '') : new Result([], '');
-                },
+        $hierarchy = $this->createMock(DcaHierarchy::class);
+        $hierarchy
+            ->expects($this->once())
+            ->method('getParentRows')
+            ->with(
+                42,
+                'tl_page',
+                $this->callback(static fn (ParentTraversalOptions $options): bool => $options->includesAllColumns()),
             )
+            ->willReturn($parentRows)
         ;
+
+        System::getContainer()->set('contao.data_container.dca_hierarchy', $hierarchy);
 
         $database = $this->createMock(Database::class);
         $database
-            ->expects($this->exactly($numberOfParents))
+            ->expects($this->never())
             ->method('prepare')
-            ->willReturn($statement)
         ;
 
         $this->mockDatabase($database);
+
         $page->loadDetails();
 
         $this->assertSame($expectedLayout, $page->layout);
@@ -375,15 +448,31 @@ class PageModelTest extends TestCase
             \define('TL_MODE', 'BE');
         }
 
-        $statement = $this->createMock(Statement::class);
+        $currentPage = array_shift($databaseResultData);
+
+        $hierarchy = $this->createMock(DcaHierarchy::class);
+        $hierarchy
+            ->expects($this->once())
+            ->method('getParentRows')
+            ->with(
+                (int) $currentPage['pid'],
+                'tl_page',
+                $this->callback(static fn (ParentTraversalOptions $options): bool => $options->includesAllColumns()),
+            )
+            ->willReturn($databaseResultData)
+        ;
+
+        System::getContainer()->set('contao.data_container.dca_hierarchy', $hierarchy);
+
+        $statement = $this->createStub(Statement::class);
         $statement
             ->method('execute')
-            ->willReturnOnConsecutiveCalls(...array_map(static fn ($p) => new Result([$p], ''), $databaseResultData))
+            ->willReturn(new Result([$currentPage], ''))
         ;
 
         $database = $this->createMock(Database::class);
         $database
-            ->expects($this->exactly(\count($databaseResultData)))
+            ->expects($this->once())
             ->method('prepare')
             ->willReturn($statement)
         ;
@@ -435,7 +524,7 @@ class PageModelTest extends TestCase
 
     public function testUsesAbsolutePathReferenceForFrontendUrl(): void
     {
-        $this->expectUserDeprecationMessageMatches('/Using "Contao\\\\PageModel::getFrontendUrl\(\)" has been deprecated/');
+        $this->expectUserDeprecationMessageMatches('/Using "Contao\\\\PageModel::getFrontendUrl\(\)" is deprecated/');
 
         $page = new PageModel();
         $page->pid = 42;
@@ -456,7 +545,7 @@ class PageModelTest extends TestCase
 
     public function testUsesAbsoluteUrlReferenceForFrontendUrlOnOtherDomain(): void
     {
-        $this->expectUserDeprecationMessageMatches('/Using "Contao\\\\PageModel::getFrontendUrl\(\)" has been deprecated/');
+        $this->expectUserDeprecationMessageMatches('/Using "Contao\\\\PageModel::getFrontendUrl\(\)" is deprecated/');
 
         $page = new PageModel();
         $page->pid = 42;
@@ -479,7 +568,7 @@ class PageModelTest extends TestCase
 
     public function testUsesAbsoluteUrlReferenceForAbsoluteUrl(): void
     {
-        $this->expectUserDeprecationMessageMatches('/Using "Contao\\\\PageModel::getAbsoluteUrl\(\)" has been deprecated/');
+        $this->expectUserDeprecationMessageMatches('/Using "Contao\\\\PageModel::getAbsoluteUrl\(\)" is deprecated/');
 
         $page = new PageModel();
         $page->pid = 42;
@@ -499,7 +588,7 @@ class PageModelTest extends TestCase
 
     private function mockDatabase(Database $database): void
     {
-        $property = (new \ReflectionClass($database))->getProperty('objInstance');
+        $property = new \ReflectionClass($database)->getProperty('objInstance');
         $property->setValue(null, $database);
 
         $this->assertSame($database, Database::getInstance());

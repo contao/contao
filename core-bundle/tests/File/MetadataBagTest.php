@@ -19,6 +19,15 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 class MetadataBagTest extends TestCase
 {
+    public function testDeprecatesExternalConstruction(): void
+    {
+        $this->expectUserDeprecationMessageMatches('/MetadataBag.*is deprecated.*ExtraMetadata.*LocalizedValue/');
+
+        $create = \Closure::bind(static fn () => new MetadataBag([]), null, null);
+
+        $this->assertTrue($create()->empty());
+    }
+
     public function testCreateAndGetData(): void
     {
         $metadata = [
@@ -52,7 +61,7 @@ class MetadataBagTest extends TestCase
 
     public function testEmpty(): void
     {
-        $this->assertTrue((new MetadataBag([]))->empty());
+        $this->assertTrue(new MetadataBag([])->empty());
     }
 
     public function testGetNoDefault(): void

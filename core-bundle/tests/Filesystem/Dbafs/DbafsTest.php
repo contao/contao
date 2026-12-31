@@ -19,20 +19,29 @@ use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\Context;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\HashGenerator;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\HashGeneratorInterface;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\ImportantPartMapper;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataField;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataMapperInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\RetrieveDbafsMetadataEvent;
 use Contao\CoreBundle\Filesystem\Dbafs\StoreDbafsMetadataEvent;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
+use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Tests\TestCase;
+use Contao\Image\ImportantPart;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Types\Type;
+use Doctrine\DBAL\Types\Types;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
+use League\Flysystem\Local\LocalFilesystemAdapter;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Uid\Uuid;
@@ -70,11 +79,15 @@ class DbafsTest extends TestCase
             ->method('fetchAssociative')
             ->willReturnMap([
                 [
-                    'SELECT * FROM tl_files WHERE id=?', [1], [],
+                    'SELECT * FROM tl_files WHERE id = ?',
+                    [1],
+                    [],
                     ['id' => 1, 'uuid' => $uuid1->toBinary(), 'path' => 'foo/bar1', 'type' => 'file'],
                 ],
                 [
-                    'SELECT * FROM tl_files WHERE uuid=?', [$uuid2->toBinary()], [],
+                    'SELECT * FROM tl_files WHERE uuid = ?',
+                    [$uuid2->toBinary()],
+                    [],
                     ['id' => 2, 'uuid' => $uuid2->toBinary(), 'path' => 'foo/bar2', 'type' => 'file'],
                 ],
             ])
@@ -117,8 +130,9 @@ class DbafsTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
         $connection
+            ->expects($this->once())
             ->method('fetchAssociative')
-            ->with('SELECT * FROM tl_files WHERE path=?', ['foo/bar'], [])
+            ->with('SELECT * FROM tl_files WHERE path = ?', ['foo/bar'], [])
             ->willReturn([
                 'id' => 1,
                 'uuid' => $this->generateUuid(1)->toBinary(),
@@ -127,7 +141,17 @@ class DbafsTest extends TestCase
             ])
         ;
 
-        $dbafs = $this->getDbafs($connection);
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(
+            RetrieveDbafsMetadataEvent::class,
+            static function (RetrieveDbafsMetadataEvent $event): void {
+                $event->set('foo', 'bar');
+            },
+        );
+
+        $this->expectUserDeprecationMessageMatches('/6.1.*RetrieveDbafsMetadataEvent.*deprecated.*fromDatabase/');
+
+        $dbafs = $this->getDbafs($connection, null, $dispatcher);
         $record = $dbafs->getRecord('foo/bar');
 
         $this->assertNotNull($record);
@@ -157,6 +181,7 @@ class DbafsTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
         $connection
+            ->expects($this->once())
             ->method('fetchAllAssociative')
             ->with(
                 'SELECT * FROM tl_files WHERE path LIKE ? AND path NOT LIKE ? ORDER BY path',
@@ -191,6 +216,7 @@ class DbafsTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
         $connection
+            ->expects($this->once())
             ->method('fetchAllAssociative')
             ->with('SELECT * FROM tl_files WHERE path LIKE ? ORDER BY path', ['foo/%'], [])
             ->willReturn([
@@ -221,48 +247,183 @@ class DbafsTest extends TestCase
         $this->assertTrue($record4->isFile());
     }
 
-    public function testSetExtraMetadata(): void
+    #[DataProvider('provideReservedColumns')]
+    public function testRejectsReservedColumns(string $column): void
     {
-        $uuid = $this->generateUuid(1);
+        $mapper = $this->createStub(MetadataMapperInterface::class);
+        $mapper
+            ->method('getColumns')
+            ->willReturn([$column])
+        ;
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(\sprintf('The metadata column "%s" is a reserved name.', $column));
+
+        $this->getDbafs()->addMetadataMapper($mapper);
+    }
+
+    public static function provideReservedColumns(): iterable
+    {
+        foreach (['id', 'pid', 'uuid', 'path', 'hash', 'lastModified', 'type', 'extension', 'found', 'name', 'tstamp', 'UUID'] as $column) {
+            yield $column => [$column];
+        }
+    }
+
+    public function testEquivalentImportantPartDoesNotTriggerAnUpdate(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->method('fetchAssociative')
+            ->willReturn([
+                'id' => 1,
+                'uuid' => $this->generateUuid(1)->toBinary(),
+                'path' => 'a.jpg',
+                'type' => 'file',
+                'importantPartX' => '0.1',
+                'importantPartY' => '0.2',
+                'importantPartWidth' => '0.3',
+                'importantPartHeight' => '0.4',
+            ])
+        ;
+        $connection
+            ->expects($this->never())
+            ->method('update')
+        ;
+
+        $dbafs = $this->getDbafs($connection, null, new EventDispatcher());
+        $dbafs->addMetadataMapper(new ImportantPartMapper());
+
+        $changeSet = $dbafs->computeExtraMetadataChangeSet('a.jpg', new ExtraMetadata(['importantPart' => new ImportantPart(0.1, 0.2, 0.3, 0.4)]));
+        $dbafs->applyExtraMetadataChangeSet('a.jpg', $changeSet);
+    }
+
+    public function testFieldNormalizationOnlyAffectsComparison(): void
+    {
+        $connection = $this->createStub(Connection::class);
+        $connection
+            ->method('fetchAssociative')
+            ->willReturn(['id' => 1, 'uuid' => $this->generateUuid(1)->toBinary(), 'path' => 'a.jpg', 'type' => 'file'])
+        ;
+
+        $mapper = $this->createMock(MetadataMapperInterface::class);
+        $mapper
+            ->method('getFields')
+            ->willReturn([new MetadataField('credit', normalizeForComparison: trim(...)), new MetadataField('title')])
+        ;
+        $mapper
+            ->method('getColumns')
+            ->willReturn(['credit', 'title'])
+        ;
+        $mapper
+            ->method('fromDatabase')
+            ->willReturn(new ExtraMetadata(['credit' => 'Alice']))
+        ;
+        $mapper
+            ->expects($this->once())
+            ->method('toDatabase')
+            ->with(new ExtraMetadata(['credit' => ' Alice ', 'title' => 'Munich']))
+            ->willReturn(['credit' => 'Alice', 'title' => 'Munich'])
+        ;
+
+        $dbafs = $this->getDbafs($connection, null, new EventDispatcher());
+        $dbafs->addMetadataMapper($mapper);
+
+        $metadata = new ExtraMetadata(['credit' => ' Alice ']);
+
+        $this->assertSame([], $dbafs->computeExtraMetadataChangeSet('a.jpg', $metadata)->changes);
+
+        $changeSet = $dbafs->computeExtraMetadataChangeSet(
+            'a.jpg',
+            $metadata
+                ->with('title', 'Munich'),
+        );
+
+        $dbafs->applyExtraMetadataChangeSet('a.jpg', $changeSet);
+    }
+
+    public function testMapperWritesWithoutSchemaIntrospection(): void
+    {
+        $uuid = $this->generateUuid(1)->toBinary();
 
         $connection = $this->createMock(Connection::class);
         $connection
             ->method('fetchAssociative')
-            ->willReturn(['id' => 1, 'uuid' => $uuid->toBinary(), 'path' => 'some/path', 'type' => 'file'])
+            ->willReturn(['id' => 1, 'uuid' => $uuid, 'path' => 'a.jpg', 'type' => 'file', 'credit' => null])
+        ;
+        $connection
+            ->expects($this->never())
+            ->method('createSchemaManager')
+        ;
+        $connection
+            ->expects($this->once())
+            ->method('update')
+            ->with('tl_files', ['credit' => 'Alice'], ['uuid' => $uuid])
         ;
 
-        $getColumn = function (string $name): Column {
-            $column = $this->createMock(Column::class);
-            $column
-                ->method('getName')
-                ->willReturn($name)
-            ;
+        $mapper = $this->createStub(MetadataMapperInterface::class);
+        $mapper
+            ->method('getFields')
+            ->willReturn([new MetadataField('credit')])
+        ;
+        $mapper
+            ->method('getColumns')
+            ->willReturn(['credit'])
+        ;
+        $mapper
+            ->method('fromDatabase')
+            ->willReturn(new ExtraMetadata())
+        ;
+        $mapper
+            ->method('toDatabase')
+            ->willReturn(['credit' => 'Alice'])
+        ;
 
-            return $column;
-        };
+        $dbafs = $this->getDbafs($connection, null, new EventDispatcher());
+        $dbafs->addMetadataMapper($mapper);
+
+        $changeSet = $dbafs->computeExtraMetadataChangeSet('a.jpg', new ExtraMetadata(['credit' => 'Alice']));
+        $dbafs->applyExtraMetadataChangeSet('a.jpg', $changeSet);
+    }
+
+    public function testApplyExtraMetadataChangeSet(): void
+    {
+        $uuid = $this->generateUuid(1);
+
+        $row = ['id' => 1, 'uuid' => $uuid->toBinary(), 'path' => 'some/path', 'type' => 'file'];
+
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->exactly(2))
+            ->method('fetchAssociative')
+            ->willReturn($row, $row + ['foo' => 'stored a', 'baz' => 'stored c'])
+        ;
 
         $schemaManager = $this->createMock(AbstractSchemaManager::class);
         $schemaManager
-            ->method('listTableColumns')
+            ->expects($this->once())
+            ->method('introspectTableColumnsByUnquotedName')
             ->with('tl_files')
-            ->willReturn(
-                array_map(
-                    $getColumn,
-                    [
-                        'id', 'pid', 'uuid', 'path',
-                        'hash', 'lastModified', 'type',
-                        'extension', 'found', 'name', 'tstamp',
-                        'foo', 'baz',
-                    ],
-                ),
-            )
+            ->willReturn([
+                new Column('id', Type::getType(Types::INTEGER)),
+                new Column('pid', Type::getType(Types::INTEGER)),
+                new Column('uuid', Type::getType(Types::STRING)),
+                new Column('path', Type::getType(Types::STRING)),
+                new Column('hash', Type::getType(Types::STRING)),
+                new Column('lastModified', Type::getType(Types::STRING)),
+                new Column('type', Type::getType(Types::STRING)),
+                new Column('extension', Type::getType(Types::STRING)),
+                new Column('found', Type::getType(Types::BOOLEAN)),
+                new Column('name', Type::getType(Types::STRING)),
+                new Column('tstamp', Type::getType(Types::INTEGER)),
+                new Column('foo', Type::getType(Types::STRING)),
+                new Column('baz', Type::getType(Types::STRING)),
+            ])
         ;
 
         $connection
             ->method('createSchemaManager')
             ->willReturn($schemaManager)
         ;
-
         $connection
             ->expects($this->once())
             ->method('update')
@@ -276,60 +437,73 @@ class DbafsTest extends TestCase
             )
         ;
 
-        $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
-        $eventDispatcher
-            ->method('dispatch')
-            ->willReturnCallback(
-                function ($event) use ($uuid) {
-                    if (!$event instanceof StoreDbafsMetadataEvent) {
-                        return $event;
-                    }
+        $eventDispatcher = new EventDispatcher();
+        $eventDispatcher->addListener(
+            RetrieveDbafsMetadataEvent::class,
+            static function (RetrieveDbafsMetadataEvent $event): void {
+                if (isset($event->getRow()['foo'])) {
+                    $event->set('foo', $event->getRow()['foo']);
+                    $event->set('baz', $event->getRow()['baz']);
+                }
+            },
+        );
 
-                    $this->assertSame(
-                        [
-                            'uuid' => $uuid->toBinary(),
-                            'path' => 'some/path',
-                        ],
-                        $event->getRow(),
-                    );
+        $eventDispatcher->addListener(
+            StoreDbafsMetadataEvent::class,
+            function (StoreDbafsMetadataEvent $event) use ($uuid): void {
+                $this->assertSame(
+                    [
+                        'uuid' => $uuid->toBinary(),
+                        'path' => 'some/path',
+                    ],
+                    $event->getRow(),
+                );
 
-                    $this->assertSame(
-                        [
-                            'foo' => 'complex a',
-                            'bar' => 'complex b',
-                            'baz' => 'complex c',
-                        ],
-                        $event->getExtraMetadata()->all(),
-                    );
+                $this->assertSame(
+                    [
+                        'foo' => 'complex a',
+                        'bar' => 'complex b',
+                        'baz' => 'complex c',
+                    ],
+                    $event->getExtraMetadata()->all(),
+                );
 
-                    $event->set('foo', 'normalized a');
-                    $event->set('baz', 'normalized c');
-                    $event->set('invalid', 'something');
+                $event->set('foo', 'normalized a');
+                $event->set('baz', 'normalized c');
+                $event->set('invalid', 'something');
+                $event->set('hash', 'invalid');
+                $event->set('name', 'invalid');
+            },
+        );
 
-                    return $event;
-                },
-            )
-        ;
+        $this->expectUserDeprecationMessageMatches('/6.1.*RetrieveDbafsMetadataEvent.*deprecated.*fromDatabase/');
+        $this->expectUserDeprecationMessageMatches('/6.1.*StoreDbafsMetadataEvent.*deprecated.*toDatabase/');
 
         $dbafs = $this->getDbafs($connection, null, $eventDispatcher);
 
-        $dbafs->setExtraMetadata('some/path', new ExtraMetadata([
-            'foo' => 'complex a',
-            'bar' => 'complex b',
-            'baz' => 'complex c',
-        ]));
+        $changeSet = $dbafs->computeExtraMetadataChangeSet(
+            'some/path',
+            new ExtraMetadata([
+                'foo' => 'complex a',
+                'bar' => 'complex b',
+                'baz' => 'complex c',
+            ]),
+        );
+
+        $dbafs->applyExtraMetadataChangeSet('some/path', $changeSet);
 
         // Assert internal cache is cleared and file item correctly contains new metadata
         $item = $dbafs->getRecord('some/path');
 
-        $this->assertSame('complex a', $item->getExtraMetadata()['foo']);
-        $this->assertSame('complex c', $item->getExtraMetadata()['baz']);
+        $this->assertSame('stored a', $item->getExtraMetadata()['foo']);
+        $this->assertSame('stored c', $item->getExtraMetadata()['baz']);
     }
 
-    public function testSetExtraMetadataThrowsOnInvalidPath(): void
+    public function testComputeExtraMetadataChangeSetThrowsOnInvalidPath(): void
     {
         $connection = $this->createMock(Connection::class);
         $connection
+            ->expects($this->once())
             ->method('fetchAssociative')
             ->willReturn(false)
         ;
@@ -339,7 +513,7 @@ class DbafsTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Record for path "some/invalid/path" does not exist.');
 
-        $dbafs->setExtraMetadata('some/invalid/path', new ExtraMetadata());
+        $dbafs->computeExtraMetadataChangeSet('some/invalid/path', new ExtraMetadata());
     }
 
     public function testNormalizesPathsIfDatabasePrefixWasSet(): void
@@ -348,8 +522,9 @@ class DbafsTest extends TestCase
 
         $connection = $this->createMock(Connection::class);
         $connection
+            ->expects($this->once())
             ->method('fetchAssociative')
-            ->with('SELECT * FROM tl_files WHERE path=?', ['files/foo/bar'], [])
+            ->with('SELECT * FROM tl_files WHERE path = ?', ['files/foo/bar'], [])
             ->willReturn([
                 'id' => 1,
                 'uuid' => $uuid->toBinary(),
@@ -379,7 +554,7 @@ class DbafsTest extends TestCase
         $connection
             ->expects($this->exactly(2))
             ->method('fetchAssociative')
-            ->with('SELECT * FROM tl_files WHERE id=?', [1], [])
+            ->with('SELECT * FROM tl_files WHERE id = ?', [1], [])
             ->willReturnOnConsecutiveCalls(
                 ['id' => 1, 'uuid' => $uuid1->toBinary(), 'path' => 'foo/bar', 'type' => 'file'],
                 ['id' => 1, 'uuid' => $uuid2->toBinary(), 'path' => 'other/path', 'type' => 'file'],
@@ -532,12 +707,15 @@ class DbafsTest extends TestCase
          *
          * File 5a and 5b have the same hash (e.g. both empty files).
          */
-
         $connection = $this->createMock(Connection::class);
+        $connection
+            ->method('getDatabasePlatform')
+            ->willReturn(new MySQLPlatform())
+        ;
         $connection
             ->expects($this->once())
             ->method('fetchAllNumeric')
-            ->with("SELECT path, uuid, hash, IF(type='folder', 1, 0), NULL FROM tl_files", [], [])
+            ->with($this->stringStartsWith("SELECT path, uuid, hash, IF(type = 'folder', 1, 0), NULL FROM tl_files"))
             ->willReturn([
                 ['file1', $this->generateUuid(1)->toBinary(), 'af17bc3b4a86a96a0f053a7e5f7c18ba', 0, null],
                 ['file2', $this->generateUuid(2)->toBinary(), 'ab86a1e1ef70dff97959067b723c5c24', 0, null],
@@ -562,8 +740,8 @@ class DbafsTest extends TestCase
     {
         $getFilesystem = static function (): VirtualFilesystemInterface {
             $filesystem = new VirtualFilesystem(
-                (new MountManager())->mount(new InMemoryFilesystemAdapter()),
-                new DbafsManager(new EventDispatcher()),
+                new MountManager(self::createStub(FileDownloadHelper::class))->mount(new InMemoryFilesystemAdapter()),
+                self::createStub(DbafsManager::class),
             );
 
             $filesystem->write('file1', 'fly');
@@ -592,12 +770,8 @@ class DbafsTest extends TestCase
         $filesystem2->write('bar/new-file', 'new');
 
         $changeSet2 = new ChangeSet(
-            [
-                ['hash' => '22af645d1859cb5ca6da0c484f1f37ea', 'path' => 'bar/new-file', 'type' => ChangeSet::TYPE_FILE],
-            ],
-            [
-                'bar' => ['hash' => 'c9baa6dc5b9218fb7bb83349ace1517b'],
-            ],
+            [['hash' => '22af645d1859cb5ca6da0c484f1f37ea', 'path' => 'bar/new-file', 'type' => ChangeSet::TYPE_FILE]],
+            ['bar' => ['hash' => 'c9baa6dc5b9218fb7bb83349ace1517b']],
             [],
         );
 
@@ -634,9 +808,7 @@ class DbafsTest extends TestCase
                     'foo' => ['hash' => '9579cd3e9ff37b98c0bc5c702e4e5beb'],
                     'foo/baz' => ['hash' => 'd41d8cd98f00b204e9800998ecf8427e'],
                 ],
-                [
-                    'foo/baz/file4' => ChangeSet::TYPE_FILE,
-                ],
+                ['foo/baz/file4' => ChangeSet::TYPE_FILE],
             ),
         ];
 
@@ -646,9 +818,7 @@ class DbafsTest extends TestCase
             new ChangeSet(
                 [],
                 [],
-                [
-                    'file1' => ChangeSet::TYPE_FILE,
-                ],
+                ['file1' => ChangeSet::TYPE_FILE],
             ),
         ];
 
@@ -673,12 +843,8 @@ class DbafsTest extends TestCase
             'foo/**',
             new ChangeSet(
                 [],
-                [
-                    'foo' => ['hash' => '0a12dc23f78b213ee41428f3c1090724'],
-                ],
-                [
-                    'foo/file3' => ChangeSet::TYPE_FILE,
-                ],
+                ['foo' => ['hash' => '0a12dc23f78b213ee41428f3c1090724']],
+                ['foo/file3' => ChangeSet::TYPE_FILE],
             ),
         ];
 
@@ -796,15 +962,9 @@ class DbafsTest extends TestCase
             $filesystem10,
             '',
             new ChangeSet(
-                [
-                    ['hash' => 'd41d8cd98f00b204e9800998ecf8427e', 'path' => 'foo/file3', 'type' => ChangeSet::TYPE_DIRECTORY],
-                ],
-                [
-                    'foo' => ['hash' => '5d93d7dddf717617c820c623e9b3168c'],
-                ],
-                [
-                    'foo/file3' => ChangeSet::TYPE_FILE,
-                ],
+                [['hash' => 'd41d8cd98f00b204e9800998ecf8427e', 'path' => 'foo/file3', 'type' => ChangeSet::TYPE_DIRECTORY]],
+                ['foo' => ['hash' => '5d93d7dddf717617c820c623e9b3168c']],
+                ['foo/file3' => ChangeSet::TYPE_FILE],
             ),
         ];
 
@@ -835,9 +995,7 @@ class DbafsTest extends TestCase
                     'foo' => ['hash' => '9158456b71197cf99a5b59fba00f77f1'],
                     'foo/file3' => ['hash' => 'e92c4f27d783ac09065352d0e0f7cb8b'],
                 ],
-                [
-                    'bar/file5a' => ChangeSet::TYPE_FILE,
-                ],
+                ['bar/file5a' => ChangeSet::TYPE_FILE],
             ),
         ];
 
@@ -859,14 +1017,14 @@ class DbafsTest extends TestCase
     {
         $filesystem = new VirtualFilesystem(
             $this->getMountManagerWithRootAdapter(),
-            $this->createMock(DbafsManager::class),
+            $this->createStub(DbafsManager::class),
         );
 
         $filesystem->write('old', 'foo'); // untouched
         $filesystem->write('file2.txt', 'bar'); // moved
         $filesystem->write('new.txt', 'baz'); // new
 
-        $hashGenerator = $this->createMock(HashGeneratorInterface::class);
+        $hashGenerator = $this->createStub(HashGeneratorInterface::class);
         $hashGenerator
             ->method('hashFileContent')
             ->willReturnCallback(
@@ -876,6 +1034,7 @@ class DbafsTest extends TestCase
                     if ('old' === $path) {
                         $this->assertSame(99, $hashContext->getLastModified());
                         $this->assertTrue($hashContext->canSkipHashing());
+
                         $hashContext->skipHashing();
 
                         return;
@@ -884,6 +1043,7 @@ class DbafsTest extends TestCase
                     if ('file2.txt' === $path) {
                         $this->assertNull($hashContext->getLastModified());
                         $this->assertFalse($hashContext->canSkipHashing());
+
                         $hashContext->updateLastModified(200);
                         $hashContext->setHash('8446b');
 
@@ -893,6 +1053,7 @@ class DbafsTest extends TestCase
                     if ('new.txt' === $path) {
                         $this->assertNull($hashContext->getLastModified());
                         $this->assertFalse($hashContext->canSkipHashing());
+
                         $hashContext->updateLastModified(201);
                         $hashContext->setHash('cbab7');
                     }
@@ -902,21 +1063,20 @@ class DbafsTest extends TestCase
 
         $connection = $this->createMock(Connection::class);
         $connection
-            ->method('quoteIdentifier')
+            ->expects($this->exactly(2))
+            ->method('quoteSingleIdentifier')
             ->with('tl_files')
             ->willReturn('tl_files')
         ;
-
         $connection
             ->expects($this->once())
             ->method('fetchAllNumeric')
-            ->with("SELECT path, uuid, hash, IF(type='folder', 1, 0), lastModified FROM tl_files", [], [])
+            ->with("SELECT path, uuid, hash, IF(type = 'folder', 1, 0), lastModified FROM tl_files", [], [])
             ->willReturn([
                 ['old', $this->generateUuid(1)->toBinary(), 'aa22b', 0, 99],
                 ['file1', $this->generateUuid(2)->toBinary(), '8446b', 0, 100],
             ])
         ;
-
         $connection
             ->expects($this->once())
             ->method('executeQuery')
@@ -934,12 +1094,11 @@ class DbafsTest extends TestCase
                 ),
             )
         ;
-
         $connection
             ->expects($this->exactly(3))
             ->method('update')
             ->willReturnCallback(
-                function (string $table, array $update, array $criteria): void {
+                function (string $table, array $update, array $criteria): int {
                     $this->assertSame('tl_files', $table);
 
                     $file = $criteria['path'] ?? null;
@@ -949,19 +1108,19 @@ class DbafsTest extends TestCase
                         $this->assertSame('file1', $criteria['path']);
                         $this->assertSame('txt', $update['extension']);
 
-                        return;
+                        return 1;
                     }
 
                     if ('file1' === $file) {
                         $this->assertSame('file2.txt', $update['path']);
 
-                        return;
+                        return 1;
                     }
 
                     if ('new.txt' === $file) {
                         $this->assertSame(201, $update['lastModified']);
 
-                        return;
+                        return 1;
                     }
 
                     $this->fail();
@@ -972,7 +1131,7 @@ class DbafsTest extends TestCase
         $dbafs = new Dbafs(
             $hashGenerator,
             $connection,
-            $this->createMock(EventDispatcherInterface::class),
+            $this->createStub(EventDispatcherInterface::class),
             $filesystem,
             'tl_files',
         );
@@ -1012,8 +1171,9 @@ class DbafsTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
         $connection
+            ->expects($this->once())
             ->method('fetchAssociative')
-            ->with('SELECT * FROM tl_files WHERE path=?', ['foo'], [])
+            ->with('SELECT * FROM tl_files WHERE path = ?', ['foo'], [])
             ->willReturn([
                 'id' => 1,
                 'uuid' => $this->generateUuid(1)->toBinary(),
@@ -1035,7 +1195,7 @@ class DbafsTest extends TestCase
         $connection
             ->expects($this->once())
             ->method('fetchAllNumeric')
-            ->with("SELECT path, uuid, hash, IF(type='folder', 1, 0), NULL FROM tl_files", [], [])
+            ->with("SELECT path, uuid, hash, IF(type = 'folder', 1, 0), NULL FROM tl_files", [], [])
             ->willReturn([
                 ['files/foo', 'ee61', '48a6bbe07d25733e37e2c949ee412d5d', 1, null],
                 ['files/bar.file', 'ab54', 'af17bc3b4a86a96a0f053a7e5f7c18ba', 0, null],
@@ -1048,7 +1208,7 @@ class DbafsTest extends TestCase
         $connection
             ->expects($this->once())
             ->method('fetchAssociative')
-            ->with('SELECT * FROM tl_files WHERE path=?', ['files/baz'], [])
+            ->with('SELECT * FROM tl_files WHERE path = ?', ['files/baz'], [])
             ->willReturn([
                 'id' => 1,
                 'uuid' => $uuid->toBinary(),
@@ -1119,13 +1279,13 @@ class DbafsTest extends TestCase
             ->expects($this->exactly(3))
             ->method('update')
             ->willReturnCallback(
-                function (string $table, array $updates, array $criteria) use (&$invokedUpdate): void {
+                function (string $table, array $updates, array $criteria) use (&$invokedUpdate): int {
                     if (isset($criteria['type'])) {
                         $this->assertSame('file', $criteria['type']);
                         $this->assertSame('files/baz', $criteria['path']);
                         $this->assertSame('', $updates['extension']);
 
-                        return;
+                        return 1;
                     }
 
                     $this->assertSame('tl_files', $table);
@@ -1140,10 +1300,11 @@ class DbafsTest extends TestCase
                     }
 
                     ++$invokedUpdate;
+
+                    return 1;
                 },
             )
         ;
-
         $connection
             ->expects($this->once())
             ->method('delete')
@@ -1152,7 +1313,7 @@ class DbafsTest extends TestCase
 
         $filesystem = new VirtualFilesystem(
             $this->getMountManagerWithRootAdapter(),
-            $this->createMock(DbafsManager::class),
+            $this->createStub(DbafsManager::class),
         );
 
         $filesystem->createDirectory('foo');
@@ -1183,7 +1344,7 @@ class DbafsTest extends TestCase
         $connection
             ->expects($this->once())
             ->method('fetchAllNumeric')
-            ->with("SELECT path, uuid, hash, IF(type='folder', 1, 0), NULL FROM tl_files", [], [])
+            ->with("SELECT path, uuid, hash, IF(type = 'folder', 1, 0), NULL FROM tl_files", [], [])
             ->willReturn([
                 ['a', 'ee61', 'fdc43e4749862887eb87d5dde07c5cd8', 1, null],
                 ['b', 'ab54', 'd41d8cd98f00b204e9800998ecf8427e', 1, null],
@@ -1210,13 +1371,13 @@ class DbafsTest extends TestCase
             ->expects($this->exactly(4))
             ->method('update')
             ->willReturnCallback(
-                function (string $table, array $updates, array $criteria) use (&$expected): void {
+                function (string $table, array $updates, array $criteria) use (&$expected): int {
                     if (isset($criteria['type'])) {
                         $this->assertSame('file', $criteria['type']);
                         $this->assertSame('a/file', $criteria['path']);
                         $this->assertSame('', $updates['extension']);
 
-                        return;
+                        return 1;
                     }
 
                     $this->assertSame('tl_files', $table);
@@ -1228,13 +1389,15 @@ class DbafsTest extends TestCase
 
                     $this->assertSame($expectedCriteria, $criteria);
                     $this->assertSame($expectedUpdates, $updates);
+
+                    return 1;
                 },
             )
         ;
 
         $filesystem = new VirtualFilesystem(
             $this->getMountManagerWithRootAdapter(),
-            $this->createMock(DbafsManager::class),
+            $this->createStub(DbafsManager::class),
         );
 
         $filesystem->createDirectory('a');
@@ -1245,9 +1408,118 @@ class DbafsTest extends TestCase
         $dbafs->sync();
     }
 
+    public function testSingleFileSyncSkipsDirectoryListing(): void
+    {
+        $adapter = $this->getMockBuilder(InMemoryFilesystemAdapter::class)->onlyMethods(['listContents'])->getMock();
+        $adapter
+            ->expects($this->never())
+            ->method('listContents')
+        ;
+
+        $filesystem = new VirtualFilesystem(new MountManager($this->createStub(FileDownloadHelper::class))->mount($adapter), $this->createStub(DbafsManager::class));
+        $filesystem->write('file', 'content');
+
+        $changes = $this->getDbafs(null, $filesystem)->computeChangeSet('file');
+
+        $this->assertCount(1, $changes->getItemsToCreate());
+        $this->assertTrue($changes->getItemsToCreate()[0]->isFile());
+    }
+
+    #[DataProvider('provideAdapterTypes')]
+    public function testScopedDirectoryAndDeletedFileSync(bool $local): void
+    {
+        $adapter = $local ? new LocalFilesystemAdapter(self::getTempDir().'/local') : new InMemoryFilesystemAdapter();
+
+        $filesystem = new VirtualFilesystem(new MountManager($this->createStub(FileDownloadHelper::class))->mount($adapter), $this->createStub(DbafsManager::class));
+        $filesystem->write('dir/direct', 'direct');
+        $filesystem->write('dir/nested/child', 'child');
+        $filesystem->write('removed', 'old');
+        $filesystem->delete('removed');
+
+        $connection = $this->createStub(Connection::class);
+        $connection
+            ->method('fetchAllNumeric')
+            ->willReturn([['removed', $this->generateUuid(1)->toBinary(), md5('old'), 0, null]])
+        ;
+
+        $dbafs = $this->getDbafs($connection, $filesystem);
+        $deleted = $dbafs->computeChangeSet('removed')->getItemsToDelete();
+
+        $this->assertCount(1, $deleted);
+        $this->assertSame('removed', $deleted[0]->getPath());
+        $this->assertTrue($deleted[0]->isFile());
+
+        foreach (['dir/*' => ['dir', 'dir/direct'], 'dir' => ['dir', 'dir/direct', 'dir/nested', 'dir/nested/child']] as $scope => $expected) {
+            $paths = [];
+
+            foreach ($dbafs->computeChangeSet($scope)->getItemsToCreate() as $item) {
+                $paths[] = $item->getPath();
+            }
+
+            $this->assertEqualsCanonicalizing($expected, $paths);
+        }
+    }
+
+    public static function provideAdapterTypes(): iterable
+    {
+        yield 'local' => [true];
+        yield 'in-memory' => [false];
+    }
+
+    public function testSyncUpdatesParentUuidWhenMovingADirectory(): void
+    {
+        $fileHash = md5('content');
+        $directoryHash = md5($fileHash.'file.txt');
+        $parentHash = md5($directoryHash.'bar');
+
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('fetchAllNumeric')
+            ->willReturn([
+                ['foo', 'foo-uuid', md5($parentHash.'moo'), 1, null],
+                ['foo/moo', 'moo-uuid', $parentHash, 1, null],
+                ['foo/moo/bar', 'bar-uuid', $directoryHash, 1, null],
+                ['foo/moo/bar/file.txt', 'file-uuid', $fileHash, 0, null],
+            ])
+        ;
+
+        $parentsByMovedPath = [];
+
+        $connection
+            ->method('update')
+            ->willReturnCallback(
+                static function (string $table, array $updates) use (&$parentsByMovedPath): int {
+                    if (isset($updates['path'])) {
+                        $parentsByMovedPath[$updates['path']] = $updates['pid'];
+                    }
+
+                    return 1;
+                },
+            )
+        ;
+
+        $filesystem = new VirtualFilesystem(
+            $this->getMountManagerWithRootAdapter(),
+            $this->createStub(DbafsManager::class),
+        );
+        $filesystem->createDirectory('foo/moo');
+        $filesystem->write('foo/bar/file.txt', 'content');
+
+        $this->getDbafs($connection, $filesystem)->sync('foo/moo/bar', 'foo/bar');
+
+        $this->assertSame(
+            [
+                'foo/bar' => 'foo-uuid',
+                'foo/bar/file.txt' => 'bar-uuid',
+            ],
+            $parentsByMovedPath,
+        );
+    }
+
     public function testSyncWithoutChanges(): void
     {
-        $filesystem = $this->createMock(VirtualFilesystemInterface::class);
+        $filesystem = $this->createStub(VirtualFilesystemInterface::class);
         $filesystem
             ->method('listContents')
             ->willReturn(new FilesystemItemIterator([]))
@@ -1372,36 +1644,26 @@ class DbafsTest extends TestCase
 
     private function getMountManagerWithRootAdapter(): MountManager
     {
-        return (new MountManager())->mount(new InMemoryFilesystemAdapter());
+        return new MountManager($this->createStub(FileDownloadHelper::class))->mount(new InMemoryFilesystemAdapter());
     }
 
     private function getDbafs(Connection|null $connection = null, VirtualFilesystemInterface|null $filesystem = null, EventDispatcherInterface|null $eventDispatcher = null): Dbafs
     {
-        $connection ??= $this->createMock(Connection::class);
+        $connection ??= $this->createStub(Connection::class);
 
-        if ($connection instanceof MockObject) {
+        if ($connection instanceof Stub) {
             $connection
-                ->method('quoteIdentifier')
-                ->with('tl_files')
-                ->willReturn('tl_files')
+                ->method('quoteSingleIdentifier')
+                ->willReturnArgument(0)
+            ;
+            $connection
+                ->method('getDatabasePlatform')
+                ->willReturn(new MySQLPlatform())
             ;
         }
 
-        if (!$eventDispatcher) {
-            $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
-            $eventDispatcher
-                ->method('dispatch')
-                ->willReturnCallback(
-                    static function (RetrieveDbafsMetadataEvent $event) {
-                        $event->set('foo', 'bar');
-
-                        return $event;
-                    },
-                )
-            ;
-        }
-
-        $filesystem ??= $this->createMock(VirtualFilesystemInterface::class);
+        $eventDispatcher ??= new EventDispatcher();
+        $filesystem ??= $this->createStub(VirtualFilesystemInterface::class);
 
         $dbafs = new Dbafs(new HashGenerator('md5'), $connection, $eventDispatcher, $filesystem, 'tl_files');
         $dbafs->useLastModified(false);

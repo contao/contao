@@ -108,7 +108,6 @@ class FilesystemItemIteratorTest extends TestCase
         $dirBar = new FilesystemItem(false, 'bar', 500);
 
         $iterator = new FilesystemItemIterator([$fileA, $fileB, $fileC, $fileD, $dirFoo, $dirBar]);
-
         $sortedByPathAsc = $iterator->sort(SortMode::pathAscending);
         $sortedByPathDesc = $sortedByPathAsc->sort(SortMode::pathDescending);
         $sortedByPathNaturalAsc = $sortedByPathDesc->sort(SortMode::pathNaturalAscending);
@@ -249,7 +248,10 @@ class FilesystemItemIteratorTest extends TestCase
         $this->assertSame($expected, array_map(static fn (FilesystemItem $item): string => $item->getPath(), $actual));
     }
 
-    private function generateItems(): \Generator
+    /**
+     * @return \Generator<int, FilesystemItem, mixed, void>
+     */
+    private function generateItems(): iterable
     {
         yield new FilesystemItem(true, 'foo');
         yield new FilesystemItem(true, 'bar');

@@ -57,7 +57,7 @@ class ModuleCalendar extends Events
 			$objTemplate->title = $this->headline;
 			$objTemplate->id = $this->id;
 			$objTemplate->link = $this->name;
-			$objTemplate->href = StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id)));
+			$objTemplate->href = System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id));
 
 			return $objTemplate->parse();
 		}
@@ -174,8 +174,10 @@ class ModuleCalendar extends Events
 		if ($intPrevYm >= $firstMonth)
 		{
 			$objTemplate->prevHref = $this->strUrl . '?month=' . $intPrevYm;
-			$objTemplate->prevTitle = StringUtil::specialchars($lblPrevious);
+			$objTemplate->prevTitle = $lblPrevious;
 			$objTemplate->prevLink = $GLOBALS['TL_LANG']['MSC']['cal_previous'] . ' ' . $lblPrevious;
+
+			// Backwards compatibility
 			$objTemplate->prevLabel = $GLOBALS['TL_LANG']['MSC']['cal_previous'];
 		}
 
@@ -192,8 +194,10 @@ class ModuleCalendar extends Events
 		if ($intNextYm <= $lastMonth)
 		{
 			$objTemplate->nextHref = $this->strUrl . '?month=' . $intNextYm;
-			$objTemplate->nextTitle = StringUtil::specialchars($lblNext);
+			$objTemplate->nextTitle = $lblNext;
 			$objTemplate->nextLink = $lblNext . ' ' . $GLOBALS['TL_LANG']['MSC']['cal_next'];
+
+			// Backwards compatibility
 			$objTemplate->nextLabel = $GLOBALS['TL_LANG']['MSC']['cal_next'];
 		}
 
@@ -285,7 +289,7 @@ class ModuleCalendar extends Events
 			// Empty cell
 			if ($intDay < 1 || $intDay > $intDaysInMonth)
 			{
-				$arrDays[$intWeek][$i]['label'] = '&nbsp;';
+				$arrDays[$intWeek][$i]['label'] = "\u{00A0}";
 				$arrDays[$intWeek][$i]['class'] = 'empty' . $strClass;
 				$arrDays[$intWeek][$i]['events'] = array();
 
@@ -325,7 +329,7 @@ class ModuleCalendar extends Events
 			$arrDays[$intWeek][$i]['label'] = $intDay;
 			$arrDays[$intWeek][$i]['class'] = 'active' . $strClass;
 			$arrDays[$intWeek][$i]['href'] = $this->strLink . '?day=' . $intKey;
-			$arrDays[$intWeek][$i]['title'] = \sprintf(StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['cal_events']), \count($arrEvents));
+			$arrDays[$intWeek][$i]['title'] = \sprintf($GLOBALS['TL_LANG']['MSC']['cal_events'], \count($arrEvents));
 			$arrDays[$intWeek][$i]['events'] = $arrEvents;
 		}
 

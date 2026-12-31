@@ -18,7 +18,13 @@ use CmsIg\Seal\Engine;
 use CmsIg\Seal\EngineInterface;
 use CmsIg\Seal\Reindex\ReindexConfig as SealReindexConfig;
 use CmsIg\Seal\Schema\Index;
+use Contao\BackendUser;
 use Contao\CoreBundle\Event\BackendSearch\EnhanceHitEvent;
+use Contao\CoreBundle\Fixtures\Search\DocumentProvider;
+use Contao\CoreBundle\Job\Job;
+use Contao\CoreBundle\Job\Jobs;
+use Contao\CoreBundle\Job\Owner;
+use Contao\CoreBundle\Job\Status;
 use Contao\CoreBundle\Messenger\Message\BackendSearch\DeleteDocumentsMessage;
 use Contao\CoreBundle\Messenger\Message\BackendSearch\ReindexMessage;
 use Contao\CoreBundle\Messenger\WebWorker;
@@ -42,20 +48,15 @@ class BackendSearchTest extends TestCase
 {
     public function testIAvailable(): void
     {
-        $webWorker = $this->createMock(WebWorker::class);
-        $webWorker
-            ->method('hasCliWorkersRunning')
-            ->willReturn(true)
-        ;
-
         $backendSearch = new BackendSearch(
             [],
-            $this->createMock(Security::class),
-            $this->createMock(EngineInterface::class),
-            $this->createMock(EventDispatcherInterface::class),
-            $this->createMock(MessageBusInterface::class),
-            $webWorker,
-            $this->createMock(SealReindexProvider::class),
+            $this->createStub(Security::class),
+            $this->createStub(EngineInterface::class),
+            $this->createStub(EventDispatcherInterface::class),
+            $this->createStub(MessageBusInterface::class),
+            $this->createStub(Jobs::class),
+            $this->createWebworkerWithCliRunning(),
+            $this->createStub(SealReindexProvider::class),
         );
 
         $this->assertTrue($backendSearch->isAvailable());
@@ -63,12 +64,13 @@ class BackendSearchTest extends TestCase
 
     public function testReindexSync(): void
     {
-        $reindexConfig = (new ReindexConfig())
+        $reindexConfig = new ReindexConfig()
             ->limitToDocumentIds(new GroupedDocumentIds(['foo' => ['bar']])) // Non-existent document, must be deleted!
             ->limitToDocumentsNewerThan(new \DateTimeImmutable('2024-01-01T00:00:00+00:00'))
+            ->withJobId('foobar')
         ;
 
-        $reindexProvider = $this->createMock(SealReindexProvider::class);
+        $reindexProvider = $this->createStub(SealReindexProvider::class);
 
         $engine = $this->createMock(EngineInterface::class);
         $engine
@@ -77,24 +79,50 @@ class BackendSearchTest extends TestCase
             ->with(
                 [$reindexProvider],
                 $this->callback(
-                    static fn (SealReindexConfig $sealReindexConfig): bool => $reindexConfig->equals(SealUtil::sealReindexConfigToInternalReindexConfig($sealReindexConfig)),
+                    static fn (SealReindexConfig $sealReindexConfig): bool => $reindexConfig->equals(SealUtil::sealReindexConfigToInternalReindexConfig($sealReindexConfig)->withJobId('foobar')),
                 ),
             )
         ;
-
         $engine
             ->expects($this->once())
             ->method('bulk')
             ->with('contao_backend_search', [], ['foo__bar'])
         ;
 
+        $jobs = $this->createMock(Jobs::class);
+        $jobs
+            ->expects($this->once())
+            ->method('getByUuid')
+            ->with('foobar')
+            ->willReturn(Job::new(BackendSearch::REINDEX_JOB_TYPE, Owner::asSystem()))
+        ;
+
+        $expected = [
+            Status::pending,
+            Status::completed,
+        ];
+
+        $jobs
+            ->expects($this->exactly(2))
+            ->method('persist')
+            ->with($this->callback(
+                static function (Job $job) use (&$expected) {
+                    $status = $job->getStatus();
+                    $pos = array_search($status, $expected, true);
+                    unset($expected[$pos]);
+
+                    return false !== $pos;
+                }))
+        ;
+
         $backendSearch = new BackendSearch(
-            [$this->createMock(ProviderInterface::class)],
-            $this->createMock(Security::class),
+            [$this->createStub(ProviderInterface::class)],
+            $this->createStub(Security::class),
             $engine,
-            $this->createMock(EventDispatcherInterface::class),
-            $this->createMock(MessageBusInterface::class),
-            $this->createMock(WebWorker::class),
+            $this->createStub(EventDispatcherInterface::class),
+            $this->createStub(MessageBusInterface::class),
+            $jobs,
+            $this->createWebworkerWithCliRunning(),
             $reindexProvider,
         );
 
@@ -103,7 +131,8 @@ class BackendSearchTest extends TestCase
 
     public function testReindexAsync(): void
     {
-        $reindexConfig = (new ReindexConfig())
+        $reindexConfig = new ReindexConfig()
+            ->withRequireJob(true)
             ->limitToDocumentIds(new GroupedDocumentIds(['foo' => ['bar']]))
             ->limitToDocumentsNewerThan(new \DateTimeImmutable('2024-01-01T00:00:00+00:00'))
         ;
@@ -113,17 +142,26 @@ class BackendSearchTest extends TestCase
             ->expects($this->once())
             ->method('dispatch')
             ->with($this->callback(static fn (ReindexMessage $message): bool => '2024-01-01T00:00:00+00:00' === $message->getReindexConfig()->getUpdateSince()->format(\DateTimeInterface::ATOM) && ['foo' => ['bar']] === $message->getReindexConfig()->getLimitedDocumentIds()->toArray()))
-            ->willReturn(new Envelope($this->createMock(ReindexMessage::class)))
+            ->willReturn(new Envelope($this->createStub(ReindexMessage::class)))
+        ;
+
+        $jobs = $this->createMock(Jobs::class);
+        $jobs
+            ->expects($this->once())
+            ->method('createJob')
+            ->with(BackendSearch::REINDEX_JOB_TYPE)
+            ->willReturn(Job::new(BackendSearch::REINDEX_JOB_TYPE, Owner::asSystem()))
         ;
 
         $backendSearch = new BackendSearch(
             [],
-            $this->createMock(Security::class),
-            $this->createMock(EngineInterface::class),
-            $this->createMock(EventDispatcherInterface::class),
+            $this->createStub(Security::class),
+            $this->createStub(EngineInterface::class),
+            $this->createStub(EventDispatcherInterface::class),
             $messageBus,
-            $this->createMock(WebWorker::class),
-            $this->createMock(SealReindexProvider::class),
+            $jobs,
+            $this->createWebworkerWithCliRunning(),
+            $this->createStub(SealReindexProvider::class),
         );
 
         $backendSearch->reindex($reindexConfig);
@@ -133,30 +171,61 @@ class BackendSearchTest extends TestCase
     {
         $indexName = 'contao_backend_search';
 
-        $provider = $this->createMock(ProviderInterface::class);
+        $provider = $this->createMock(DocumentProvider::class);
         $provider
-            ->expects($this->once())
+            ->expects($this->atLeastOnce())
             ->method('supportsType')
             ->with('type')
             ->willReturn(true)
         ;
-
+        $provider
+            ->expects($this->exactly(3))
+            ->method('convertTypeToVisibleType')
+            ->with('type')
+            ->willReturn('visible-type')
+        ;
         $provider
             ->expects($this->once())
+            ->method('getFacetLabelForTag')
+            ->with('tag-1')
+            ->willReturn('tag-1-label')
+        ;
+        $provider
+            ->expects($this->exactly(2))
             ->method('convertDocumentToHit')
             ->with($this->callback(static fn (Document $document): bool => '42' === $document->getId()))
             ->willReturnCallback(static fn (Document $document): Hit => new Hit($document, 'human readable hit title', 'https://whatever.com'))
         ;
 
+        $user = $this->createMock(BackendUser::class);
+        $user
+            ->expects($this->exactly(4))
+            ->method('__get')
+            ->with('groups')
+            ->willReturn([1])
+        ;
+
         $security = $this->createMock(Security::class);
         $security
-            ->expects($this->once())
+            ->method('getUser')
+            ->willReturn($user)
+        ;
+        $security
+            ->expects($this->exactly(4))
             ->method('isGranted')
-            ->with(
-                ContaoCorePermissions::USER_CAN_ACCESS_BACKEND_SEARCH_DOCUMENT,
-                $this->callback(static fn (Document $document): bool => '42' === $document->getId()),
+            ->willReturnCallback(
+                function (string $attribute, mixed $subject = null): bool {
+                    if ('ROLE_ADMIN' === $attribute) {
+                        return false;
+                    }
+
+                    $this->assertSame(ContaoCorePermissions::USER_CAN_ACCESS_BACKEND_SEARCH_DOCUMENT, $attribute);
+                    $this->assertInstanceOf(Document::class, $subject);
+                    $this->assertSame('42', $subject->getId());
+
+                    return true;
+                },
             )
-            ->willReturn(true)
         ;
 
         $engine = new Engine(new MemoryAdapter(), BackendSearch::getSearchEngineSchema($indexName));
@@ -166,13 +235,14 @@ class BackendSearchTest extends TestCase
             'id' => 'type_42',
             'type' => 'type',
             'searchableContent' => 'search me',
-            'tags' => [],
+            'tags' => ['tag-1'],
+            'allowedGroups' => [1],
             'document' => '{"id":"42","type":"type","searchableContent":"search me","tags":[],"metadata":[]}',
         ]);
 
         $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
         $eventDispatcher
-            ->expects($this->once())
+            ->expects($this->exactly(2))
             ->method('dispatch')
             ->with($this->callback(static fn (EnhanceHitEvent $event): bool => '42' === $event->getHit()->getDocument()->getId()))
         ;
@@ -182,14 +252,27 @@ class BackendSearchTest extends TestCase
             $security,
             $engine,
             $eventDispatcher,
-            $this->createMock(MessageBusInterface::class),
-            $this->createMock(WebWorker::class),
-            $this->createMock(SealReindexProvider::class),
+            $this->createStub(MessageBusInterface::class),
+            $this->createStub(Jobs::class),
+            $this->createWebworkerWithCliRunning(),
+            $this->createStub(SealReindexProvider::class),
         );
-        $result = $backendSearch->search(new Query(20, 'search me'));
 
+        // Test search without "type" -> should return type facets
+        $result = $backendSearch->search(new Query(20, 'search me'));
         $this->assertSame('human readable hit title', $result->getHits()[0]->getTitle());
         $this->assertSame('42', $result->getHits()[0]->getDocument()->getId());
+        $this->assertSame('type', $result->getTypeFacets()[0]->key);
+        $this->assertSame('visible-type', $result->getTypeFacets()[0]->label);
+        $this->assertCount(0, $result->getTagFacets());
+
+        // Test search with "type" -> should return tag facets
+        $result = $backendSearch->search(new Query(20, 'search me', 'type'));
+        $this->assertSame('human readable hit title', $result->getHits()[0]->getTitle());
+        $this->assertSame('42', $result->getHits()[0]->getDocument()->getId());
+        $this->assertSame('tag-1', $result->getTagFacets()[0]->key);
+        $this->assertSame('tag-1-label', $result->getTagFacets()[0]->label);
+        $this->assertCount(0, $result->getTypeFacets());
 
         // Cleanup memory
         MemoryStorage::dropIndex(new Index($indexName, []));
@@ -201,12 +284,11 @@ class BackendSearchTest extends TestCase
 
         $provider = $this->createMock(ProviderInterface::class);
         $provider
-            ->expects($this->once())
+            ->expects($this->atLeastOnce())
             ->method('supportsType')
             ->with('type')
             ->willReturn(true)
         ;
-
         $provider
             ->expects($this->once())
             ->method('convertDocumentToHit')
@@ -247,7 +329,7 @@ class BackendSearchTest extends TestCase
             ->expects($this->once())
             ->method('dispatch')
             ->with($this->callback(static fn (DeleteDocumentsMessage $message) => ['type' => ['42']] === $message->getGroupedDocumentIds()->toArray()))
-            ->willReturn(new Envelope($this->createMock(DeleteDocumentsMessage::class)))
+            ->willReturn(new Envelope($this->createStub(DeleteDocumentsMessage::class)))
         ;
 
         $backendSearch = new BackendSearch(
@@ -256,8 +338,9 @@ class BackendSearchTest extends TestCase
             $engine,
             $eventDispatcher,
             $messageBus,
-            $this->createMock(WebWorker::class),
-            $this->createMock(SealReindexProvider::class),
+            $this->createStub(Jobs::class),
+            $this->createWebworkerWithCliRunning(),
+            $this->createStub(SealReindexProvider::class),
         );
 
         $result = $backendSearch->search(new Query(20, 'search me'));
@@ -284,12 +367,13 @@ class BackendSearchTest extends TestCase
 
         $backendSearch = new BackendSearch(
             [],
-            $this->createMock(Security::class),
+            $this->createStub(Security::class),
             $engine,
-            $this->createMock(EventDispatcherInterface::class),
-            $this->createMock(MessageBusInterface::class),
-            $this->createMock(WebWorker::class),
-            $this->createMock(SealReindexProvider::class),
+            $this->createStub(EventDispatcherInterface::class),
+            $this->createStub(MessageBusInterface::class),
+            $this->createStub(Jobs::class),
+            $this->createWebworkerWithCliRunning(),
+            $this->createStub(SealReindexProvider::class),
         );
 
         $backendSearch->deleteDocuments($documentTypesAndIds, false);
@@ -307,19 +391,31 @@ class BackendSearchTest extends TestCase
             ->expects($this->once())
             ->method('dispatch')
             ->with($this->callback(static fn (DeleteDocumentsMessage $message) => $documentTypesAndIds->toArray() === $message->getGroupedDocumentIds()->toArray()))
-            ->willReturn(new Envelope($this->createMock(DeleteDocumentsMessage::class)))
+            ->willReturn(new Envelope($this->createStub(DeleteDocumentsMessage::class)))
         ;
 
         $backendSearch = new BackendSearch(
             [],
-            $this->createMock(Security::class),
-            $this->createMock(EngineInterface::class),
-            $this->createMock(EventDispatcherInterface::class),
+            $this->createStub(Security::class),
+            $this->createStub(EngineInterface::class),
+            $this->createStub(EventDispatcherInterface::class),
             $messageBus,
-            $this->createMock(WebWorker::class),
-            $this->createMock(SealReindexProvider::class),
+            $this->createStub(Jobs::class),
+            $this->createWebworkerWithCliRunning(),
+            $this->createStub(SealReindexProvider::class),
         );
 
         $backendSearch->deleteDocuments($documentTypesAndIds);
+    }
+
+    private function createWebworkerWithCliRunning(): WebWorker
+    {
+        $webWorker = $this->createStub(WebWorker::class);
+        $webWorker
+            ->method('hasCliWorkersRunning')
+            ->willReturn(true)
+        ;
+
+        return $webWorker;
     }
 }

@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\DependencyInjection\Filesystem;
 
+use Contao\CoreBundle\Asset\Package\VirtualFilesystemStoragePackage;
 use Contao\CoreBundle\DependencyInjection\Filesystem\FilesystemConfiguration;
 use Contao\CoreBundle\Filesystem\Dbafs\Dbafs;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
@@ -21,7 +22,9 @@ use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Tests\TestCase;
 use League\Flysystem\Local\LocalFilesystemAdapter;
-use League\FlysystemBundle\Adapter\AdapterDefinitionFactory;
+use League\FlysystemBundle\Adapter\Builder\AdapterDefinitionBuilderInterface;
+use League\FlysystemBundle\Adapter\Builder\LocalAdapterDefinitionBuilder;
+use League\FlysystemBundle\DependencyInjection\FlysystemExtension;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -32,7 +35,7 @@ class FilesystemConfigurationTest extends TestCase
 {
     public function testGetContainer(): void
     {
-        $container = $this->createMock(ContainerBuilder::class);
+        $container = $this->createStub(ContainerBuilder::class);
         $config = new FilesystemConfiguration($container);
 
         $this->assertSame($container, $config->getContainer());
@@ -42,6 +45,7 @@ class FilesystemConfigurationTest extends TestCase
     public function testAddVirtualFilesystem(bool $readOnly): void
     {
         $container = $this->getContainerBuilder();
+
         $config = new FilesystemConfiguration($container);
         $definition = $config->addVirtualFilesystem('foo', 'some/prefix', $readOnly);
 
@@ -54,13 +58,32 @@ class FilesystemConfigurationTest extends TestCase
 
         $this->assertSame(['some/prefix', $readOnly], $definition->getArguments());
         $this->assertTrue($definition->hasTag('contao.virtual_filesystem'));
-        $this->assertSame([['name' => 'foo', 'prefix' => 'some/prefix']], $definition->getTag('contao.virtual_filesystem'));
+        $this->assertSame([['name' => 'foo', 'prefix' => 'some/prefix', 'identity' => 'foo']], $definition->getTag('contao.virtual_filesystem'));
     }
 
     public static function provideReadOnlyValues(): iterable
     {
         yield 'protected' => [true];
         yield 'accessible' => [false];
+    }
+
+    public function testViewDoesNotInheritTheReadOnlyFlag(): void
+    {
+        $config = new FilesystemConfiguration($this->getContainerBuilder());
+        $config->addVirtualFilesystem(identity: 'archive', prefix: 'files/archive', readonly: true);
+
+        $view = $config->addVirtualFilesystemView('archive#editor', 'archive');
+
+        $this->assertSame(['files/archive', false], $view->getArguments());
+    }
+
+    public function testRejectsViewsOfUnknownFilesystems(): void
+    {
+        $config = new FilesystemConfiguration($this->getContainerBuilder());
+
+        $this->expectException(InvalidConfigurationException::class);
+
+        $config->addVirtualFilesystemView('photos#readonly', 'photos', readonly: true);
     }
 
     public function testDisallowsAddingAnotherVirtualFilesystemWithTheSameName(): void
@@ -74,18 +97,40 @@ class FilesystemConfigurationTest extends TestCase
         $config->addVirtualFilesystem('foo', 'bar');
     }
 
+    #[DataProvider('provideInvalidVirtualFilesystemNames')]
+    public function testRejectsInvalidVirtualFilesystemNames(string $name): void
+    {
+        $config = new FilesystemConfiguration($this->getContainerBuilder());
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('must be non-empty and must not contain "/"');
+
+        $config->addVirtualFilesystem($name, 'files');
+    }
+
+    public static function provideInvalidVirtualFilesystemNames(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'slash' => ['files/images'];
+    }
+
     public function testMountNativeAdapter(): void
     {
         $container = $this->getContainerBuilder();
 
-        $config = new FilesystemConfiguration($container, new AdapterDefinitionFactory());
+        $flysystemExtension = new FlysystemExtension();
+        $flysystemExtension->addAdapterDefinitionBuilder(new LocalAdapterDefinitionBuilder());
+
+        $container->registerExtension($flysystemExtension);
+
+        $config = new FilesystemConfiguration($container);
         $config->mountAdapter('local', ['directory' => '/some/path'], 'path', 'foo');
 
-        $this->assertTrue($container->hasDefinition('contao.filesystem.adapter.foo'));
+        $this->assertTrue($container->hasAlias('contao.filesystem.adapter.foo'));
+        $this->assertTrue(($alias = $container->getAlias('contao.filesystem.adapter.foo'))->isPublic());
 
-        $adapterDefinition = $container->getDefinition('contao.filesystem.adapter.foo');
+        $adapterDefinition = $container->getDefinition((string) $alias);
         $this->assertSame(LocalFilesystemAdapter::class, $adapterDefinition->getClass());
-        $this->assertFalse($adapterDefinition->isPublic());
 
         $calls = $container->getDefinition('contao.filesystem.mount_manager')->getMethodCalls();
 
@@ -98,9 +143,10 @@ class FilesystemConfigurationTest extends TestCase
     public function testMountCustomAdapter(): void
     {
         $container = $this->getContainerBuilder();
+        $container->setDefinition('custom_adapter_id', new Definition());
 
-        $config = new FilesystemConfiguration($container, new AdapterDefinitionFactory());
-        $config->mountAdapter('some-custom-adapter', ['some' => 'options'], 'path', 'foo');
+        $config = new FilesystemConfiguration($container);
+        $config->mountAdapter('custom_adapter_id', [], 'path', 'foo');
 
         $this->assertTrue($container->hasAlias('contao.filesystem.adapter.foo'));
         $this->assertFalse($container->getAlias('contao.filesystem.adapter.foo')->isPublic());
@@ -117,6 +163,28 @@ class FilesystemConfigurationTest extends TestCase
     public function testMountAdapterAutoGeneratesId(string $mountPath, string $expectedId): void
     {
         $container = $this->getContainerBuilder();
+
+        $fooAdapterDefinitionBuilder = $this->createStub(AdapterDefinitionBuilderInterface::class);
+        $fooAdapterDefinitionBuilder
+            ->method('getName')
+            ->willReturn('foo')
+        ;
+        $fooAdapterDefinitionBuilder
+            ->method('createAdapter')
+            ->willReturn('flysystem.adapter.foo')
+        ;
+
+        $flysystemExtension = new FlysystemExtension();
+        $flysystemExtension->addAdapterDefinitionBuilder($fooAdapterDefinitionBuilder);
+
+        $container->registerExtension($flysystemExtension);
+
+        $fooAdapterBuilder = $this->createStub(AdapterDefinitionBuilderInterface::class);
+        $fooAdapterBuilder
+            ->method('createAdapter')
+            ->willReturn('flysystem.adaper.foo')
+        ;
+
         $config = new FilesystemConfiguration($container);
 
         $this->assertFalse($container->hasAlias($expectedId));
@@ -152,12 +220,17 @@ class FilesystemConfigurationTest extends TestCase
             'bar' => 'path/to/bar',
         ]);
 
-        $config = new FilesystemConfiguration($container, new AdapterDefinitionFactory());
+        $flysystemExtension = new FlysystemExtension();
+        $flysystemExtension->addAdapterDefinitionBuilder(new LocalAdapterDefinitionBuilder());
+
+        $container->registerExtension($flysystemExtension);
+
+        $config = new FilesystemConfiguration($container);
         $config->mountLocalAdapter($filesystemPath, 'mount/path', 'my_adapter');
 
-        $this->assertTrue($container->hasDefinition('contao.filesystem.adapter.my_adapter'));
+        $this->assertTrue($container->hasAlias('contao.filesystem.adapter.my_adapter'));
 
-        $adapterDefinition = $container->getDefinition('contao.filesystem.adapter.my_adapter');
+        $adapterDefinition = $container->getDefinition((string) $container->getAlias('contao.filesystem.adapter.my_adapter'));
 
         $this->assertSame(
             $expected,
@@ -190,18 +263,34 @@ class FilesystemConfigurationTest extends TestCase
         ];
     }
 
+    public function testRejectsDbafsForViews(): void
+    {
+        $config = new FilesystemConfiguration($this->getContainerBuilder());
+        $config->addVirtualFilesystem('foo');
+        $config->addVirtualFilesystemView('readonly', 'foo', readonly: true);
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('canonical filesystem "foo"');
+
+        $config->addDefaultDbafs('readonly', 'tl_foo');
+    }
+
     public function testRegisterDbafs(): void
     {
         $container = $this->getContainerBuilder();
-        $dbafsDefinition = $this->createMock(Definition::class);
+        $dbafsDefinition = $this->createStub(Definition::class);
 
         $config = new FilesystemConfiguration($container);
-        $config->registerDbafs($dbafsDefinition, 'foo/bar');
+        $config->addVirtualFilesystem('foo', 'foo/bar');
+        $config->registerDbafs($dbafsDefinition, 'foo');
 
         $calls = $container->getDefinition('contao.filesystem.dbafs_manager')->getMethodCalls();
 
         $this->assertCount(1, $calls);
-        $this->assertSame(['register', [$dbafsDefinition, 'foo/bar']], $calls[0]);
+        $this->assertSame('register', $calls[0][0]);
+        $this->assertSame($dbafsDefinition, $calls[0][1][0]);
+        $this->assertSame('foo/bar', $calls[0][1][1]);
+        $this->assertSame('contao.filesystem.virtual.foo', (string) $calls[0][1][2]);
     }
 
     #[DataProvider('provideUseLastModifiedValues')]
@@ -216,12 +305,14 @@ class FilesystemConfigurationTest extends TestCase
 
         // Hash generator
         $this->assertTrue($container->hasDefinition('contao.filesystem.hash_generator.foo'));
+
         $hashGenerator = $container->getDefinition('contao.filesystem.hash_generator.foo');
         $this->assertSame(HashGenerator::class, $hashGenerator->getClass());
         $this->assertSame(['xxh32', $useLastModified], $hashGenerator->getArguments());
 
         // DBAFS
         $this->assertTrue($container->hasDefinition('contao.filesystem.dbafs.foo'));
+
         $dbafs = $container->getDefinition('contao.filesystem.dbafs.foo');
         $this->assertSame(Dbafs::class, $dbafs->getClass());
         $this->assertSame('contao.filesystem.virtual.foo', (string) $dbafs->getArgument(0));
@@ -236,10 +327,12 @@ class FilesystemConfigurationTest extends TestCase
         );
 
         // Registered at DbafsManager
-        $this->assertSame(
-            ['register', [$definition, 'some/prefix']],
-            $container->getDefinition('contao.filesystem.dbafs_manager')->getMethodCalls()[0],
-        );
+        [$method, $arguments] = $container->getDefinition('contao.filesystem.dbafs_manager')->getMethodCalls()[0];
+
+        $this->assertSame('register', $method);
+        $this->assertSame($definition, $arguments[0]);
+        $this->assertSame('some/prefix', $arguments[1]);
+        $this->assertSame('contao.filesystem.virtual.foo', (string) $arguments[2]);
     }
 
     public static function provideUseLastModifiedValues(): iterable
@@ -257,6 +350,23 @@ class FilesystemConfigurationTest extends TestCase
         $this->expectExceptionMessage('A virtual filesystem with the name "foo" does not exist.');
 
         $config->addDefaultDbafs('foo', 'tl_foo');
+    }
+
+    public function testAddAssetPackage(): void
+    {
+        $container = $this->getContainerBuilder();
+
+        $config = new FilesystemConfiguration($container);
+        $config->addVirtualFilesystem('foo', 'some/prefix');
+
+        $definition = $config->addAssetPackage('foo');
+        $this->assertTrue($container->hasDefinition('contao.assets.package.vfs.foo'));
+
+        $package = $container->getDefinition('contao.assets.package.vfs.foo');
+        $this->assertSame(VirtualFilesystemStoragePackage::class, $package->getClass());
+        $this->assertSame('contao.filesystem.virtual.foo', (string) $package->getArgument(0));
+        $this->assertTrue($definition->hasTag('assets.package'));
+        $this->assertSame('contao_vfs.foo', $definition->getTag('assets.package')[0]['package']);
     }
 
     private function getContainerBuilder(array $parameters = []): ContainerBuilder

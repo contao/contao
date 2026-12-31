@@ -5,12 +5,13 @@ includes:
     - vendor-bin/phpstan/vendor/phpstan/phpstan-phpunit/rules.neon
     - vendor-bin/phpstan/vendor/phpstan/phpstan-symfony/extension.neon
     - vendor-bin/phpstan/vendor/phpstan/phpstan-symfony/rules.neon
-    - vendor-bin/phpstan/vendor/slam/phpstan-extensions/conf/symfony-rules.neon
 
 parameters:
     level: 6
 
     paths:
+        - %currentWorkingDirectory%/api-bundle/src
+        - %currentWorkingDirectory%/api-bundle/tests
         - %currentWorkingDirectory%/calendar-bundle/src
         - %currentWorkingDirectory%/calendar-bundle/tests
         - %currentWorkingDirectory%/comments-bundle/src
@@ -22,37 +23,61 @@ parameters:
         - %currentWorkingDirectory%/listing-bundle/src
         - %currentWorkingDirectory%/maker-bundle/src
         - %currentWorkingDirectory%/maker-bundle/tests
+        - %currentWorkingDirectory%/manager-bundle/src
+        - %currentWorkingDirectory%/manager-bundle/tests
+        - %currentWorkingDirectory%/mcp-bundle/src
+        - %currentWorkingDirectory%/mcp-bundle/tests
         - %currentWorkingDirectory%/news-bundle/src
         - %currentWorkingDirectory%/news-bundle/tests
         - %currentWorkingDirectory%/newsletter-bundle/src
         - %currentWorkingDirectory%/newsletter-bundle/tests
+        - %currentWorkingDirectory%/oauth-server-bundle/src
+        - %currentWorkingDirectory%/oauth-server-bundle/tests
+        - %currentWorkingDirectory%/test-case/src
+        - %currentWorkingDirectory%/tests
 
     universalObjectCratesClasses:
         - Contao\BackendUser
         - Contao\Database\Result
         - Contao\Model
         - Contao\Template
+        - Contao\DataContainer
 
     excludePaths:
         - %currentWorkingDirectory%/core-bundle/tests/Fixtures/*
-        - %currentWorkingDirectory%/core-bundle/tests/Functional/app/*
         - %currentWorkingDirectory%/core-bundle/tests/Functional/var/*
 
     ignoreErrors:
         - identifier: missingType.iterableValue
 
-        # Ignore the symlink warning in the file system test, because we need to create relative symlinks
-        - message: '#Function symlink is unsafe to use, rely on Symfony component Filesystem::symlink instead\.#'
-          path: %currentWorkingDirectory%/core-bundle/tests/DependencyInjection/Compiler/ConfigureFilesystemPassTest.php
+        # Disable the @internal handling, as the tag is often only used to mark
+        # things as "not covered by the BC promise".
+        - identifier: classConstant.internal
+        - identifier: method.internal
+        - identifier: method.internalClass
+        - identifier: new.internalClass
+        - identifier: parameter.internalClass
+        - identifier: property.internalClass
+        - identifier: staticMethod.internal
+        - identifier: staticMethod.internalClass
+        - identifier: classConstant.internalClass
 
-        # Ignore the unused ModelMetadataTrait that will be removed in Contao 6
-        - '#Trait Contao\\CoreBundle\\File\\ModelMetadataTrait is used zero times and is not analysed\.#'
+        # Ignore @no-named-arguments errors caused by PHPUnit.
+        # https://github.com/sebastianbergmann/phpunit/issues/6163
+        - identifier: argument.named
+          path: %currentWorkingDirectory%/*-bundle/tests/*
 
-        # Ignore the wrong return type hint of the UrlGeneratorInterface::generate() method
-        - '#Method Contao\\CoreBundle\\Picker\\AbstractPickerProvider::generateUrl\(\) never returns null so it can be removed from the return type\.#'
+        # Backwards compatibility
+        - identifier: trait.unused
+          path: %currentWorkingDirectory%/test-case/src/ContaoDatabaseTrait.php
 
-        # Ignore missing generated class names
-        - message: '#setMockClassName\(\) expects class-string, string given#'
+        # Backwards compatibility with symfony/framework-bundle <8.2
+        - message: '#^Call to an undefined method Symfony\\Bundle\\FrameworkBundle\\Controller\\RedirectController::urlRedirectAction\(\)\.$#'
+          path: %currentWorkingDirectory%/core-bundle/src/Controller/RedirectController.php
+          reportUnmatched: false
+        - message: '#^Trying to mock an undefined method urlRedirectAction\(\) on class Symfony\\Bundle\\FrameworkBundle\\Controller\\RedirectController\.$#'
+          path: %currentWorkingDirectory%/core-bundle/tests/Controller/RedirectControllerTest.php
+          reportUnmatched: false
 
     treatPhpDocTypesAsCertain: false
     rememberPossiblyImpureFunctionValues: false

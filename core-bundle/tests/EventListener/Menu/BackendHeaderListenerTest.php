@@ -17,23 +17,32 @@ use Contao\BackendUser;
 use Contao\CoreBundle\Event\MenuEvent;
 use Contao\CoreBundle\EventListener\Menu\BackendHeaderListener;
 use Contao\CoreBundle\Framework\ContaoFramework;
+use Contao\CoreBundle\Menu\BackendMenuBuilder;
+use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\CoreBundle\Tests\TestCase;
+use Knp\Bundle\MenuBundle\KnpMenuBundle;
+use Knp\Menu\Matcher\Matcher;
 use Knp\Menu\MenuFactory;
+use Knp\Menu\Renderer\TwigRenderer;
+use Knp\Menu\Twig\MenuExtension;
+use Symfony\Bridge\Twig\Extension\TranslationExtension;
 use Symfony\Bundle\SecurityBundle\Security;
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use Twig\Environment;
+use Twig\Loader\FilesystemLoader;
+use Twig\Runtime\EscaperRuntime;
+use Twig\TwigFunction;
 
 class BackendHeaderListenerTest extends TestCase
 {
     public function testBuildsTheHeaderMenu(): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class);
         $user->id = 1;
-        $user->name = 'Foo Bar';
-        $user->username = 'foo';
-        $user->email = 'foo@bar.com';
+        $user->name = 'Foo <"> Bar';
+        $user->username = 'fo<">o';
+        $user->email = '"fo>o"@bar.com';
 
         $security = $this->createMock(Security::class);
         $security
@@ -42,7 +51,7 @@ class BackendHeaderListenerTest extends TestCase
             ->willReturn($user)
         ;
 
-        $router = $this->createMock(RouterInterface::class);
+        $router = $this->createStub(RouterInterface::class);
         $router
             ->method('generate')
             ->willReturnCallback(
@@ -56,13 +65,7 @@ class BackendHeaderListenerTest extends TestCase
             )
         ;
 
-        $request = Request::create('https://localhost/contao?do=pages&ref=123456');
-        $request->attributes->set('_contao_referer_id', 'bar');
-
-        $requestStack = new RequestStack();
-        $requestStack->push($request);
-
-        $systemMessages = $this->mockAdapter(['getSystemMessages']);
+        $systemMessages = $this->createAdapterMock(['getSystemMessages']);
         $systemMessages
             ->expects($this->once())
             ->method('getSystemMessages')
@@ -75,9 +78,7 @@ class BackendHeaderListenerTest extends TestCase
         $listener = new BackendHeaderListener(
             $security,
             $router,
-            $requestStack,
-            $this->getTranslator(),
-            $this->mockContaoFramework([Backend::class => $systemMessages]),
+            $this->createContaoFrameworkStub([Backend::class => $systemMessages]),
         );
 
         $listener($event);
@@ -88,86 +89,83 @@ class BackendHeaderListenerTest extends TestCase
 
         $children = $tree->getChildren();
 
-        $this->assertSame(['manual', 'alerts', 'color-scheme', 'submenu', 'burger'], array_keys($children));
+        $this->assertSame(['manual', 'alerts', 'submenu', 'burger'], array_keys($children));
 
         // Manual
         $this->assertSame('MSC.manual', $children['manual']->getLabel());
         $this->assertSame('https://to.contao.org/manual', $children['manual']->getUri());
-        $this->assertSame(['safe_label' => true, 'translation_domain' => false], $children['alerts']->getExtras());
-
-        $this->assertSame(
-            [
-                'class' => 'icon-manual',
-                'title' => 'MSC.manual',
-                'target' => '_blank',
-            ],
-            $children['manual']->getLinkAttributes(),
-        );
+        $this->assertSame(['target' => '_blank'], $children['manual']->getLinkAttributes());
+        $this->assertSame([BackendMenuBuilder::EXTRA_ICON => 'manual.svg', 'safe_label' => true, 'translation_domain' => 'contao_default'], $children['manual']->getExtras());
 
         // Alerts
-        $this->assertSame('<a href="/contao/alerts" class="icon-alert" title="MSC.systemMessages" data-turbo-prefetch="false" onclick="Backend.openModalIframe({\'title\':\'MSC.systemMessages\',\'url\':this.href});return false">MSC.systemMessages</a><sup>1</sup>', $children['alerts']->getLabel());
-        $this->assertSame(['safe_label' => true, 'translation_domain' => false], $children['alerts']->getExtras());
-
-        // Color scheme
-        $this->assertSame('color-scheme', $children['color-scheme']->getLabel());
-        $this->assertSame('#', $children['color-scheme']->getUri());
-        $this->assertSame(['safe_label' => true, 'translation_domain' => false], $children['color-scheme']->getExtras());
-
-        $this->assertSame(
-            [
-                'class' => 'icon-color-scheme',
-                'title' => '',
-                'data-controller' => 'contao--color-scheme',
-                'data-action' => 'contao--color-scheme#toggle',
-                'data-contao--color-scheme-target' => 'label',
-                'data-contao--color-scheme-i18n-value' => '{"dark":"MSC.darkMode","light":"MSC.lightMode"}',
-            ],
-            $children['color-scheme']->getLinkAttributes(),
-        );
+        $this->assertSame('MSC.systemMessages', $children['alerts']->getLabel());
+        $this->assertSame('/contao/alerts', $children['alerts']->getUri());
+        $this->assertSame([BackendMenuBuilder::EXTRA_CONTENT_TEMPLATE => '@Contao/backend/menu/_alerts.html.twig', 'alerts_count' => 1, 'translation_domain' => 'contao_default'], $children['alerts']->getExtras());
 
         // Submenu
-        $this->assertSame('<button type="button" data-contao--profile-target="button" data-action="contao--profile#toggle:prevent">MSC.user foo</button>', $children['submenu']->getLabel());
-        $this->assertSame(['class' => 'submenu', 'data-controller' => 'contao--profile', 'data-contao--profile-target' => 'menu', 'data-action' => 'click@document->contao--profile#documentClick'], $children['submenu']->getAttributes());
+        $this->assertSame('fo<">o', $children['submenu']->getLabel());
+        $this->assertSame(['class' => 'submenu'], $children['submenu']->getAttributes());
         $this->assertSame(['class' => 'profile'], $children['submenu']->getLabelAttributes());
-        $this->assertSame(['safe_label' => true, 'translation_domain' => false], $children['submenu']->getExtras());
+        $this->assertSame([BackendMenuBuilder::EXTRA_CONTENT_TEMPLATE => '@Contao/backend/menu/item/_profile.html.twig', 'translation_domain' => false], $children['submenu']->getExtras());
+        $this->assertSame([], $children['submenu']->getChildrenAttributes());
 
         $grandChildren = $children['submenu']->getChildren();
 
-        $this->assertCount(4, $grandChildren);
-        $this->assertSame(['info', 'login', 'security', 'favorites'], array_keys($grandChildren));
+        $this->assertCount(5, $grandChildren);
+        $this->assertSame(['info', 'login', 'security', 'favorites', 'color-scheme'], array_keys($grandChildren));
 
         // Info
-        $this->assertSame('<strong>Foo Bar</strong> foo@bar.com', $grandChildren['info']->getLabel());
+        $this->assertSame('Foo <"> Bar', $grandChildren['info']->getLabel());
         $this->assertSame(['class' => 'info'], $grandChildren['info']->getAttributes());
-        $this->assertSame(['safe_label' => true, 'translation_domain' => false], $grandChildren['info']->getExtras());
+        $this->assertSame([BackendMenuBuilder::EXTRA_CONTENT_TEMPLATE => '@Contao/backend/menu/item/_info.html.twig', 'detail' => '"fo>o"@bar.com', 'translation_domain' => false], $grandChildren['info']->getExtras());
 
         // Login
         $this->assertSame('MSC.profile', $grandChildren['login']->getLabel());
-        $this->assertSame('/contao?do=login&act=edit&id=1&ref=bar', $grandChildren['login']->getUri());
-        $this->assertSame(['class' => 'icon-profile'], $grandChildren['login']->getLinkAttributes());
-        $this->assertSame(['translation_domain' => 'contao_default'], $grandChildren['login']->getExtras());
+        $this->assertSame('/contao?do=login&act=edit&id=1&nb=1', $grandChildren['login']->getUri());
+        $this->assertSame([], $grandChildren['login']->getLinkAttributes());
+        $this->assertSame([BackendMenuBuilder::EXTRA_ICON => 'profile_small.svg', BackendMenuBuilder::EXTRA_HAS_DIVIDER => true, 'translation_domain' => 'contao_default'], $grandChildren['login']->getExtras());
 
         // Security
         $this->assertSame('MSC.security', $grandChildren['security']->getLabel());
-        $this->assertSame('/contao?do=security&ref=bar', $grandChildren['security']->getUri());
-        $this->assertSame(['class' => 'icon-security'], $grandChildren['security']->getLinkAttributes());
-        $this->assertSame(['translation_domain' => 'contao_default'], $grandChildren['security']->getExtras());
+        $this->assertSame('/contao?do=security', $grandChildren['security']->getUri());
+        $this->assertSame([], $grandChildren['security']->getLinkAttributes());
+        $this->assertSame([BackendMenuBuilder::EXTRA_ICON => 'shield_small.svg', 'translation_domain' => 'contao_default'], $grandChildren['security']->getExtras());
+
+        // Color scheme
+        $this->assertSame('MSC.lightMode', $grandChildren['color-scheme']->getLabel());
+        $this->assertSame([], $grandChildren['color-scheme']->getAttributes());
+        $this->assertSame(['class' => 'color-scheme'], $grandChildren['color-scheme']->getLabelAttributes());
+        $this->assertSame([BackendMenuBuilder::EXTRA_CONTENT_TEMPLATE => '@Contao/backend/menu/item/_color_scheme.html.twig', BackendMenuBuilder::EXTRA_HAS_DIVIDER => true, 'translation_domain' => 'contao_default'], $grandChildren['color-scheme']->getExtras());
 
         // Favorites
         $this->assertSame('MSC.favorites', $grandChildren['favorites']->getLabel());
-        $this->assertSame('/contao?do=favorites&ref=bar', $grandChildren['favorites']->getUri());
-        $this->assertSame(['class' => 'icon-favorites'], $grandChildren['favorites']->getLinkAttributes());
-        $this->assertSame(['translation_domain' => 'contao_default'], $grandChildren['favorites']->getExtras());
+        $this->assertSame('/contao?do=favorites', $grandChildren['favorites']->getUri());
+        $this->assertSame([], $grandChildren['favorites']->getLinkAttributes());
+        $this->assertSame([BackendMenuBuilder::EXTRA_ICON => 'favorites_small.svg', 'translation_domain' => 'contao_default'], $grandChildren['favorites']->getExtras());
 
         // Burger
-        $this->assertSame('<button type="button" id="burger"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M3 6h18M3 18h18"/></svg></button>', $children['burger']->getLabel());
+        $this->assertSame('MSC.showMainNavigation', $children['burger']->getLabel());
         $this->assertSame(['class' => 'burger'], $children['burger']->getAttributes());
-        $this->assertSame(['safe_label' => true, 'translation_domain' => false], $children['burger']->getExtras());
+        $this->assertSame([BackendMenuBuilder::EXTRA_CONTENT_TEMPLATE => '@Contao/backend/menu/item/_navigation_toggle.html.twig', 'translation_domain' => 'contao_default'], $children['burger']->getExtras());
+
+        $html = $this->createRenderer()->render($tree, ['allow_safe_labels' => true]);
+        $this->assertStringContainsString('class="icon-manual"', $html);
+        $this->assertStringContainsString('<li class="submenu">', $html);
+        $this->assertStringContainsString('<span class="profile">', $html);
+        $this->assertStringContainsString('id="profileButton"', $html);
+        $this->assertStringContainsString('id="profileMenu" data-controller="contao--toggle-receiver"', $html);
+        $this->assertStringContainsString('data-controller="contao--color-scheme"', $html);
+        $this->assertStringContainsString('id="burger"', $html);
+        $this->assertStringContainsString('class="icon-profile_small"', $html);
+        $this->assertStringContainsString('class="icon-alert"', $html);
+        $this->assertStringContainsString('<sup>1</sup>', $html);
+        $this->assertStringContainsString('<span class="label invisible">', $html);
+        $this->assertStringNotContainsString('d-md-none', $html);
     }
 
     public function testDoesNotBuildTheHeaderMenuIfNoUserIsGiven(): void
     {
-        $security = $this->createMock(Security::class);
+        $security = $this->createStub(Security::class);
         $security
             ->method('getUser')
             ->willReturn(null)
@@ -185,9 +183,7 @@ class BackendHeaderListenerTest extends TestCase
         $listener = new BackendHeaderListener(
             $security,
             $router,
-            new RequestStack(),
-            $this->createMock(TranslatorInterface::class),
-            $this->createMock(ContaoFramework::class),
+            $this->createStub(ContaoFramework::class),
         );
 
         $listener($event);
@@ -199,7 +195,7 @@ class BackendHeaderListenerTest extends TestCase
 
     public function testDoesNotBuildTheHeaderMenuIfTheNameDoesNotMatch(): void
     {
-        $security = $this->createMock(Security::class);
+        $security = $this->createStub(Security::class);
         $security
             ->method('getUser')
             ->willReturn(null)
@@ -217,9 +213,7 @@ class BackendHeaderListenerTest extends TestCase
         $listener = new BackendHeaderListener(
             $security,
             $router,
-            new RequestStack(),
-            $this->createMock(TranslatorInterface::class),
-            $this->createMock(ContaoFramework::class),
+            $this->createStub(ContaoFramework::class),
         );
 
         $listener($event);
@@ -231,12 +225,49 @@ class BackendHeaderListenerTest extends TestCase
 
     private function getTranslator(): TranslatorInterface
     {
-        $translator = $this->createMock(TranslatorInterface::class);
+        $translator = $this->createStub(TranslatorInterface::class);
         $translator
             ->method('trans')
             ->willReturnCallback(static fn (string $id): string => $id)
         ;
 
         return $translator;
+    }
+
+    private function createRenderer(): TwigRenderer
+    {
+        $loader = new FilesystemLoader();
+        $loader->addPath(__DIR__.'/../../../contao/templates', 'Contao');
+
+        $bundlePath = new KnpMenuBundle()->getPath();
+
+        $loader->addPath($bundlePath.'/templates', 'KnpMenu');
+        $loader->addPath(\dirname($bundlePath).'/knp-menu/src/Knp/Menu/Resources/views');
+
+        $twig = new Environment($loader);
+        $twig->addExtension(new MenuExtension());
+        $twig->addExtension(new TranslationExtension($this->getTranslator()));
+        $twig->addFunction(new TwigFunction('attrs', static fn (HtmlAttributes|iterable|string|null $attributes = null): HtmlAttributes => new HtmlAttributes($attributes)));
+        $twig->getRuntime(EscaperRuntime::class)->addSafeClass(HtmlAttributes::class, ['html']);
+        $twig->addFunction(new TwigFunction(
+            'backend_icon',
+            static function (string $src, string $alt = '', HtmlAttributes|null $attributes = null): string {
+                $dark = new HtmlAttributes($attributes)->addClass('color-scheme--dark');
+                $light = new HtmlAttributes($attributes)->addClass('color-scheme--light');
+
+                return \sprintf(
+                    '<img src="%s" alt="%s"%s><img src="%s" alt="%s"%s>',
+                    $src,
+                    $alt,
+                    $dark->toString(),
+                    $src,
+                    $alt,
+                    $light->toString(),
+                );
+            },
+            ['is_safe' => ['html']],
+        ));
+
+        return new TwigRenderer($twig, '@Contao/backend/menu/_header.html.twig', new Matcher());
     }
 }

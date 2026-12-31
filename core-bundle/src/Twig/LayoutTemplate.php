@@ -2,6 +2,14 @@
 
 declare(strict_types=1);
 
+/*
+ * This file is part of Contao.
+ *
+ * (c) Leo Feyer
+ *
+ * @license LGPL-3.0-or-later
+ */
+
 namespace Contao\CoreBundle\Twig;
 
 use Symfony\Component\HttpFoundation\Response;
@@ -14,7 +22,7 @@ final class LayoutTemplate
     private array $context = [];
 
     /**
-     * @param \Closure(self, Response|null):Response $onGetResponse
+     * @param \Closure(self, Response|null): Response $onGetResponse
      *
      * @internal
      */

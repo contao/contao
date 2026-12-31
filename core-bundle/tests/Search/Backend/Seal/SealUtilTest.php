@@ -16,6 +16,7 @@ use CmsIg\Seal\Reindex\ReindexConfig as SealReindexConfig;
 use Contao\CoreBundle\Search\Backend\Document;
 use Contao\CoreBundle\Search\Backend\GroupedDocumentIds;
 use Contao\CoreBundle\Search\Backend\ReindexConfig;
+use Contao\CoreBundle\Search\Backend\Seal\SealReindexProvider;
 use Contao\CoreBundle\Search\Backend\Seal\SealUtil;
 use PHPUnit\Framework\TestCase;
 
@@ -44,6 +45,7 @@ class SealUtilTest extends TestCase
         $sealReindexConfig = SealUtil::internalReindexConfigToSealReindexConfig($reindexConfig);
 
         $this->assertSame(['foobar__42', 'foobar__99', 'other__12'], $sealReindexConfig->getIdentifiers());
+        $this->assertSame(SealReindexProvider::getIndex(), $sealReindexConfig->getIndex());
     }
 
     public function testSealConfigToInternalConfig(): void
@@ -81,7 +83,7 @@ class SealUtilTest extends TestCase
     public function testConvertProviderDocumentForSearchIndex(): void
     {
         $document = new Document('42', 'foobar', 'searchable');
-        $document = $document->withMetadata(['meta' => 'data']);
+        $document = $document->withMetadata(['meta' => 'data', 'allowedGroups' => [1, 2]]);
         $document = $document->withTags(['tag1', 'tag2']);
 
         $this->assertSame(
@@ -93,7 +95,8 @@ class SealUtilTest extends TestCase
                     'tag1',
                     'tag2',
                 ],
-                'document' => '{"id":"42","type":"foobar","searchableContent":"searchable","tags":["tag1","tag2"],"metadata":{"meta":"data"}}',
+                'allowedGroups' => [1, 2],
+                'document' => '{"id":"42","type":"foobar","searchableContent":"searchable","tags":["tag1","tag2"],"metadata":{"meta":"data","allowedGroups":[1,2]}}',
             ],
             SealUtil::convertProviderDocumentForSearchIndex($document),
         );

@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Twig\Runtime;
 
+use Contao\CoreBundle\Util\UrlUtil;
 use Contao\Validator;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Twig\Extension\RuntimeExtensionInterface;
@@ -31,6 +32,6 @@ final class UrlRuntime implements RuntimeExtensionInterface
             return $url;
         }
 
-        return $this->requestStack->getCurrentRequest()?->getBasePath().'/'.$url;
+        return UrlUtil::makeAbsolutePath($url, $this->requestStack->getCurrentRequest()?->getBasePath().'/');
     }
 }

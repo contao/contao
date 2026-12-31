@@ -124,8 +124,17 @@ class FormCaptcha extends Widget
 	 */
 	public function validate()
 	{
-		if (Input::post($this->strCaptchaKey) === null || (Input::post($this->strCaptchaKey . '_name') !== null && Input::post($this->strCaptchaKey . '_name')) || !\in_array(Input::post($this->strCaptchaKey . '_hash' . (((int) Input::post($this->strCaptchaKey)) ** 2 + 1)), $this->generateHashes((int) Input::post($this->strCaptchaKey)), true))
-		{
+		$sum = (int) Input::post($this->strCaptchaKey);
+		$hash = Input::post($this->strCaptchaKey . '_hash' . ($sum ** 2 + 1));
+		$parts = \is_string($hash) ? explode(':', $hash, 2) : array();
+
+		if (
+			Input::post($this->strCaptchaKey) === null
+			|| (Input::post($this->strCaptchaKey . '_name') !== null && Input::post($this->strCaptchaKey . '_name'))
+			|| !isset($parts[1])
+			|| !\in_array($parts[0], $this->generateHashes($sum, $parts[1]), true)
+			|| !System::getContainer()->get('contao.rate_limit.form_captcha_factory')->create($parts[1])->consume()->isAccepted()
+		) {
 			$this->class = 'error';
 			$this->addError($GLOBALS['TL_LANG']['ERR']['captcha']);
 		}
@@ -143,6 +152,7 @@ class FormCaptcha extends Widget
 
 		$int1 = random_int(1, 9);
 		$int2 = random_int(1, 9);
+		$proof = bin2hex(random_bytes(16));
 
 		$this->arrCaptcha = array
 		(
@@ -150,25 +160,27 @@ class FormCaptcha extends Widget
 			'int2' => $int2,
 			'sum' => $int1 + $int2,
 			'key' => $this->strCaptchaKey,
-			'hashes' => $this->generateHashes($int1 + $int2)
+			'hashes' => $this->generateHashes($int1 + $int2, $proof),
+			'proof' => $proof,
 		);
 	}
 
 	/**
-	 * Generate hashes for the current time and the specified sum
+	 * Generate hashes for the current time and the specified sum and proof
 	 *
 	 * @param integer $sum
+	 * @param string  $proof
 	 *
 	 * @return array
 	 */
-	protected function generateHashes($sum)
+	protected function generateHashes($sum, $proof)
 	{
 		// Round the time to 30 minutes
 		$time = (int) round(time() / 60 / 30);
 
 		return array_map(
-			static function ($hashTime) use ($sum) {
-				return hash_hmac('sha256', $sum . "\0" . $hashTime, System::getContainer()->getParameter('kernel.secret'));
+			static function ($hashTime) use ($sum, $proof) {
+				return hash_hmac('sha256', $sum . "\0" . $hashTime . "\0" . $proof, System::getContainer()->getParameter('kernel.secret'));
 			},
 			array($time, $time - 1)
 		);
@@ -218,7 +230,7 @@ class FormCaptcha extends Widget
 	{
 		$this->generateCaptcha();
 
-		return $this->arrCaptcha['hashes'][0];
+		return $this->arrCaptcha['hashes'][0] . ':' . $this->arrCaptcha['proof'];
 	}
 
 	/**
@@ -233,61 +245,6 @@ class FormCaptcha extends Widget
 		return $container->get('router')->generate(
 			'contao_frontend_captcha',
 			array('_locale' => $container->get('request_stack')->getCurrentRequest()->getLocale())
-		);
-	}
-
-	/**
-	 * Generate the label and return it as string
-	 *
-	 * @return string The label markup
-	 */
-	public function generateLabel()
-	{
-		if (!$this->strLabel)
-		{
-			return '';
-		}
-
-		return \sprintf(
-			'<label for="ctrl_%s" class="mandatory%s"><span class="invisible">%s </span>%s<span class="mandatory">*</span><span class="invisible"> %s</span></label>',
-			$this->strId,
-			$this->strClass ? ' ' . $this->strClass : '',
-			$GLOBALS['TL_LANG']['MSC']['mandatory'],
-			$this->strLabel,
-			$this->getQuestion()
-		);
-	}
-
-	/**
-	 * Generate the widget and return it as string
-	 *
-	 * @return string The widget markup
-	 */
-	public function generate()
-	{
-		return \sprintf(
-			'<input type="text" name="%s" id="ctrl_%s" class="captcha mandatory%s" value="" aria-describedby="captcha_text_%s"%s%s',
-			$this->strCaptchaKey,
-			$this->strId,
-			$this->strClass ? ' ' . $this->strClass : '',
-			$this->strId,
-			$this->getAttributes(),
-			$this->strTagEnding
-		);
-	}
-
-	/**
-	 * Return the captcha question as string
-	 *
-	 * @return string The question markup
-	 */
-	public function generateQuestion()
-	{
-		return \sprintf(
-			'<span id="captcha_text_%s" class="captcha_text%s">%s</span>',
-			$this->strId,
-			$this->strClass ? ' ' . $this->strClass : '',
-			$this->getQuestion()
 		);
 	}
 }

@@ -23,15 +23,47 @@ class CombinedFileDumperTest extends TestCase
 {
     public function testDumpsTheDataIntoAFile(): void
     {
-        $filesystem = $this->mockFilesystem("<?php\n\necho 'test';\n");
+        $filesystem = new Filesystem();
+        $source = $this->getTempDir().'/source.php';
+        $cacheDirectory = $this->getTempDir().'/cache';
+        $filesystem->dumpFile($source, "<?php\necho 'test';\n");
 
-        $dumper = new CombinedFileDumper($filesystem, $this->mockLoader(), $this->getTempDir());
-        $dumper->dump(['test.php'], 'test.php');
+        $dumper = new CombinedFileDumper($filesystem, new PhpFileLoader(), $cacheDirectory);
+        $dumper->dump([$source], 'dca/test.php');
+
+        $expected = <<<'PHP'
+            <?php
+
+            /*
+             * Source files (line ranges in this cache file):
+             * 8-8: ../../source.php
+             */
+
+            // START of file: ../../source.php
+            echo 'test';
+            // END of file: ../../source.php
+            PHP;
+
+        $this->assertSame($expected."\n", file_get_contents($cacheDirectory.'/dca/test.php'));
     }
 
     public function testHandlesCustomHeaders(): void
     {
-        $filesystem = $this->mockFilesystem("<?php\necho 'foo';\necho 'test';\n");
+        $expected = <<<'PHP'
+            <?php
+            echo 'foo';
+
+            /*
+             * Source files (line ranges in this cache file):
+             * 9-9: test.php
+             */
+
+            // START of file: test.php
+            echo 'test';
+            // END of file: test.php
+            PHP;
+
+        $filesystem = $this->mockFilesystem($expected."\n");
 
         $dumper = new CombinedFileDumper($filesystem, $this->mockLoader(), $this->getTempDir());
         $dumper->setHeader("<?php\necho 'foo';");
@@ -40,8 +72,8 @@ class CombinedFileDumperTest extends TestCase
 
     public function testFailsIfTheHeaderIsInvalid(): void
     {
-        $filesystem = $this->createMock(Filesystem::class);
-        $loader = $this->createMock(PhpFileLoader::class);
+        $filesystem = $this->createStub(Filesystem::class);
+        $loader = $this->createStub(PhpFileLoader::class);
         $dumper = new CombinedFileDumper($filesystem, $loader, $this->getTempDir());
 
         $this->expectException('InvalidArgumentException');
@@ -61,7 +93,7 @@ class CombinedFileDumperTest extends TestCase
         return $filesystem;
     }
 
-    private function mockLoader(): PhpFileLoader&MockObject
+    private function mockLoader(): MockObject&PhpFileLoader
     {
         $loader = $this->createMock(PhpFileLoader::class);
         $loader

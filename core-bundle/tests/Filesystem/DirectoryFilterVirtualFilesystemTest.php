@@ -14,6 +14,8 @@ namespace Contao\CoreBundle\Tests\Filesystem;
 
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\DirectoryFilterVirtualFilesystem;
+use Contao\CoreBundle\Filesystem\ExtraMetadata;
+use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
@@ -27,10 +29,16 @@ class DirectoryFilterVirtualFilesystemTest extends TestCase
 {
     public function testFiltersStorage(): void
     {
-        $mountManager = new MountManager([]);
+        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
         $mountManager->mount(new InMemoryFilesystemAdapter());
 
-        $baseStorage = new VirtualFilesystem($mountManager, $this->createMock(DbafsManager::class), '');
+        $dbafs = $this->createStub(DbafsManager::class);
+        $dbafs
+            ->method('getExtraMetadata')
+            ->willReturn(new ExtraMetadata())
+        ;
+
+        $baseStorage = new VirtualFilesystem($mountManager, $dbafs);
         $baseStorage->createDirectory('images');
         $baseStorage->createDirectory('images/photos');
         $baseStorage->createDirectory('images/photos/foo');
@@ -95,6 +103,12 @@ class DirectoryFilterVirtualFilesystemTest extends TestCase
             $this->getListingAsArray($filterStorage),
         );
 
+        // Both virtual directories and delegated items belong to the filtered view.
+        foreach ($filterStorage->listContents('', true) as $item) {
+            $this->assertSame($filterStorage, $item->getReference()->filesystem);
+            $this->assertSame($filterStorage, $filterStorage->get($item->getPath())->getReference()->filesystem);
+        }
+
         // Test that anything outside the filter scope does not exist
         $this->assertFalse($filterStorage->directoryExists('secret'));
         $this->assertFalse($filterStorage->fileExists('root-file'));
@@ -134,10 +148,97 @@ class DirectoryFilterVirtualFilesystemTest extends TestCase
         $this->assertSame('thing', $filterStorage->read('random/foo/thing'));
     }
 
+    public function testExtraMetadataIsConsistentAcrossLookupsAndListings(): void
+    {
+        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $mountManager->mount(new InMemoryFilesystemAdapter());
+
+        $dbafs = $this->createStub(DbafsManager::class);
+        $dbafs
+            ->method('getExtraMetadata')
+            ->willReturnCallback(static fn (string $path) => new ExtraMetadata(['title' => $path]))
+        ;
+
+        $storage = new VirtualFilesystem($mountManager, $dbafs);
+        $storage->write('images/photos/trip/beach.jpg', 'image');
+
+        $view = new DirectoryFilterVirtualFilesystem($storage, ['images/photos']);
+        $items = $view->listContents('', true)->toArray();
+
+        $this->assertCount(4, $items);
+
+        foreach ($items as $item) {
+            $path = $item->getPath();
+            $expected = 'images' === $path ? [] : ['title' => $path];
+
+            $this->assertSame($expected, $view->getExtraMetadata($path)->all());
+            $this->assertSame($expected, $view->get($path)->getExtraMetadata()->all());
+            $this->assertSame($expected, $item->getExtraMetadata()->all());
+        }
+    }
+
+    public function testAllowedDirectoryMetadataIsLoadedOnDemandWithAccessFlags(): void
+    {
+        $flags = VirtualFilesystemInterface::BYPASS_DBAFS;
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
+
+        $view = new DirectoryFilterVirtualFilesystem($storage, ['images/photos']);
+        $item = $view->get('images/photos', $flags);
+        $listed = $view->listContents('images', false, $flags)->first();
+
+        $storage
+            ->expects($this->exactly(2))
+            ->method('getExtraMetadata')
+            ->with('images/photos', $flags)
+            ->willReturn(new ExtraMetadata())
+        ;
+        $storage
+            ->expects($this->exactly(3))
+            ->method('getLastModified')
+            ->with('images/photos', $flags)
+            ->willReturn(123)
+        ;
+
+        $this->assertNull($view->get('images')->getLastModified());
+        $this->assertNull($view->listContents('')->first()->getLastModified());
+        $this->assertSame(123, $view->getLastModified('images/photos', $flags));
+        $this->assertSame(123, $item->getLastModified());
+        $this->assertSame(123, $listed->getLastModified());
+
+        $item->getExtraMetadata();
+        $listed->getExtraMetadata();
+    }
+
+    public function testPropagatesTimestampErrorsForExistingAllowedDirectories(): void
+    {
+        $exception = VirtualFilesystemException::unableToRetrieveMetadata('images/photos');
+
+        $storage = $this->createMock(VirtualFilesystemInterface::class);
+        $storage
+            ->expects($this->once())
+            ->method('getLastModified')
+            ->with('images/photos', VirtualFilesystemInterface::FORCE_SYNC)
+            ->willThrowException($exception)
+        ;
+        $storage
+            ->expects($this->once())
+            ->method('directoryExists')
+            ->with('images/photos', VirtualFilesystemInterface::NONE)
+            ->willReturn(true)
+        ;
+
+        $view = new DirectoryFilterVirtualFilesystem($storage, ['images/photos']);
+        $item = $view->get('images/photos', VirtualFilesystemInterface::FORCE_SYNC);
+
+        $this->expectExceptionObject($exception);
+
+        $item->getLastModified();
+    }
+
     #[DataProvider('provideIllegalOperations')]
     public function testDeniesAccess(string $operation, array $arguments, string $expectedExceptionMessage): void
     {
-        $filterStorage = new DirectoryFilterVirtualFilesystem($this->createMock(VirtualFilesystemInterface::class), [
+        $filterStorage = new DirectoryFilterVirtualFilesystem($this->createStub(VirtualFilesystemInterface::class), [
             'foo',
             'bar/baz',
         ]);
@@ -148,80 +249,95 @@ class DirectoryFilterVirtualFilesystemTest extends TestCase
         $filterStorage->$operation(...$arguments);
     }
 
-    public static function provideIllegalOperations(): \Generator
+    public static function provideIllegalOperations(): iterable
     {
         yield 'create file in root' => [
-            'write', ['file', ''],
+            'write',
+            ['file', ''],
             'Unable to write to "file".',
         ];
 
         yield 'create file in trail' => [
-            'write', ['bar/file', ''],
+            'write',
+            ['bar/file', ''],
             'Unable to write to "bar/file".',
         ];
 
         yield 'create directory in root' => [
-            'createDirectory', ['directory'],
+            'createDirectory',
+            ['directory'],
             'Unable to create directory at "directory".',
         ];
 
         yield 'create directory in trail' => [
-            'createDirectory', ['bar/directory'],
+            'createDirectory',
+            ['bar/directory'],
             'Unable to create directory at "bar/directory".',
         ];
 
         yield 'delete directory in root' => [
-            'deleteDirectory', ['bar'],
+            'deleteDirectory',
+            ['bar'],
             'Unable to delete directory at "bar".',
         ];
 
         yield 'delete allowed directory in root' => [
-            'deleteDirectory', ['foo'],
+            'deleteDirectory',
+            ['foo'],
             'Unable to delete directory at "foo".',
         ];
 
         yield 'delete allowed directory in trail' => [
-            'deleteDirectory', ['bar/baz'],
+            'deleteDirectory',
+            ['bar/baz'],
             'Unable to delete directory at "bar/baz".',
         ];
 
         yield 'copy to path in trail' => [
-            'copy', ['bar/baz/x', 'bar/x'],
+            'copy',
+            ['bar/baz/x', 'bar/x'],
             'Unable to copy file from "bar/baz/x" to "bar/x".',
         ];
 
         yield 'copy to arbitrary uncovered path' => [
-            'copy', ['bar/baz/x', 'somewhere'],
+            'copy',
+            ['bar/baz/x', 'somewhere'],
             'Unable to copy file from "bar/baz/x" to "somewhere".',
         ];
 
         yield 'move to path in trail' => [
-            'move', ['bar/baz/x', 'bar/x'],
+            'move',
+            ['bar/baz/x', 'bar/x'],
             'Unable to move file from "bar/baz/x" to "bar/x".',
         ];
 
         yield 'move to arbitrary uncovered path' => [
-            'move', ['bar/baz/x', 'somewhere'],
+            'move',
+            ['bar/baz/x', 'somewhere'],
             'Unable to move file from "bar/baz/x" to "somewhere".',
         ];
 
         yield 'get last modified from uncovered path' => [
-            'getLastModified', ['somewhere'],
+            'getLastModified',
+            ['somewhere'],
             'Unable to retrieve metadata from "somewhere".',
         ];
 
         yield 'get filesize from uncovered path' => [
-            'getFilesize', ['somewhere'],
+            'getFilesize',
+            ['somewhere'],
             'Unable to retrieve metadata from "somewhere".',
         ];
 
         yield 'get mime type from uncovered path' => [
-            'getMimeType', ['somewhere'],
+            'getMimeType',
+            ['somewhere'],
             'Unable to retrieve metadata from "somewhere".',
         ];
 
         yield 'get extra metadata from uncovered path' => [
-            'getExtraMetadata', ['somewhere'],
+            'getExtraMetadata',
+            ['somewhere'],
             'Unable to retrieve metadata from "somewhere".',
         ];
     }

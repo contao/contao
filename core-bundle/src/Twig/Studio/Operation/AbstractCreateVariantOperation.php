@@ -2,6 +2,14 @@
 
 declare(strict_types=1);
 
+/*
+ * This file is part of Contao.
+ *
+ * (c) Leo Feyer
+ *
+ * @license LGPL-3.0-or-later
+ */
+
 namespace Contao\CoreBundle\Twig\Studio\Operation;
 
 use Symfony\Component\HttpFoundation\Request;
@@ -10,8 +18,20 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * @experimental
  */
-abstract class AbstractCreateVariantOperation extends AbstractOperation
+abstract class AbstractCreateVariantOperation extends AbstractOperation implements OperationDescriptionInterface
 {
+    public function getDescription(): string
+    {
+        return <<<'MARKDOWN'
+            Create a variant of an existing base template outside a theme context. Provide identifier_fragment as a
+            non-empty string containing the new variant name without the base identifier or file extension (for example,
+            {"identifier_fragment": "compact"}). The new identifier is the base identifier followed by "/" and the
+            fragment. Choose an unused name. Omit the fragment to obtain suggested_identifier_fragment and
+            allowed_identifier_fragment_pattern without creating a file. Creation uses generated default content; use
+            save to edit it. The response contains the new identifier.
+            MARKDOWN;
+    }
+
     public function canExecute(OperationContext $context): bool
     {
         if ($context->isThemeContext()) {
@@ -39,7 +59,7 @@ abstract class AbstractCreateVariantOperation extends AbstractOperation
         $newStoragePath = "$newIdentifier.{$context->getExtension()}";
 
         if ($this->getUserTemplatesStorage()->fileExists($newStoragePath)) {
-            return $this->error($context, 'message.create_variant.error');
+            return $this->error($context, 'template_studio.message.create_variant.error');
         }
 
         // Create the variant template file with some default content
@@ -79,7 +99,7 @@ abstract class AbstractCreateVariantOperation extends AbstractOperation
         // Disallow selecting a name of an existing variant
         return \sprintf(
             '^(?!(%s)$).*',
-            implode('|', array_map(preg_quote(...), $existingVariantNames)),
+            implode('|', $existingVariantNames),
         );
     }
 

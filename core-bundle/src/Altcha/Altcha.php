@@ -14,9 +14,7 @@ namespace Contao\CoreBundle\Altcha;
 
 use Contao\CoreBundle\Altcha\Config\Algorithm;
 use Contao\CoreBundle\Altcha\Exception\InvalidAlgorithmException;
-use Contao\CoreBundle\Entity\Altcha as AltchaEntity;
 use Contao\CoreBundle\Repository\AltchaRepository;
-use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * @internal
@@ -25,7 +23,6 @@ class Altcha
 {
     public function __construct(
         private readonly AltchaRepository $repository,
-        private readonly EntityManagerInterface $entityManager,
         private readonly string $secret,
         private readonly string $altchaAlgorithm,
         private readonly int $altchaRangeMax,
@@ -50,7 +47,7 @@ class Altcha
         }
 
         if (!$salt) {
-            $salt = bin2hex(random_bytes(12)).'?expires='.strtotime("now +$this->altchaChallengeExpiry seconds");
+            $salt = bin2hex(random_bytes(12)).'?expires='.strtotime("now +$this->altchaChallengeExpiry seconds").'&';
         }
 
         $number ??= random_int(0, $this->altchaRangeMax);
@@ -64,7 +61,19 @@ class Altcha
 
     public function validate(string $payload): bool
     {
-        $json = json_decode(base64_decode($payload, true), true, 512, JSON_THROW_ON_ERROR);
+        if (false === ($decoded = base64_decode($payload, true))) {
+            throw new \InvalidArgumentException('Invalid payload given.');
+        }
+
+        try {
+            $json = json_decode($decoded, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw new \InvalidArgumentException('Invalid payload given.', 0, $e);
+        }
+
+        if (!\is_array($json)) {
+            throw new \InvalidArgumentException('Invalid payload given.');
+        }
 
         foreach (['challenge', 'salt', 'algorithm', 'signature', 'number'] as $key) {
             if (!isset($json[$key])) {
@@ -72,14 +81,15 @@ class Altcha
             }
         }
 
+        if (!\is_string($json['salt']) || !\is_int($json['number'])) {
+            throw new \InvalidArgumentException('Invalid payload given.');
+        }
+
         parse_str(explode('?', $json['salt'], 2)[1] ?? '', $parameters);
+
         $expiry = (int) ($parameters['expires'] ?? 0);
 
         if ($expiry < time()) {
-            return false;
-        }
-
-        if ($this->repository->isReplay($json['challenge'])) {
             return false;
         }
 
@@ -97,12 +107,8 @@ class Altcha
             return false;
         }
 
-        $entity = new AltchaEntity($json['challenge'], (new \DateTimeImmutable())->setTimestamp($expiry));
-
-        // Save the solved challenge in the database to prevent replay attacks
-        $this->entityManager->persist($entity);
-        $this->entityManager->flush();
-
-        return true;
+        // The challenge may expire while the insert is waiting on the database.
+        return $this->repository->consume($json['challenge'], new \DateTimeImmutable()->setTimestamp($expiry))
+            && $expiry >= time();
     }
 }

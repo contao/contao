@@ -14,8 +14,8 @@ namespace Contao\CoreBundle\Image\Studio;
 
 use Contao\CoreBundle\File\Metadata;
 use Contao\CoreBundle\String\HtmlAttributes;
+use Contao\CoreBundle\String\HtmlDecoder;
 use Contao\File;
-use Contao\StringUtil;
 use Contao\Template;
 
 /**
@@ -33,10 +33,10 @@ final class Figure
      * All arguments but the main image result can also be set via a Closure that only
      * returns the value on demand.
      *
-     * @param Metadata|(\Closure(self):Metadata|null)|null                                $metadata       Metadata container
-     * @param array<string, string|null>|(\Closure(self):array<string, string|null>)|null $linkAttributes Link attributes
-     * @param LightboxResult|(\Closure(self):LightboxResult|null)|null                    $lightbox       Lightbox
-     * @param array<string, mixed>|(\Closure(self):array<string, mixed>)|null             $options        Template options
+     * @param Metadata|(\Closure(self): Metadata|null)|null                                $metadata       Metadata container
+     * @param array<string, string|null>|(\Closure(self): array<string, string|null>)|null $linkAttributes Link attributes
+     * @param LightboxResult|(\Closure(self): LightboxResult|null)|null                    $lightbox       Lightbox
+     * @param array<string, mixed>|(\Closure(self): array<string, mixed>)|null             $options        Template options
      */
     public function __construct(
         private readonly ImageResult $image,
@@ -44,6 +44,7 @@ final class Figure
         private \Closure|array|null $linkAttributes = null,
         private \Closure|LightboxResult|null $lightbox = null,
         private \Closure|array|null $options = null,
+        private readonly HtmlDecoder|null $htmlDecoder = null,
     ) {
     }
 
@@ -106,17 +107,27 @@ final class Figure
 
         $jsonLd = [
             '@type' => 'ImageObject',
-            'identifier' => $imageIdentifier,
             'contentUrl' => $this->getImage()->getImageSrc(),
+            'identifier' => $imageIdentifier,
         ];
 
         if (!$this->hasMetadata()) {
-            ksort($jsonLd);
-
             return $jsonLd;
         }
 
-        $jsonLd = [...$this->getMetadata()->getSchemaOrgData('ImageObject'), ...$jsonLd];
+        $imageJsonLd = $this->getMetadata()->getSchemaOrgData('ImageObject');
+
+        // Process the JSON-LD data (#10081)
+        if ($this->htmlDecoder) {
+            foreach ($imageJsonLd as $key => $value) {
+                $imageJsonLd[$key] = match ($key) {
+                    'caption' => $this->htmlDecoder->htmlToPlainText($value),
+                    default => $this->htmlDecoder->inputEncodedToPlainText($value),
+                };
+            }
+        }
+
+        $jsonLd = [...$imageJsonLd, ...$jsonLd];
         ksort($jsonLd);
 
         return $jsonLd;
@@ -129,9 +140,7 @@ final class Figure
     {
         $this->resolveIfClosure($this->linkAttributes);
 
-        if (null === $this->linkAttributes) {
-            $this->linkAttributes = [];
-        }
+        $this->linkAttributes ??= [];
 
         // Generate the href attribute
         if (!\array_key_exists('href', $this->linkAttributes)) {
@@ -212,13 +221,6 @@ final class Figure
 
             $mapping = $metadata->all();
 
-            // Handle special chars
-            foreach ([Metadata::VALUE_ALT, Metadata::VALUE_TITLE] as $key) {
-                if (isset($mapping[$key])) {
-                    $mapping[$key] = StringUtil::specialchars($mapping[$key]);
-                }
-            }
-
             // Rename certain keys (as used in the Contao templates)
             if (isset($mapping[Metadata::VALUE_TITLE])) {
                 $mapping['imageTitle'] = $mapping[Metadata::VALUE_TITLE];
@@ -235,7 +237,8 @@ final class Figure
 
         $image = $this->getImage();
         $originalSize = $image->getOriginalDimensions()->getSize();
-        $fileInfoImageSize = (new File($image->getImageSrc(true)))->imageSize;
+
+        $fileInfoImageSize = new File($image->getImageSrc(true))->imageSize;
 
         $linkAttributes = iterator_to_array($this->getLinkAttributes());
         $metadata = $this->hasMetadata() ? $this->getMetadata() : new Metadata([]);
@@ -245,7 +248,7 @@ final class Figure
             'picture' => [
                 'img' => $image->getImg(),
                 'sources' => $image->getSources(),
-                'alt' => StringUtil::specialchars($metadata->getAlt()),
+                'alt' => $metadata->getAlt(),
             ],
             'width' => $originalSize->getWidth(),
             'height' => $originalSize->getHeight(),
@@ -262,30 +265,23 @@ final class Figure
         // Link attributes and title
         if ('' !== ($href = $this->getLinkHref())) {
             $templateData['href'] = $href;
-            $templateData['attributes'] = ''; // always define attributes key if href is set
+            $templateData['attributes'] = ''; // always define the "attributes" key if href is set
 
-            // Use link "title" attribute for "linkTitle" as it is already output explicitly
-            // in image.html5 (see #3385)
+            // Use a link "title" attribute for "linkTitle" (see #3385)
             if (\array_key_exists('title', $linkAttributes)) {
                 $templateData['linkTitle'] = $linkAttributes['title'];
                 unset($linkAttributes['title']);
             } else {
                 // Map "imageTitle" to "linkTitle"
-                $templateData['linkTitle'] = $templateData['imageTitle'] ?? StringUtil::specialchars($metadata->getTitle());
+                $templateData['linkTitle'] = $templateData['imageTitle'] ?? $metadata->getTitle();
                 unset($templateData['imageTitle']);
             }
         } elseif ($metadata->has(Metadata::VALUE_TITLE)) {
-            $templateData['picture']['title'] = StringUtil::specialchars($metadata->getTitle());
+            $templateData['picture']['title'] = $metadata->getTitle();
         }
 
         if ($linkAttributes) {
-            $htmlAttributes = array_map(
-                static fn (string $attribute, string $value) => \sprintf('%s="%s"', $attribute, $value),
-                array_keys($linkAttributes),
-                $linkAttributes,
-            );
-
-            $templateData['attributes'] = ' '.implode(' ', $htmlAttributes);
+            $templateData['attributes'] = new HtmlAttributes($linkAttributes)->toString();
         }
 
         // Lightbox

@@ -23,7 +23,6 @@ use Contao\CoreBundle\Routing\Page\PageRoute;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\PageModel;
 use PHPUnit\Framework\MockObject\MockObject;
-use Symfony\Component\HttpFoundation\InputBag;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\Routing\Exception\MissingMandatoryParametersException;
@@ -34,16 +33,16 @@ class PreviewUrlConverterListenerTest extends TestCase
 {
     public function testConvertsThePreviewUrlWithUrl(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('url', 'en/content-elements.html');
 
         $event = new PreviewUrlConvertEvent($request);
 
         $listener = new PreviewUrlConvertListener(
-            $this->mockContaoFramework(),
+            $this->createContaoFrameworkStub(),
             $this->mockPageRegistry(),
-            $this->createMock(ContentUrlGenerator::class),
-            $this->createMock(UriSigner::class),
+            $this->createStub(ContentUrlGenerator::class),
+            $this->createStub(UriSigner::class),
         );
 
         $listener($event);
@@ -53,19 +52,19 @@ class PreviewUrlConverterListenerTest extends TestCase
 
     public function testDoesNotConvertThePreviewUrlIfTheFrameworkIsNotInitialized(): void
     {
-        $framework = $this->createMock(ContaoFramework::class);
+        $framework = $this->createStub(ContaoFramework::class);
         $framework
             ->method('isInitialized')
             ->willReturn(false)
         ;
 
-        $event = new PreviewUrlConvertEvent(new Request());
+        $event = new PreviewUrlConvertEvent(Request::create('http://localhost/'));
 
         $listener = new PreviewUrlConvertListener(
             $framework,
             $this->mockPageRegistry(),
-            $this->createMock(ContentUrlGenerator::class),
-            $this->createMock(UriSigner::class),
+            $this->createStub(ContentUrlGenerator::class),
+            $this->createStub(UriSigner::class),
         );
 
         $listener($event);
@@ -75,14 +74,14 @@ class PreviewUrlConverterListenerTest extends TestCase
 
     public function testDoesNotConvertThePreviewUrlWithoutParameter(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $event = new PreviewUrlConvertEvent($request);
 
         $listener = new PreviewUrlConvertListener(
-            $this->mockContaoFramework(),
+            $this->createContaoFrameworkStub(),
             $this->mockPageRegistry(),
-            $this->createMock(ContentUrlGenerator::class),
-            $this->createMock(UriSigner::class),
+            $this->createStub(ContentUrlGenerator::class),
+            $this->createStub(UriSigner::class),
         );
 
         $listener($event);
@@ -92,15 +91,15 @@ class PreviewUrlConverterListenerTest extends TestCase
 
     public function testConvertsThePreviewUrlWithPage(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('page', '9');
 
-        $pageModel = $this->mockClassWithProperties(PageModel::class);
+        $pageModel = $this->createClassWithPropertiesStub(PageModel::class);
         $pageModel->id = 9;
 
         $adapters = [
-            PageModel::class => $this->mockConfiguredAdapter(['findWithDetails' => $pageModel]),
-            ArticleModel::class => $this->mockConfiguredAdapter(['findByIdOrAliasAndPid' => null]),
+            PageModel::class => $this->createConfiguredAdapterStub(['findWithDetails' => $pageModel]),
+            ArticleModel::class => $this->createConfiguredAdapterStub(['findByIdOrAliasAndPid' => null]),
         ];
 
         $urlGenerator = $this->createMock(ContentUrlGenerator::class);
@@ -114,10 +113,10 @@ class PreviewUrlConverterListenerTest extends TestCase
         $event = new PreviewUrlConvertEvent($request);
 
         $listener = new PreviewUrlConvertListener(
-            $this->mockContaoFramework($adapters),
+            $this->createContaoFrameworkStub($adapters),
             $this->mockPageRegistry(),
             $urlGenerator,
-            $this->createMock(UriSigner::class),
+            $this->createStub(UriSigner::class),
         );
 
         $listener($event);
@@ -127,14 +126,14 @@ class PreviewUrlConverterListenerTest extends TestCase
 
     public function testDoesNotConvertThePreviewUrlIfThereIsNoPage(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $event = new PreviewUrlConvertEvent($request);
 
         $adapters = [
-            PageModel::class => $this->mockConfiguredAdapter(['findWithDetails' => null]),
+            PageModel::class => $this->createConfiguredAdapterStub(['findWithDetails' => null]),
         ];
 
-        $framework = $this->mockContaoFramework($adapters);
+        $framework = $this->createContaoFrameworkStub($adapters);
 
         $urlGenerator = $this->createMock(ContentUrlGenerator::class);
         $urlGenerator
@@ -146,7 +145,7 @@ class PreviewUrlConverterListenerTest extends TestCase
             $framework,
             $this->mockPageRegistry(),
             $urlGenerator,
-            $this->createMock(UriSigner::class),
+            $this->createStub(UriSigner::class),
         );
 
         $listener($event);
@@ -156,20 +155,20 @@ class PreviewUrlConverterListenerTest extends TestCase
 
     public function testConvertsThePreviewUrlWithArticle(): void
     {
-        $request = new Request();
+        $request = Request::create('http://localhost/');
         $request->query->set('page', '9');
         $request->query->set('article', 'foobar');
 
-        $articleModel = $this->mockClassWithProperties(ArticleModel::class);
+        $articleModel = $this->createClassWithPropertiesStub(ArticleModel::class);
         $articleModel->alias = 'foobar';
         $articleModel->inColumn = 'main';
 
-        $pageModel = $this->mockClassWithProperties(PageModel::class);
+        $pageModel = $this->createClassWithPropertiesStub(PageModel::class);
         $pageModel->id = 9;
 
         $adapters = [
-            PageModel::class => $this->mockConfiguredAdapter(['findWithDetails' => $pageModel]),
-            ArticleModel::class => $this->mockConfiguredAdapter(['findByIdOrAliasAndPid' => $articleModel]),
+            PageModel::class => $this->createConfiguredAdapterStub(['findWithDetails' => $pageModel]),
+            ArticleModel::class => $this->createConfiguredAdapterStub(['findByIdOrAliasAndPid' => $articleModel]),
         ];
 
         $urlGenerator = $this->createMock(ContentUrlGenerator::class);
@@ -183,10 +182,10 @@ class PreviewUrlConverterListenerTest extends TestCase
         $event = new PreviewUrlConvertEvent($request);
 
         $listener = new PreviewUrlConvertListener(
-            $this->mockContaoFramework($adapters),
+            $this->createContaoFrameworkStub($adapters),
             $this->mockPageRegistry(),
             $urlGenerator,
-            $this->createMock(UriSigner::class),
+            $this->createStub(UriSigner::class),
         );
 
         $listener($event);
@@ -196,7 +195,7 @@ class PreviewUrlConverterListenerTest extends TestCase
 
     public function testRediectsToFragmentUrlIfPreviewUrlThrowsException(): void
     {
-        $pageModel = $this->mockClassWithProperties(PageModel::class, [
+        $pageModel = $this->createClassWithPropertiesStub(PageModel::class, [
             'id' => 42,
             'rootLanguage' => 'en',
             'urlPrefix' => '',
@@ -205,17 +204,10 @@ class PreviewUrlConverterListenerTest extends TestCase
 
         $route = new PageRoute($pageModel);
 
-        $request = $this->createMock(Request::class);
-        $request->query = new InputBag(['page' => '9']);
-
-        $request
-            ->expects($this->once())
-            ->method('getUriForPath')
-            ->willReturnArgument(0)
-        ;
+        $request = Request::create('https://example.com/?page=9');
 
         $adapters = [
-            PageModel::class => $this->mockConfiguredAdapter(['findWithDetails' => $pageModel]),
+            PageModel::class => $this->createConfiguredAdapterStub(['findWithDetails' => $pageModel]),
         ];
 
         $urlGenerator = $this->createMock(ContentUrlGenerator::class);
@@ -233,7 +225,7 @@ class PreviewUrlConverterListenerTest extends TestCase
             ->willReturnArgument(0)
         ;
 
-        $framework = $this->mockContaoFramework($adapters);
+        $framework = $this->createContaoFrameworkStub($adapters);
         $event = new PreviewUrlConvertEvent($request);
 
         $listener = new PreviewUrlConvertListener(
@@ -248,7 +240,7 @@ class PreviewUrlConverterListenerTest extends TestCase
         $defaults = $route->getDefaults();
         $defaults['pageModel'] = 42;
 
-        $expectedUrl = '/_fragment?_path='.urlencode(http_build_query($defaults));
+        $expectedUrl = 'https://example.com/_fragment?_path='.urlencode(http_build_query($defaults));
 
         $this->assertNull($event->getResponse());
         $this->assertSame($expectedUrl, $event->getUrl());
@@ -256,7 +248,7 @@ class PreviewUrlConverterListenerTest extends TestCase
 
     public function testReturnsEmptyUrlForPagesThatRequireAnItem(): void
     {
-        $pageModel = $this->mockClassWithProperties(PageModel::class, [
+        $pageModel = $this->createClassWithPropertiesStub(PageModel::class, [
             'id' => 42,
             'rootLanguage' => 'en',
             'urlPrefix' => '',
@@ -266,11 +258,10 @@ class PreviewUrlConverterListenerTest extends TestCase
 
         $route = new PageRoute($pageModel);
 
-        $request = $this->createMock(Request::class);
-        $request->query = new InputBag(['page' => '42']);
+        $request = new Request(['page' => '42']);
 
         $adapters = [
-            PageModel::class => $this->mockConfiguredAdapter(['findWithDetails' => $pageModel]),
+            PageModel::class => $this->createConfiguredAdapterStub(['findWithDetails' => $pageModel]),
         ];
 
         $urlGenerator = $this->createMock(ContentUrlGenerator::class);
@@ -294,7 +285,7 @@ class PreviewUrlConverterListenerTest extends TestCase
             ->method('sign')
         ;
 
-        $framework = $this->mockContaoFramework($adapters);
+        $framework = $this->createContaoFrameworkStub($adapters);
         $event = new PreviewUrlConvertEvent($request);
 
         $listener = new PreviewUrlConvertListener(
@@ -310,7 +301,7 @@ class PreviewUrlConverterListenerTest extends TestCase
         $this->assertNull($event->getUrl());
     }
 
-    private function mockPageRegistry(PageRoute|null $route = null): PageRegistry&MockObject
+    private function mockPageRegistry(PageRoute|null $route = null): MockObject&PageRegistry
     {
         $pageRegistry = $this->createMock(PageRegistry::class);
 

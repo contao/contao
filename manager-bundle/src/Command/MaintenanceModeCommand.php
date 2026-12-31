@@ -86,16 +86,13 @@ class MaintenanceModeCommand extends Command
         $this->filesystem->dumpFile(
             $this->maintenanceFilePath,
 
-            $this->twig->render(
-                $templateName,
-                [
-                    'statusCode' => 503,
-                    'language' => 'en',
-                    'template' => $templateName,
-                    'defaultLabels' => $this->generateDefaultLabels(),
-                    ...json_decode($templateVars, true, 512, JSON_THROW_ON_ERROR),
-                ],
-            ),
+            $this->twig->render($templateName, [
+                'statusCode' => 503,
+                'language' => 'en',
+                'template' => $templateName,
+                'defaultLabels' => $this->generateDefaultLabels(),
+                ...json_decode($templateVars, true, 512, JSON_THROW_ON_ERROR),
+            ]),
         );
     }
 
@@ -130,6 +127,9 @@ class MaintenanceModeCommand extends Command
         }
     }
 
+    /**
+     * @return array<string, non-empty-array<string, string>>
+     */
     private function generateDefaultLabels(): array
     {
         $labels = [];

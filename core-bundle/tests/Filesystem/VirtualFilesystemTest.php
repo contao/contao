@@ -12,19 +12,25 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Filesystem;
 
+use Contao\CoreBundle\Filesystem\CompositeMetadataValidator;
 use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
+use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemDecoratorTrait;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemException;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\CoreBundle\Tests\TestCase;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -39,15 +45,44 @@ class VirtualFilesystemTest extends TestCase
         $this->defaultUuid = Uuid::v1();
     }
 
-    public function testGetPrefix(): void
+    public function testDecoratorOverridesLazyAndPreloadedMimeTypes(): void
     {
-        $virtualFilesystem = new VirtualFilesystem(
-            $this->createMock(MountManager::class),
-            $this->createMock(DbafsManager::class),
-            'some/prefix',
-        );
+        $inner = $this->createStub(VirtualFilesystemInterface::class);
+        $inner
+            ->method('get')
+            ->willReturn(new FilesystemItem(true, 'manual', mimeType: fn () => $this->fail('Unexpected MIME type lookup.')))
+        ;
+        $inner
+            ->method('listContents')
+            ->willReturn(new FilesystemItemIterator([new FilesystemItem(true, 'manual', mimeType: 'text/plain')]))
+        ;
 
-        $this->assertSame('some/prefix', $virtualFilesystem->getPrefix());
+        $storage = new class($inner) implements VirtualFilesystemInterface {
+            /** @phpstan-use VirtualFilesystemDecoratorTrait<VirtualFilesystemInterface> */
+            use VirtualFilesystemDecoratorTrait;
+
+            public function __construct(VirtualFilesystemInterface $inner)
+            {
+                $this->inner = $inner;
+            }
+
+            public function getMimeType(Uuid|string $location, int $accessFlags = self::NONE): string
+            {
+                return 'application/pdf';
+            }
+
+            protected function decorateItem(FilesystemItem $item): FilesystemItem
+            {
+                return $item->isFile() ? $item->withMimeType('application/pdf') : $item;
+            }
+        };
+
+        $this->assertSame('application/pdf', $storage->getMimeType('manual'));
+
+        foreach ([$storage->get('manual'), $storage->listContents('')->first()] as $item) {
+            $this->assertSame('application/pdf', $item->getMimeType());
+            $this->assertSame($storage, $item->getReference()->filesystem);
+        }
     }
 
     public function testDefaultsToEmptyPrefix(): void
@@ -61,10 +96,8 @@ class VirtualFilesystemTest extends TestCase
 
         $virtualFilesystem = new VirtualFilesystem(
             $mountManager,
-            $this->createMock(DbafsManager::class),
+            $this->createStub(DbafsManager::class),
         );
-
-        $this->assertSame('', $virtualFilesystem->getPrefix());
 
         $virtualFilesystem->write('foo', 'bar');
     }
@@ -72,15 +105,15 @@ class VirtualFilesystemTest extends TestCase
     public function testRetReadOnly(): void
     {
         $filesystem = new VirtualFilesystem(
-            $this->createMock(MountManager::class),
-            $this->createMock(DbafsManager::class),
+            $this->createStub(MountManager::class),
+            $this->createStub(DbafsManager::class),
             '',
             false,
         );
 
         $readOnlyFilesystem = new VirtualFilesystem(
-            $this->createMock(MountManager::class),
-            $this->createMock(DbafsManager::class),
+            $this->createStub(MountManager::class),
+            $this->createStub(DbafsManager::class),
             '',
             true,
         );
@@ -93,8 +126,8 @@ class VirtualFilesystemTest extends TestCase
     public function testPreventsEscapingBounds(string $path, string $message): void
     {
         $filesystem = new VirtualFilesystem(
-            $this->createMock(MountManager::class),
-            $this->createMock(DbafsManager::class),
+            $this->createStub(MountManager::class),
+            $this->createStub(DbafsManager::class),
             'prefix',
         );
 
@@ -107,15 +140,14 @@ class VirtualFilesystemTest extends TestCase
     #[DataProvider('provideInvalidPaths')]
     public function testPreventsEscapingBoundsViaUUIDs(string $path, string $message): void
     {
-        $dbafsManager = $this->createMock(DbafsManager::class);
+        $dbafsManager = $this->createStub(DbafsManager::class);
         $dbafsManager
             ->method('resolveUuid')
-            ->with($this->defaultUuid)
             ->willReturn($path)
         ;
 
         $filesystem = new VirtualFilesystem(
-            $this->createMock(MountManager::class),
+            $this->createStub(MountManager::class),
             $dbafsManager,
             'prefix',
         );
@@ -150,6 +182,7 @@ class VirtualFilesystemTest extends TestCase
         $uuid = $this->defaultUuid;
 
         $dbafsManager = $this->createMock(DbafsManager::class);
+
         $invocationMocker = $dbafsManager
             ->expects($this->exactly(3))
             ->method('resolveUuid')
@@ -161,7 +194,7 @@ class VirtualFilesystemTest extends TestCase
         }
 
         $filesystem = new VirtualFilesystem(
-            $this->createMock(MountManager::class),
+            $this->createStub(MountManager::class),
             $dbafsManager,
             'prefix',
         );
@@ -181,8 +214,8 @@ class VirtualFilesystemTest extends TestCase
     public function testResourceExistsThrowsWithUuidAndInvalidAccessFlags(int $invalidAccessFlags): void
     {
         $filesystem = new VirtualFilesystem(
-            $this->createMock(MountManager::class),
-            $this->createMock(DbafsManager::class),
+            $this->createStub(MountManager::class),
+            $this->createStub(DbafsManager::class),
         );
 
         $this->expectException(\LogicException::class);
@@ -195,8 +228,8 @@ class VirtualFilesystemTest extends TestCase
     public function testFileExistsThrowsWithUuidAndInvalidAccessFlags(int $invalidAccessFlags): void
     {
         $filesystem = new VirtualFilesystem(
-            $this->createMock(MountManager::class),
-            $this->createMock(DbafsManager::class),
+            $this->createStub(MountManager::class),
+            $this->createStub(DbafsManager::class),
         );
 
         $this->expectException(\LogicException::class);
@@ -209,8 +242,8 @@ class VirtualFilesystemTest extends TestCase
     public function testDirectoryExistsThrowsWithUuidAndInvalidAccessFlags(int $invalidAccessFlags): void
     {
         $filesystem = new VirtualFilesystem(
-            $this->createMock(MountManager::class),
-            $this->createMock(DbafsManager::class),
+            $this->createStub(MountManager::class),
+            $this->createStub(DbafsManager::class),
         );
 
         $this->expectException(\LogicException::class);
@@ -236,7 +269,6 @@ class VirtualFilesystemTest extends TestCase
             ->with('prefix/path')
             ->willReturn($resourceExists)
         ;
-
         $mountManager
             // Called once each for directoryExists() and once each for has() if resource
             // does not exist
@@ -253,8 +285,8 @@ class VirtualFilesystemTest extends TestCase
             ->method('sync')
             ->with('prefix/path')
         ;
-
         $dbafsManager
+            ->expects($this->exactly(3))
             ->method('match')
             ->with('prefix/path')
             ->willReturn(false)
@@ -283,35 +315,27 @@ class VirtualFilesystemTest extends TestCase
             ->expects($this->never())
             ->method('fileExists')
         ;
-
         $mountManager
             ->expects($this->never())
             ->method('directoryExists')
         ;
 
-        $dbafsManager = $this->createMock(DbafsManager::class);
+        $dbafsManager = $this->createStub(DbafsManager::class);
         $dbafsManager
             ->method('match')
-            ->with('prefix/path')
-            ->willReturn(true)
+            ->willReturnMap([['prefix/path', true]])
         ;
-
         $dbafsManager
             ->method('fileExists')
-            ->with('prefix/path')
-            ->willReturn($resourceExists)
+            ->willReturnMap([['prefix/path', $resourceExists]])
         ;
-
         $dbafsManager
             ->method('directoryExists')
-            ->with('prefix/path')
-            ->willReturn($resourceExists)
+            ->willReturnMap([['prefix/path', $resourceExists]])
         ;
-
         $dbafsManager
             ->method('has')
-            ->with('prefix/path')
-            ->willReturn($resourceExists)
+            ->willReturnMap([['prefix/path', $resourceExists]])
         ;
 
         $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
@@ -346,8 +370,8 @@ class VirtualFilesystemTest extends TestCase
     public function testWrite(): void
     {
         $mountManager = $this->mockMountManagerWithCall('write', ['foo', ['some' => 'option']]);
-        $filesystem = $this->getVirtualFilesystem($mountManager, ['prefix/path']);
 
+        $filesystem = $this->getVirtualFilesystem($mountManager, ['prefix/path']);
         $filesystem->write('path', 'foo', ['some' => 'option']);
         $filesystem->write($this->defaultUuid, 'foo', ['some' => 'option']);
     }
@@ -357,8 +381,8 @@ class VirtualFilesystemTest extends TestCase
         $resource = tmpfile();
 
         $mountManager = $this->mockMountManagerWithCall('writeStream', [$resource, ['some' => 'option']]);
-        $filesystem = $this->getVirtualFilesystem($mountManager, ['prefix/path']);
 
+        $filesystem = $this->getVirtualFilesystem($mountManager, ['prefix/path']);
         $filesystem->writeStream('path', $resource, ['some' => 'option']);
         $filesystem->writeStream($this->defaultUuid, $resource, ['some' => 'option']);
 
@@ -368,8 +392,8 @@ class VirtualFilesystemTest extends TestCase
     public function testDelete(): void
     {
         $mountManager = $this->mockMountManagerWithCall('delete');
-        $filesystem = $this->getVirtualFilesystem($mountManager, ['prefix/path']);
 
+        $filesystem = $this->getVirtualFilesystem($mountManager, ['prefix/path']);
         $filesystem->delete('path');
         $filesystem->delete($this->defaultUuid);
     }
@@ -377,8 +401,8 @@ class VirtualFilesystemTest extends TestCase
     public function testDeleteDirectory(): void
     {
         $mountManager = $this->mockMountManagerWithCall('deleteDirectory');
-        $filesystem = $this->getVirtualFilesystem($mountManager, ['prefix/path']);
 
+        $filesystem = $this->getVirtualFilesystem($mountManager, ['prefix/path']);
         $filesystem->deleteDirectory('path');
         $filesystem->deleteDirectory($this->defaultUuid);
     }
@@ -386,8 +410,8 @@ class VirtualFilesystemTest extends TestCase
     public function testCreateDirectory(): void
     {
         $mountManager = $this->mockMountManagerWithCall('createDirectory', [['some' => 'option']]);
-        $filesystem = $this->getVirtualFilesystem($mountManager, ['prefix/path']);
 
+        $filesystem = $this->getVirtualFilesystem($mountManager, ['prefix/path']);
         $filesystem->createDirectory('path', ['some' => 'option']);
         $filesystem->createDirectory($this->defaultUuid, ['some' => 'option']);
     }
@@ -395,8 +419,8 @@ class VirtualFilesystemTest extends TestCase
     public function testCopy(): void
     {
         $mountManager = $this->mockMountManagerWithCall('copy', ['prefix/to/path', ['some' => 'option']]);
-        $filesystem = $this->getVirtualFilesystem($mountManager, ['prefix/path', 'prefix/to/path']);
 
+        $filesystem = $this->getVirtualFilesystem($mountManager, ['prefix/path', 'prefix/to/path']);
         $filesystem->copy('path', 'to/path', ['some' => 'option']);
         $filesystem->copy($this->defaultUuid, 'to/path', ['some' => 'option']);
     }
@@ -404,8 +428,8 @@ class VirtualFilesystemTest extends TestCase
     public function testMove(): void
     {
         $mountManager = $this->mockMountManagerWithCall('move', ['prefix/to/path', ['some' => 'option']]);
-        $filesystem = $this->getVirtualFilesystem($mountManager, ['prefix/path', 'prefix/to/path']);
 
+        $filesystem = $this->getVirtualFilesystem($mountManager, ['prefix/path', 'prefix/to/path']);
         $filesystem->move('path', 'to/path', ['some' => 'option']);
         $filesystem->move($this->defaultUuid, 'to/path', ['some' => 'option']);
     }
@@ -414,17 +438,15 @@ class VirtualFilesystemTest extends TestCase
     {
         $handlerInvocationCount = 0;
 
-        $mountManager = $this->createMock(MountManager::class);
+        $mountManager = $this->createStub(MountManager::class);
         $mountManager
             ->method('fileExists')
             ->willReturnCallback(static fn (string $path): bool => 'foo/file_a' === $path)
         ;
-
         $mountManager
             ->method('directoryExists')
             ->willReturnCallback(static fn (string $path): bool => 'foo/dir_a' === $path)
         ;
-
         $mountManager
             ->method('getLastModified')
             ->willReturnCallback(
@@ -435,7 +457,6 @@ class VirtualFilesystemTest extends TestCase
                 },
             )
         ;
-
         $mountManager
             ->method('getFileSize')
             ->willReturnCallback(
@@ -446,7 +467,6 @@ class VirtualFilesystemTest extends TestCase
                 },
             )
         ;
-
         $mountManager
             ->method('getMimeType')
             ->willReturnCallback(
@@ -463,7 +483,6 @@ class VirtualFilesystemTest extends TestCase
             ->method('getSupportedFeatures')
             ->willReturn(DbafsInterface::FEATURE_LAST_MODIFIED | DbafsInterface::FEATURE_FILE_SIZE | DbafsInterface::FEATURE_MIME_TYPE)
         ;
-
         $dbafs
             ->method('getRecord')
             ->willReturnCallback(
@@ -500,17 +519,16 @@ class VirtualFilesystemTest extends TestCase
                 },
             )
         ;
-
         $dbafs
             ->expects($this->once())
             ->method('sync')
             ->willReturn(new ChangeSet([], [], []))
         ;
 
-        $dbafsManager = new DbafsManager($this->createMock(EventDispatcherInterface::class));
-        $dbafsManager->register($dbafs, 'foo');
-
+        $dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class), $this->createStub(VirtualFilesystemRegistry::class), new CompositeMetadataValidator());
         $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'foo');
+
+        $dbafsManager->register($dbafs, 'foo', $filesystem);
 
         // Read from the MountManager
         $this->assertNull($filesystem->get('non-existing', VirtualFilesystemInterface::BYPASS_DBAFS));
@@ -562,11 +580,10 @@ class VirtualFilesystemTest extends TestCase
     #[DataProvider('provideMountManagerListings')]
     public function testListContentsYieldsFromMountManager(bool $deep, array $listing, array $expected): void
     {
-        $mountManager = $this->createMock(MountManager::class);
+        $mountManager = $this->createStub(MountManager::class);
         $mountManager
             ->method('listContents')
-            ->with('prefix/foo/bar', $deep)
-            ->willReturn($this->getGenerator($listing))
+            ->willReturnMap([['prefix/foo/bar', $deep, $this->getGenerator($listing)]])
         ;
 
         $dbafsManager = $this->createMock(DbafsManager::class);
@@ -574,18 +591,15 @@ class VirtualFilesystemTest extends TestCase
             ->expects($this->never())
             ->method('listContents')
         ;
-
         $dbafsManager
-            ->expects($this->once())
+            ->expects($this->never())
             ->method('getExtraMetadata')
-            ->with('prefix/foo/bar/file')
-            ->willReturn(new ExtraMetadata(['extra' => 'data']))
         ;
 
         $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
         $listedContents = $filesystem->listContents('foo/bar', $deep, VirtualFilesystemInterface::BYPASS_DBAFS)->toArray();
 
-        $this->assertSame(['extra' => 'data'], $listedContents[0]->getExtraMetadata()->all());
+        $this->assertSame([], $listedContents[0]->getExtraMetadata()->all());
 
         // Normalize listing for comparison
         $listing = array_map(
@@ -639,7 +653,6 @@ class VirtualFilesystemTest extends TestCase
             ->expects($this->never())
             ->method('listContents')
         ;
-
         $mountManager
             ->expects($this->once())
             ->method('getFileSize')
@@ -654,17 +667,30 @@ class VirtualFilesystemTest extends TestCase
             ->with('prefix/foo/bar')
             ->willReturn(true)
         ;
-
         $dbafsManager
+            ->expects($this->once())
             ->method('listContents')
             ->with('prefix/foo/bar', $deep)
             ->willReturn($this->getGenerator($listing))
+        ;
+        $dbafsManager
+            ->expects($this->once())
+            ->method('getExtraMetadata')
+            ->with('prefix/foo/bar/file')
+            ->willReturn(new ExtraMetadata(['extra' => 'merged']))
+        ;
+        $dbafsManager
+            ->expects($this->once())
+            ->method('getUuid')
+            ->with('prefix/foo/bar/file', 'prefix')
+            ->willReturn($this->defaultUuid)
         ;
 
         $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
         $listedContents = $filesystem->listContents('foo/bar', $deep)->toArray();
 
-        $this->assertSame(['extra' => 'data'], $listedContents[0]->getExtraMetadata()->all());
+        $this->assertSame(['extra' => 'merged'], $listedContents[0]->getExtraMetadata()->all());
+        $this->assertSame($this->defaultUuid, $listedContents[0]->getUuid());
         $this->assertSame(1024, $listedContents[0]->getFileSize());
 
         // Normalize listing for comparison
@@ -727,29 +753,37 @@ class VirtualFilesystemTest extends TestCase
 
     public function testListContentsSyncsDbafs(): void
     {
-        $mountManager = $this->createMock(MountManager::class);
+        $mountManager = $this->createStub(MountManager::class);
 
         $dbafsManager = $this->createMock(DbafsManager::class);
         $dbafsManager
+            ->expects($this->once())
             ->method('match')
             ->with('prefix/foo/bar')
             ->willReturn(true)
         ;
-
         $dbafsManager
             ->expects($this->once())
             ->method('sync')
             ->with('prefix/foo/bar')
         ;
-
         $dbafsManager
+            ->expects($this->once())
             ->method('listContents')
             ->with('prefix/foo/bar', false)
-            ->willReturn($this->getGenerator([]))
+            ->willReturn($this->getGenerator([new FilesystemItem(true, 'prefix/foo/bar/file')]))
+        ;
+        $dbafsManager
+            ->expects($this->once())
+            ->method('getExtraMetadata')
+            ->with('prefix/foo/bar/file')
+            ->willReturn(new ExtraMetadata(['extra' => 'data']))
         ;
 
         $filesystem = new VirtualFilesystem($mountManager, $dbafsManager, 'prefix');
-        $filesystem->listContents('foo/bar', false, VirtualFilesystemInterface::FORCE_SYNC);
+        $items = $filesystem->listContents('foo/bar', false, VirtualFilesystemInterface::FORCE_SYNC)->toArray();
+
+        $this->assertSame(['extra' => 'data'], $items[0]->getExtraMetadata()->all());
     }
 
     #[DataProvider('provideAccessFlags')]
@@ -780,13 +814,11 @@ class VirtualFilesystemTest extends TestCase
             ->with($this->defaultUuid, 'prefix')
             ->willReturn('path')
         ;
-
         $dbafsManager
             ->expects($shouldSync ? $this->exactly(2) : $this->never())
             ->method('sync')
             ->with('prefix/path')
         ;
-
         $dbafsManager
             ->expects($shouldReadFromDbafs ? $this->exactly(2) : $this->never())
             ->method('getExtraMetadata')
@@ -795,7 +827,7 @@ class VirtualFilesystemTest extends TestCase
         ;
 
         $filesystem = new VirtualFilesystem(
-            $this->createMock(MountManager::class),
+            $this->createStub(MountManager::class),
             $dbafsManager,
             'prefix',
         );
@@ -809,19 +841,27 @@ class VirtualFilesystemTest extends TestCase
     public static function provideAccessFlags(): iterable
     {
         yield 'use DBAFS' => [
-            VirtualFilesystemInterface::NONE, false, true,
+            VirtualFilesystemInterface::NONE,
+            false,
+            true,
         ];
 
         yield 'force sync' => [
-            VirtualFilesystemInterface::FORCE_SYNC, true, true,
+            VirtualFilesystemInterface::FORCE_SYNC,
+            true,
+            true,
         ];
 
         yield 'bypass DBAFS' => [
-            VirtualFilesystemInterface::BYPASS_DBAFS, false, false,
+            VirtualFilesystemInterface::BYPASS_DBAFS,
+            false,
+            false,
         ];
 
         yield 'bypass DBAFS, but still sync' => [
-            VirtualFilesystemInterface::FORCE_SYNC | VirtualFilesystemInterface::BYPASS_DBAFS, true, false,
+            VirtualFilesystemInterface::FORCE_SYNC | VirtualFilesystemInterface::BYPASS_DBAFS,
+            true,
+            false,
         ];
     }
 
@@ -836,7 +876,6 @@ class VirtualFilesystemTest extends TestCase
             ->with($this->defaultUuid, 'prefix')
             ->willReturn('path')
         ;
-
         $dbafsManager
             ->expects($this->exactly(2))
             ->method('setExtraMetadata')
@@ -844,7 +883,7 @@ class VirtualFilesystemTest extends TestCase
         ;
 
         $filesystem = new VirtualFilesystem(
-            $this->createMock(MountManager::class),
+            $this->createStub(MountManager::class),
             $dbafsManager,
             'prefix',
         );
@@ -859,8 +898,8 @@ class VirtualFilesystemTest extends TestCase
         $method = array_shift($arguments);
 
         $readOnlyFilesystem = new VirtualFilesystem(
-            $this->createMock(MountManager::class),
-            $this->createMock(DbafsManager::class),
+            $this->createStub(MountManager::class),
+            $this->createStub(DbafsManager::class),
             '',
             true,
         );
@@ -874,35 +913,48 @@ class VirtualFilesystemTest extends TestCase
     public static function provideReadOnlyMethods(): iterable
     {
         yield 'write' => [
-            'write', 'foo/bar', 'content',
+            'write',
+            'foo/bar',
+            'content',
         ];
 
         yield 'writeStream' => [
-            'write', 'foo/bar', 'stream-content',
+            'write',
+            'foo/bar',
+            'stream-content',
         ];
 
         yield 'delete' => [
-            'delete', 'foo/bar',
+            'delete',
+            'foo/bar',
         ];
 
         yield 'delete directory' => [
-            'deleteDirectory', 'foo/bar',
+            'deleteDirectory',
+            'foo/bar',
         ];
 
         yield 'create directory' => [
-            'createDirectory', 'foo/bar',
+            'createDirectory',
+            'foo/bar',
         ];
 
         yield 'copy' => [
-            'copy', 'foo/bar', 'foo/baz',
+            'copy',
+            'foo/bar',
+            'foo/baz',
         ];
 
         yield 'move' => [
-            'move', 'foo/bar', 'foo/baz',
+            'move',
+            'foo/bar',
+            'foo/baz',
         ];
 
         yield 'set extra metadata' => [
-            'setExtraMetadata', 'foo/bar', new ExtraMetadata(['some' => 'data']),
+            'setExtraMetadata',
+            'foo/bar',
+            new ExtraMetadata(['some' => 'data']),
         ];
     }
 
@@ -915,8 +967,8 @@ class VirtualFilesystemTest extends TestCase
         }
 
         $filesystem = new VirtualFilesystem(
-            (new MountManager())->mount(new InMemoryFilesystemAdapter()),
-            $this->createMock(DbafsManager::class),
+            new MountManager($this->createStub(FileDownloadHelper::class))->mount(new InMemoryFilesystemAdapter()),
+            $this->createStub(DbafsManager::class),
         );
 
         $filesystem->createDirectory("b\xE4r");
@@ -931,7 +983,7 @@ class VirtualFilesystemTest extends TestCase
     {
         $method = \sprintf('get%s', ucfirst($property));
 
-        $mountManager = $this->createMock(MountManager::class);
+        $mountManager = $this->createStub(MountManager::class);
         $mountManager
             ->method($method)
             ->willReturn($value)
@@ -944,7 +996,6 @@ class VirtualFilesystemTest extends TestCase
             ->with($this->defaultUuid, 'prefix')
             ->willReturn('path1')
         ;
-
         $dbafsManager
             ->expects($shouldSync ? $this->exactly(3) : $this->never())
             ->method('sync')
@@ -952,7 +1003,6 @@ class VirtualFilesystemTest extends TestCase
                 static fn (string $path) => \in_array($path, ['prefix/path1', 'prefix/path2'], true),
             ))
         ;
-
         $dbafsManager
             ->expects($shouldReadFromDbafs ? $this->exactly(3) : $this->never())
             ->method($method)
@@ -969,7 +1019,7 @@ class VirtualFilesystemTest extends TestCase
         $this->assertSame($value, $filesystem->$method('path2', $accessFlags));
     }
 
-    private function mockMountManagerWithCall(string $method, array $additionalArguments = [], mixed $return = null): MountManager
+    private function mockMountManagerWithCall(string $method, array $additionalArguments = [], mixed $return = null): MockObject&MountManager
     {
         $mountManager = $this->createMock(MountManager::class);
 
@@ -995,7 +1045,6 @@ class VirtualFilesystemTest extends TestCase
             ->with($this->defaultUuid, 'prefix')
             ->willReturn('path')
         ;
-
         $dbafsManager
             ->expects(null !== $sync ? $this->exactly(2) : $this->never())
             ->method('sync')
@@ -1012,7 +1061,7 @@ class VirtualFilesystemTest extends TestCase
      *
      * @return \Generator<T>
      */
-    private function getGenerator(array $array): \Generator
+    private function getGenerator(array $array): iterable
     {
         foreach ($array as $item) {
             yield $item;

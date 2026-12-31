@@ -13,20 +13,18 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\EventListener\Menu;
 
 use Contao\BackendUser;
-use Contao\CoreBundle\Csrf\ContaoCsrfTokenManager;
+use Contao\CoreBundle\Doctrine\DBAL\ChildTraversalOptions;
+use Contao\CoreBundle\Doctrine\DBAL\Hierarchy;
+use Contao\CoreBundle\Doctrine\DBAL\HierarchyDefinition;
 use Contao\CoreBundle\Event\MenuEvent;
 use Contao\CoreBundle\EventListener\Menu\BackendFavoritesListener;
 use Contao\CoreBundle\Tests\TestCase;
-use Doctrine\DBAL\Connection;
 use Knp\Menu\MenuFactory;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
-use Symfony\Component\HttpFoundation\Session\Attribute\AttributeBagInterface;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
-use Symfony\Contracts\Translation\TranslatorInterface;
 
 class BackendFavoritesListenerTest extends TestCase
 {
@@ -36,7 +34,7 @@ class BackendFavoritesListenerTest extends TestCase
         $security
             ->expects($this->once())
             ->method('getUser')
-            ->willReturn($this->createMock(UserInterface::class))
+            ->willReturn($this->createStub(UserInterface::class))
         ;
 
         $event = $this->createMock(MenuEvent::class);
@@ -47,20 +45,17 @@ class BackendFavoritesListenerTest extends TestCase
 
         $listener = new BackendFavoritesListener(
             $security,
-            $this->createMock(RouterInterface::class),
-            $this->createMock(RequestStack::class),
-            $this->createMock(Connection::class),
-            $this->createMock(TranslatorInterface::class),
-            $this->createMock(ContaoCsrfTokenManager::class),
+            $this->createStub(RouterInterface::class),
+            $this->createStub(RequestStack::class),
+            $this->createStub(Hierarchy::class),
         );
 
         $listener($event);
     }
 
-    #[DataProvider('getCollapsedStatus')]
-    public function testAddsTheMainMenu(bool $collapsed): void
+    public function testAddsTheMainMenu(): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 2]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['id' => 2]);
 
         $security = $this->createMock(Security::class);
         $security
@@ -73,54 +68,39 @@ class BackendFavoritesListenerTest extends TestCase
         $router
             ->expects($this->once())
             ->method('generate')
-            ->willReturn('/contao?do=pages&mtg=favorites&ref=foobar')
+            ->willReturn('/contao?do=pages&mtg=favorites')
         ;
-
-        $session = $this->mockSession();
-        $bag = $session->getBag('contao_backend');
-
-        $this->assertInstanceOf(AttributeBagInterface::class, $bag);
-
-        $bag->set('backend_modules', ['favorites' => $collapsed ? 0 : null]);
 
         $request = Request::create('https://localhost/contao?do=pages&act=edit&id=3');
-        $request->attributes->set('_contao_referer_id', 'foobar');
-        $request->setSession($session);
 
-        $requestStack = new RequestStack();
-        $requestStack->push($request);
+        $requestStack = new RequestStack([$request]);
 
-        $connection = $this->createMock(Connection::class);
-        $connection
-            ->expects($this->exactly(3))
-            ->method('fetchAllAssociative')
-            ->willReturnOnConsecutiveCalls(
-                [
-                    [
-                        'id' => 7,
-                        'pid' => 0,
-                        'tstamp' => 1671538397,
-                        'title' => 'Edit page 3',
-                        'url' => '/contao?do=pages&act=edit&id=3',
-                    ],
-                    [
-                        'id' => 8,
-                        'pid' => 7,
-                        'tstamp' => 1671538402,
-                        'title' => 'Edit &quot;fe_page&quot;',
-                        'url' => '/contao?do=tpl_editor&act=source&id=templates%2Ffe_page.html5',
-                    ],
-                ],
-                [],
-                [],
+        $hierarchy = $this->createMock(Hierarchy::class);
+        $hierarchy
+            ->expects($this->once())
+            ->method('getChildRows')
+            ->with(
+                [0],
+                new HierarchyDefinition('tl_favorites', 'id', 'pid')->withScopes(['user' => 2]),
+                new ChildTraversalOptions()->withColumns('title', 'url')->withOrderBy('sorting')->withWhere('tstamp > 0'),
             )
-        ;
-
-        $translator = $this->createMock(TranslatorInterface::class);
-        $translator
-            ->expects($this->exactly(2))
-            ->method('trans')
-            ->willReturnOnConsecutiveCalls('Favorites', $collapsed ? 'Expand node' : 'Collapse node')
+            ->willReturn([
+                [
+                    'id' => 7,
+                    'pid' => 0,
+                    'tstamp' => 1671538397,
+                    'title' => 'Edit page 3',
+                    'url' => '/contao?act=edit&do=pages&id=3',
+                ],
+                [
+                    'id' => 8,
+                    'pid' => 7,
+                    'tstamp' => 1671538402,
+                    'title' => 'Edit "app.scss"',
+                    'url' => '/contao?do=files&act=source&id=files%2Fapp.scss',
+                ],
+                ['id' => 9, 'pid' => 0, 'tstamp' => 1, 'title' => 'Second root', 'url' => '/contao?do=article'],
+            ])
         ;
 
         $factory = new MenuFactory();
@@ -134,9 +114,7 @@ class BackendFavoritesListenerTest extends TestCase
             $security,
             $router,
             $requestStack,
-            $connection,
-            $translator,
-            $this->createMock(ContaoCsrfTokenManager::class),
+            $hierarchy,
         );
 
         $listener($event);
@@ -145,64 +123,44 @@ class BackendFavoritesListenerTest extends TestCase
 
         $this->assertCount(2, $children);
         $this->assertSame('favorites', $children[0]->getName());
-        $this->assertSame('Favorites', $children[0]->getLabel());
-        $this->assertSame(['id' => 'favorites'], $children[0]->getChildrenAttributes());
-        $this->assertSame('/contao?do=pages&mtg=favorites&ref=foobar', $children[0]->getUri());
+        $this->assertSame('MSC.favorites', $children[0]->getLabel());
+        $this->assertSame('/contao?do=pages&mtg=favorites', $children[0]->getUri());
 
-        $linkAttributes = [
-            'class' => 'group-favorites',
-            'title' => $collapsed ? 'Expand node' : 'Collapse node',
-            'data-action' => 'contao--toggle-navigation#toggle:prevent',
-            'data-contao--toggle-navigation-category-param' => 'favorites',
-            'data-turbo-prefetch' => 'false',
-            'aria-controls' => 'favorites',
-        ];
-
-        if (!$collapsed) {
-            $linkAttributes['aria-expanded'] = 'true';
-        }
-
-        $this->assertSame($linkAttributes, $children[0]->getLinkAttributes());
+        $this->assertSame([], $children[0]->getLinkAttributes());
+        $this->assertSame(['id' => 'favorites-menu'], $children[0]->getAttributes());
+        $this->assertSame(['translation_domain' => 'contao_default'], $children[0]->getExtras());
 
         $grandChildren = array_values($children[0]->getChildren());
 
         $this->assertCount(2, $grandChildren);
         $this->assertSame('favorite_7', $grandChildren[0]->getName());
         $this->assertSame('Edit page 3', $grandChildren[0]->getLabel());
-        $this->assertSame('/contao?do=pages&act=edit&id=3&ref=foobar', $grandChildren[0]->getUri());
+        $this->assertSame('/contao?act=edit&do=pages&id=3', $grandChildren[0]->getUri());
 
-        $this->assertSame(
-            [
-                'class' => 'navigation',
-                'title' => 'Edit page 3',
-            ],
-            $grandChildren[0]->getLinkAttributes(),
-        );
+        $this->assertSame([], $grandChildren[0]->getLinkAttributes());
+        $this->assertSame(['translation_domain' => false], $grandChildren[0]->getExtras());
 
-        $this->assertSame('favorite_8', $grandChildren[1]->getName());
-        $this->assertSame('Edit "fe_page"', $grandChildren[1]->getLabel());
-        $this->assertSame('/contao?do=tpl_editor&act=source&id=templates%2Ffe_page.html5&ref=foobar', $grandChildren[1]->getUri());
+        $this->assertTrue($grandChildren[0]->isCurrent());
+        $this->assertSame('favorite_9', $grandChildren[1]->getName());
+        $this->assertSame('Second root', $grandChildren[1]->getLabel());
 
-        $this->assertSame(
-            [
-                'class' => 'navigation',
-                'title' => 'Edit "fe_page"',
-            ],
-            $grandChildren[1]->getLinkAttributes(),
-        );
+        $nestedChildren = array_values($grandChildren[0]->getChildren());
+
+        $this->assertCount(1, $nestedChildren);
+        $this->assertSame('favorite_8', $nestedChildren[0]->getName());
+        $this->assertSame('Edit "app.scss"', $nestedChildren[0]->getLabel());
+        $this->assertSame('/contao?do=files&act=source&id=files%2Fapp.scss', $nestedChildren[0]->getUri());
+        $this->assertFalse($nestedChildren[0]->isCurrent());
+
+        $this->assertSame([], $nestedChildren[0]->getLinkAttributes());
+        $this->assertSame(['translation_domain' => false], $nestedChildren[0]->getExtras());
 
         $this->assertSame('content', $children[1]->getName());
     }
 
-    public static function getCollapsedStatus(): iterable
-    {
-        yield [false];
-        yield [true];
-    }
-
     public function testDoesNotAddTheMainMenuIfThereIsNoRequest(): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 2]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['id' => 2]);
 
         $security = $this->createMock(Security::class);
         $security
@@ -219,7 +177,6 @@ class BackendFavoritesListenerTest extends TestCase
             ->method('getTree')
             ->willReturn($factory->createItem('mainMenu'))
         ;
-
         $event
             ->expects($this->never())
             ->method('getFactory')
@@ -227,11 +184,9 @@ class BackendFavoritesListenerTest extends TestCase
 
         $listener = new BackendFavoritesListener(
             $security,
-            $this->createMock(RouterInterface::class),
-            $this->createMock(RequestStack::class),
-            $this->createMock(Connection::class),
-            $this->createMock(TranslatorInterface::class),
-            $this->createMock(ContaoCsrfTokenManager::class),
+            $this->createStub(RouterInterface::class),
+            $this->createStub(RequestStack::class),
+            $this->createStub(Hierarchy::class),
         );
 
         $listener($event);
@@ -239,7 +194,7 @@ class BackendFavoritesListenerTest extends TestCase
 
     public function testDoesNotAddTheMainMenuIfThereAreNoChildren(): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 2]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['id' => 2]);
 
         $security = $this->createMock(Security::class);
         $security
@@ -252,30 +207,21 @@ class BackendFavoritesListenerTest extends TestCase
         $router
             ->expects($this->once())
             ->method('generate')
-            ->willReturn('/contao?do=pages&mtg=favorites&ref=foobar')
+            ->willReturn('/contao?do=pages&mtg=favorites')
         ;
 
         $session = $this->mockSession();
 
         $request = Request::create('https://localhost/contao?do=pages&act=edit&id=3');
-        $request->attributes->set('_contao_referer_id', 'foobar');
         $request->setSession($session);
 
-        $requestStack = new RequestStack();
-        $requestStack->push($request);
+        $requestStack = new RequestStack([$request]);
 
-        $connection = $this->createMock(Connection::class);
-        $connection
+        $hierarchy = $this->createMock(Hierarchy::class);
+        $hierarchy
             ->expects($this->once())
-            ->method('fetchAllAssociative')
+            ->method('getChildRows')
             ->willReturn([])
-        ;
-
-        $translator = $this->createMock(TranslatorInterface::class);
-        $translator
-            ->expects($this->exactly(2))
-            ->method('trans')
-            ->willReturnOnConsecutiveCalls('Favorites', 'Collapse node')
         ;
 
         $factory = new MenuFactory();
@@ -289,9 +235,7 @@ class BackendFavoritesListenerTest extends TestCase
             $security,
             $router,
             $requestStack,
-            $connection,
-            $translator,
-            $this->createMock(ContaoCsrfTokenManager::class),
+            $hierarchy,
         );
 
         $listener($event);
@@ -300,161 +244,5 @@ class BackendFavoritesListenerTest extends TestCase
 
         $this->assertCount(1, $children);
         $this->assertSame('content', $children[0]->getName());
-    }
-
-    public function testAddsTheHeaderMenu(): void
-    {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 2]);
-
-        $security = $this->createMock(Security::class);
-        $security
-            ->expects($this->once())
-            ->method('getUser')
-            ->willReturn($user)
-        ;
-
-        $router = $this->createMock(RouterInterface::class);
-        $router
-            ->expects($this->once())
-            ->method('generate')
-            ->willReturn('/contao?do=favorites&act=paste&mode=create&data=&rt=foo&ref=bar')
-        ;
-
-        $request = Request::create('https://localhost/contao?do=pages&act=edit&id=3');
-        $request->attributes->set('_contao_referer_id', 'foobar');
-
-        $requestStack = new RequestStack();
-        $requestStack->push($request);
-
-        $connection = $this->createMock(Connection::class);
-        $connection
-            ->expects($this->once())
-            ->method('fetchOne')
-            ->with('SELECT COUNT(*) FROM tl_favorites WHERE url = :url AND user = :user')
-            ->willReturn(0)
-        ;
-
-        $translator = $this->createMock(TranslatorInterface::class);
-        $translator
-            ->expects($this->once())
-            ->method('trans')
-            ->with('MSC.favorite', [], 'contao_default')
-            ->willReturn('Save URL as favorite')
-        ;
-
-        $tokenManager = $this->createMock(ContaoCsrfTokenManager::class);
-        $tokenManager
-            ->expects($this->once())
-            ->method('getDefaultTokenValue')
-            ->willReturn('foobar')
-        ;
-
-        $factory = new MenuFactory();
-
-        $tree = $factory->createItem('headerMenu');
-        $tree->addChild($factory->createItem('manual'));
-        $tree->addChild($factory->createItem('alerts'));
-
-        $event = new MenuEvent($factory, $tree);
-
-        $listener = new BackendFavoritesListener(
-            $security,
-            $router,
-            $requestStack,
-            $connection,
-            $translator,
-            $tokenManager,
-        );
-
-        $listener($event);
-
-        $children = $tree->getChildren();
-
-        $this->assertSame(['manual', 'favorite', 'alerts'], array_keys($tree->getChildren()));
-        $this->assertSame('favorite', $children['favorite']->getName());
-        $this->assertSame('Save URL as favorite', $children['favorite']->getLabel());
-        $this->assertTrue($children['favorite']->getExtra('safe_label'));
-        $this->assertSame('/contao?do=favorites&act=paste&mode=create&data=&rt=foo&ref=bar', $children['favorite']->getUri());
-
-        $linkAttributes = [
-            'class' => 'icon-favorite',
-            'title' => 'Save URL as favorite',
-        ];
-
-        $this->assertSame($linkAttributes, $children['favorite']->getLinkAttributes());
-    }
-
-    public function testAddsAnEditFavoritesLinkIfTheUrlIsAFavoriteAlready(): void
-    {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 2]);
-
-        $security = $this->createMock(Security::class);
-        $security
-            ->expects($this->once())
-            ->method('getUser')
-            ->willReturn($user)
-        ;
-
-        $router = $this->createMock(RouterInterface::class);
-        $router
-            ->expects($this->once())
-            ->method('generate')
-            ->willReturn('/contao?do=favorites&ref=bar')
-        ;
-
-        $request = Request::create('https://localhost/contao?do=pages&act=edit&id=3');
-        $request->attributes->set('_contao_referer_id', 'foobar');
-
-        $requestStack = new RequestStack();
-        $requestStack->push($request);
-
-        $connection = $this->createMock(Connection::class);
-        $connection
-            ->expects($this->once())
-            ->method('fetchOne')
-            ->with('SELECT COUNT(*) FROM tl_favorites WHERE url = :url AND user = :user')
-            ->willReturn(1)
-        ;
-
-        $translator = $this->createMock(TranslatorInterface::class);
-        $translator
-            ->expects($this->once())
-            ->method('trans')
-            ->with('MSC.editFavorites', [], 'contao_default')
-            ->willReturn('Edit favorites')
-        ;
-
-        $factory = new MenuFactory();
-
-        $tree = $factory->createItem('headerMenu');
-        $tree->addChild($factory->createItem('manual'));
-
-        $event = new MenuEvent($factory, $tree);
-
-        $listener = new BackendFavoritesListener(
-            $security,
-            $router,
-            $requestStack,
-            $connection,
-            $translator,
-            $this->createMock(ContaoCsrfTokenManager::class),
-        );
-
-        $listener($event);
-
-        $children = $tree->getChildren();
-
-        $this->assertSame(['manual', 'favorite'], array_keys($tree->getChildren()));
-        $this->assertSame('favorite', $children['favorite']->getName());
-        $this->assertSame('Edit favorites', $children['favorite']->getLabel());
-        $this->assertTrue($children['favorite']->getExtra('safe_label'));
-        $this->assertSame('/contao?do=favorites&ref=bar', $children['favorite']->getUri());
-
-        $linkAttributes = [
-            'class' => 'icon-favorite icon-favorite--active',
-            'title' => 'Edit favorites',
-        ];
-
-        $this->assertSame($linkAttributes, $children['favorite']->getLinkAttributes());
     }
 }

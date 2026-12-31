@@ -11,6 +11,7 @@
 namespace Contao;
 
 use Contao\CoreBundle\Routing\Enhancer\InputEnhancer;
+use Contao\CoreBundle\Util\DeprecationHelper;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -122,9 +123,17 @@ class Input
 	 * @param boolean $blnKeepUnusedRouteParameter If true, the route parameter will not be marked as used (see #4277)
 	 *
 	 * @return array|string|null The cleaned variable value
+	 *
+	 * @deprecated Deprecated since Contao 6.0, to be removed in Contao 7. Except for dynamic URL parameters like auto_item.
 	 */
 	public static function get($strKey, $blnDecodeEntities=false, $blnKeepUnusedRouteParameter=false)
 	{
+		// Using Input::get() for dynamic URL parameters like auto_item is not yet deprecated
+		if ('auto_item' !== $strKey && !isset(self::$arrUnusedRouteParameters[$strKey]))
+		{
+			DeprecationHelper::triggerIfCalledFromOutside('contao/core-bundle', '6.0', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use the request object instead.', __METHOD__);
+		}
+
 		$varValue = static::findGet($strKey);
 
 		if ($varValue === null)
@@ -145,9 +154,13 @@ class Input
 	 * Return all keys from $_GET
 	 *
 	 * @return list<string>
+	 *
+	 * @deprecated Deprecated since Contao 6.0, to be removed in Contao 7.
 	 */
 	public static function getKeys(): array
 	{
+		DeprecationHelper::triggerIfCalledFromOutside('contao/core-bundle', '6.0', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use the request object instead.', __METHOD__);
+
 		if ($request = static::getRequest())
 		{
 			$keys = $request->query->keys();
@@ -172,7 +185,7 @@ class Input
 			return array_map(\strval(...), array_values($keys));
 		}
 
-		trigger_deprecation('contao/core-bundle', '5.0', 'Getting data from $_GET with the "%s" class has been deprecated and will no longer work in Contao 6. Make sure the request_stack has a request instead.', __CLASS__);
+		trigger_deprecation('contao/core-bundle', '5.0', 'Getting data from $_GET with the "%s" class is deprecated and will no longer work in Contao 7. Make sure the request_stack has a request instead.', __CLASS__);
 
 		return array_map(\strval(...), array_keys($_GET ?? array()));
 	}
@@ -184,9 +197,13 @@ class Input
 	 * @param boolean $blnDecodeEntities If true, all entities will be decoded
 	 *
 	 * @return array|string|null The cleaned variable value
+	 *
+	 * @deprecated Deprecated since Contao 6.0, to be removed in Contao 7.
 	 */
 	public static function post($strKey, $blnDecodeEntities=false)
 	{
+		DeprecationHelper::triggerIfCalledFromOutside('contao/core-bundle', '6.0', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use the request object instead.', __METHOD__);
+
 		$varValue = static::findPost($strKey);
 
 		if ($varValue === null)
@@ -202,15 +219,19 @@ class Input
 
 	/**
 	 * Return true if the request is a POST request
+	 *
+	 * @deprecated Deprecated since Contao 6.0, to be removed in Contao 7.
 	 */
 	public static function isPost(): bool
 	{
+		DeprecationHelper::triggerIfCalledFromOutside('contao/core-bundle', '6.0', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use the request object instead.', __METHOD__);
+
 		if ($request = static::getRequest())
 		{
 			return $request->isMethod('POST');
 		}
 
-		trigger_deprecation('contao/core-bundle', '5.0', 'Getting data from $_POST with the "%s" class has been deprecated and will no longer work in Contao 6. Make sure the request_stack has a request instead.', __CLASS__);
+		trigger_deprecation('contao/core-bundle', '5.0', 'Getting data from $_POST with the "%s" class is deprecated and will no longer work in Contao 7. Make sure the request_stack has a request instead.', __CLASS__);
 
 		return !empty($_POST);
 	}
@@ -222,12 +243,16 @@ class Input
 	 * @param boolean $blnDecodeEntities If true, all entities will be decoded
 	 *
 	 * @return array|string|null The cleaned variable value
+	 *
+	 * @deprecated Deprecated since Contao 6.0, to be removed in Contao 7.
 	 */
 	public static function postHtml($strKey, $blnDecodeEntities=false)
 	{
+		DeprecationHelper::triggerIfCalledFromOutside('contao/core-bundle', '6.0', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use the request object instead.', __METHOD__);
+
 		if (!$blnDecodeEntities)
 		{
-			trigger_deprecation('contao/core-bundle', '5.0', 'Using %s() with $blnDecodeEntities set to false has been deprecated and will no longer work in Contao 6.', __METHOD__);
+			trigger_deprecation('contao/core-bundle', '5.0', 'Using %s() with $blnDecodeEntities set to false is deprecated and will no longer work in Contao 7.', __METHOD__);
 		}
 
 		$varValue = static::findPost($strKey);
@@ -249,9 +274,13 @@ class Input
 	 * @param string $strKey The variable name
 	 *
 	 * @return array|string|null The raw variable value
+	 *
+	 * @deprecated Deprecated since Contao 6.0, to be removed in Contao 7.
 	 */
 	public static function postRaw($strKey)
 	{
+		DeprecationHelper::triggerIfCalledFromOutside('contao/core-bundle', '6.0', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use the request object instead.', __METHOD__);
+
 		$varValue = static::findPost($strKey);
 
 		if ($varValue === null)
@@ -271,9 +300,13 @@ class Input
 	 * @param string $strKey The variable name
 	 *
 	 * @return mixed The raw variable value
+	 *
+	 * @deprecated Deprecated since Contao 6.0, to be removed in Contao 7.
 	 */
 	public static function postUnsafeRaw($strKey)
 	{
+		trigger_deprecation('contao/core-bundle', '6.0', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use the request object instead.', __METHOD__);
+
 		return static::findPost($strKey);
 	}
 
@@ -284,9 +317,13 @@ class Input
 	 * @param boolean $blnDecodeEntities If true, all entities will be decoded
 	 *
 	 * @return mixed The cleaned variable value
+	 *
+	 * @deprecated Deprecated since Contao 6.0, to be removed in Contao 7.
 	 */
 	public static function cookie($strKey, $blnDecodeEntities=false)
 	{
+		DeprecationHelper::triggerIfCalledFromOutside('contao/core-bundle', '6.0', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use the request object instead.', __METHOD__);
+
 		$varValue = static::findCookie($strKey);
 
 		if ($varValue === null)
@@ -302,9 +339,13 @@ class Input
 	 *
 	 * @param string $strKey   The variable name
 	 * @param mixed  $varValue The variable value
+	 *
+	 * @deprecated Deprecated since Contao 6.0, to be removed in Contao 7.
 	 */
 	public static function setGet($strKey, $varValue)
 	{
+		DeprecationHelper::triggerIfCalledFromOutside('contao/core-bundle', '6.0', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use the request object instead.', __METHOD__);
+
 		// Convert special characters (see #7829)
 		$strKey = str_replace(array(' ', '.', '['), '_', $strKey);
 		$strKey = static::cleanKeyInternal($strKey);
@@ -339,7 +380,7 @@ class Input
 
 		if (\func_num_args() > 2 && func_get_arg(2))
 		{
-			trigger_deprecation('contao/core-bundle', '5.0', 'Using %s() with the third parameter "$blnAddUnused" has been deprecated and will no longer work in Contao 6.', __METHOD__);
+			trigger_deprecation('contao/core-bundle', '5.0', 'Using %s() with the third parameter "$blnAddUnused" is deprecated and will no longer work in Contao 7.', __METHOD__);
 			self::$arrUnusedRouteParameters[$strKey] = true;
 		}
 
@@ -351,9 +392,13 @@ class Input
 	 *
 	 * @param string $strKey   The variable name
 	 * @param mixed  $varValue The variable value
+	 *
+	 * @deprecated Deprecated since Contao 6.0, to be removed in Contao 7.
 	 */
 	public static function setPost($strKey, $varValue)
 	{
+		trigger_deprecation('contao/core-bundle', '6.0', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use the request object instead.', __METHOD__);
+
 		// Convert special characters (see #7829)
 		$strKey = str_replace(array(' ', '.', '['), '_', $strKey);
 		$strKey = static::cleanKeyInternal($strKey);
@@ -380,10 +425,12 @@ class Input
 	 *
 	 * @param string $strKey   The variable name
 	 * @param mixed  $varValue The variable value
+	 *
+	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 7.
 	 */
 	public static function setCookie($strKey, $varValue)
 	{
-		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" has been deprecated and will no longer work in Contao 6.', __METHOD__);
+		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" is deprecated and will no longer work in Contao 7.', __METHOD__);
 
 		$strKey = static::cleanKeyInternal($strKey);
 
@@ -406,20 +453,24 @@ class Input
 
 	/**
 	 * Reset the internal cache
+	 *
+	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 7.
 	 */
 	public static function resetCache()
 	{
-		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" has been deprecated and will no longer work in Contao 6.', __METHOD__);
+		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" is deprecated and will no longer work in Contao 7.', __METHOD__);
 	}
 
 	/**
 	 * Return whether there are unused GET parameters
 	 *
 	 * @return boolean True if there are unused GET parameters
+	 *
+	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 7.
 	 */
 	public static function hasUnusedGet()
 	{
-		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" has been deprecated and will no longer work in Contao 6.', __METHOD__);
+		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" is deprecated and will no longer work in Contao 7.', __METHOD__);
 
 		return \count(static::getUnusedRouteParameters()) > 0;
 	}
@@ -428,10 +479,12 @@ class Input
 	 * Return the unused GET parameters as array
 	 *
 	 * @return array The unused GET parameter array
+	 *
+	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 7.
 	 */
 	public static function getUnusedGet()
 	{
-		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" has been deprecated and will no longer work in Contao 6.', __METHOD__);
+		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" is deprecated and will no longer work in Contao 7.', __METHOD__);
 
 		return static::getUnusedRouteParameters();
 	}
@@ -441,20 +494,24 @@ class Input
 	 *
 	 * @param string $strKey   The array key
 	 * @param mixed  $varValue The array value
+	 *
+	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 7.
 	 */
 	public static function setUnusedGet($strKey, $varValue)
 	{
-		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" has been deprecated and will no longer work in Contao 6.', __METHOD__);
+		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" is deprecated and will no longer work in Contao 7.', __METHOD__);
 
 		self::$arrUnusedRouteParameters[$strKey] = true;
 	}
 
 	/**
 	 * Reset the unused GET parameters
+	 *
+	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 7.
 	 */
 	public static function resetUnusedGet()
 	{
-		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" has been deprecated and will no longer work in Contao 6.', __METHOD__);
+		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" is deprecated and will no longer work in Contao 7.', __METHOD__);
 
 		static::setUnusedRouteParameters(array());
 	}
@@ -494,11 +551,11 @@ class Input
 	 *
 	 * @return mixed The clean name or array of names
 	 *
-	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 6.
+	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 7.
 	 */
 	public static function cleanKey($varValue)
 	{
-		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" has been deprecated and will no longer work in Contao 6.', __METHOD__);
+		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" is deprecated and will no longer work in Contao 7.', __METHOD__);
 
 		return static::cleanKeyInternal($varValue);
 	}
@@ -536,7 +593,7 @@ class Input
 
 		if ((\is_array($varValue) ? $varValue : (string) $varValue) !== $encoded)
 		{
-			trigger_deprecation('contao/core-bundle', '5.0', 'Relying on input keys being encoded in "%s::cleanKey()" has been deprecated and will no longer work in Contao 6.', __CLASS__);
+			trigger_deprecation('contao/core-bundle', '5.0', 'Relying on input keys being encoded in "%s::cleanKey()" is deprecated and will no longer work in Contao 7.', __CLASS__);
 		}
 
 		return $encoded;
@@ -545,19 +602,14 @@ class Input
 	/**
 	 * Strip HTML and PHP tags preserving HTML comments
 	 *
-	 * @param mixed                                        $varValue          A string or array
-	 * @param string                                       $strAllowedTags    A string of tags to preserve
-	 * @param string|list<array{key:string, value:string}> $allowedAttributes A serialized string or array of attributes to preserve
+	 * @param mixed                                          $varValue          A string or array
+	 * @param string                                         $strAllowedTags    A string of tags to preserve
+	 * @param string|list<array{key: string, value: string}> $allowedAttributes A serialized string or array of attributes to preserve
 	 *
 	 * @return mixed The cleaned string or array
 	 */
 	public static function stripTags($varValue, $strAllowedTags='', $allowedAttributes='')
 	{
-		if ($strAllowedTags === '' || $allowedAttributes === '')
-		{
-			trigger_deprecation('contao/core-bundle', '5.0', 'Using %s() without setting allowed tags and allowed attributes has been deprecated and will no longer work in Contao 6.', __METHOD__);
-		}
-
 		if (!$varValue)
 		{
 			return $varValue;
@@ -707,6 +759,12 @@ class Input
 							return true;
 						}
 
+						// Self-closing tag (see #9817)
+						if ($strAttribute === '/')
+						{
+							return true;
+						}
+
 						$arrCandidates = array($strAttribute);
 
 						// Check for wildcard attributes like data-*
@@ -735,6 +793,13 @@ class Input
 
 				foreach ($arrAttributes as $strAttributeName => $strAttributeValue)
 				{
+					// Self-closing tag (see #9817)
+					if ($strAttributeName === '/')
+					{
+						$strReturn .= ' /';
+						break;
+					}
+
 					// The value was already encoded by the getAttributesFromTag() method
 					$strReturn .= ' ' . $strAttributeName . '="' . $strAttributeValue . '"';
 				}
@@ -757,7 +822,7 @@ class Input
 	private static function getAttributesFromTag($strAttributes)
 	{
 		// Match every attribute name value pair
-		if (!preg_match_all('@\s+([a-z][a-z0-9_:-]*)(?:\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]*))?@i', $strAttributes, $matches, PREG_SET_ORDER))
+		if (!preg_match_all('@\s+([a-z][a-z0-9_:-]*)(?:\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]*))?|/$@i', $strAttributes, $matches, PREG_SET_ORDER))
 		{
 			return array();
 		}
@@ -766,6 +831,12 @@ class Input
 
 		foreach ($matches as $arrMatch)
 		{
+			if ($arrMatch[0] === '/')
+			{
+				$arrAttributes['/'] = null;
+				break;
+			}
+
 			$strAttribute = strtolower($arrMatch[1]);
 
 			// Skip attributes that end with dashes or use a double dash
@@ -788,14 +859,20 @@ class Input
 			// Encode all special characters and insert tags that are not encoded yet
 			if (1 === preg_match('((?:^|:)(?:src|srcset|href|action|formaction|codebase|cite|background|longdesc|profile|usemap|classid|data|icon|manifest|poster|archive)$)', $strAttribute))
 			{
-				$strValue = StringUtil::specialcharsUrl($strValue);
+				$strValue = StringUtil::specialcharsUrl($strValue, false, false);
 			}
 			else
 			{
-				$strValue = StringUtil::specialcharsAttribute($strValue);
+				$strValue = StringUtil::specialcharsAttribute($strValue, false, false);
 			}
 
 			$arrAttributes[$strAttribute] = $strValue;
+		}
+
+		if (isset($arrAttributes['target']))
+		{
+			$arrAttributes['rel'] = preg_replace('/(\s|^)(?:no)?opener(?:\s|$)/i', '$1', $arrAttributes['rel'] ?? '');
+			$arrAttributes['rel'] = trim('noopener ' . $arrAttributes['rel']);
 		}
 
 		return $arrAttributes;
@@ -809,11 +886,11 @@ class Input
 	 *
 	 * @return mixed The cleaned string or array
 	 *
-	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 6.
+	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 7.
 	 */
 	public static function xssClean($varValue, $blnStrictMode=false)
 	{
-		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" has been deprecated and will no longer work in Contao 6.', __METHOD__);
+		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" is deprecated and will no longer work in Contao 7.', __METHOD__);
 
 		if (!$varValue)
 		{
@@ -843,7 +920,7 @@ class Input
 		// Remove carriage returns
 		$varValue = preg_replace('/\r+/', '', $varValue);
 
-		// Replace unicode entities
+		// Replace Unicode entities
 		$varValue = preg_replace_callback('~&#x([0-9a-f]+);~i', static function ($matches) { return mb_chr(hexdec($matches[1])); }, $varValue);
 		$varValue = preg_replace_callback('~&#([0-9]+);~', static function ($matches) { return mb_chr($matches[1]); }, $varValue);
 
@@ -928,11 +1005,11 @@ class Input
 	 *
 	 * @return mixed The decoded string or array
 	 *
-	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 6.
+	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 7.
 	 */
 	public static function decodeEntities($varValue)
 	{
-		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" has been deprecated and will no longer work in Contao 6.', __METHOD__);
+		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" is deprecated and will no longer work in Contao 7.', __METHOD__);
 
 		if (!$varValue)
 		{
@@ -964,11 +1041,11 @@ class Input
 	 *
 	 * @return mixed The string or array with the converted entities
 	 *
-	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 6.
+	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 7.
 	 */
 	public static function preserveBasicEntities($varValue)
 	{
-		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" has been deprecated and will no longer work in Contao 6.', __METHOD__);
+		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" is deprecated and will no longer work in Contao 7.', __METHOD__);
 
 		if (!$varValue)
 		{
@@ -988,8 +1065,8 @@ class Input
 
 		$varValue = str_replace
 		(
-			array('[&amp;]', '&amp;', '[&lt;]', '&lt;', '[&gt;]', '&gt;', '[&nbsp;]', '&nbsp;', '[&shy;]', '&shy;'),
-			array('[&]', '[&]', '[lt]', '[lt]', '[gt]', '[gt]', '[nbsp]', '[nbsp]', '[-]', '[-]'),
+			array('[&amp;]', '&amp;', '[&lt;]', '&lt;', '[&gt;]', '&gt;', '[&nbsp;]', '&nbsp;', '[&shy;]', '&shy;', '[&lsqb;]', '&lsqb;', '[&rsqb;]', '&rsqb;'),
+			array('[&]', '[&]', '[lt]', '[lt]', '[gt]', '[gt]', '[nbsp]', '[nbsp]', '[-]', '[-]', '[lsqb]', '[lsqb]', '[rsqb]', '[rsqb]'),
 			$varValue
 		);
 
@@ -1003,11 +1080,11 @@ class Input
 	 *
 	 * @return mixed The encoded string or array
 	 *
-	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 6.
+	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 7.
 	 */
 	public static function encodeSpecialChars($varValue)
 	{
-		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" has been deprecated and will no longer work in Contao 6.', __METHOD__);
+		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s()" is deprecated and will no longer work in Contao 7.', __METHOD__);
 
 		if (!$varValue)
 		{
@@ -1071,9 +1148,13 @@ class Input
 	 * @param string $strKey The variable name
 	 *
 	 * @return mixed The variable value
+	 *
+	 * @deprecated Deprecated since Contao 6.0, to be removed in Contao 7.
 	 */
 	public static function findGet($strKey, Request|null $request = null)
 	{
+		DeprecationHelper::triggerIfCalledFromOutside('contao/core-bundle', '6.0', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use the request object instead.', __METHOD__);
+
 		if ($request ??= static::getRequest())
 		{
 			if ('auto_item' === $strKey && $request->attributes->has('auto_item'))
@@ -1085,6 +1166,11 @@ class Input
 
 			if (\array_key_exists($strKey, $arrGet))
 			{
+				if ($strKey === 'language')
+				{
+					trigger_deprecation('contao/core-bundle', '6.0', 'Relying on Input::get(\'language\') set by the InputEnhancer is deprecated and will no longer work in Contao 7.');
+				}
+
 				return $arrGet[$strKey];
 			}
 
@@ -1093,7 +1179,7 @@ class Input
 			return $request->query->all()[$strKey] ?? null;
 		}
 
-		trigger_deprecation('contao/core-bundle', '5.0', 'Getting data from $_GET with the "%s" class has been deprecated and will no longer work in Contao 6. Make sure the request_stack has a request instead.', __CLASS__);
+		trigger_deprecation('contao/core-bundle', '5.0', 'Getting data from $_GET with the "%s" class is deprecated and will no longer work in Contao 7. Make sure the request_stack has a request instead.', __CLASS__);
 
 		return $_GET[$strKey] ?? null;
 	}
@@ -1104,9 +1190,13 @@ class Input
 	 * @param string $strKey The variable name
 	 *
 	 * @return mixed The variable value
+	 *
+	 * @deprecated Deprecated since Contao 6.0, to be removed in Contao 7.
 	 */
 	public static function findPost($strKey)
 	{
+		DeprecationHelper::triggerIfCalledFromOutside('contao/core-bundle', '6.0', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use the request object instead.', __METHOD__);
+
 		if ($request = static::getRequest())
 		{
 			$arrPost = $request->attributes->get('_contao_input')['setPost'] ?? array();
@@ -1121,7 +1211,7 @@ class Input
 			return $request->request->all()[$strKey] ?? null;
 		}
 
-		trigger_deprecation('contao/core-bundle', '5.0', 'Getting data from $_POST with the "%s" class has been deprecated and will no longer work in Contao 6. Make sure the request_stack has a request instead.', __CLASS__);
+		trigger_deprecation('contao/core-bundle', '5.0', 'Getting data from $_POST with the "%s" class is deprecated and will no longer work in Contao 7. Make sure the request_stack has a request instead.', __CLASS__);
 
 		return $_POST[$strKey] ?? null;
 	}
@@ -1132,9 +1222,13 @@ class Input
 	 * @param string $strKey The variable name
 	 *
 	 * @return mixed The variable value
+	 *
+	 * @deprecated Deprecated since Contao 6.0, to be removed in Contao 7.
 	 */
 	public static function findCookie($strKey)
 	{
+		DeprecationHelper::triggerIfCalledFromOutside('contao/core-bundle', '6.0', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use the request object instead.', __METHOD__);
+
 		if ($request = static::getRequest())
 		{
 			$arrCookie = $request->attributes->get('_contao_input')['setCookie'] ?? array();
@@ -1149,7 +1243,7 @@ class Input
 			return $request->cookies->all()[$strKey] ?? null;
 		}
 
-		trigger_deprecation('contao/core-bundle', '5.0', 'Getting data from $_COOKIE with the "%s" class has been deprecated and will no longer work in Contao 6. Make sure the request_stack has a request instead.', __CLASS__);
+		trigger_deprecation('contao/core-bundle', '5.0', 'Getting data from $_COOKIE with the "%s" class is deprecated and will no longer work in Contao 7. Make sure the request_stack has a request instead.', __CLASS__);
 
 		return $_COOKIE[$strKey] ?? null;
 	}

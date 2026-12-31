@@ -23,19 +23,18 @@ class OptInTest extends TestCase
 {
     public function testCreatesAToken(): void
     {
-        $model = $this->mockClassWithProperties(OptInModel::class);
+        $model = $this->createClassWithPropertiesMock(OptInModel::class);
         $model
             ->expects($this->once())
             ->method('save')
         ;
-
         $model
             ->expects($this->once())
             ->method('setRelatedRecords')
             ->with(['tl_member' => [1]])
         ;
 
-        $framework = $this->mockContaoFramework();
+        $framework = $this->createContaoFrameworkMock();
         $framework
             ->expects($this->once())
             ->method('createInstance')
@@ -43,7 +42,7 @@ class OptInTest extends TestCase
             ->willReturn($model)
         ;
 
-        $token = (new OptIn($framework))->create('reg', 'foo@bar.com', ['tl_member' => [1]]);
+        $token = new OptIn($framework)->create('reg', 'foo@bar.com', ['tl_member' => [1]]);
 
         $this->assertStringMatchesFormat('reg-%x', $token->getIdentifier());
         $this->assertTrue($token->isValid());
@@ -53,7 +52,7 @@ class OptInTest extends TestCase
 
     public function testDoesNotCreateATokenIfThePrefixIsTooLong(): void
     {
-        $framework = $this->mockContaoFramework();
+        $framework = $this->createContaoFrameworkMock();
         $framework
             ->expects($this->never())
             ->method('createInstance')
@@ -62,26 +61,26 @@ class OptInTest extends TestCase
         $this->expectException('InvalidArgumentException');
         $this->expectExceptionMessage('The token prefix must not be longer than 6 characters');
 
-        (new OptIn($framework))->create('registration', 'foo@bar.com', ['tl_member' => [1]]);
+        new OptIn($framework)->create('registration', 'foo@bar.com', ['tl_member' => [1]]);
     }
 
     public function testFindsAToken(): void
     {
-        $model = $this->mockClassWithProperties(OptInModel::class);
+        $model = $this->createClassWithPropertiesStub(OptInModel::class);
         $model->token = 'foobar';
 
-        $adapter = $this->mockAdapter(['findByToken']);
+        $adapter = $this->createAdapterMock(['findByToken']);
         $adapter
             ->expects($this->exactly(2))
             ->method('findByToken')
             ->willReturnOnConsecutiveCalls($model, null)
         ;
 
-        $framework = $this->mockContaoFramework([OptInModel::class => $adapter]);
-        $token = (new OptIn($framework))->find('foobar');
+        $framework = $this->createContaoFrameworkStub([OptInModel::class => $adapter]);
+        $token = new OptIn($framework)->find('foobar');
 
         $this->assertSame('foobar', $token->getIdentifier());
-        $this->assertNull((new OptIn($framework))->find('barfoo'));
+        $this->assertNull(new OptIn($framework)->find('barfoo'));
     }
 
     public function testPurgesExpiredTokens(): void
@@ -90,33 +89,32 @@ class OptInTest extends TestCase
             'confirmedOn' => strtotime('yesterday'),
         ];
 
-        $token = $this->mockClassWithProperties(OptInModel::class, $properties);
+        $token = $this->createClassWithPropertiesMock(OptInModel::class, $properties);
         $token
             ->expects($this->once())
             ->method('getRelatedRecords')
             ->willReturn(['tl_member' => 1])
         ;
-
         $token
             ->expects($this->once())
             ->method('delete')
         ;
 
-        $optInAdapter = $this->mockAdapter(['findExpiredTokens']);
+        $optInAdapter = $this->createAdapterMock(['findExpiredTokens']);
         $optInAdapter
             ->expects($this->once())
             ->method('findExpiredTokens')
             ->willReturn([$token])
         ;
 
-        $modelAdapter = $this->mockAdapter(['getClassFromTable']);
+        $modelAdapter = $this->createAdapterMock(['getClassFromTable']);
         $modelAdapter
             ->expects($this->once())
             ->method('getClassFromTable')
             ->willReturn(MemberModel::class)
         ;
 
-        $memberAdapter = $this->mockAdapter(['findMultipleByIds']);
+        $memberAdapter = $this->createAdapterMock(['findMultipleByIds']);
         $memberAdapter
             ->expects($this->once())
             ->method('findMultipleByIds')
@@ -129,8 +127,8 @@ class OptInTest extends TestCase
             MemberModel::class => $memberAdapter,
         ];
 
-        $framework = $this->mockContaoFramework($adapters);
-        (new OptIn($framework))->purgeTokens();
+        $framework = $this->createContaoFrameworkStub($adapters);
+        new OptIn($framework)->purgeTokens();
     }
 
     public function testProlongsExpiredTokens(): void
@@ -140,37 +138,36 @@ class OptInTest extends TestCase
             'confirmedOn' => strtotime('yesterday'),
         ];
 
-        $token = $this->mockClassWithProperties(OptInModel::class, $properties);
+        $token = $this->createClassWithPropertiesMock(OptInModel::class, $properties);
         $token
             ->expects($this->once())
             ->method('getRelatedRecords')
             ->willReturn(['tl_member' => 1])
         ;
-
         $token
             ->expects($this->once())
             ->method('save')
         ;
 
-        $optInAdapter = $this->mockAdapter(['findExpiredTokens']);
+        $optInAdapter = $this->createAdapterMock(['findExpiredTokens']);
         $optInAdapter
             ->expects($this->once())
             ->method('findExpiredTokens')
             ->willReturn([$token])
         ;
 
-        $modelAdapter = $this->mockAdapter(['getClassFromTable']);
+        $modelAdapter = $this->createAdapterMock(['getClassFromTable']);
         $modelAdapter
             ->expects($this->once())
             ->method('getClassFromTable')
             ->willReturn(MemberModel::class)
         ;
 
-        $memberAdapter = $this->mockAdapter(['findMultipleByIds']);
+        $memberAdapter = $this->createAdapterMock(['findMultipleByIds']);
         $memberAdapter
             ->expects($this->once())
             ->method('findMultipleByIds')
-            ->willReturn(new Collection([$this->createMock(MemberModel::class)], 'tl_member'))
+            ->willReturn(new Collection([$this->createStub(MemberModel::class)], 'tl_member'))
         ;
 
         $adapters = [
@@ -179,8 +176,8 @@ class OptInTest extends TestCase
             MemberModel::class => $memberAdapter,
         ];
 
-        $framework = $this->mockContaoFramework($adapters);
-        (new OptIn($framework))->purgeTokens();
+        $framework = $this->createContaoFrameworkStub($adapters);
+        new OptIn($framework)->purgeTokens();
 
         $this->assertSame(strtotime('+3 years', $properties['removeOn']), $token->removeOn);
     }
@@ -189,27 +186,27 @@ class OptInTest extends TestCase
     {
         $properties = [
             'confirmedOn' => 0,
+            'removeOn' => strtotime('-2 days'),
         ];
 
-        $token = $this->mockClassWithProperties(OptInModel::class, $properties);
+        $token = $this->createClassWithPropertiesMock(OptInModel::class, $properties);
         $token
             ->expects($this->never())
             ->method('getRelatedRecords')
         ;
-
         $token
             ->expects($this->once())
             ->method('delete')
         ;
 
-        $optInAdapter = $this->mockAdapter(['findExpiredTokens']);
+        $optInAdapter = $this->createAdapterMock(['findExpiredTokens']);
         $optInAdapter
             ->expects($this->once())
             ->method('findExpiredTokens')
             ->willReturn([$token])
         ;
 
-        $modelAdapter = $this->mockAdapter(['getClassFromTable']);
+        $modelAdapter = $this->createAdapterMock(['getClassFromTable']);
         $modelAdapter
             ->expects($this->never())
             ->method('getClassFromTable')
@@ -220,7 +217,46 @@ class OptInTest extends TestCase
             Model::class => $modelAdapter,
         ];
 
-        $framework = $this->mockContaoFramework($adapters);
-        (new OptIn($framework))->purgeTokens();
+        $framework = $this->createContaoFrameworkStub($adapters);
+        new OptIn($framework)->purgeTokens();
+    }
+
+    public function testKeepsUnconfirmedTokensForTwoAdditionalDays(): void
+    {
+        $properties = [
+            'confirmedOn' => 0,
+            'removeOn' => strtotime('-2 days +1 minute'),
+        ];
+
+        $token = $this->createClassWithPropertiesMock(OptInModel::class, $properties);
+        $token
+            ->expects($this->never())
+            ->method('getRelatedRecords')
+        ;
+        $token
+            ->expects($this->never())
+            ->method('delete')
+        ;
+
+        $optInAdapter = $this->createAdapterMock(['findExpiredTokens']);
+        $optInAdapter
+            ->expects($this->once())
+            ->method('findExpiredTokens')
+            ->willReturn([$token])
+        ;
+
+        $modelAdapter = $this->createAdapterMock(['getClassFromTable']);
+        $modelAdapter
+            ->expects($this->never())
+            ->method('getClassFromTable')
+        ;
+
+        $adapters = [
+            OptInModel::class => $optInAdapter,
+            Model::class => $modelAdapter,
+        ];
+
+        $framework = $this->createContaoFrameworkStub($adapters);
+        new OptIn($framework)->purgeTokens();
     }
 }

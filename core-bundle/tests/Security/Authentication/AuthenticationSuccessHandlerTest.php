@@ -119,7 +119,7 @@ class AuthenticationSuccessHandlerTest extends TestCase
         $token
             ->expects($this->once())
             ->method('getUser')
-            ->willReturn($this->createMock(UserInterface::class))
+            ->willReturn($this->createStub(UserInterface::class))
         ;
 
         $handler = $this->getHandler();
@@ -130,9 +130,9 @@ class AuthenticationSuccessHandlerTest extends TestCase
 
     public function testUsesTheUrlOfThePage(): void
     {
-        $model = $this->createMock(PageModel::class);
+        $model = $this->createStub(PageModel::class);
 
-        $adapter = $this->mockAdapter(['findFirstActiveByMemberGroups']);
+        $adapter = $this->createAdapterMock(['findFirstActiveByMemberGroups']);
         $adapter
             ->expects($this->once())
             ->method('findFirstActiveByMemberGroups')
@@ -140,7 +140,7 @@ class AuthenticationSuccessHandlerTest extends TestCase
             ->willReturn($model)
         ;
 
-        $framework = $this->mockContaoFramework([PageModel::class => $adapter]);
+        $framework = $this->createContaoFrameworkStub([PageModel::class => $adapter]);
 
         $urlGenerator = $this->createMock(ContentUrlGenerator::class);
         $urlGenerator
@@ -160,7 +160,7 @@ class AuthenticationSuccessHandlerTest extends TestCase
             ->method('save')
         ;
 
-        $token = $this->createMock(TokenInterface::class);
+        $token = $this->createStub(TokenInterface::class);
         $token
             ->method('getUser')
             ->willReturn($user)
@@ -174,7 +174,7 @@ class AuthenticationSuccessHandlerTest extends TestCase
 
     public function testUsesTheDefaultUrlIfNotAPageModel(): void
     {
-        $adapter = $this->mockAdapter(['findFirstActiveByMemberGroups']);
+        $adapter = $this->createAdapterMock(['findFirstActiveByMemberGroups']);
         $adapter
             ->expects($this->once())
             ->method('findFirstActiveByMemberGroups')
@@ -182,7 +182,7 @@ class AuthenticationSuccessHandlerTest extends TestCase
             ->willReturn(null)
         ;
 
-        $framework = $this->mockContaoFramework([PageModel::class => $adapter]);
+        $framework = $this->createContaoFrameworkStub([PageModel::class => $adapter]);
 
         $parameters = [
             '_always_use_target_path' => '0',
@@ -201,7 +201,7 @@ class AuthenticationSuccessHandlerTest extends TestCase
             ->method('save')
         ;
 
-        $token = $this->createMock(TokenInterface::class);
+        $token = $this->createStub(TokenInterface::class);
         $token
             ->method('getUser')
             ->willReturn($user)
@@ -215,13 +215,13 @@ class AuthenticationSuccessHandlerTest extends TestCase
 
     public function testUsesTheTargetPath(): void
     {
-        $adapter = $this->mockAdapter(['findFirstActiveByMemberGroups']);
+        $adapter = $this->createAdapterMock(['findFirstActiveByMemberGroups']);
         $adapter
             ->expects($this->never())
             ->method('findFirstActiveByMemberGroups')
         ;
 
-        $framework = $this->mockContaoFramework([PageModel::class => $adapter]);
+        $framework = $this->createContaoFrameworkStub([PageModel::class => $adapter]);
 
         $parameters = [
             '_always_use_target_path' => '1',
@@ -240,7 +240,7 @@ class AuthenticationSuccessHandlerTest extends TestCase
             ->method('save')
         ;
 
-        $token = $this->createMock(TokenInterface::class);
+        $token = $this->createStub(TokenInterface::class);
         $token
             ->method('getUser')
             ->willReturn($user)
@@ -254,13 +254,13 @@ class AuthenticationSuccessHandlerTest extends TestCase
 
     public function testUsesTheTargetPathFromQueryIfTheUrlIsSigned(): void
     {
-        $adapter = $this->mockAdapter(['findFirstActiveByMemberGroups']);
+        $adapter = $this->createAdapterMock(['findFirstActiveByMemberGroups']);
         $adapter
             ->expects($this->never())
             ->method('findFirstActiveByMemberGroups')
         ;
 
-        $framework = $this->mockContaoFramework([PageModel::class => $adapter]);
+        $framework = $this->createContaoFrameworkStub([PageModel::class => $adapter]);
         $request = new Request(['_target_path' => base64_encode('http://localhost/target')]);
 
         $user = $this->createPartialMock(BackendUser::class, ['save']);
@@ -273,7 +273,7 @@ class AuthenticationSuccessHandlerTest extends TestCase
             ->method('save')
         ;
 
-        $token = $this->createMock(TokenInterface::class);
+        $token = $this->createStub(TokenInterface::class);
         $token
             ->method('getUser')
             ->willReturn($user)
@@ -294,17 +294,11 @@ class AuthenticationSuccessHandlerTest extends TestCase
             ->willReturn('http://localhost/failure')
         ;
 
-        $user = $this->createPartialMock(FrontendUser::class, ['save']);
-        $user
-            ->expects($this->once())
-            ->method('save')
-        ;
-
         $token = $this->createMock(TwoFactorToken::class);
         $token
             ->expects($this->once())
             ->method('getUser')
-            ->willReturn($user)
+            ->willReturn($this->createStub(FrontendUser::class))
         ;
 
         $response = $this->getHandler()->onAuthenticationSuccess($request, $token);
@@ -314,7 +308,7 @@ class AuthenticationSuccessHandlerTest extends TestCase
 
     public function testUnwrapsTwoFactorTokenIfSignedUrlParameterExists(): void
     {
-        $request = Request::create('http://localhost/contao/login-link');
+        $request = Request::create('http://localhost/contao/preview-login');
         $request->query->set(TwoFactorAuthenticator::FLAG_2FA_COMPLETE, '1');
         $request->query->set('_target_path', base64_encode('http://localhost/target/path'));
 
@@ -337,7 +331,6 @@ class AuthenticationSuccessHandlerTest extends TestCase
             ->method('getUser')
             ->willReturn($user)
         ;
-
         $twoFactorToken
             ->expects($this->once())
             ->method('getAuthenticatedToken')
@@ -364,36 +357,29 @@ class AuthenticationSuccessHandlerTest extends TestCase
             ->method('getUri')
             ->willReturn('http://localhost/failure')
         ;
-
         $request
             ->method('getSession')
             ->willReturn($session)
         ;
-
         $request
             ->method('hasSession')
             ->willReturn(true)
         ;
-
         $request
             ->method('isMethodSafe')
             ->willReturn(true)
         ;
-
         $request
             ->method('isXmlHttpRequest')
             ->willReturn(false)
         ;
 
-        $user = $this->createPartialMock(FrontendUser::class, ['save']);
-
         $token = $this->createMock(TwoFactorToken::class);
         $token
             ->expects($this->once())
             ->method('getUser')
-            ->willReturn($user)
+            ->willReturn($this->createStub(FrontendUser::class))
         ;
-
         $token
             ->expects($this->once())
             ->method('getFirewallName')
@@ -421,9 +407,8 @@ class AuthenticationSuccessHandlerTest extends TestCase
         $token
             ->expects($this->once())
             ->method('getUser')
-            ->willReturn($this->createPartialMock(BackendUser::class, ['save']))
+            ->willReturn($this->createStub(BackendUser::class))
         ;
-
         $token
             ->expects($this->once())
             ->method('getFirewallName')
@@ -435,14 +420,14 @@ class AuthenticationSuccessHandlerTest extends TestCase
 
     private function getHandler(ContaoFramework|null $framework = null, LoggerInterface|null $logger = null, bool $checkRequest = false, ContentUrlGenerator|null $urlGenerator = null): AuthenticationSuccessHandler
     {
-        $framework ??= $this->mockContaoFramework();
-        $trustedDeviceManager = $this->createMock(TrustedDeviceManagerInterface::class);
-        $firewallMap = $this->createMock(FirewallMap::class);
-        $tokenStorage = $this->createMock(TokenStorageInterface::class);
-        $urlGenerator ??= $this->createMock(ContentUrlGenerator::class);
-        $logger ??= $this->createMock(LoggerInterface::class);
+        $framework ??= $this->createContaoFrameworkStub();
+        $trustedDeviceManager = $this->createStub(TrustedDeviceManagerInterface::class);
+        $firewallMap = $this->createStub(FirewallMap::class);
+        $tokenStorage = $this->createStub(TokenStorageInterface::class);
+        $urlGenerator ??= $this->createStub(ContentUrlGenerator::class);
+        $logger ??= $this->createStub(LoggerInterface::class);
 
-        $uriSigner = $this->createMock(UriSigner::class);
+        $uriSigner = $this->createStub(UriSigner::class);
         $uriSigner
             ->method('checkRequest')
             ->willReturn($checkRequest)

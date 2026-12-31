@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\DependencyInjection;
 
+use Contao\Config as LegacyConfig;
 use Contao\CoreBundle\DependencyInjection\Configuration;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\Image\ResizeConfiguration;
@@ -36,7 +37,7 @@ class ConfigurationTest extends TestCase
     public function testAddsTheImagineService(): void
     {
         $params = [];
-        $configuration = (new Processor())->processConfiguration($this->configuration, $params);
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
 
         $this->assertNull($configuration['image']['imagine_service']);
 
@@ -48,7 +49,7 @@ class ConfigurationTest extends TestCase
             ],
         ];
 
-        $configuration = (new Processor())->processConfiguration($this->configuration, $params);
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
 
         $this->assertSame('my_super_service', $configuration['image']['imagine_service']);
     }
@@ -65,7 +66,7 @@ class ConfigurationTest extends TestCase
 
         $this->expectException(InvalidConfigurationException::class);
 
-        (new Processor())->processConfiguration($this->configuration, $params);
+        new Processor()->processConfiguration($this->configuration, $params);
     }
 
     public function testReplacesAllImageExtensions(): void
@@ -80,7 +81,7 @@ class ConfigurationTest extends TestCase
             ],
         ];
 
-        $configuration = (new Processor())->processConfiguration($this->configuration, $params);
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
 
         $this->assertSame($extensions, $configuration['image']['valid_extensions']);
     }
@@ -97,7 +98,7 @@ class ConfigurationTest extends TestCase
             ],
         ];
 
-        $configuration = (new Processor())->processConfiguration($this->configuration, $params);
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
 
         $this->assertSame($extensions, $configuration['image']['valid_extensions']);
     }
@@ -114,7 +115,7 @@ class ConfigurationTest extends TestCase
             ],
         ];
 
-        $configuration = (new Processor())->processConfiguration($this->configuration, $params);
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
 
         $this->assertSame($extensions, $configuration['image']['valid_extensions']);
     }
@@ -122,17 +123,25 @@ class ConfigurationTest extends TestCase
     #[DataProvider('getPaths')]
     public function testResolvesThePaths(string $unix, string $windows): void
     {
+        if ('\\' === \DIRECTORY_SEPARATOR) {
+            $targetDir = $windows;
+            $path = 'C:/Temp/contao';
+        } else {
+            $targetDir = $unix;
+            $path = '/tmp/contao';
+        }
+
         $params = [
             [
                 'image' => [
-                    'target_dir' => $windows,
+                    'target_dir' => $targetDir,
                 ],
             ],
         ];
 
-        $configuration = (new Processor())->processConfiguration($this->configuration, $params);
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
 
-        $this->assertSame('C:/Temp/contao', $configuration['image']['target_dir']);
+        $this->assertSame($path, $configuration['image']['target_dir']);
     }
 
     public static function getPaths(): iterable
@@ -158,7 +167,7 @@ class ConfigurationTest extends TestCase
 
         $this->expectException(InvalidConfigurationException::class);
 
-        (new Processor())->processConfiguration($this->configuration, $params);
+        new Processor()->processConfiguration($this->configuration, $params);
     }
 
     public static function getInvalidUploadPaths(): iterable
@@ -179,6 +188,72 @@ class ConfigurationTest extends TestCase
         yield ['web'];
     }
 
+    public function testConfiguresRetentionPeriods(): void
+    {
+        $configuration = new Processor()->processConfiguration($this->configuration, []);
+
+        $this->assertSame(['undo' => 2592000, 'versions' => 7776000, 'logs' => 604800], $configuration['retention']);
+
+        $periods = ['undo' => 0, 'versions' => 1234, 'logs' => 5678];
+        $configuration = new Processor()->processConfiguration($this->configuration, [['retention' => $periods]]);
+
+        $this->assertSame($periods, $configuration['retention']);
+    }
+
+    #[DataProvider('retentionPeriodsProvider')]
+    public function testRejectsNegativeRetentionPeriods(string $key, string $legacyKey): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('contao.retention.'.$key);
+
+        new Processor()->processConfiguration($this->configuration, [['retention' => [$key => -1]]]);
+    }
+
+    #[DataProvider('retentionPeriodsProvider')]
+    public function testMapsLegacyRetentionPeriods(string $key, string $legacyKey): void
+    {
+        $this->assertSame('contao.retention.'.$key, LegacyConfig::getNewKey($legacyKey));
+        $this->assertSame('6.1', LegacyConfig::getDeprecatedSince($legacyKey));
+    }
+
+    public static function retentionPeriodsProvider(): iterable
+    {
+        yield ['undo', 'undoPeriod'];
+        yield ['versions', 'versionPeriod'];
+        yield ['logs', 'logPeriod'];
+    }
+
+    public function testConfiguresTheMaximumFileSize(): void
+    {
+        $configuration = new Processor()->processConfiguration($this->configuration, []);
+
+        $this->assertSame(2048000, $configuration['max_file_upload_size']);
+
+        $configuration = new Processor()->processConfiguration($this->configuration, [['max_file_upload_size' => 1234]]);
+
+        $this->assertSame(1234, $configuration['max_file_upload_size']);
+    }
+
+    public function testMapsTheLegacyMaximumFileSizeConfiguration(): void
+    {
+        $this->assertSame('contao.max_file_upload_size', LegacyConfig::getNewKey('maxFileSize'));
+        $this->assertSame('6.1', LegacyConfig::getDeprecatedSince('maxFileSize'));
+    }
+
+    public function testMapsTheLegacyMaximumPaginationLinksConfiguration(): void
+    {
+        $this->assertSame('contao.pagination.default_range', LegacyConfig::getNewKey('maxPaginationLinks'));
+        $this->assertSame('6.0', LegacyConfig::getDeprecatedSince('maxPaginationLinks'));
+    }
+
+    public function testFailsToGetTheDeprecationVersionOfAnUnknownConfiguration(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('No deprecation version is configured for the "unknown" configuration key.');
+
+        LegacyConfig::getDeprecatedSince('unknown');
+    }
+
     public function testFailsIfAPredefinedImageSizeNameContainsOnlyDigits(): void
     {
         $params = [
@@ -194,7 +269,7 @@ class ConfigurationTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessageMatches('/The image size name "123" cannot contain only digits/');
 
-        (new Processor())->processConfiguration($this->configuration, $params);
+        new Processor()->processConfiguration($this->configuration, $params);
     }
 
     #[DataProvider('getReservedImageSizeNames')]
@@ -213,7 +288,7 @@ class ConfigurationTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessageMatches('/"'.$name.'" is a reserved image size name/');
 
-        (new Processor())->processConfiguration($this->configuration, $params);
+        new Processor()->processConfiguration($this->configuration, $params);
     }
 
     public static function getReservedImageSizeNames(): iterable
@@ -245,7 +320,7 @@ class ConfigurationTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('Invalid configuration for path "contao.crawl.additional_uris": All provided additional URIs must start with either http:// or https://.');
 
-        (new Processor())->processConfiguration($this->configuration, $params);
+        new Processor()->processConfiguration($this->configuration, $params);
     }
 
     public function testAllowsOnlySnakeCaseKeys(): void
@@ -272,7 +347,7 @@ class ConfigurationTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessageMatches('/The attribute name "data-App Name" must be a valid HTML attribute name./');
 
-        (new Processor())->processConfiguration($this->configuration, $params);
+        new Processor()->processConfiguration($this->configuration, $params);
     }
 
     public function testFailsOnInvalidBackupKeepIntervals(): void
@@ -290,7 +365,7 @@ class ConfigurationTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('Invalid configuration for path "contao.backup.keep_intervals": ["foobar"]');
 
-        (new Processor())->processConfiguration($this->configuration, $params);
+        new Processor()->processConfiguration($this->configuration, $params);
     }
 
     public function testMessengerConfiguration(): void
@@ -315,7 +390,7 @@ class ConfigurationTest extends TestCase
                         ],
                         [
                             'transports' => ['prio_normal'],
-                            'options' => ['--sleep=10', '--time-limit=60'],
+                            'options' => ['--sleep=10', '--time-limit=55'],
                             'autoscale' => [
                                 'desired_size' => 10,
                                 'max' => 20,
@@ -323,7 +398,7 @@ class ConfigurationTest extends TestCase
                         ],
                         [
                             'transports' => ['prio_high'],
-                            'options' => ['--sleep=5', '--time-limit=60'],
+                            'options' => ['--sleep=5', '--time-limit=55'],
                             'autoscale' => [
                                 'desired_size' => 5,
                                 'max' => 30,
@@ -335,14 +410,14 @@ class ConfigurationTest extends TestCase
             ],
         ];
 
-        $configuration = (new Processor())->processConfiguration($this->configuration, $params);
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
 
         $this->assertSame(
             [
                 'workers' => [
                     [
                         'transports' => ['prio_low'],
-                        'options' => ['--time-limit=60'],
+                        'options' => ['--time-limit=55'],
                         'autoscale' => [
                             'enabled' => false,
                             'min' => 1,
@@ -350,7 +425,7 @@ class ConfigurationTest extends TestCase
                     ],
                     [
                         'transports' => ['prio_normal'],
-                        'options' => ['--sleep=10', '--time-limit=60'],
+                        'options' => ['--sleep=10', '--time-limit=55'],
                         'autoscale' => [
                             'desired_size' => 10,
                             'max' => 20,
@@ -360,7 +435,7 @@ class ConfigurationTest extends TestCase
                     ],
                     [
                         'transports' => ['prio_high'],
-                        'options' => ['--sleep=5', '--time-limit=60'],
+                        'options' => ['--sleep=5', '--time-limit=55'],
                         'autoscale' => [
                             'desired_size' => 5,
                             'max' => 30,
@@ -378,13 +453,13 @@ class ConfigurationTest extends TestCase
         );
 
         try {
-            (new Processor())->processConfiguration($this->configuration, [
+            new Processor()->processConfiguration($this->configuration, [
                 [
                     'messenger' => [
                         'workers' => [
                             [
                                 'transports' => ['prio_normal'],
-                                'options' => ['--sleep=10', '--time-limit=60'],
+                                'options' => ['--sleep=10', '--time-limit=55'],
                                 'autoscale' => [
                                     'enabled' => true,
                                 ],
@@ -401,13 +476,13 @@ class ConfigurationTest extends TestCase
         }
 
         try {
-            (new Processor())->processConfiguration($this->configuration, [
+            new Processor()->processConfiguration($this->configuration, [
                 [
                     'messenger' => [
                         'workers' => [
                             [
                                 'transports' => ['prio_normal'],
-                                'options' => ['--sleep=10', '--time-limit=60'],
+                                'options' => ['--sleep=10', '--time-limit=55'],
                                 'autoscale' => [
                                     'enabled' => true,
                                     'desired_size' => 10,
@@ -440,7 +515,7 @@ class ConfigurationTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('Invalid configuration for path "contao.messenger.web_worker.grace_period": Must be a valid string for \DateInterval(). "nonsense" given.');
 
-        (new Processor())->processConfiguration($this->configuration, $params);
+        new Processor()->processConfiguration($this->configuration, $params);
     }
 
     #[DataProvider('invalidAllowedInlineStylesRegexProvider')]
@@ -459,7 +534,7 @@ class ConfigurationTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage($exceptionMessage);
 
-        (new Processor())->processConfiguration($this->configuration, $params);
+        new Processor()->processConfiguration($this->configuration, $params);
     }
 
     public static function invalidAllowedInlineStylesRegexProvider(): iterable
@@ -478,7 +553,7 @@ class ConfigurationTest extends TestCase
     #[DataProvider('cronConfigurationProvider')]
     public function testValidCronConfiguration(array $params, bool|string $expected): void
     {
-        $configuration = (new Processor())->processConfiguration($this->configuration, $params);
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
 
         $this->assertSame($expected, $configuration['cron']['web_listener']);
     }
@@ -496,25 +571,29 @@ class ConfigurationTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('The value "foobar" is not allowed for path "contao.cron.web_listener". Permissible values: "auto", true, false');
 
-        (new Processor())->processConfiguration($this->configuration, $params);
+        new Processor()->processConfiguration($this->configuration, $params);
     }
 
     public static function cronConfigurationProvider(): iterable
     {
         yield 'Default value' => [
-            [], 'auto',
+            [],
+            'auto',
         ];
 
         yield 'Explicit auto' => [
-            [['cron' => ['web_listener' => 'auto']]], 'auto',
+            [['cron' => ['web_listener' => 'auto']]],
+            'auto',
         ];
 
         yield 'Explicit false' => [
-            [['cron' => ['web_listener' => false]]], false,
+            [['cron' => ['web_listener' => false]]],
+            false,
         ];
 
         yield 'Explicit true' => [
-            [['cron' => ['web_listener' => true]]], true,
+            [['cron' => ['web_listener' => true]]],
+            true,
         ];
     }
 
@@ -530,7 +609,7 @@ class ConfigurationTest extends TestCase
             ],
         ];
 
-        $configuration = (new Processor())->processConfiguration($this->configuration, $params);
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
 
         $this->assertArrayHasKey('resampling-filter', $configuration['image']['imagine_options']);
         $this->assertSame(ImageInterface::FILTER_LANCZOS, $configuration['image']['imagine_options']['resampling-filter']);
@@ -545,7 +624,7 @@ class ConfigurationTest extends TestCase
             ],
         ];
 
-        $configuration = (new Processor())->processConfiguration($this->configuration, $params);
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
 
         $this->assertArrayHasKey('resampling-filter', $configuration['image']['imagine_options']);
         $this->assertSame(ImageInterface::FILTER_UNDEFINED, $configuration['image']['imagine_options']['resampling-filter']);

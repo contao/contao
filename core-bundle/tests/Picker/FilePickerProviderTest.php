@@ -44,7 +44,8 @@ class FilePickerProviderTest extends TestCase
 
         $picker = $this->getPicker();
         $item = $picker->createMenuItem(new PickerConfig('link', [], '', 'filePicker'));
-        $uri = 'contao_backend?do=files&popup=1&picker='.strtr(base64_encode($config), '+/=', '-_,');
+
+        $uri = 'contao_backend?do=files&popup=1&picker='.rtrim(strtr(base64_encode($config), '+/', '-_'), '=');
 
         $this->assertSame('File picker', $item->getLabel());
         $this->assertSame(['class' => 'filePicker'], $item->getLinkAttributes());
@@ -179,6 +180,17 @@ class FilePickerProviderTest extends TestCase
         );
     }
 
+    public function testPreselectsUrlEncodedFilePathsWithoutEncodingThemTwice(): void
+    {
+        $picker = $this->getPicker();
+        $path = 'files/my%20folder/photo%20%231%2C%20100%25.jpg';
+        $extras = ['urlEncoded' => true];
+
+        $this->assertSame([$path], $picker->getDcaAttributes(new PickerConfig('file', $extras, $path))['value']);
+        $this->assertSame($path, $picker->getDcaAttributes(new PickerConfig('link', $extras, $path))['value']);
+        $this->assertSame(['files/my%2520image.jpg'], $picker->getDcaAttributes(new PickerConfig('file', [], 'files/my%20image.jpg'))['value']);
+    }
+
     public function testConvertsTheDcaValue(): void
     {
         $picker = $this->getPicker();
@@ -228,7 +240,7 @@ class FilePickerProviderTest extends TestCase
             ->willReturn($accessGranted ?? false)
         ;
 
-        $menuFactory = $this->createMock(FactoryInterface::class);
+        $menuFactory = $this->createStub(FactoryInterface::class);
         $menuFactory
             ->method('createItem')
             ->willReturnCallback(
@@ -244,30 +256,29 @@ class FilePickerProviderTest extends TestCase
             )
         ;
 
-        $router = $this->createMock(RouterInterface::class);
+        $router = $this->createStub(RouterInterface::class);
         $router
             ->method('generate')
             ->willReturnCallback(static fn (string $name, array $params): string => $name.'?'.http_build_query($params))
         ;
 
-        $filesModel = $this->mockClassWithProperties(FilesModel::class);
+        $filesModel = $this->createClassWithPropertiesStub(FilesModel::class);
         $filesModel->path = '/foobar';
         $filesModel->uuid = StringUtil::uuidToBin('82243f46-a4c3-11e3-8e29-000c29e44aea');
 
-        $adapter = $this->mockAdapter(['findByUuid', 'findByPath']);
+        $adapter = $this->createAdapterStub(['findByUuid', 'findByPath']);
         $adapter
             ->method('findByUuid')
             ->willReturn($filesModel)
         ;
-
         $adapter
             ->method('findByPath')
             ->willReturnOnConsecutiveCalls($filesModel, null)
         ;
 
-        $framwork = $this->mockContaoFramework([FilesModel::class => $adapter]);
+        $framwork = $this->createContaoFrameworkStub([FilesModel::class => $adapter]);
 
-        $translator = $this->createMock(TranslatorInterface::class);
+        $translator = $this->createStub(TranslatorInterface::class);
         $translator
             ->method('trans')
             ->willReturn('File picker')

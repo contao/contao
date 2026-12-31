@@ -16,6 +16,8 @@ use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\Database\Installer;
 use Doctrine\Bundle\DoctrineBundle\Registry;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
+use Doctrine\DBAL\Schema\Name\UnqualifiedName;
+use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
 
@@ -64,31 +66,24 @@ class DcaSchemaProvider
 
             if (isset($definitions['SCHEMA_FIELDS'])) {
                 foreach ($definitions['SCHEMA_FIELDS'] as $fieldName => $conf) {
-                    if ($table->hasColumn($fieldName)) {
+                    if ($table->hasColumn($conf['name'] ?? $fieldName)) {
                         continue;
                     }
 
                     $options = $conf;
-                    unset($options['name'], $options['type']);
 
                     // Use the binary collation if the "case_sensitive" option is set
-                    if ($this->isCaseSensitive($conf)) {
+                    if (true === ($options['platformOptions']['case_sensitive'] ?? null)) {
                         $options['platformOptions']['collation'] = $this->getBinaryCollation($table);
                     }
 
-                    if (isset($options['customSchemaOptions']['charset'])) {
-                        $options['platformOptions']['charset'] = $options['customSchemaOptions']['charset'];
+                    if (isset($options['platformOptions']['collation']) && !isset($options['platformOptions']['charset'])) {
+                        $options['platformOptions']['charset'] = explode('_', (string) $options['platformOptions']['collation'], 2)[0];
                     }
 
-                    if (isset($options['customSchemaOptions']['collation'])) {
-                        if (!isset($options['customSchemaOptions']['charset'])) {
-                            $options['platformOptions']['charset'] = explode('_', (string) $options['customSchemaOptions']['collation'], 2)[0];
-                        }
+                    unset($options['name'], $options['type']);
 
-                        $options['platformOptions']['collation'] = $options['customSchemaOptions']['collation'];
-                    }
-
-                    $table->addColumn($conf['name'], $conf['type'], $options);
+                    $table->addColumn($conf['name'] ?? $fieldName, $conf['type'], $options);
                 }
             }
 
@@ -143,7 +138,7 @@ class DcaSchemaProvider
         if (null !== $def) {
             if (preg_match('/default (\'[^\']*\'|\d+(?:\.\d+)?)/i', $def, $match)) {
                 if (is_numeric($match[1])) {
-                    $default = $match[1] * 1;
+                    $default = $match[1];
                 } else {
                     $default = trim($match[1], "'");
                 }
@@ -165,20 +160,20 @@ class DcaSchemaProvider
         }
 
         $options = [
-            'length' => $length,
             'unsigned' => $unsigned,
             'fixed' => $fixed,
             'default' => $default,
             'notnull' => $notnull,
-            'scale' => null,
-            'precision' => null,
             'autoincrement' => $autoincrement,
-            'comment' => null,
         ];
 
+        if (null !== $length) {
+            $options['length'] = $length;
+        }
+
         if (null !== $scale && null !== $precision) {
-            $options['scale'] = $scale;
-            $options['precision'] = $precision;
+            $options['scale'] = (int) $scale;
+            $options['precision'] = (int) $precision;
         }
 
         $platformOptions = [];
@@ -261,7 +256,13 @@ class DcaSchemaProvider
                 throw new \RuntimeException(\sprintf('Primary key definition "%s" could not be parsed.', $sql));
             }
 
-            $table->setPrimaryKey($matches[1]);
+            $editor = PrimaryKeyConstraint::editor();
+
+            foreach ($matches[1] as $column) {
+                $editor->addColumnName(UnqualifiedName::unquoted($column));
+            }
+
+            $table->addPrimaryKeyConstraint($editor->create());
 
             return;
         }
@@ -295,7 +296,7 @@ class DcaSchemaProvider
     /**
      * Returns the SQL definitions from the Contao installer.
      *
-     * @return array<string, array<string, string|array<string, string|array<string>>>>
+     * @return array<string, array<string, string|array<string, string|array<string|array>>>>
      */
     private function getSqlDefinitions(): array
     {
@@ -324,13 +325,8 @@ class DcaSchemaProvider
             return null;
         }
 
-        if ($col->hasPlatformOption('collation')) {
-            $collation = $col->getPlatformOption('collation');
-        } else {
-            $collation = $table->getOption('collate');
-        }
-
         $defaultLength = $this->getDefaultIndexLength($table);
+        $collation = $col->getCollation() ?? $table->getOption('collate');
         $bytes = str_starts_with($collation, 'utf8mb4') ? 4 : 3;
         $indexLength = (int) floor($defaultLength / $bytes);
 
@@ -402,15 +398,6 @@ class DcaSchemaProvider
         }
 
         return $this->defaultIndexLength = 3072;
-    }
-
-    private function isCaseSensitive(array $config): bool
-    {
-        if (!isset($config['customSchemaOptions']['case_sensitive'])) {
-            return false;
-        }
-
-        return true === $config['customSchemaOptions']['case_sensitive'];
     }
 
     /**

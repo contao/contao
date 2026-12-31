@@ -66,6 +66,7 @@ class FilesyncCommandTest extends TestCase
     public function testRenderStats(): void
     {
         $clock = new MockClock();
+
         $manager = $this->createMock(DbafsManager::class);
         $manager
             ->expects($this->once())
@@ -151,6 +152,6 @@ class FilesyncCommandTest extends TestCase
 
     private function getCommand(DbafsManager|null $manager = null, ClockInterface $clock = new NativeClock()): FilesyncCommand
     {
-        return new FilesyncCommand($manager ?? $this->createMock(DbafsManager::class), $clock);
+        return new FilesyncCommand($manager ?? $this->createStub(DbafsManager::class), $clock);
     }
 }

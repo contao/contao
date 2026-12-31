@@ -90,11 +90,7 @@ class DebugContaoTwigCommand extends Command
             $node = &$prefixTree;
 
             foreach ($parts as $part) {
-                /** @phpstan-ignore isset.offset */
-                if (!isset($node[$part])) {
-                    $node[$part] = [];
-                }
-
+                $node[$part] ??= [];
                 $node = &$node[$part];
             }
 
@@ -205,17 +201,15 @@ class DebugContaoTwigCommand extends Command
                     ];
                 }
 
-                if (!str_ends_with($name, '.html5')) {
-                    $rows = [
-                        ...$rows,
-                        ...$this->formatMultiline(
-                            'Preview',
-                            $this->createPreview($templateInformation->getCode()),
-                            $codeCellStyle,
-                        ),
-                        ['', ''],
-                    ];
-                }
+                $rows = [
+                    ...$rows,
+                    ...$this->formatMultiline(
+                        'Preview',
+                        $this->createPreview($templateInformation->getCode()),
+                        $codeCellStyle,
+                    ),
+                    ['', ''],
+                ];
 
                 $rows[] = new TableSeparator();
             }
@@ -250,6 +244,9 @@ class DebugContaoTwigCommand extends Command
         return trim($shortened);
     }
 
+    /**
+     * @return non-empty-list<array{string, TableCell}>
+     */
     private function formatMultiline(string $attribute, string $multilineValue, TableCellStyle $style): array
     {
         $lines = explode("\n", $multilineValue);

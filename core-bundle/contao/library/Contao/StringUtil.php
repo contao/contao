@@ -40,7 +40,8 @@ class StringUtil
 		$strString = preg_replace('/[\t\n\r]+/', ' ', $strString);
 		$strString = strip_tags($strString);
 
-		if (mb_strlen($strString) <= $intNumberOfChars)
+		// Count entities as one character like the loop below does
+		if (mb_strlen(static::decodeEntities($strString)) <= $intNumberOfChars)
 		{
 			return $strString;
 		}
@@ -59,7 +60,7 @@ class StringUtil
 				continue;
 			}
 
-			// If the first word is longer than $intNumberOfChars already, shorten it
+			// If the first word is already longer than $intNumberOfChars, shorten it
 			// with mb_substr() so the method does not return an empty string.
 			if (empty($arrWords))
 			{
@@ -204,19 +205,32 @@ class StringUtil
 	 * @param integer $strQuoteStyle The quote style (defaults to ENT_QUOTES)
 	 * @param string  $strCharset    An optional charset
 	 *
-	 * @return string The decoded string
+	 * @return string|array<string|array<string|array<string|array>>> The decoded string
 	 */
 	public static function decodeEntities($strString, $strQuoteStyle=ENT_QUOTES)
 	{
-		if ((string) $strString === '')
+		$replace = static function (&$value) use ($strQuoteStyle) {
+			if (\is_string($value))
+			{
+				$value = preg_replace('/(&#*\w+)[\x00-\x20]+;/i', '$1;', $value);
+				$value = preg_replace('/(&#x*)([0-9a-f]+);/i', '$1$2;', $value);
+				$value = html_entity_decode($value, $strQuoteStyle | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
+			}
+
+			// Cast the value to string (backwards compatibility)
+			$value = (string) $value;
+		};
+
+		if (\is_array($strString))
 		{
-			return '';
+			array_walk_recursive($strString, $replace);
+		}
+		else
+		{
+			$replace($strString);
 		}
 
-		$strString = preg_replace('/(&#*\w+)[\x00-\x20]+;/i', '$1;', $strString);
-		$strString = preg_replace('/(&#x*)([0-9a-f]+);/i', '$1$2;', $strString);
-
-		return html_entity_decode($strString, $strQuoteStyle | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
+		return $strString;
 	}
 
 	/**
@@ -224,11 +238,34 @@ class StringUtil
 	 *
 	 * @param string|array $strBuffer The string with the entities to be replaced
 	 *
-	 * @return string|array The string with the tags in square brackets
+	 * @return ($strBuffer is string ? string : array) The string with the tags in square brackets
 	 */
-	public static function convertBasicEntities($strBuffer)
+	public static function convertBasicEntities($strBuffer, $blnForHtml=true)
 	{
-		return str_replace(array('&amp;', '&lt;', '&gt;', '&nbsp;', '&shy;', '&ZeroWidthSpace;'), array('[&]', '[lt]', '[gt]', '[nbsp]', '[-]', '[zwsp]'), $strBuffer);
+		$from = $blnForHtml
+			? array('&lsqb;', '&rsqb;', '&lsqb;', '&amp;', '&lt;', '&gt;', '&nbsp;', '&shy;', '&ZeroWidthSpace;')
+			: array('[', ']', '[lsqb[rsqb]', '&', '<', '>', "\u{A0}", "\u{AD}", "\u{200B}")
+		;
+
+		$to = array('[lsqb]', '[rsqb]', '[lsqb]', '[&]', '[lt]', '[gt]', '[nbsp]', '[-]', '[zwsp]');
+
+		$replace = static function (&$value) use ($from, $to) {
+			if (\is_string($value))
+			{
+				$value = str_replace($from, $to, $value);
+			}
+		};
+
+		if (\is_array($strBuffer))
+		{
+			array_walk_recursive($strBuffer, $replace);
+		}
+		else
+		{
+			$replace($strBuffer);
+		}
+
+		return $strBuffer;
 	}
 
 	/**
@@ -236,11 +273,34 @@ class StringUtil
 	 *
 	 * @param string|array $strBuffer The string with the tags to be replaced
 	 *
-	 * @return string|array The string with the original entities
+	 * @return ($strBuffer is string ? string : array) The string with the original entities
 	 */
-	public static function restoreBasicEntities($strBuffer)
+	public static function restoreBasicEntities($strBuffer, $blnForHtml=true)
 	{
-		return str_replace(array('[&]', '[&amp;]', '[lt]', '[gt]', '[nbsp]', '[-]', '[zwsp]'), array('&amp;', '&amp;', '&lt;', '&gt;', '&nbsp;', '&shy;', '&ZeroWidthSpace;'), $strBuffer);
+		$from = array('[&]', '[&amp;]', '[lt]', '[gt]', '[nbsp]', '[-]', '[zwsp]', '[lsqb]', '[rsqb]');
+
+		$to = $blnForHtml
+			? array('&amp;', '&amp;', '&lt;', '&gt;', '&nbsp;', '&shy;', '&ZeroWidthSpace;', '&lsqb;', '&rsqb;')
+			: array('&', '&', '<', '>', "\u{A0}", "\u{AD}", "\u{200B}", '[', ']')
+		;
+
+		$replace = static function (&$value) use ($from, $to) {
+			if (\is_string($value))
+			{
+				$value = str_replace($from, $to, $value);
+			}
+		};
+
+		if (\is_array($strBuffer))
+		{
+			array_walk_recursive($strBuffer, $replace);
+		}
+		else
+		{
+			$replace($strBuffer);
+		}
+
+		return $strBuffer;
 	}
 
 	/**
@@ -252,7 +312,6 @@ class StringUtil
 	 */
 	public static function generateAlias($strString)
 	{
-		$strString = static::decodeEntities($strString);
 		$strString = static::standardize(strip_tags($strString));
 
 		// Remove the prefix if the alias is not numeric (see #707)
@@ -273,10 +332,7 @@ class StringUtil
 	 */
 	public static function prepareSlug($strSlug)
 	{
-		$strSlug = static::stripInsertTags($strSlug);
-		$strSlug = static::decodeEntities($strSlug);
-
-		return $strSlug;
+		return static::stripInsertTags($strSlug);
 	}
 
 	/**
@@ -336,7 +392,7 @@ class StringUtil
 	 * @param string $strString      The string
 	 * @param string $strAllowedTags A list of allowed HTML tags
 	 *
-	 * @return array The e-mail addresses
+	 * @return array<string> The e-mail addresses
 	 */
 	public static function extractEmail($strString, $strAllowedTags='')
 	{
@@ -393,7 +449,7 @@ class StringUtil
 	 *
 	 * @param string $strEmail A friendly-name e-mail address
 	 *
-	 * @return array An array with name and e-mail address
+	 * @return array{0: string, 1: string} An array with name and e-mail address
 	 */
 	public static function splitFriendlyEmail($strEmail)
 	{
@@ -450,7 +506,7 @@ class StringUtil
 	 * @param string $strString    The string to split
 	 * @param string $strDelimiter An optional delimiter
 	 *
-	 * @return array The string chunks
+	 * @return list<string> The string chunks
 	 */
 	public static function splitCsv($strString, $strDelimiter=',')
 	{
@@ -486,6 +542,30 @@ class StringUtil
 	public static function binToUuid($data)
 	{
 		return implode('-', unpack('H8time_low/H4time_mid/H4time_high/H4clock_seq/H12node', $data));
+	}
+
+	/**
+	 * Converts binary UUIDs to string if detected.
+	 * Also supports serialized arrays (e.g. from the fileTree widget),
+	 * even when they are nested (e.g. from the rowWizard widget).
+	 */
+	public static function ensureStringUuids(mixed $data): mixed
+	{
+		if (!\is_string($data) && !\is_array($data))
+		{
+			return $data;
+		}
+
+		$deserialized = self::deserialize($data);
+
+		if (\is_array($deserialized))
+		{
+			$processed = array_map(self::ensureStringUuids(...), $deserialized);
+
+			return \is_string($data) ? serialize($processed) : $processed;
+		}
+
+		return Validator::isBinaryUuid($data) ? self::binToUuid($data) : $data;
 	}
 
 	/**
@@ -568,9 +648,14 @@ class StringUtil
 	 * @param string $data The markup string
 	 *
 	 * @return string The markup with file paths converted to insert tags
+	 *
+	 * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7.
+	 *             Use toStorage() on the contao.insert_tag.rich_text_url_converter service instead.
 	 */
 	public static function srcToInsertTag($data)
 	{
+		trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "toStorage()" on the "contao.insert_tag.rich_text_url_converter" service instead.', __METHOD__);
+
 		$return = '';
 		$paths = preg_split('/((src|href)="([^"]+)")/i', $data, -1, PREG_SPLIT_DELIM_CAPTURE);
 
@@ -604,9 +689,14 @@ class StringUtil
 	 * @param string $data The markup string
 	 *
 	 * @return string The markup with insert tags converted to file paths
+	 *
+	 * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7.
+	 *             Use toEditor() on the contao.insert_tag.rich_text_url_converter service instead.
 	 */
 	public static function insertTagToSrc($data)
 	{
+		trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "toEditor()" on the "contao.insert_tag.rich_text_url_converter" service instead.', __METHOD__);
+
 		$paths = preg_split('/((src|href)="([^"]*){{file::([^"}|]+)[^"}]*}}")/i', $data, -1, PREG_SPLIT_DELIM_CAPTURE);
 
 		if (!$paths)
@@ -646,9 +736,14 @@ class StringUtil
 	 * @param string $data The markup string
 	 *
 	 * @return string
+	 *
+	 * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7.
+	 *             Use toStorage() on the contao.insert_tag.rich_text_url_converter service instead.
 	 */
 	public static function addBasePath($data)
 	{
+		trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "toStorage()" on the "contao.insert_tag.rich_text_url_converter" service instead.', __METHOD__);
+
 		$return = '';
 		$paths = preg_split('/((src|href)="([^"]+)")/i', $data, -1, PREG_SPLIT_DELIM_CAPTURE);
 
@@ -680,9 +775,14 @@ class StringUtil
 	 * @param string $data The markup string
 	 *
 	 * @return string
+	 *
+	 * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7.
+	 *             Use toEditor() on the contao.insert_tag.rich_text_url_converter service instead.
 	 */
 	public static function removeBasePath($data)
 	{
+		trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "toEditor()" on the "contao.insert_tag.rich_text_url_converter" service instead.', __METHOD__);
+
 		$return = '';
 		$paths = preg_split('/((src|href)="\{\{env::base_path}}\/([^"]+)")/i', $data, -1, PREG_SPLIT_DELIM_CAPTURE);
 
@@ -819,7 +919,7 @@ class StringUtil
 	 *
 	 * @return string The converted string
 	 */
-	public static function specialchars($strString, $blnStripInsertTags=false, $blnDoubleEncode=false)
+	public static function specialchars($strString, $blnStripInsertTags=false, $blnDoubleEncode=true)
 	{
 		if ($blnStripInsertTags)
 		{
@@ -838,7 +938,7 @@ class StringUtil
 	 *
 	 * @return string The converted string
 	 */
-	public static function specialcharsAttribute($strString, $blnStripInsertTags=false, $blnDoubleEncode=false)
+	public static function specialcharsAttribute($strString, $blnStripInsertTags=false, $blnDoubleEncode=true)
 	{
 		$strString = self::specialchars($strString, $blnStripInsertTags, $blnDoubleEncode);
 
@@ -865,7 +965,7 @@ class StringUtil
 	 *
 	 * @return string The converted string
 	 */
-	public static function specialcharsUrl($strString, $blnStripInsertTags=false, $blnDoubleEncode=false)
+	public static function specialcharsUrl($strString, $blnStripInsertTags=false, $blnDoubleEncode=true)
 	{
 		$strString = self::specialchars($strString, $blnStripInsertTags, $blnDoubleEncode);
 
@@ -964,7 +1064,7 @@ class StringUtil
 	 * @param mixed   $varValue      The serialized string
 	 * @param boolean $blnForceArray True to always return an array
 	 *
-	 * @return mixed The unserialized array or the unprocessed input value
+	 * @return ($blnForceArray is true ? array : mixed) The unserialized array or the unprocessed input value
 	 */
 	public static function deserialize($varValue, $blnForceArray=false)
 	{
@@ -1026,7 +1126,7 @@ class StringUtil
 	 * @param string $strPattern The split pattern
 	 * @param string $strString  The input string
 	 *
-	 * @return array The fragments array
+	 * @return list<string> The fragments array
 	 */
 	public static function trimsplit($strPattern, $strString)
 	{
@@ -1139,7 +1239,7 @@ class StringUtil
 
 		if (!preg_match('/^(-?)(\d)\.(\d+)e([+-]\d+)$/', \sprintf('%.' . ($precision - 1) . 'e', $number), $match))
 		{
-			throw new \InvalidArgumentException(\sprintf('Unable to convert "%s" into a string representation.', $number));
+			throw new \InvalidArgumentException(\sprintf('Unable to convert "%s" into a string representation.', is_nan($number) ? 'NAN' : $number));
 		}
 
 		$significantDigits = rtrim($match[2] . $match[3], '0');

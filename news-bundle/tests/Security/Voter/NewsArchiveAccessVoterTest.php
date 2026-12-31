@@ -12,13 +12,13 @@ declare(strict_types=1);
 
 namespace Contao\NewsBundle\Tests\Security\Voter;
 
-use Contao\CoreBundle\Tests\Security\Voter\DataContainer\AbstractAccessVoterTestCase;
 use Contao\NewsBundle\Security\ContaoNewsPermissions;
 use Contao\NewsBundle\Security\Voter\NewsArchiveAccessVoter;
+use Contao\TestCase\AbstractAccessVoterTestCase;
 
 class NewsArchiveAccessVoterTest extends AbstractAccessVoterTestCase
 {
-    public static function votesProvider(): \Generator
+    public static function votesProvider(): iterable
     {
         // Permission granted, so abstain! Our voters either deny or abstain, they must
         // never grant access (see #6201).

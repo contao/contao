@@ -2,10 +2,18 @@
 
 declare(strict_types=1);
 
+/*
+ * This file is part of Contao.
+ *
+ * (c) Leo Feyer
+ *
+ * @license LGPL-3.0-or-later
+ */
+
 namespace Contao\CoreBundle\Filesystem;
 
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
-use Contao\CoreBundle\Filesystem\PublicUri\OptionsInterface;
+use Contao\CoreBundle\Filesystem\PublicUri\Options;
 use Psr\Http\Message\UriInterface;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Uid\Uuid;
@@ -41,7 +49,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
         $this->inner = $virtualFilesystem;
 
         // Normalize
-        $allowedDirectories = array_map(static fn (string $path): string => Path::canonicalize($path), $allowedDirectories);
+        $allowedDirectories = array_map(Path::canonicalize(...), $allowedDirectories);
         sort($allowedDirectories);
 
         $prefixPaths = [];
@@ -185,24 +193,27 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
         $this->inner->move($sourcePath, $destinationPath, $options);
     }
 
-    public function get(Uuid|string $location, int $accessFlags = self::NONE): FilesystemItem|null
+    protected function doGet(Uuid|string $location, int $accessFlags): FilesystemItem|null
     {
         $path = $this->resolveLocation($location);
 
         if ($this->isTrailPath($path) || $this->isAllowedPath($path)) {
-            return $this->getTrailItem($path);
+            return $this->getTrailItem($path, $accessFlags);
         }
 
         if (!$this->isAccessible($path, true)) {
             return null;
         }
 
-        return $this->inner->get($path, $accessFlags)?->withStorage($this);
+        return $this->inner->get($path, $accessFlags);
     }
 
-    public function listContents(Uuid|string $location, bool $deep = false, int $accessFlags = self::NONE): FilesystemItemIterator
+    /**
+     * @return \Generator<FilesystemItem>
+     */
+    protected function doListContents(Uuid|string $location, bool $deep, int $accessFlags): \Generator
     {
-        return new FilesystemItemIterator($this->doListContents($this->resolveLocation($location), $deep, $accessFlags));
+        return $this->listAtPath($this->resolveLocation($location), $deep, $accessFlags);
     }
 
     public function getLastModified(Uuid|string $location, int $accessFlags = self::NONE): int
@@ -258,7 +269,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
         return $path;
     }
 
-    public function generatePublicUri(Uuid|string $location, OptionsInterface|null $options = null): UriInterface|null
+    public function generatePublicUri(Uuid|string $location, Options|null $options = null): UriInterface|null
     {
         if (!$this->isAccessible($path = $this->resolveLocation($location))) {
             return null;
@@ -284,15 +295,15 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
     /**
      * @return \Generator<FilesystemItem>
      */
-    private function doListContents(string $path, bool $deep, int $accessFlags): \Generator
+    private function listAtPath(string $path, bool $deep, int $accessFlags): \Generator
     {
         // Virtual root trail: yield items directly
         if ($this->isTrailPath($path) && !\in_array('', $this->prefixPaths, true)) {
             foreach ($this->getAccessibleDirectSubPaths($path) as $subPath) {
-                yield $this->getTrailItem($subPath);
+                yield $this->getTrailItem($subPath, $accessFlags);
 
                 if ($deep) {
-                    yield from $this->doListContents($subPath, true, $accessFlags);
+                    yield from $this->listAtPath($subPath, true, $accessFlags);
                 }
             }
 
@@ -304,9 +315,7 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
         }
 
         // Accessible directories: delegate to inner storage
-        foreach ($this->inner->listContents($path, $deep, $accessFlags) as $item) {
-            yield $item->withStorage($this);
-        }
+        yield from $this->inner->listContents($path, $deep, $accessFlags);
     }
 
     /**
@@ -327,10 +336,8 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
      */
     private function isAccessible(string $path, bool $requireFullOwnership = false): bool
     {
-        foreach ($this->prefixPaths as $prefixPath) {
-            if (Path::isBasePath($prefixPath, $path)) {
-                return true;
-            }
+        if (array_any($this->prefixPaths, static fn ($prefixPath) => Path::isBasePath($prefixPath, $path))) {
+            return true;
         }
 
         return !$requireFullOwnership && $this->isTrailPath($path);
@@ -361,8 +368,28 @@ class DirectoryFilterVirtualFilesystem implements VirtualFilesystemInterface
         return $accessiblePaths;
     }
 
-    private function getTrailItem(string $path): FilesystemItem
+    private function getTrailItem(string $path, int $accessFlags): FilesystemItem
     {
-        return new FilesystemItem(false, $path, extraMetadata: new ExtraMetadata([]), storage: $this);
+        if (!$this->isAllowedPath($path)) {
+            return new FilesystemItem(false, $path);
+        }
+
+        return new FilesystemItem(
+            false,
+            $path,
+            lastModified: function () use ($path, $accessFlags): int|null {
+                try {
+                    return $this->getLastModified($path, $accessFlags);
+                } catch (VirtualFilesystemException $e) {
+                    // Allowed directories can be visible before they exist in storage.
+                    if (!$this->inner->directoryExists($path, $accessFlags & ~self::FORCE_SYNC)) {
+                        return null;
+                    }
+
+                    throw $e;
+                }
+            },
+            extraMetadata: fn () => $this->getExtraMetadata($path, $accessFlags),
+        );
     }
 }

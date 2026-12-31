@@ -18,6 +18,13 @@ use Symfony\Component\Filesystem\Path;
 class ThemeNamespace
 {
     /**
+     * @internal
+     */
+    public function __construct()
+    {
+    }
+
+    /**
      * Generates a theme slug from a relative path.
      *
      * @throws InvalidThemePathException if the path contains invalid characters
@@ -35,27 +42,30 @@ class ThemeNamespace
         $path = Path::normalize($relativePath);
 
         if (str_contains($path, '..')) {
-            trigger_deprecation('contao/core-bundle', '5.5', 'Using paths outside of the template directory are deprecated and will no longer work in Contao 6. Use the VFS to mount them in the user templates storage instead.');
+            trigger_deprecation('contao/core-bundle', '5.5', 'Using paths outside of the template directory is deprecated and will no longer work in Contao 7. Use the VFS to mount them in the user templates storage instead.');
         }
 
         $invalidCharacters = [];
 
-        $slug = implode('_', array_map(
-            static function (string $chunk) use (&$invalidCharacters) {
-                // Allow paths outside the template directory (see #3271)
-                if ('..' === $chunk) {
-                    return '';
-                }
+        $slug = implode(
+            '_',
+            array_map(
+                static function (string $chunk) use (&$invalidCharacters) {
+                    // Allow paths outside the template directory (see #3271)
+                    if ('..' === $chunk) {
+                        return '';
+                    }
 
-                // Check for invalid characters (see #3354)
-                if (0 !== preg_match_all('%[^a-zA-Z0-9-]%', $chunk, $matches)) {
-                    $invalidCharacters = [...$invalidCharacters, ...$matches[0]];
-                }
+                    // Check for invalid characters (see #3354)
+                    if (0 !== preg_match_all('%[^a-zA-Z0-9-]%', $chunk, $matches)) {
+                        $invalidCharacters = [...$invalidCharacters, ...$matches[0]];
+                    }
 
-                return $chunk;
-            },
-            explode('/', $path),
-        ));
+                    return $chunk;
+                },
+                explode('/', $path),
+            ),
+        );
 
         if ($invalidCharacters) {
             throw new InvalidThemePathException($path, $invalidCharacters);

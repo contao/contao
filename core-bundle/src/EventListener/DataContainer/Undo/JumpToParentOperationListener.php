@@ -74,7 +74,7 @@ class JumpToParentOperationListener
 
         $operation->setUrl($backend->addToUrl($parentLinkParameters.'&popup=1'));
         $operation['title'] = $newTitle;
-        $operation['attributes'] = ' onclick="Backend.openModalIframe({\'title\':\''.StringUtil::specialchars($newTitle).'\',\'url\': this.href });return false"';
+        $operation['attributes'] = ' onclick="Backend.openModalIframe({\'title\':\''.StringUtil::specialchars(str_replace(['\\', "'"], ['\\\\', "\\'"], $newTitle), false, true).'\',\'url\': this.href });return false"';
     }
 
     private function getParentLinkParameters(array $parent, string $table): string
@@ -104,7 +104,7 @@ class JumpToParentOperationListener
             $params['id'] = $parent['id'];
         }
 
-        return http_build_query($params, '', '&amp;', PHP_QUERY_RFC3986);
+        return http_build_query($params, '', '&', PHP_QUERY_RFC3986);
     }
 
     private function getModuleForTable(string $table): array|null
@@ -136,10 +136,8 @@ class JumpToParentOperationListener
     private function checkIfParentExists(array $parent): bool
     {
         $count = $this->connection->fetchOne(
-            'SELECT COUNT(*) FROM '.$this->connection->quoteIdentifier($parent['table']).' WHERE id = :id',
-            [
-                'id' => $parent['id'],
-            ],
+            'SELECT COUNT(*) FROM '.$this->connection->quoteSingleIdentifier($parent['table']).' WHERE id = :id',
+            ['id' => $parent['id']],
         );
 
         return (int) $count > 0;

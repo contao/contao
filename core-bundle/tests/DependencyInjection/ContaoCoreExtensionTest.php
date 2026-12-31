@@ -12,8 +12,10 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\DependencyInjection;
 
-use Contao\CoreBundle\Controller\BackendSearchController;
-use Contao\CoreBundle\Controller\BackendTemplateStudioController;
+use Contao\CoreBundle\Api\Widget\CoreWidgetConverter;
+use Contao\CoreBundle\Controller\Backend\SearchController;
+use Contao\CoreBundle\Controller\Backend\TemplateStudioController;
+use Contao\CoreBundle\Controller\RedirectController as ContaoRedirectController;
 use Contao\CoreBundle\Cron\CronJob;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsCallback;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsContentElement;
@@ -25,12 +27,11 @@ use Contao\CoreBundle\DependencyInjection\Attribute\AsPickerProvider;
 use Contao\CoreBundle\DependencyInjection\ContaoCoreExtension;
 use Contao\CoreBundle\DependencyInjection\Filesystem\FilesystemConfiguration;
 use Contao\CoreBundle\Doctrine\Backup\RetentionPolicy;
-use Contao\CoreBundle\EventListener\CsrfTokenCookieSubscriber;
 use Contao\CoreBundle\EventListener\SearchIndexListener;
+use Contao\CoreBundle\Fixtures\ClassWithMethod;
 use Contao\CoreBundle\Fragment\Reference\ContentElementReference;
 use Contao\CoreBundle\Fragment\Reference\FrontendModuleReference;
 use Contao\CoreBundle\Search\Indexer\IndexerInterface;
-use Contao\CoreBundle\Tests\Fixtures\ClassWithMethod;
 use Contao\CoreBundle\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\DependencyInjection\ChildDefinition;
@@ -46,10 +47,76 @@ use Symfony\Component\HttpKernel\EventListener\AbstractSessionListener;
 use Symfony\Component\HttpKernel\EventListener\ErrorListener;
 use Symfony\Component\HttpKernel\EventListener\LocaleListener as BaseLocaleListener;
 use Symfony\Component\HttpKernel\EventListener\RouterListener;
+use Symfony\Component\Routing\Controller\RedirectController;
 use Symfony\Component\Security\Http\Firewall;
 
 class ContaoCoreExtensionTest extends TestCase
 {
+    private static ContainerBuilder|null $defaultContainerBuilder = null;
+
+    public function testConfiguresRetentionPeriods(): void
+    {
+        $periods = ['undo' => 0, 'versions' => 1234, 'logs' => 5678];
+        $container = $this->getContainerBuilder(['contao' => ['retention' => $periods]]);
+
+        foreach ($periods as $key => $period) {
+            $this->assertSame($period, $container->getParameter('contao.retention.'.$key));
+        }
+
+        $arguments = $container->getDefinition('contao.cron.purge_expired_data')->getArguments();
+
+        $this->assertSame('%contao.retention.undo%', $arguments[3]);
+        $this->assertSame('%contao.retention.versions%', $arguments[4]);
+        $this->assertSame('%contao.retention.logs%', $arguments[5]);
+    }
+
+    public function testConfiguresTheMaximumFileUploadSize(): void
+    {
+        $container = $this->getContainerBuilder(['contao' => ['max_file_upload_size' => 1234]]);
+
+        $this->assertSame(1234, $container->getParameter('contao.max_file_upload_size'));
+    }
+
+    public function testRegistersApiWidgetsWhenTheApiBundleIsEnabled(): void
+    {
+        $container = new ContainerBuilder(new ParameterBag([
+            'kernel.debug' => false,
+            'kernel.charset' => 'UTF-8',
+            'kernel.project_dir' => $this->getTempDir(),
+            'kernel.default_locale' => 'en',
+            'kernel.bundles' => ['ContaoApiBundle' => true],
+        ]));
+
+        new ContaoCoreExtension()->load([], $container);
+
+        $this->assertTrue($container->hasDefinition('contao.api.widget_converter'));
+
+        $definition = $container->getDefinition('contao.api.widget_converter');
+
+        $this->assertSame(CoreWidgetConverter::class, $definition->getClass());
+        $this->assertSame([['priority' => -100]], $definition->getTag('contao.api.widget_converter'));
+    }
+
+    public function testDoesNotRegisterApiWidgetsWithoutTheApiBundle(): void
+    {
+        $this->assertFalse($this->getDefaultContainerBuilder()->hasDefinition('contao.api.widget_converter'));
+    }
+
+    public function testSetsSymfonyRedirectControllerServiceBasedOnVersion(): void
+    {
+        $container = $this->getContainerBuilder();
+        $argument = $container->getDefinition(ContaoRedirectController::class)->getArgument(0);
+
+        // Backwards compatibility with symfony/routing <8.2 (remove once Symfony 8.2 is
+        // the minimum version)
+        $expectedService = class_exists(RedirectController::class)
+            ? RedirectController::class
+            : \Symfony\Bundle\FrameworkBundle\Controller\RedirectController::class;
+
+        $this->assertInstanceOf(Reference::class, $argument);
+        $this->assertSame($expectedService, (string) $argument);
+    }
+
     public function testValidatesTheSymfonyListenerPriorities(): void
     {
         $events = AbstractSessionListener::getSubscribedEvents();
@@ -59,8 +126,8 @@ class ContaoCoreExtensionTest extends TestCase
 
         $events = BaseLocaleListener::getSubscribedEvents();
 
-        $this->assertSame('onKernelRequest', $events['kernel.request'][1][0]);
-        $this->assertSame(16, $events['kernel.request'][1][1]);
+        $this->assertSame('onKernelRequest', $events['kernel.request'][1]['method'] ?? $events['kernel.request'][1][0]);
+        $this->assertSame(16, $events['kernel.request'][1]['priority'] ?? $events['kernel.request'][1][1]);
 
         $events = ErrorListener::getSubscribedEvents();
 
@@ -76,34 +143,6 @@ class ContaoCoreExtensionTest extends TestCase
 
         $this->assertSame('onKernelRequest', $events['kernel.request'][0][0]);
         $this->assertSame(32, $events['kernel.request'][0][1]);
-    }
-
-    public function testRegistersTheMakeResponsePrivateListenerAtTheEnd(): void
-    {
-        $container = $this->getContainerBuilder();
-
-        $makeResponsePrivateDefinition = $container->getDefinition('contao.listener.make_response_private');
-        $attribute = (new \ReflectionClass($makeResponsePrivateDefinition->getClass()))->getMethod('makeResponsePrivate')->getAttributes()[0];
-        $makeResponsePrivatePriority = $attribute->getArguments()['priority'];
-
-        $mergeHeadersListenerDefinition = $container->getDefinition('contao.listener.merge_http_headers');
-        $attribute = (new \ReflectionClass($mergeHeadersListenerDefinition->getClass()))->getAttributes()[0];
-        $mergeHeadersListenerPriority = $attribute->getArguments()['priority'];
-
-        // Ensure that the listener is registered after the MergeHeaderListener
-        $this->assertTrue($makeResponsePrivatePriority < $mergeHeadersListenerPriority);
-
-        $clearSessionDataListenerDefinition = $container->getDefinition('contao.listener.clear_session_data');
-        $attribute = (new \ReflectionClass($clearSessionDataListenerDefinition->getClass()))->getAttributes()[0];
-        $clearSessionDataListenerPriority = $attribute->getArguments()['priority'];
-
-        // Ensure that the listener is registered after the ClearSessionDataListener
-        $this->assertTrue($makeResponsePrivatePriority < $clearSessionDataListenerPriority);
-
-        $csrfCookieListenerPriority = CsrfTokenCookieSubscriber::getSubscribedEvents()['kernel.response'][1] ?? 0;
-
-        // Ensure that the listener is registered after the CsrfTokenCookieSubscriber
-        $this->assertTrue($makeResponsePrivatePriority < (int) $csrfCookieListenerPriority);
     }
 
     public function testRegistersTheSecurityTokenCheckerWithRoleHierarchyVoter(): void
@@ -364,7 +403,8 @@ class ContaoCoreExtensionTest extends TestCase
         // Forcing it to true should disable auto mode, no cron job should be configured
         $definition = $container->findDefinition('contao.listener.command_scheduler');
 
-        $this->assertFalse($definition->getArgument(3));
+        $this->assertFalse($definition->getArgument('$autoMode'));
+        $this->assertSame('%fragment.path%', $definition->getArgument(3));
         $this->assertCount(0, $container->findDefinition('contao.cron')->getMethodCalls());
 
         $extension->load(
@@ -381,7 +421,8 @@ class ContaoCoreExtensionTest extends TestCase
         // Auto should also configure the minutely cron job
         $definition = $container->findDefinition('contao.listener.command_scheduler');
 
-        $this->assertTrue($definition->getArgument(3));
+        $this->assertTrue($definition->getArgument('$autoMode'));
+        $this->assertSame('%fragment.path%', $definition->getArgument(3));
         $this->assertCount(1, $container->findDefinition('contao.cron')->getMethodCalls());
         $this->assertSame('addCronJob', $container->findDefinition('contao.cron')->getMethodCalls()[0][0]);
 
@@ -465,9 +506,10 @@ class ContaoCoreExtensionTest extends TestCase
         $this->assertFalse($container->hasDefinition('contao.messenger.web_worker'));
     }
 
-    public function testSetsTheCorrectFeatureFlagOnTheSearchIndexListener(): void
+    public function testConfiguresTheSearchIndexListenerCorrectly(): void
     {
         $container = $this->getContainerBuilder();
+        $container->setDefinition('cache.app', new Definition());
 
         $extension = new ContaoCoreExtension();
         $extension->load(
@@ -484,6 +526,19 @@ class ContaoCoreExtensionTest extends TestCase
         );
 
         $definition = $container->getDefinition('contao.listener.search_index');
+        $this->assertEquals(new Reference('contao.listener.search_index.default_rate_limiter'), $definition->getArgument('$rateLimiterFactory'));
+
+        $rateLimiterDefinition = $container->getDefinition('contao.listener.search_index.default_rate_limiter');
+
+        $this->assertSame(
+            [
+                'id' => 'contao.listener.search_index.default_rate_limiter',
+                'policy' => 'fixed_window',
+                'limit' => 1,
+                'interval' => '5 minutes',
+            ],
+            $rateLimiterDefinition->getArgument(0),
+        );
 
         $this->assertSame(SearchIndexListener::class, $definition->getClass());
         $this->assertSame(SearchIndexListener::FEATURE_INDEX, $definition->getArgument('$enabledFeatures'));
@@ -514,19 +569,13 @@ class ContaoCoreExtensionTest extends TestCase
     #[DataProvider('provideComposerJsonContent')]
     public function testSetsTheWebDirFromTheRootComposerJson(array $composerJson, string $expectedWebDir): void
     {
-        $container = new ContainerBuilder(
-            new ParameterBag([
-                'kernel.project_dir' => Path::normalize($this->getTempDir()),
-                'kernel.charset' => 'UTF-8',
-            ]),
-        );
-
+        $container = $this->getContainerBuilder();
         $composerJsonFilePath = Path::join($this->getTempDir(), 'composer.json');
 
         $filesystem = new Filesystem();
         $filesystem->dumpFile($composerJsonFilePath, json_encode($composerJson, JSON_THROW_ON_ERROR));
 
-        (new ContaoCoreExtension())->load([], $container);
+        new ContaoCoreExtension()->load([], $container);
 
         $filesystem->remove($composerJsonFilePath);
 
@@ -546,6 +595,23 @@ class ContaoCoreExtensionTest extends TestCase
         ];
     }
 
+    public function testReadsTheIconsFromTheSharedManifestJson(): void
+    {
+        $container = $this->getContainerBuilder();
+
+        new ContaoCoreExtension()->load([], $container);
+
+        $icons = $container->getParameter('contao.backend.icons');
+
+        $this->assertArrayNotHasKey('backend.js', $icons);
+        $this->assertArrayNotHasKey('images/help.svg', $icons);
+        $this->assertArrayNotHasKey('icons/help.svg', $icons);
+        $this->assertArrayHasKey('help.svg', $icons);
+        $this->assertMatchesRegularExpression('~^/bundles/contaocore/icons/help\.[a-f0-9]{8}\.svg$~', $icons['help.svg']['path']);
+        $this->assertSame('14', $icons['help.svg']['width']);
+        $this->assertSame('14', $icons['help.svg']['height']);
+    }
+
     public function testPrependsMonologConfigurationWithActionChannels(): void
     {
         $channels = [
@@ -559,7 +625,7 @@ class ContaoCoreExtensionTest extends TestCase
             'contao.general',
         ];
 
-        $monologExtension = $this->createMock(Extension::class);
+        $monologExtension = $this->createStub(Extension::class);
         $monologExtension
             ->method('getAlias')
             ->willReturn('monolog')
@@ -609,10 +675,12 @@ class ContaoCoreExtensionTest extends TestCase
             ->willReturn($container)
         ;
 
-        $matcher = $this->exactly(3);
+        $matcher = $this->exactly(4);
+
         $expected = [
             ['upload/path', 'upload/path', 'files'],
             ['var/backups', 'backups', 'backups'],
+            ['var/job-attachments', 'job-attachments', 'job-attachments'],
             ['templates', 'user_templates', 'user_templates'],
         ];
 
@@ -638,19 +706,19 @@ class ContaoCoreExtensionTest extends TestCase
             ->willReturn($dbafsDefinition)
         ;
 
-        (new ContaoCoreExtension())->configureFilesystem($config);
+        new ContaoCoreExtension()->configureFilesystem($config);
     }
 
     public function testHstsSecurityConfiguration(): void
     {
         $container = $this->getContainerBuilder();
-        (new ContaoCoreExtension())->load([], $container);
 
         $this->assertTrue($container->hasDefinition('contao.listener.transport_security_header'));
+
         $listener = $container->findDefinition('contao.listener.transport_security_header');
         $this->assertSame(31536000, $listener->getArgument(1));
 
-        (new ContaoCoreExtension())->load(
+        new ContaoCoreExtension()->load(
             [
                 'contao' => [
                     'security' => [
@@ -664,10 +732,11 @@ class ContaoCoreExtensionTest extends TestCase
         );
 
         $this->assertTrue($container->hasDefinition('contao.listener.transport_security_header'));
+
         $listener = $container->findDefinition('contao.listener.transport_security_header');
         $this->assertSame(500, $listener->getArgument(1));
 
-        (new ContaoCoreExtension())->load(
+        new ContaoCoreExtension()->load(
             [
                 'contao' => [
                     'security' => [
@@ -683,10 +752,9 @@ class ContaoCoreExtensionTest extends TestCase
 
     public function testDoesNotRegisterAnyBackendSearchRelatedServicesIfNotEnabled(): void
     {
-        $container = $this->getContainerBuilder();
-        (new ContaoCoreExtension())->load([], $container);
+        $container = $this->getDefaultContainerBuilder();
 
-        $this->assertFalse($container->hasDefinition(BackendSearchController::class));
+        $this->assertFalse($container->hasDefinition(SearchController::class));
         $this->assertFalse($container->hasDefinition('contao.search_backend.adapter_factory'));
         $this->assertFalse($container->hasDefinition('contao.search.backend'));
         $this->assertFalse($container->hasDefinition('contao.search.backend.files_provider'));
@@ -696,12 +764,15 @@ class ContaoCoreExtensionTest extends TestCase
     {
         $container = $this->getContainerBuilder();
 
-        (new ContaoCoreExtension())->load(
+        new ContaoCoreExtension()->load(
             [
                 'contao' => [
                     'backend_search' => [
                         'dsn' => 'whatever://search-adapter-you-like',
                         'index_name' => 'my_backend_search_index',
+                        'facets' => [
+                            'max_groups' => 42,
+                        ],
                     ],
                 ],
             ],
@@ -709,21 +780,29 @@ class ContaoCoreExtensionTest extends TestCase
         );
 
         $this->assertTrue($container->hasDefinition('contao.search_backend.adapter'));
+
         $adapter = $container->getDefinition('contao.search_backend.adapter');
         $this->assertSame('whatever://search-adapter-you-like', $adapter->getArgument(0));
 
         $this->assertTrue($container->hasDefinition('contao.search.backend'));
         $this->assertTrue($container->hasDefinition('contao.search_backend.engine'));
+
         $backendSearchEngine = $container->getDefinition('contao.search_backend.engine');
         $this->assertSame('my_backend_search_index', $backendSearchEngine->getArgument(1)->getArgument('$indexName'));
+
+        $allowedGroupsResolver = $container->getDefinition('contao.search.backend.security.document_allowed_groups_resolver');
+        $this->assertSame(42, $allowedGroupsResolver->getArgument('$maxGroups'));
+
+        $documentAccessEvaluator = $container->getDefinition('contao.search.backend.security.document_access_evaluator');
+        $this->assertSame('contao.search.security.virtual_backend_user_factory', (string) $documentAccessEvaluator->getArgument(0));
     }
 
     public function testCspConfiguration(): void
     {
         $container = $this->getContainerBuilder();
-        (new ContaoCoreExtension())->load([], $container);
 
         $this->assertTrue($container->hasDefinition('contao.csp.wysiwyg_style_processor'));
+
         $processor = $container->findDefinition('contao.csp.wysiwyg_style_processor');
 
         $this->assertSame(
@@ -745,7 +824,7 @@ class ContaoCoreExtensionTest extends TestCase
             $processor->getArgument(0),
         );
 
-        (new ContaoCoreExtension())->load(
+        new ContaoCoreExtension()->load(
             [
                 'contao' => [
                     'csp' => [
@@ -759,6 +838,7 @@ class ContaoCoreExtensionTest extends TestCase
         );
 
         $this->assertTrue($container->hasDefinition('contao.csp.wysiwyg_style_processor'));
+
         $processor = $container->findDefinition('contao.csp.wysiwyg_style_processor');
 
         $this->assertSame(['text-decoration' => 'underline'], $processor->getArgument(0));
@@ -774,26 +854,28 @@ class ContaoCoreExtensionTest extends TestCase
             ],
         ]);
 
-        $this->assertFalse($container->hasDefinition(BackendTemplateStudioController::class));
+        $this->assertFalse($container->hasDefinition(TemplateStudioController::class));
         $this->assertFalse($container->hasDefinition('contao.twig.studio.template_skeleton_factory'));
         $this->assertFalse($container->hasDefinition('contao.twig.studio.create_operation'));
+        $this->assertFalse($container->hasDefinition('contao.twig.studio.cache_invalidator'));
+        $this->assertFalse($container->hasDefinition('contao.twig.studio.template_snapshots'));
     }
 
     public function testRegistersTheTemplateStudioRelatedServicesCorrectly(): void
     {
-        $container = $this->getContainerBuilder();
+        $container = $this->getDefaultContainerBuilder();
 
-        $this->assertTrue($container->hasDefinition(BackendTemplateStudioController::class));
+        $this->assertTrue($container->hasDefinition(TemplateStudioController::class));
         $this->assertTrue($container->hasDefinition('contao.twig.studio.template_skeleton_factory'));
         $this->assertTrue($container->hasDefinition('contao.twig.studio.create_operation'));
+        $this->assertTrue($container->hasDefinition('contao.twig.studio.cache_invalidator'));
+        $this->assertTrue($container->hasDefinition('contao.twig.studio.template_snapshots'));
     }
 
     public function testRegistersAsContentElementAttribute(): void
     {
-        $container = $this->getContainerBuilder();
-        (new ContaoCoreExtension())->load([], $container);
-
-        $autoConfiguredAttributes = $container->getAutoconfiguredAttributes();
+        $container = $this->getDefaultContainerBuilder();
+        $autoConfiguredAttributes = $container->getAttributeAutoconfigurators();
 
         $this->assertArrayHasKey(AsContentElement::class, $autoConfiguredAttributes);
 
@@ -817,7 +899,7 @@ class ContaoCoreExtensionTest extends TestCase
             )
         ;
 
-        $autoConfiguredAttributes[AsContentElement::class](
+        $autoConfiguredAttributes[AsContentElement::class][0](
             $definition,
             new AsContentElement(...[
                 'type' => 'content_element/text',
@@ -835,9 +917,8 @@ class ContaoCoreExtensionTest extends TestCase
 
     public function testRegistersAsFrontendModuleAttribute(): void
     {
-        $container = $this->getContainerBuilder();
-        (new ContaoCoreExtension())->load([], $container);
-        $autoConfiguredAttributes = $container->getAutoconfiguredAttributes();
+        $container = $this->getDefaultContainerBuilder();
+        $autoConfiguredAttributes = $container->getAttributeAutoconfigurators();
 
         $this->assertArrayHasKey(AsFrontendModule::class, $autoConfiguredAttributes);
 
@@ -856,11 +937,12 @@ class ContaoCoreExtensionTest extends TestCase
                     'method' => 'aMethod',
                     'renderer' => 'inline',
                     'priority' => 0,
+                    'shouldPreload' => false,
                 ],
             )
         ;
 
-        $autoConfiguredAttributes[AsFrontendModule::class](
+        $autoConfiguredAttributes[AsFrontendModule::class][0](
             $definition,
             new AsFrontendModule(...[
                 'type' => 'frontend_module/navigation',
@@ -875,9 +957,8 @@ class ContaoCoreExtensionTest extends TestCase
 
     public function testRegistersAsPageAttribute(): void
     {
-        $container = $this->getContainerBuilder();
-        (new ContaoCoreExtension())->load([], $container);
-        $autoConfiguredAttributes = $container->getAutoconfiguredAttributes();
+        $container = $this->getDefaultContainerBuilder();
+        $autoConfiguredAttributes = $container->getAttributeAutoconfigurators();
 
         $this->assertArrayHasKey(AsPage::class, $autoConfiguredAttributes);
 
@@ -900,11 +981,12 @@ class ContaoCoreExtensionTest extends TestCase
                     'methods' => ['GET'],
                     'contentComposition' => true,
                     'urlSuffix' => 'html',
+                    'template' => null,
                 ],
             )
         ;
 
-        $autoConfiguredAttributes[AsPage::class](
+        $autoConfiguredAttributes[AsPage::class][0](
             $definition,
             new AsPage(
                 'foo',
@@ -924,9 +1006,8 @@ class ContaoCoreExtensionTest extends TestCase
 
     public function testRegistersAsPickerProviderAttribute(): void
     {
-        $container = $this->getContainerBuilder();
-        (new ContaoCoreExtension())->load([], $container);
-        $autoConfiguredAttributes = $container->getAutoconfiguredAttributes();
+        $container = $this->getDefaultContainerBuilder();
+        $autoConfiguredAttributes = $container->getAttributeAutoconfigurators();
 
         $this->assertArrayHasKey(AsPickerProvider::class, $autoConfiguredAttributes);
 
@@ -937,7 +1018,7 @@ class ContaoCoreExtensionTest extends TestCase
             ->with('contao.picker_provider', ['priority' => 32])
         ;
 
-        $autoConfiguredAttributes[AsPickerProvider::class](
+        $autoConfiguredAttributes[AsPickerProvider::class][0](
             $definition,
             new AsPickerProvider(32),
             new \ReflectionClass(ClassWithMethod::class),
@@ -946,9 +1027,8 @@ class ContaoCoreExtensionTest extends TestCase
 
     public function testRegistersAsCronjobAttribute(): void
     {
-        $container = $this->getContainerBuilder();
-        (new ContaoCoreExtension())->load([], $container);
-        $autoConfiguredAttributes = $container->getAutoconfiguredAttributes();
+        $container = $this->getDefaultContainerBuilder();
+        $autoConfiguredAttributes = $container->getAttributeAutoconfigurators();
 
         $this->assertArrayHasKey(AsCronJob::class, $autoConfiguredAttributes);
 
@@ -959,24 +1039,23 @@ class ContaoCoreExtensionTest extends TestCase
             ->with('contao.cronjob', ['interval' => 'daily', 'method' => 'someMethod'])
         ;
 
-        $autoConfiguredAttributes[AsCronJob::class](
+        $autoConfiguredAttributes[AsCronJob::class][0](
             $definition,
             new AsCronJob('daily', 'someMethod'),
             new \ReflectionClass(ClassWithMethod::class),
         );
 
-        $autoConfiguredAttributes[AsCronJob::class](
+        $autoConfiguredAttributes[AsCronJob::class][0](
             $definition,
             new AsCronJob('daily'),
-            (new \ReflectionClass(ClassWithMethod::class))->getMethod('someMethod'),
+            new \ReflectionClass(ClassWithMethod::class)->getMethod('someMethod'),
         );
     }
 
     public function testRegistersAsHookAttribute(): void
     {
-        $container = $this->getContainerBuilder();
-        (new ContaoCoreExtension())->load([], $container);
-        $autoConfiguredAttributes = $container->getAutoconfiguredAttributes();
+        $container = $this->getDefaultContainerBuilder();
+        $autoConfiguredAttributes = $container->getAttributeAutoconfigurators();
 
         $this->assertArrayHasKey(AsHook::class, $autoConfiguredAttributes);
 
@@ -987,24 +1066,23 @@ class ContaoCoreExtensionTest extends TestCase
             ->with('contao.hook', ['hook' => 'activateAccount', 'priority' => 32, 'method' => 'someMethod'])
         ;
 
-        $autoConfiguredAttributes[AsHook::class](
+        $autoConfiguredAttributes[AsHook::class][0](
             $definition,
             new AsHook('activateAccount', 'someMethod', 32),
             new \ReflectionClass(ClassWithMethod::class),
         );
 
-        $autoConfiguredAttributes[AsHook::class](
+        $autoConfiguredAttributes[AsHook::class][0](
             $definition,
             new AsHook('activateAccount', null, 32),
-            (new \ReflectionClass(ClassWithMethod::class))->getMethod('someMethod'),
+            new \ReflectionClass(ClassWithMethod::class)->getMethod('someMethod'),
         );
     }
 
     public function testRegistersAsCallbackAttribute(): void
     {
-        $container = $this->getContainerBuilder();
-        (new ContaoCoreExtension())->load([], $container);
-        $autoConfiguredAttributes = $container->getAutoconfiguredAttributes();
+        $container = $this->getDefaultContainerBuilder();
+        $autoConfiguredAttributes = $container->getAttributeAutoconfigurators();
 
         $this->assertArrayHasKey(AsCallback::class, $autoConfiguredAttributes);
 
@@ -1019,29 +1097,31 @@ class ContaoCoreExtensionTest extends TestCase
                     'target' => 'list.label.label',
                     'priority' => 32,
                     'method' => 'someMethod',
+                    'exact' => null,
+                    'singleton' => null,
+                    'closure' => null,
                 ],
             )
         ;
 
-        $autoConfiguredAttributes[AsCallback::class](
+        $autoConfiguredAttributes[AsCallback::class][0](
             $definition,
             new AsCallback('tl_foo', 'list.label.label', 'someMethod', 32),
             new \ReflectionClass(ClassWithMethod::class),
         );
 
-        $autoConfiguredAttributes[AsCallback::class](
+        $autoConfiguredAttributes[AsCallback::class][0](
             $definition,
             new AsCallback('tl_foo', 'list.label.label', null, 32),
-            (new \ReflectionClass(ClassWithMethod::class))->getMethod('someMethod'),
+            new \ReflectionClass(ClassWithMethod::class)->getMethod('someMethod'),
         );
     }
 
     #[DataProvider('provideAttributesForMethods')]
     public function testThrowsExceptionWhenTryingToDeclareTheMethodPropertyOnAMethodAttribute(string $attributeClass): void
     {
-        $container = $this->getContainerBuilder();
-        (new ContaoCoreExtension())->load([], $container);
-        $autoConfiguredAttributes = $container->getAutoconfiguredAttributes();
+        $container = $this->getDefaultContainerBuilder();
+        $autoConfiguredAttributes = $container->getAttributeAutoconfigurators();
 
         $definition = $this->createMock(ChildDefinition::class);
         $definition
@@ -1053,12 +1133,12 @@ class ContaoCoreExtensionTest extends TestCase
         $attribute->method = 'someMethod';
 
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage($attributeClass.' attribute cannot declare a method on "Contao\CoreBundle\Tests\Fixtures\ClassWithMethod::someMethod()".');
+        $this->expectExceptionMessage($attributeClass.' attribute cannot declare a method on "Contao\CoreBundle\Fixtures\ClassWithMethod::someMethod()".');
 
-        $autoConfiguredAttributes[$attributeClass](
+        $autoConfiguredAttributes[$attributeClass][0](
             $definition,
             $attribute,
-            (new \ReflectionClass(ClassWithMethod::class))->getMethod('someMethod'),
+            new \ReflectionClass(ClassWithMethod::class)->getMethod('someMethod'),
         );
     }
 
@@ -1067,6 +1147,33 @@ class ContaoCoreExtensionTest extends TestCase
         yield 'cronjob' => [AsCronJob::class];
         yield 'hook' => [AsHook::class];
         yield 'callback' => [AsCallback::class];
+    }
+
+    #[DataProvider('autoRefreshTemplateHierarchy')]
+    public function testRemovesAutoRefreshTemplateHierarchyListener(bool|null $refresh, bool $isDebug, bool $expected): void
+    {
+        $container = $this->getContainerBuilder();
+        $container->setParameter('kernel.debug', $isDebug);
+
+        $extension = new ContaoCoreExtension();
+        $extension->load(
+            [
+                'contao' => [
+                    'auto_refresh_template_hierarchy' => $refresh,
+                ],
+            ],
+            $container,
+        );
+
+        $this->assertSame($expected, $container->hasDefinition('contao.twig.loader.auto_refresh_template_hierarchy_listener'));
+    }
+
+    public static function autoRefreshTemplateHierarchy(): iterable
+    {
+        yield 'automatically enable for dev' => [null, true, true];
+        yield 'automatically disable for prod' => [null, false, false];
+        yield 'force enable for prod' => [true, false, true];
+        yield 'force disable for dev' => [false, true, false];
     }
 
     private function getContainerBuilder(array|null $params = null): ContainerBuilder
@@ -1090,5 +1197,10 @@ class ContaoCoreExtensionTest extends TestCase
         $extension->load($params, $container);
 
         return $container;
+    }
+
+    private function getDefaultContainerBuilder(): ContainerBuilder
+    {
+        return self::$defaultContainerBuilder ??= $this->getContainerBuilder();
     }
 }

@@ -42,8 +42,7 @@ class ResponseContextAccessorTest extends TestCase
 
     public function testFinalizing(): void
     {
-        $requestStack = new RequestStack();
-        $requestStack->push(new Request());
+        $requestStack = new RequestStack([new Request()]);
 
         $accessor = new ResponseContextAccessor($requestStack);
 
@@ -52,6 +51,7 @@ class ResponseContextAccessorTest extends TestCase
 
         $cspParser = new CspParser(new PolicyManager());
         $directives = $cspParser->parseHeader("script-src 'self'");
+
         $responseContext->add(new CspHandler($directives));
 
         $accessor->setResponseContext($responseContext);

@@ -40,7 +40,6 @@ class MarkdownController extends AbstractContentElementController
     public static function getSubscribedServices(): array
     {
         $services = parent::getSubscribedServices();
-
         $services['contao.insert_tag.parser'] = InsertTagParser::class;
 
         return $services;
@@ -92,7 +91,7 @@ class MarkdownController extends AbstractContentElementController
         $environment->addExtension(new CommonMarkExtension($this->container->get('contao.insert_tag.parser')));
         $environment->addExtension(new CommonMarkCoreExtension());
 
-        // Support GitHub flavoured Markdown (using the individual extensions because we
+        // Support GitHub flavored Markdown (using the individual extensions because we
         // don't want the DisallowedRawHtmlExtension which is included by default)
         $environment->addExtension(new AutolinkExtension());
         $environment->addExtension(new StrikethroughExtension());
@@ -120,7 +119,7 @@ class MarkdownController extends AbstractContentElementController
 
         $path = $filesModel->getAbsolutePath();
 
-        if (!(new Filesystem())->exists($path)) {
+        if (!new Filesystem()->exists($path)) {
             return '';
         }
 

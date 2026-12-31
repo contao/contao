@@ -35,6 +35,8 @@ final class TemplateInformation
         private readonly string|null $extends = null,
         private readonly array $uses = [],
         private readonly Error|null $error = null,
+        private readonly array $deprecations = [],
+        private readonly array $references = [],
     ) {
     }
 
@@ -84,7 +86,7 @@ final class TemplateInformation
 
     public function isUsing(string $logicalName): bool
     {
-        foreach ($this->uses as [$name, $importMap]) {
+        foreach ($this->uses as [$name]) {
             if ($name === $logicalName) {
                 return true;
             }
@@ -104,5 +106,21 @@ final class TemplateInformation
     public function hasValidInformation(): bool
     {
         return !$this->error || $this->error instanceof RuntimeError;
+    }
+
+    /**
+     * @return list<array{line: int, message: string}>
+     */
+    public function getDeprecations(): array
+    {
+        return $this->deprecations;
+    }
+
+    /**
+     * @return list<array{type: string, name: string|null, line: int, dynamic: bool}>
+     */
+    public function getReferences(): array
+    {
+        return $this->references;
     }
 }

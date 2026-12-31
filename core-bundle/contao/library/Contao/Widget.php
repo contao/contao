@@ -10,8 +10,11 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\Database\Result;
 use Doctrine\DBAL\Types\Types;
+use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
  * Generates and validates form fields
@@ -81,8 +84,6 @@ use Doctrine\DBAL\Types\Types;
  * @property string        $customTpl          A custom template name
  * @property string        $slabel             The submit button label
  * @property boolean       $preserveTags       Preserve HTML tags
- * @property boolean       $decodeEntities     Decode HTML entities
- * @property boolean       $useRawRequestData  Use the raw request data from the Symfony request
  * @property integer       $minlength          The minimum length
  * @property integer       $maxlength          The maximum length
  * @property integer       $minval             The minimum value
@@ -103,7 +104,6 @@ use Doctrine\DBAL\Types\Types;
 abstract class Widget extends Controller
 {
 	use TemplateInheritance;
-	use TemplateTrait;
 
 	/**
 	 * Id
@@ -273,6 +273,7 @@ abstract class Widget extends Controller
 			case 'alt':
 			case 'style':
 			case 'accesskey':
+			case 'form':
 			case 'onblur':
 			case 'onchange':
 			case 'onclick':
@@ -292,7 +293,7 @@ abstract class Widget extends Controller
 
 			case 'disabled':
 			case 'readonly':
-				$this->blnSubmitInput = $varValue ? false : true;
+				$this->blnSubmitInput = !$varValue;
 				// no break
 
 			case 'autofocus':
@@ -322,8 +323,7 @@ abstract class Widget extends Controller
 			case 'trailingSlash':
 			case 'spaceToUnderscore':
 			case 'doNotTrim':
-			case 'useRawRequestData':
-				$this->arrConfiguration[$strKey] = $varValue ? true : false;
+				$this->arrConfiguration[$strKey] = (bool) $varValue;
 				break;
 
 			case 'forAttribute':
@@ -335,6 +335,7 @@ abstract class Widget extends Controller
 				break;
 
 			case str_starts_with($strKey, 'ng-'):
+			case str_starts_with($strKey, 'aria-'):
 			case str_starts_with($strKey, 'data-'):
 				$this->arrAttributes[$strKey] = $varValue;
 				break;
@@ -373,7 +374,7 @@ abstract class Widget extends Controller
 
 				if ($this->basicEntities)
 				{
-					return StringUtil::restoreBasicEntities($this->varValue);
+					return StringUtil::restoreBasicEntities($this->varValue, $this->allowHtml);
 				}
 
 				return $this->varValue;
@@ -435,40 +436,30 @@ abstract class Widget extends Controller
 		switch ($strKey)
 		{
 			case 'id':
-				return isset($this->strId);
-
 			case 'name':
-				return isset($this->strName);
-
 			case 'label':
-				return isset($this->strLabel);
-
 			case 'value':
-				return isset($this->varValue);
-
 			case 'class':
-				return isset($this->strClass);
-
 			case 'template':
-				return isset($this->strTemplate);
-
 			case 'wizard':
-				return isset($this->strWizard);
+			case 'forAttribute':
+			case 'dataContainer':
+				return true;
 
 			case 'required':
 				return isset($this->arrConfiguration[$strKey]);
-
-			case 'forAttribute':
-				return isset($this->blnForAttribute);
-
-			case 'dataContainer':
-				return isset($this->objDca);
 
 			case 'activeRecord':
 				return isset($this->objDca->activeRecord);
 
 			default:
-				return isset($this->arrAttributes[$strKey]) || isset($this->arrConfiguration[$strKey]);
+				if (isset($this->arrAttributes[$strKey]) || isset($this->arrConfiguration[$strKey]))
+				{
+					return true;
+				}
+
+				// If the magic getter returns a value it "is set" by definition
+				return null !== $this->__get($strKey);
 		}
 	}
 
@@ -493,7 +484,14 @@ abstract class Widget extends Controller
 		$this->class = 'error';
 		$this->arrErrors[] = $strError;
 
-		System::getContainer()->get('request_stack')?->getMainRequest()->attributes->set('_contao_widget_error', true);
+		$request = System::getContainer()->get('request_stack')?->getMainRequest();
+
+		if ($request !== null)
+		{
+			$errors = $request->attributes->get('_contao_widget_errors', new ConstraintViolationList());
+			$errors->add(new ConstraintViolation($strError, $strError, array(), null, $this->strField ?: ($this->strName ?? ''), $this->varValue));
+			$request->attributes->set('_contao_widget_errors', $errors);
+		}
 	}
 
 	/**
@@ -539,7 +537,7 @@ abstract class Widget extends Controller
 	{
 		if ($strSeparator === null)
 		{
-			$strSeparator = '<br' . $this->strTagEnding . "\n";
+			$strSeparator = "<br>\n";
 		}
 
 		return $this->hasErrors() ? implode($strSeparator, $this->arrErrors) : '';
@@ -557,7 +555,7 @@ abstract class Widget extends Controller
 		$request = System::getContainer()->get('request_stack')->getCurrentRequest();
 		$isBackend = $request && System::getContainer()->get('contao.routing.scope_matcher')->isBackendRequest($request);
 
-		return $this->hasErrors() ? \sprintf('<p class="%s">%s</p>', $isBackend ? 'tl_error tl_tip' : 'error', $this->arrErrors[$intIndex]) : '';
+		return $this->hasErrors() ? \sprintf('<p class="%s" data-contao--tooltips-target="content">%s</p>', $isBackend ? 'tl_error tl_tip' : 'error', StringUtil::specialchars($this->arrErrors[$intIndex])) : '';
 	}
 
 	/**
@@ -640,7 +638,10 @@ abstract class Widget extends Controller
 	 *
 	 * @return string The widget markup
 	 */
-	abstract public function generate();
+	public function generate()
+	{
+		throw new \LogicException(\sprintf('Frontend form widgets cannot be generated. Use "%s::parse()" instead.', static::class));
+	}
 
 	/**
 	 * Generate the widget with error message and return it as string
@@ -757,23 +758,19 @@ abstract class Widget extends Controller
 			return ($this->inputCallback)();
 		}
 
-		if ($this->useRawRequestData === true)
+		// Support arrays (thanks to Andreas Schempp)
+		$arrParts = explode('[', str_replace(']', '', (string) $strKey));
+
+		if (!$this->allowHtml || $this->preserveTags)
 		{
 			$request = System::getContainer()->get('request_stack')->getCurrentRequest();
 
-			return $request->request->get($strKey);
+			$varValue = $request->request->all()[array_shift($arrParts)] ?? null;
 		}
-
-		$strMethod = $this->allowHtml ? 'postHtml' : 'post';
-
-		if ($this->preserveTags)
+		else
 		{
-			$strMethod = 'postRaw';
+			$varValue = Input::postHtml(array_shift($arrParts), true);
 		}
-
-		// Support arrays (thanks to Andreas Schempp)
-		$arrParts = explode('[', str_replace(']', '', (string) $strKey));
-		$varValue = Input::$strMethod(array_shift($arrParts), $this->decodeEntities);
 
 		foreach ($arrParts as $part)
 		{
@@ -805,6 +802,15 @@ abstract class Widget extends Controller
 			}
 
 			return $varInput;
+		}
+
+		// Ensure UTF-8 string
+		if (\is_string($varInput) && 1 !== preg_match('//u', $varInput))
+		{
+			$subBefore = mb_substitute_character();
+			mb_substitute_character(0xFFFD);
+			$varInput = mb_convert_encoding($varInput, 'UTF-8', 'UTF-8');
+			mb_substitute_character($subBefore);
 		}
 
 		if (!$this->doNotTrim && \is_string($varInput))
@@ -982,11 +988,7 @@ abstract class Widget extends Controller
 
 				case 'url':
 					$varInput = StringUtil::specialcharsUrl($varInput);
-
-					if ($this->decodeEntities)
-					{
-						$varInput = StringUtil::decodeEntities($varInput);
-					}
+					$varInput = StringUtil::decodeEntities($varInput);
 
 					if (!Validator::isUrl($varInput))
 					{
@@ -1260,27 +1262,23 @@ abstract class Widget extends Controller
 		$arrAttributes['strField'] = $strField;
 		$arrAttributes['strTable'] = $strTable;
 		$arrAttributes['label'] = (($label = \is_array($arrData['label'] ?? null) ? $arrData['label'][0] : $arrData['label'] ?? null) !== null) ? $label : $strField;
-		$arrAttributes['description'] = $arrData['label'][1] ?? null;
+		$arrAttributes['description'] = \is_array($arrData['label'] ?? null) ? ($arrData['label'][1] ?? null) : null;
 		$arrAttributes['type'] = $arrData['inputType'] ?? null;
 		$arrAttributes['dataContainer'] = $objDca;
 		$arrAttributes['value'] = StringUtil::deserialize($varValue);
 
-		if ($arrData['eval']['basicEntities'] ?? null)
+		$blnToggleSubpalette = ($arrData['inputType'] ?? null) == 'checkbox' && ($arrData['eval']['submitOnChange'] ?? null) && \is_array($GLOBALS['TL_DCA'][$strTable]['subpalettes'] ?? null) && \array_key_exists($strField, $GLOBALS['TL_DCA'][$strTable]['subpalettes']);
+
+		if (($arrData['eval']['submitOnChange'] ?? null) && !$blnToggleSubpalette)
 		{
-			$arrAttributes['value'] = StringUtil::convertBasicEntities($arrAttributes['value']);
+			$arrAttributes['data-action'] = trim(($arrAttributes['data-action'] ?? '') . ' change->contao--scroll-offset#store change->contao--auto-submit#submit');
 		}
 
-		// Internet Explorer does not support onchange for checkboxes and radio buttons
-		if ($arrData['eval']['submitOnChange'] ?? null)
+		if ($objDca instanceof DataContainer && ($arrData['eval']['insertTagSuggestions'] ?? null))
 		{
-			if (($arrData['inputType'] ?? null) == 'checkbox' || ($arrData['inputType'] ?? null) == 'checkboxWizard' || ($arrData['inputType'] ?? null) == 'radio' || ($arrData['inputType'] ?? null) == 'radioTable')
-			{
-				$arrAttributes['onclick'] = trim(($arrAttributes['onclick'] ?? '') . " Backend.autoSubmit('" . $strTable . "')");
-			}
-			else
-			{
-				$arrAttributes['onchange'] = trim(($arrAttributes['onchange'] ?? '') . " Backend.autoSubmit('" . $strTable . "')");
-			}
+			$arrAttributes['autocomplete'] ??= 'off';
+			$arrAttributes['aria-autocomplete'] = 'list';
+			$arrAttributes['data-action'] = trim(($arrAttributes['data-action'] ?? '') . ' selectionchange->contao--insert-tag-suggestions#suggest keydown->contao--insert-tag-suggestions#navigate blur->contao--insert-tag-suggestions#close');
 		}
 
 		if (!empty($arrData['eval']['preserveTags']))
@@ -1294,16 +1292,23 @@ abstract class Widget extends Controller
 			$arrAttributes['allowHtml'] = 'ace|html' === $rte || str_starts_with($rte, 'tiny');
 		}
 
-		// Decode entities if HTML is allowed
-		if ($arrAttributes['allowHtml'] || ($arrData['inputType'] ?? null) == 'fileTree')
+		if ($arrData['eval']['basicEntities'] ?? null)
 		{
-			$arrAttributes['decodeEntities'] = true;
+			$arrAttributes['value'] = StringUtil::convertBasicEntities($arrAttributes['value'], $arrAttributes['allowHtml']);
 		}
 
 		// Add Ajax event
-		if (($arrData['inputType'] ?? null) == 'checkbox' && ($arrData['eval']['submitOnChange'] ?? null) && \is_array($GLOBALS['TL_DCA'][$strTable]['subpalettes'] ?? null) && \array_key_exists($strField, $GLOBALS['TL_DCA'][$strTable]['subpalettes']))
+		if ($blnToggleSubpalette)
 		{
-			$arrAttributes['onclick'] = "AjaxRequest.toggleSubpalette(this, 'sub_" . $strName . "', '" . $strField . "')";
+			$attributes = (new HtmlAttributes(array_intersect_key($arrAttributes, array('data-controller' => true, 'data-action' => true))))
+				->add('data-controller', 'contao--toggle-subpalette')
+				->add('data-action', 'click->contao--toggle-subpalette#preventToggle contao--toggle-subpalette#toggle submit@document->contao--toggle-subpalette#preventSubmit:capture')
+				->set('data-contao--toggle-subpalette-id-value', 'sub_' . $strName)
+				->set('data-contao--toggle-subpalette-field-value', $strField)
+				->set('data-contao--toggle-subpalette-loading-class', 'tl_checkbox--loading')
+			;
+
+			$arrAttributes = array_replace($arrAttributes, iterator_to_array($attributes));
 		}
 
 		// Options callback
@@ -1320,9 +1325,9 @@ abstract class Widget extends Controller
 		// Foreign key
 		elseif (isset($arrData['foreignKey']))
 		{
-			$arrKey = explode('.', $arrData['foreignKey'], 2);
+			$fk = System::getContainer()->get('contao.data_container.foreign_key_parser')->parse($arrData['foreignKey']);
 			$strField = Database::quoteIdentifier($arrData['relation']['field'] ?? 'id');
-			$objOptions = Database::getInstance()->query("SELECT $strField as id, " . $arrKey[1] . " AS value FROM " . $arrKey[0] . " WHERE tstamp>0 ORDER BY value");
+			$objOptions = Database::getInstance()->query("SELECT $strField as id, " . $fk->getColumnExpression() . " AS value FROM " . $fk->getTableName() . " WHERE tstamp>0 ORDER BY value");
 
 			$arrData['options'] = array();
 
@@ -1403,17 +1408,24 @@ abstract class Widget extends Controller
 				$arrAttributes['maxlength'] = $arrAttributes['sql']['length'];
 			}
 
-			if (!isset($arrAttributes['unique']) && isset($arrAttributes['sql']['customSchemaOptions']['unique']))
+			if (!isset($arrAttributes['unique']) && isset($arrAttributes['sql']['platformOptions']['unique']))
 			{
-				$arrAttributes['unique'] = $arrAttributes['sql']['customSchemaOptions']['unique'];
+				$arrAttributes['unique'] = $arrAttributes['sql']['platformOptions']['unique'];
 			}
 		}
 
 		// Convert timestamps
 		if ($varValue !== null && $varValue !== '' && \in_array($arrData['eval']['rgxp'] ?? null, array('date', 'time', 'datim')))
 		{
-			$objDate = new Date($varValue, Date::getFormatFromRgxp($arrData['eval']['rgxp']));
-			$arrAttributes['value'] = $objDate->{$arrData['eval']['rgxp']};
+			try
+			{
+				$objDate = new Date($varValue, Date::getFormatFromRgxp($arrData['eval']['rgxp']));
+				$arrAttributes['value'] = $objDate->{$arrData['eval']['rgxp']};
+			}
+			catch (\OutOfBoundsException)
+			{
+				// ignore if date could not be converted
+			}
 		}
 
 		// Convert URL insert tags

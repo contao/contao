@@ -20,7 +20,7 @@ final class GroupedDocumentIds
     public function __construct(private array $typeToIds = [])
     {
         foreach ($this->typeToIds as $type => $ids) {
-            if (!\is_string($type) || !\is_array($ids) || array_filter($ids, 'is_string') !== $ids) {
+            if (!\is_string($type) || !\is_array($ids) || array_filter($ids, is_string(...)) !== $ids) {
                 throw new \InvalidArgumentException('Invalid input: Keys must be strings and values must be arrays of strings.');
             }
         }
@@ -49,6 +49,9 @@ final class GroupedDocumentIds
         return $this->typeToIds[$type] ?? [];
     }
 
+    /**
+     * @return list<int|string>
+     */
     public function getTypes(): array
     {
         return array_keys($this->typeToIds);

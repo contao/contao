@@ -12,9 +12,9 @@ declare(strict_types=1);
 
 namespace Contao\NewsBundle\Tests\EventListener;
 
+use Contao\CoreBundle\DataContainer\DcaHierarchy;
 use Contao\CoreBundle\Event\SitemapEvent;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
-use Contao\Database;
 use Contao\NewsArchiveModel;
 use Contao\NewsBundle\EventListener\SitemapListener;
 use Contao\NewsModel;
@@ -36,7 +36,7 @@ class SitemapListenerTest extends ContaoTestCase
     public function testNothingIsAddedIfNoPublishedArchive(): void
     {
         $adapters = [
-            NewsArchiveModel::class => $this->mockConfiguredAdapter(['findByProtected' => null]),
+            NewsArchiveModel::class => $this->createConfiguredAdapterStub(['findByProtected' => null]),
         ];
 
         $sitemapEvent = $this->createSitemapEvent([]);
@@ -49,21 +49,19 @@ class SitemapListenerTest extends ContaoTestCase
     #[DataProvider('getNewsArticles')]
     public function testNewsArticleIsAdded(array $pageProperties, array $newsArchiveProperties, bool $hasAuthenticatedMember): void
     {
+        $newsArchive = $this->createClassWithPropertiesStub(NewsArchiveModel::class, $newsArchiveProperties);
+
         $adapters = [
-            NewsArchiveModel::class => $this->mockConfiguredAdapter([
-                'findByProtected' => [
-                    $this->mockClassWithProperties(NewsArchiveModel::class, $newsArchiveProperties),
-                ],
-                'findAll' => [
-                    $this->mockClassWithProperties(NewsArchiveModel::class, $newsArchiveProperties),
-                ],
+            NewsArchiveModel::class => $this->createConfiguredAdapterStub([
+                'findByProtected' => [$newsArchive],
+                'findAll' => [$newsArchive],
             ]),
-            PageModel::class => $this->mockConfiguredAdapter([
-                'findWithDetails' => $this->mockClassWithProperties(PageModel::class, $pageProperties),
+            PageModel::class => $this->createConfiguredAdapterStub([
+                'findWithDetails' => $this->createClassWithPropertiesStub(PageModel::class, $pageProperties),
             ]),
-            NewsModel::class => $this->mockConfiguredAdapter([
+            NewsModel::class => $this->createConfiguredAdapterStub([
                 'findPublishedDefaultByPid' => [
-                    $this->mockClassWithProperties(NewsModel::class, ['jumpTo' => 42]),
+                    $this->createClassWithPropertiesStub(NewsModel::class, ['jumpTo' => 42]),
                 ],
             ]),
         ];
@@ -116,20 +114,18 @@ class SitemapListenerTest extends ContaoTestCase
 
     private function createListener(array $allPages, array $adapters, bool $hasAuthenticatedMember = false): SitemapListener
     {
-        $database = $this->createMock(Database::class);
-        $database
-            ->method('getChildRecords')
+        $framework = $this->createContaoFrameworkStub($adapters);
+
+        $hierarchy = $this->createStub(DcaHierarchy::class);
+        $hierarchy
+            ->method('getChildIds')
             ->willReturn($allPages)
         ;
 
-        $instances = [
-            Database::class => $database,
-        ];
-
-        $framework = $this->mockContaoFramework($adapters, $instances);
-        $security = $this->createMock(Security::class);
-
-        if ([] !== $allPages) {
+        if ([] === $allPages) {
+            $security = $this->createStub(Security::class);
+        } else {
+            $security = $this->createMock(Security::class);
             $security
                 ->expects($this->atLeastOnce())
                 ->method('isGranted')
@@ -137,19 +133,20 @@ class SitemapListenerTest extends ContaoTestCase
             ;
         }
 
-        $urlGenerator = $this->createMock(ContentUrlGenerator::class);
+        $urlGenerator = $this->createStub(ContentUrlGenerator::class);
         $urlGenerator
             ->method('generate')
             ->willReturn('https://contao.org')
         ;
 
-        return new SitemapListener($framework, $security, $urlGenerator);
+        return new SitemapListener($framework, $security, $urlGenerator, $hierarchy);
     }
 
     private function createSitemapEvent(array $rootPages): SitemapEvent
     {
         $sitemap = new \DOMDocument('1.0', 'UTF-8');
-        $urlSet = $sitemap->createElementNS('https://www.sitemaps.org/schemas/sitemap/0.9', 'urlset');
+        $urlSet = $sitemap->createElementNS('http://www.sitemaps.org/schemas/sitemap/0.9', 'urlset');
+
         $sitemap->appendChild($urlSet);
 
         return new SitemapEvent($sitemap, new Request(), $rootPages);

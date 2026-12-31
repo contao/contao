@@ -10,8 +10,15 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\Controller\ContentElement\CloseAccountController;
+
+trigger_deprecation('contao/core-bundle', '5.7', 'Using "%s" is deprecated and will no longer work in Contao 7. Use the "%s" class instead.', ModuleCloseAccount::class, CloseAccountController::class);
+
 /**
  * Front end module "close account".
+ *
+ * @deprecated Deprecated since Contao 5.7, to be removed in Contao 7;
+ *             use Contao\CoreBundle\Controller\ContentElement\CloseAccountController instead.
  */
 class ModuleCloseAccount extends Module
 {
@@ -38,13 +45,15 @@ class ModuleCloseAccount extends Module
 			$objTemplate->title = $this->headline;
 			$objTemplate->id = $this->id;
 			$objTemplate->link = $this->name;
-			$objTemplate->href = StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id)));
+			$objTemplate->href = System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id));
 
 			return $objTemplate->parse();
 		}
 
+		$security = $container->get('security.helper');
+
 		// Return if there is no logged-in user
-		if (!$container->get('contao.security.token_checker')->hasFrontendUser())
+		if (!$security->getUser() instanceof FrontendUser)
 		{
 			return '';
 		}
@@ -57,9 +66,15 @@ class ModuleCloseAccount extends Module
 	 */
 	protected function compile()
 	{
-		$this->loadDataContainer('tl_member');
+		$user = System::getContainer()->get('security.helper')->getUser();
 
-		$user = FrontendUser::getInstance();
+		// $user type is checked in `generate()`, but we need it here for type-safety
+		if (!$user instanceof FrontendUser)
+		{
+			throw new \RuntimeException('Invalid user object');
+		}
+
+		$this->loadDataContainer('tl_member');
 		$objMember = MemberModel::findById($user->id);
 
 		// Initialize the password widget
@@ -139,6 +154,6 @@ class ModuleCloseAccount extends Module
 		$this->Template->fields = $objWidget->parse();
 
 		$this->Template->formId = $strFormId;
-		$this->Template->slabel = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['closeAccount']);
+		$this->Template->slabel = $GLOBALS['TL_LANG']['MSC']['closeAccount'];
 	}
 }

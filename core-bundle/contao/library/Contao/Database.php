@@ -10,6 +10,8 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\Doctrine\DBAL\ChildTraversalOptions;
+use Contao\CoreBundle\Doctrine\DBAL\Hierarchy;
 use Contao\Database\Result;
 use Contao\Database\Statement;
 use Doctrine\DBAL\Connection;
@@ -87,7 +89,7 @@ class Database
 	 */
 	public function __get($strKey)
 	{
-		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s->%s" has been deprecated and will no longer work in Contao 6.', __CLASS__, $strKey);
+		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s->%s" is deprecated and will no longer work in Contao 7.', __CLASS__, $strKey);
 
 		return null;
 	}
@@ -160,7 +162,7 @@ class Database
 	 * Do not pass user input as $strKey to this method as only identifiers get
 	 * quoted and SQL expressions get returned as is!
 	 *
-	 * @internal Do not use this class in your code
+	 * @internal Do not use this method in your code
 	 *
 	 * @param string  $strKey     The field name
 	 * @param mixed   $varSet     The set to find the key in
@@ -437,7 +439,7 @@ class Database
 
 		if ($intId !== null)
 		{
-			$strQuery .= " AND id!=?";
+			$strQuery .= " AND id != ?";
 			$params[] = $intId;
 		}
 
@@ -445,7 +447,7 @@ class Database
 						  ->limit(1)
 						  ->execute(...$params);
 
-		return $objUnique->numRows ? false : true;
+		return $objUnique->numRows < 1;
 	}
 
 	/**
@@ -458,9 +460,28 @@ class Database
 	 * @param string  $strWhere     Additional WHERE condition
 	 *
 	 * @return array An array of child record IDs
+	 *
+	 * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7;
+	 *             use Hierarchy::getChildIds() instead.
 	 */
 	public function getChildRecords($arrParentIds, $strTable, $blnSorting=false, $arrReturn=array(), $strWhere='')
 	{
+		trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "%s::getChildIds()" instead.', __METHOD__, Hierarchy::class);
+
+		if (empty($arrReturn))
+		{
+			$options = new ChildTraversalOptions()
+				->withWhere($strWhere)
+			;
+
+			if ($blnSorting)
+			{
+				$options = $options->withOrderBy('sorting');
+			}
+
+			return System::getContainer()->get('contao.data_container.dca_hierarchy')->getChildIds($arrParentIds, $strTable, $options);
+		}
+
 		if (!\is_array($arrParentIds))
 		{
 			$arrParentIds = array($arrParentIds);
@@ -474,7 +495,7 @@ class Database
 			return $arrReturn;
 		}
 
-		$objChildren = $this->query("SELECT id, pid FROM " . $strTable . " WHERE pid IN(" . implode(',', $arrParentIds) . ")" . ($strWhere ? " AND $strWhere" : "") . ($blnSorting ? " ORDER BY " . $this->findInSet('pid', $arrParentIds) . ", sorting" : ""));
+		$objChildren = $this->query("SELECT id, pid FROM " . $strTable . " WHERE pid IN(" . implode(',', $arrParentIds) . ")" . ($this->fieldExists('ptable', $strTable) ? " AND ptable = '" . $strTable . "'" : "") . ($strWhere ? " AND $strWhere" : "") . ($blnSorting ? " ORDER BY " . $this->findInSet('pid', $arrParentIds) . ", sorting" : ""));
 
 		if ($objChildren->numRows > 0)
 		{
@@ -515,26 +536,14 @@ class Database
 	 * @param bool    $skipId   Omit the provided ID in the result set
 	 *
 	 * @return array An array of parent record IDs
+	 *
+	 * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7. Use Hierarchy::getParentIds() instead.
 	 */
 	public function getParentRecords($intId, $strTable, bool $skipId = false)
 	{
-		// Limit to a nesting level of 10
-		$ids = $this->prepare("SELECT id, @pid:=pid FROM $strTable WHERE id=?" . str_repeat(" UNION SELECT id, @pid:=pid FROM $strTable WHERE id=@pid", 9))
-					->execute($intId)
-					->fetchEach('id');
+		trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "Contao\\CoreBundle\\Doctrine\\DBAL\\Hierarchy::getParentIds()" instead.', __METHOD__);
 
-		// Trigger recursion in case our query returned exactly 10 IDs in which case we might have higher parent records
-		if (\count($ids) === 10)
-		{
-			$ids = array_merge($ids, $this->getParentRecords(end($ids), $strTable, true));
-		}
-
-		if ($skipId && ($key = array_search($intId, $ids)) !== false)
-		{
-			unset($ids[$key]);
-		}
-
-		return array_map('\intval', array_values($ids));
+		return System::getContainer()->get('contao.data_container.dca_hierarchy')->getParentIds($intId, $strTable, $skipId);
 	}
 
 	/**
@@ -582,7 +591,7 @@ class Database
 
 		foreach ($arrTables as $table=>$mode)
 		{
-			$arrLocks[] = $this->resConnection->quoteIdentifier($table) . ' ' . $mode;
+			$arrLocks[] = $this->resConnection->quoteSingleIdentifier($table) . ' ' . $mode;
 		}
 
 		$this->resConnection->executeStatement('LOCK TABLES ' . implode(', ', $arrLocks) . ';');
@@ -665,7 +674,7 @@ class Database
 	 * Do not pass user input to this method as only identifiers get quoted and
 	 * SQL expressions get returned as is!
 	 *
-	 * @internal Do not use this class in your code; use the "quoteIdentifier()"
+	 * @internal Do not use this method in your code; use the "quoteIdentifier()"
 	 *           method of the "@database_connection" service instead
 	 *
 	 * @param string $strName
@@ -674,12 +683,22 @@ class Database
 	 */
 	public static function quoteIdentifier($strName)
 	{
-		// Quoted already or not an identifier (AbstractPlatform::quoteIdentifier() handles table.column so also allow . here)
+		// Already quoted or not an identifier (AbstractPlatform::quoteIdentifier() handles table.column so also allow . here)
 		if (!preg_match('/^[A-Za-z0-9_$.]+$/', $strName))
 		{
 			return $strName;
 		}
 
-		return System::getContainer()->get('database_connection')->quoteIdentifier($strName);
+		$connection = System::getContainer()->get('database_connection');
+
+		/** @see Connection::quoteIdentifier() */
+		if (str_contains($strName, '.'))
+		{
+			$parts = array_map($connection->quoteSingleIdentifier(...), explode('.', $strName));
+
+			return implode('.', $parts);
+		}
+
+		return $connection->quoteSingleIdentifier($strName);
 	}
 }

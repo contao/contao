@@ -14,7 +14,7 @@ namespace Contao\CoreBundle\Tests\EventListener\DataContainer;
 
 use Contao\CoreBundle\Event\DataContainerRecordLabelEvent;
 use Contao\CoreBundle\EventListener\DataContainer\ContentRecordLabelListener;
-use Contao\CoreBundle\Tests\Fixtures\TranslatorStub;
+use Contao\CoreBundle\Fixtures\TranslatorStub;
 use Contao\CoreBundle\Tests\TestCase;
 use Symfony\Component\Translation\MessageCatalogueInterface;
 
@@ -22,7 +22,7 @@ class ContentRecordLabelListenerTest extends TestCase
 {
     public function testIgnoresOtherTables(): void
     {
-        $listener = new ContentRecordLabelListener($this->createMock(TranslatorStub::class));
+        $listener = new ContentRecordLabelListener($this->createStub(TranslatorStub::class));
         $listener($event = new DataContainerRecordLabelEvent('contao.db.tl_foo.123', ['id' => 123]));
 
         $this->assertNull($event->getLabel());
@@ -30,19 +30,26 @@ class ContentRecordLabelListenerTest extends TestCase
 
     public function testUsesInternalName(): void
     {
-        $listener = new ContentRecordLabelListener($this->createMock(TranslatorStub::class));
+        $listener = new ContentRecordLabelListener($this->createStub(TranslatorStub::class));
         $listener($event = new DataContainerRecordLabelEvent('contao.db.tl_content.123', ['id' => 123, 'type' => 'foo', 'title' => 'Internal']));
 
         $this->assertSame('Internal', $event->getLabel());
     }
 
+    public function testDecodesEntities(): void
+    {
+        $listener = new ContentRecordLabelListener($this->createStub(TranslatorStub::class));
+        $listener($event = new DataContainerRecordLabelEvent('contao.db.tl_content.123', ['id' => 123, 'type' => 'foo', 'title' => 'Foo &#40;bar&#41;']));
+
+        $this->assertSame('Foo (bar)', $event->getLabel());
+    }
+
     public function testGetsLabelFromTranslator(): void
     {
-        $catalogue = $this->createMock(MessageCatalogueInterface::class);
+        $catalogue = $this->createStub(MessageCatalogueInterface::class);
         $catalogue
             ->method('has')
-            ->with('CTE.foo.0', 'contao_default')
-            ->willReturn(true)
+            ->willReturnMap([['CTE.foo.0', 'contao_default', true]])
         ;
 
         $translator = $this->createMock(TranslatorStub::class);
@@ -51,7 +58,6 @@ class ContentRecordLabelListenerTest extends TestCase
             ->method('getCatalogue')
             ->willReturn($catalogue)
         ;
-
         $translator
             ->expects($this->once())
             ->method('trans')

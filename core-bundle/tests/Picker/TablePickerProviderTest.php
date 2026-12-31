@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Picker;
 
+use Contao\CoreBundle\DataContainer\DcaHierarchy;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Picker\PickerConfig;
 use Contao\CoreBundle\Picker\TablePickerProvider;
@@ -27,12 +28,15 @@ use Knp\Menu\FactoryInterface;
 use Knp\Menu\ItemInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class TablePickerProviderTest extends ContaoTestCase
 {
+    private DcaHierarchy|null $dcaHierarchy = null;
+
     protected function tearDown(): void
     {
         parent::tearDown();
@@ -45,6 +49,19 @@ class TablePickerProviderTest extends ContaoTestCase
         $provider = $this->createTableProvider();
 
         $this->assertSame('tablePicker', $provider->getName());
+    }
+
+    public function testDeprecatesTheLegacyConstructor(): void
+    {
+        $this->expectUserDeprecationMessage('Since contao/core-bundle 6.1: Not passing an instance of "Contao\CoreBundle\DataContainer\DcaHierarchy" to "Contao\CoreBundle\Picker\AbstractTablePickerProvider::__construct()" is deprecated and will no longer work in Contao 7.');
+
+        new TablePickerProvider(
+            $this->createStub(ContaoFramework::class),
+            $this->createStub(FactoryInterface::class),
+            $this->createStub(RouterInterface::class),
+            $this->createStub(TranslatorInterface::class),
+            $this->createStub(Connection::class),
+        );
     }
 
     public function testSupportsContext(): void
@@ -218,11 +235,10 @@ class TablePickerProviderTest extends ContaoTestCase
             ->expects($this->exactly(\count($modules)))
             ->method('addChild')
         ;
-
         $menu
             ->expects($this->once())
             ->method('getFirstChild')
-            ->willReturn($this->createMock(ItemInterface::class))
+            ->willReturn($this->createStub(ItemInterface::class))
         ;
 
         $config = $this->mockPickerConfig('tl_foobar', '', 'tablePicker.'.$current, $expectedCurrent);
@@ -356,7 +372,40 @@ class TablePickerProviderTest extends ContaoTestCase
         $provider = $this->createTableProvider(
             $this->mockFrameworkWithDcaLoader('tl_content'),
             $this->mockRouterWithExpectedParams($params),
-            $this->mockConnectionForQuery('tl_content', 2, ['pid' => 7, 'ptable' => 'tl_news'], true, true),
+            $this->mockConnectionForQuery('tl_content', 2, ['pid' => 7, 'ptable' => 'tl_news'], true, 'tl_news'),
+        );
+
+        $provider->getUrl($config);
+    }
+
+    public function testGetUrlWithNestedDynamicPtable(): void
+    {
+        $GLOBALS['BE_MOD']['foo']['article'] = ['tables' => ['tl_article', 'tl_content']];
+        $GLOBALS['BE_MOD']['foo']['news'] = ['tables' => ['tl_news', 'tl_content']];
+
+        $GLOBALS['TL_DCA']['tl_content'] = [
+            'config' => [
+                'dataContainer' => DC_Table::class,
+                'ptable' => 'tl_article',
+                'dynamicPtable' => true,
+            ],
+        ];
+
+        $params = [
+            'do' => 'news',
+            'popup' => '1',
+            'picker' => 'foobar',
+            'table' => 'tl_content',
+            'ptable' => 'tl_content',
+            'id' => 7,
+        ];
+
+        $config = $this->mockPickerConfig('tl_content', '2');
+
+        $provider = $this->createTableProvider(
+            $this->mockFrameworkWithDcaLoader('tl_content'),
+            $this->mockRouterWithExpectedParams($params),
+            $this->mockConnectionForQuery('tl_content', 2, ['pid' => 7, 'ptable' => 'tl_content'], true, 'tl_news'),
         );
 
         $provider->getUrl($config);
@@ -366,6 +415,7 @@ class TablePickerProviderTest extends ContaoTestCase
     {
         $GLOBALS['BE_MOD']['foo']['article'] = ['tables' => ['tl_article', 'tl_content']];
         $GLOBALS['BE_MOD']['foo']['news'] = ['tables' => ['tl_news', 'tl_content']];
+
         $GLOBALS['TL_DCA']['tl_content'] = ['config' => ['dataContainer' => DC_Table::class, 'dynamicPtable' => true]];
 
         $params = [
@@ -381,7 +431,7 @@ class TablePickerProviderTest extends ContaoTestCase
         $provider = $this->createTableProvider(
             $this->mockFrameworkWithDcaLoader('tl_content'),
             $this->mockRouterWithExpectedParams($params),
-            $this->mockConnectionForQuery('tl_content', 15, ['pid' => 7, 'ptable' => ''], true, true),
+            $this->mockConnectionForQuery('tl_content', 15, ['pid' => 7, 'ptable' => ''], true, ''),
         );
 
         $provider->getUrl($config);
@@ -537,12 +587,17 @@ class TablePickerProviderTest extends ContaoTestCase
 
     private function createTableProvider(ContaoFramework|null $framework = null, RouterInterface|null $router = null, Connection|null $connection = null): TablePickerProvider
     {
+        $framework ??= $this->createStub(ContaoFramework::class);
+        $router ??= $this->createStub(RouterInterface::class);
+        $connection ??= $this->createStub(Connection::class);
+
         return new TablePickerProvider(
-            $framework ?: $this->createMock(ContaoFramework::class),
-            $this->createMock(FactoryInterface::class),
-            $router ?: $this->createMock(RouterInterface::class),
-            $this->createMock(TranslatorInterface::class),
-            $connection ?: $this->createMock(Connection::class),
+            $framework,
+            $this->createStub(FactoryInterface::class),
+            $router,
+            $this->createStub(TranslatorInterface::class),
+            $connection,
+            $this->dcaHierarchy ?? $this->createStub(DcaHierarchy::class),
         );
     }
 
@@ -554,7 +609,7 @@ class TablePickerProviderTest extends ContaoTestCase
         if ($menu) {
             $expectedItems[] = ['picker', []];
         } else {
-            $menu = $this->createMock(ItemInterface::class);
+            $menu = $this->createStub(ItemInterface::class);
         }
 
         foreach ($modules as $module) {
@@ -568,7 +623,7 @@ class TablePickerProviderTest extends ContaoTestCase
                 $module,
                 [
                     'label' => 'MOD.'.$module.'.0',
-                    'linkAttributes' => ['class' => $module],
+                    'linkAttributes' => ['class' => $module.'Picker'],
                     'current' => $current === $module,
                     'uri' => '',
                 ],
@@ -588,51 +643,57 @@ class TablePickerProviderTest extends ContaoTestCase
         ;
 
         return new TablePickerProvider(
-            $this->createMock(ContaoFramework::class),
+            $this->createStub(ContaoFramework::class),
             $menuFactory,
             $this->mockRouterWithExpectedParams(...$expectedParams),
             $this->mockTranslatorWithExpectedCalls($modules),
-            $this->createMock(Connection::class),
+            $this->createStub(Connection::class),
+            $this->createStub(DcaHierarchy::class),
         );
     }
 
-    private function mockPickerConfig(string $table = '', string $value = '', string $current = '', array|null $expectedCurrent = null): PickerConfig&MockObject
+    private function mockPickerConfig(string $table = '', string $value = '', string $current = '', array|null $expectedCurrent = null): PickerConfig&Stub
     {
-        if (!$expectedCurrent && '' !== $current) {
-            $expectedCurrent = [[$current]];
+        if ($expectedCurrent) {
+            $config = $this->createMock(PickerConfig::class);
+            $config
+                ->expects($this->exactly(\count($expectedCurrent)))
+                ->method('cloneForCurrent')
+                ->with($this->callback(
+                    static function (...$parameters) use (&$expectedCurrent): bool {
+                        $pos = array_search($parameters, $expectedCurrent, true);
+
+                        if (false === $pos) {
+                            return false;
+                        }
+
+                        unset($expectedCurrent[$pos]);
+
+                        return true;
+                    },
+                ))
+                ->willReturnSelf()
+            ;
+        } else {
+            $config = $this->createStub(PickerConfig::class);
+            $config
+                ->method('cloneForCurrent')
+                ->willReturnSelf()
+            ;
         }
 
-        $config = $this->createMock(PickerConfig::class);
         $config
             ->method('getContext')
             ->willReturn('dc.'.$table)
         ;
-
         $config
             ->method('getValue')
             ->willReturn($value)
         ;
-
         $config
             ->method('getCurrent')
             ->willReturn($current)
         ;
-
-        $clone = $config->method('cloneForCurrent');
-
-        if ($expectedCurrent) {
-            $clone->with($this->callback(
-                static function (...$parameters) use (&$expectedCurrent) {
-                    $pos = array_search($parameters, $expectedCurrent, true);
-                    unset($expectedCurrent[$pos]);
-
-                    return false !== $pos;
-                },
-            ));
-        }
-
-        $clone->willReturnSelf();
-
         $config
             ->method('urlEncode')
             ->willReturn('foobar')
@@ -663,7 +724,7 @@ class TablePickerProviderTest extends ContaoTestCase
         return $framework;
     }
 
-    private function mockRouterWithExpectedParams(array ...$consecutive): RouterInterface&MockObject
+    private function mockRouterWithExpectedParams(array ...$consecutive): MockObject&RouterInterface
     {
         $expected = [];
 
@@ -697,14 +758,14 @@ class TablePickerProviderTest extends ContaoTestCase
         return $connection;
     }
 
-    private function mockConnectionForQuery(string $table, int $id, array|false $data, bool $ptable = false, bool $dynamicPtable = false): Connection&MockObject
+    private function mockConnectionForQuery(string $table, int $id, array|false $data, bool $ptable = false, string|null $dynamicPtable = null): Connection&MockObject
     {
         $expr = $this->createMock(ExpressionBuilder::class);
         $expr
             ->expects($this->once())
             ->method('eq')
-            ->with('id', $id)
-            ->willReturnSelf()
+            ->with('id', (string) $id)
+            ->willReturn(\sprintf("%s.id = '%s'", $table, $id))
         ;
 
         $result = $this->createMock(Result::class);
@@ -720,29 +781,26 @@ class TablePickerProviderTest extends ContaoTestCase
             ->method('expr')
             ->willReturn($expr)
         ;
-
         $queryBuilder
             ->expects($this->once())
             ->method('select')
-            ->with(['id'])
+            ->with('id')
             ->willReturnSelf()
         ;
-
         $queryBuilder
             ->expects($this->once())
             ->method('from')
             ->with($table)
             ->willReturnSelf()
         ;
-
         $queryBuilder
             ->expects($this->once())
             ->method('where')
-            ->with($expr)
+            ->with(\sprintf("%s.id = '%s'", $table, $id))
             ->willReturnSelf()
         ;
 
-        if ($ptable && $dynamicPtable) {
+        if ($ptable && null !== $dynamicPtable) {
             $expected = ['pid', 'ptable'];
 
             $queryBuilder
@@ -765,7 +823,7 @@ class TablePickerProviderTest extends ContaoTestCase
                 ->with('pid')
                 ->willReturnSelf()
             ;
-        } elseif ($dynamicPtable) {
+        } elseif (null !== $dynamicPtable) {
             $queryBuilder
                 ->expects($this->once())
                 ->method('addSelect')
@@ -792,10 +850,25 @@ class TablePickerProviderTest extends ContaoTestCase
             ->willReturn($queryBuilder)
         ;
 
+        if (null !== $dynamicPtable) {
+            $this->dcaHierarchy = $this->createMock(DcaHierarchy::class);
+            $expectation = $this->dcaHierarchy
+                ->expects($this->once())
+                ->method('getParentTableAndId')
+                ->with($id, $table)
+            ;
+
+            if ('' === $dynamicPtable) {
+                $expectation->willThrowException(new \RuntimeException());
+            } else {
+                $expectation->willReturn([$dynamicPtable, 0]);
+            }
+        }
+
         return $connection;
     }
 
-    private function mockTranslatorWithExpectedCalls(array $modules): TranslatorInterface&MockObject
+    private function mockTranslatorWithExpectedCalls(array $modules): MockObject&TranslatorInterface
     {
         $expected = [];
 

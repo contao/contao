@@ -10,8 +10,15 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\Controller\ContentElement\ChangePasswordController;
+
+trigger_deprecation('contao/core-bundle', '5.7', 'Using "%s" is deprecated and will no longer work in Contao 7. Use the "%s" class instead.', ModuleChangePassword::class, ChangePasswordController::class);
+
 /**
  * Front end module "change password".
+ *
+ * @deprecated Deprecated since Contao 5.7, to be removed in Contao 7;
+ *             use Contao\CoreBundle\Controller\ContentElement\ChangePasswordController instead.
  */
 class ModuleChangePassword extends Module
 {
@@ -38,7 +45,7 @@ class ModuleChangePassword extends Module
 			$objTemplate->title = $this->headline;
 			$objTemplate->id = $this->id;
 			$objTemplate->link = $this->name;
-			$objTemplate->href = StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id)));
+			$objTemplate->href = System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id));
 
 			return $objTemplate->parse();
 		}
@@ -59,6 +66,14 @@ class ModuleChangePassword extends Module
 	 */
 	protected function compile()
 	{
+		$user = System::getContainer()->get('security.helper')->getUser();
+
+		// $user type is checked in `generate()`, but we need it here for type-safety
+		if (!$user instanceof FrontendUser)
+		{
+			throw new \RuntimeException('Invalid user object');
+		}
+
 		System::loadLanguageFile('tl_member');
 		$this->loadDataContainer('tl_member');
 
@@ -94,7 +109,6 @@ class ModuleChangePassword extends Module
 
 		$strFields = '';
 		$doNotSubmit = false;
-		$user = FrontendUser::getInstance();
 		$objMember = MemberModel::findById($user->id);
 		$strFormId = 'tl_change_password_' . $this->id;
 		$strTable = $objMember->getTable();
@@ -215,6 +229,6 @@ class ModuleChangePassword extends Module
 		}
 
 		$this->Template->formId = $strFormId;
-		$this->Template->slabel = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['changePassword']);
+		$this->Template->slabel = $GLOBALS['TL_LANG']['MSC']['changePassword'];
 	}
 }

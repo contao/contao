@@ -11,6 +11,7 @@
 namespace Contao;
 
 use Contao\CoreBundle\Security\ContaoCorePermissions;
+use Contao\Model\Collection;
 use Symfony\Component\Routing\Exception\ExceptionInterface;
 
 /**
@@ -23,6 +24,11 @@ class ModuleCustomnav extends Module
 	 * @var string
 	 */
 	protected $strTemplate = 'mod_customnav';
+
+	/**
+	 * @var Collection|null
+	 */
+	protected $objPages;
 
 	/**
 	 * Redirect to the selected page
@@ -40,7 +46,7 @@ class ModuleCustomnav extends Module
 			$objTemplate->title = $this->headline;
 			$objTemplate->id = $this->id;
 			$objTemplate->link = $this->name;
-			$objTemplate->href = StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id)));
+			$objTemplate->href = System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id));
 
 			return $objTemplate->parse();
 		}
@@ -49,6 +55,15 @@ class ModuleCustomnav extends Module
 		$this->pages = StringUtil::deserialize($this->pages, true);
 
 		if (empty($this->pages) || !$this->pages[0])
+		{
+			return '';
+		}
+
+		// Get all active pages and also include root pages if the language is added to the URL (see #72)
+		$this->objPages = PageModel::findPublishedRegularByIds($this->pages, array('includeRoot'=>true));
+
+		// Return if there are no pages
+		if ($this->objPages === null)
 		{
 			return '';
 		}
@@ -63,18 +78,7 @@ class ModuleCustomnav extends Module
 	 */
 	protected function compile()
 	{
-		global $objPage;
-
 		$items = array();
-
-		// Get all active pages and also include root pages if the language is added to the URL (see #72)
-		$objPages = PageModel::findPublishedRegularByIds($this->pages, array('includeRoot'=>true));
-
-		// Return if there are no pages
-		if ($objPages === null)
-		{
-			return;
-		}
 
 		$objTemplate = new FrontendTemplate($this->navigationTpl ?: 'nav_default');
 		$objTemplate->type = static::class;
@@ -86,8 +90,9 @@ class ModuleCustomnav extends Module
 		$security = $container->get('security.helper');
 		$isMember = $security->isGranted('ROLE_MEMBER');
 		$urlGenerator = $container->get('contao.routing.content_url_generator');
+		$objPage = System::getContainer()->get('contao.routing.page_finder')->getCurrentPage();
 
-		foreach ($objPages as $objModel)
+		foreach ($this->objPages ?? array() as $objModel)
 		{
 			$objModel->loadDetails();
 
@@ -123,8 +128,8 @@ class ModuleCustomnav extends Module
 					$row['isActive'] = true;
 					$row['isTrail'] = false;
 					$row['class'] = trim('active ' . $strClass);
-					$row['title'] = StringUtil::specialchars($objModel->title, true);
-					$row['pageTitle'] = StringUtil::specialchars($objModel->pageTitle, true);
+					$row['title'] = StringUtil::stripInsertTags($objModel->title);
+					$row['pageTitle'] = StringUtil::stripInsertTags($objModel->pageTitle);
 					$row['link'] = $objModel->title;
 					$row['href'] = $href;
 					$row['rel'] = '';
@@ -160,8 +165,8 @@ class ModuleCustomnav extends Module
 					$row['isActive'] = false;
 					$row['isTrail'] = $trail;
 					$row['class'] = $strClass;
-					$row['title'] = StringUtil::specialchars($objModel->title, true);
-					$row['pageTitle'] = StringUtil::specialchars($objModel->pageTitle, true);
+					$row['title'] = StringUtil::stripInsertTags($objModel->title);
+					$row['pageTitle'] = StringUtil::stripInsertTags($objModel->pageTitle);
 					$row['link'] = $objModel->title;
 					$row['href'] = $href;
 					$row['rel'] = '';
@@ -194,7 +199,9 @@ class ModuleCustomnav extends Module
 
 		$this->Template->request = Environment::get('requestUri');
 		$this->Template->skipId = 'skipNavigation' . $this->id;
-		$this->Template->skipNavigation = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['skipNavigation']);
 		$this->Template->items = !empty($items) ? $objTemplate->parse() : '';
+
+		// Backwards compatibility
+		$this->Template->skipNavigation = $GLOBALS['TL_LANG']['MSC']['skipNavigation'];
 	}
 }

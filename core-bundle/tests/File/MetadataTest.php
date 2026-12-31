@@ -20,6 +20,7 @@ use Contao\CoreBundle\InsertTag\InsertTagParser;
 use Contao\CoreBundle\InsertTag\InsertTagSubscription;
 use Contao\CoreBundle\InsertTag\Resolver\EmptyInsertTag;
 use Contao\CoreBundle\Tests\TestCase;
+use Contao\DcaExtractor;
 use Contao\DcaLoader;
 use Contao\FilesModel;
 use Contao\Model;
@@ -27,8 +28,8 @@ use Contao\Model\MetadataTrait;
 use Contao\System;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
-use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Fragment\FragmentHandler;
+use Twig\Runtime\EscaperRuntime;
 
 class MetadataTest extends TestCase
 {
@@ -37,20 +38,30 @@ class MetadataTest extends TestCase
         parent::setUp();
 
         $container = $this->getContainerWithContaoConfiguration();
-        $container->set('contao.insert_tag.parser', new InsertTagParser($this->createMock(ContaoFramework::class), $this->createMock(LoggerInterface::class), $this->createMock(FragmentHandler::class), $this->createMock(RequestStack::class)));
+        $container->set('contao.insert_tag.parser', new InsertTagParser($this->createStub(ContaoFramework::class), $this->createStub(LoggerInterface::class), $this->createStub(FragmentHandler::class)));
+        $container->set('twig.runtime.escaper', new EscaperRuntime());
 
         System::setContainer($container);
 
         $GLOBALS['TL_DCA']['tl_files']['fields']['meta']['eval']['metaFields'] = [
-            'title' => '', 'alt' => '', 'link' => '', 'caption' => '',
+            'title' => '',
+            'alt' => '',
+            'link' => '',
+            'caption' => '',
         ];
     }
 
     protected function tearDown(): void
     {
-        unset($GLOBALS['TL_DCA'], $GLOBALS['TL_LANG'], $GLOBALS['TL_MIME']);
+        unset($GLOBALS['TL_DCA'], $GLOBALS['TL_LANG'], $GLOBALS['TL_MIME'], $GLOBALS['TL_TEST'], $GLOBALS['TL_LANGUAGE']);
 
-        $this->resetStaticProperties([DcaLoader::class, System::class, Config::class]);
+        $this->resetStaticProperties([
+            Config::class,
+            ContaoFramework::class,
+            DcaExtractor::class,
+            DcaLoader::class,
+            System::class,
+        ]);
 
         parent::tearDown();
     }
@@ -60,6 +71,7 @@ class MetadataTest extends TestCase
         $metadata = new Metadata([
             Metadata::VALUE_ALT => 'alt',
             Metadata::VALUE_CAPTION => 'caption',
+            Metadata::VALUE_DESCRIPTION => 'description',
             Metadata::VALUE_TITLE => 'title',
             Metadata::VALUE_URL => 'url',
             Metadata::VALUE_UUID => '1234-5678',
@@ -71,6 +83,7 @@ class MetadataTest extends TestCase
 
         $this->assertSame('alt', $metadata->getAlt());
         $this->assertSame('caption', $metadata->getCaption());
+        $this->assertSame('description', $metadata->getDescription());
         $this->assertSame('title', $metadata->getTitle());
         $this->assertSame('url', $metadata->getUrl());
         $this->assertSame('https://creativecommons.org/licenses/by/4.0/', $metadata->getLicense());
@@ -80,6 +93,7 @@ class MetadataTest extends TestCase
             [
                 Metadata::VALUE_ALT => 'alt',
                 Metadata::VALUE_CAPTION => 'caption',
+                Metadata::VALUE_DESCRIPTION => 'description',
                 Metadata::VALUE_TITLE => 'title',
                 Metadata::VALUE_URL => 'url',
                 Metadata::VALUE_UUID => '1234-5678',
@@ -96,6 +110,7 @@ class MetadataTest extends TestCase
 
         $this->assertSame('', $metadata->getAlt());
         $this->assertSame('', $metadata->getCaption());
+        $this->assertSame('', $metadata->getDescription());
         $this->assertSame('', $metadata->getTitle());
         $this->assertSame('', $metadata->getUrl());
         $this->assertSame('', $metadata->getLicense());
@@ -124,8 +139,14 @@ class MetadataTest extends TestCase
 
     public function testCreatesMetadataContainerFromContentModel(): void
     {
-        $model = $this->mockClassWithProperties(ContentModel::class, except: ['getOverwriteMetadata']);
+        $container = $this->getContainerWithFixtures();
+        $container->set('monolog.logger.contao.error', $this->createStub(LoggerInterface::class));
+        $container->set('fragment.handler', $this->createStub(FragmentHandler::class));
+        $container->set('twig.runtime.escaper', new EscaperRuntime());
 
+        System::setContainer($container);
+
+        $model = new ContentModel();
         $model->setRow([
             'id' => 100,
             'headline' => 'foobar',
@@ -149,8 +170,12 @@ class MetadataTest extends TestCase
 
     public function testDoesNotCreateMetadataContainerFromContentModelIfOverwriteIsDisabled(): void
     {
-        $model = $this->mockClassWithProperties(ContentModel::class, except: ['getOverwriteMetadata']);
+        $container = $this->getContainerWithFixtures();
+        $container->set('twig.runtime.escaper', new EscaperRuntime());
 
+        System::setContainer($container);
+
+        $model = new ContentModel();
         $model->setRow([
             'id' => 100,
             'headline' => 'foobar',
@@ -163,8 +188,14 @@ class MetadataTest extends TestCase
 
     public function testCreatesMetadataContainerFromFilesModel(): void
     {
-        $model = $this->mockClassWithProperties(FilesModel::class, except: ['getMetadata']);
+        $container = $this->getContainerWithFixtures();
+        $container->set('monolog.logger.contao.error', $this->createStub(LoggerInterface::class));
+        $container->set('fragment.handler', $this->createStub(FragmentHandler::class));
+        $container->set('twig.runtime.escaper', new EscaperRuntime());
 
+        System::setContainer($container);
+
+        $model = new FilesModel();
         $model->setRow([
             'id' => 100,
             'name' => 'test',
@@ -240,6 +271,7 @@ class MetadataTest extends TestCase
         $metadata = new Metadata([
             Metadata::VALUE_ALT => 'alt',
             Metadata::VALUE_CAPTION => 'caption',
+            Metadata::VALUE_DESCRIPTION => 'description',
             Metadata::VALUE_TITLE => 'title',
             Metadata::VALUE_URL => 'url',
             Metadata::VALUE_UUID => '1234-5678',
@@ -252,31 +284,37 @@ class MetadataTest extends TestCase
                 'AudioObject' => [
                     'name' => 'title',
                     'caption' => 'caption',
+                    'description' => 'description',
                     'license' => 'https://creativecommons.org/licenses/by/4.0/',
                 ],
                 'ImageObject' => [
                     'name' => 'title',
                     'caption' => 'caption',
+                    'description' => 'description',
                     'license' => 'https://creativecommons.org/licenses/by/4.0/',
                 ],
                 'MediaObject' => [
                     'name' => 'title',
                     'caption' => 'caption',
+                    'description' => 'description',
                     'license' => 'https://creativecommons.org/licenses/by/4.0/',
                 ],
                 'VideoObject' => [
                     'name' => 'title',
                     'caption' => 'caption',
+                    'description' => 'description',
                     'license' => 'https://creativecommons.org/licenses/by/4.0/',
                 ],
                 'DigitalDocument' => [
                     'name' => 'title',
                     'caption' => 'caption',
+                    'description' => 'description',
                     'license' => 'https://creativecommons.org/licenses/by/4.0/',
                 ],
                 'SpreadsheetDigitalDocument' => [
                     'name' => 'title',
                     'caption' => 'caption',
+                    'description' => 'description',
                     'license' => 'https://creativecommons.org/licenses/by/4.0/',
                 ],
             ],
@@ -287,6 +325,7 @@ class MetadataTest extends TestCase
             [
                 'name' => 'title',
                 'caption' => 'caption',
+                'description' => 'description',
                 'license' => 'https://creativecommons.org/licenses/by/4.0/',
             ],
             $metadata->getSchemaOrgData('ImageObject'),
@@ -298,9 +337,7 @@ class MetadataTest extends TestCase
     public function testCanCustomizeSchemaOrgData(): void
     {
         $metadata = new Metadata(
-            [
-                Metadata::VALUE_ALT => 'alt',
-            ],
+            [Metadata::VALUE_ALT => 'alt'],
             [
                 'ImageObject' => [
                     'name' => 'title',

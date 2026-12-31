@@ -12,10 +12,10 @@ declare(strict_types=1);
 
 namespace Contao\FaqBundle\Tests\EventListener;
 
+use Contao\CoreBundle\DataContainer\DcaHierarchy;
 use Contao\CoreBundle\Event\SitemapEvent;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
-use Contao\Database;
 use Contao\FaqBundle\EventListener\SitemapListener;
 use Contao\FaqCategoryModel;
 use Contao\FaqModel;
@@ -37,7 +37,7 @@ class SitemapListenerTest extends ContaoTestCase
     public function testNothingIsAddedIfNoPublishedCategory(): void
     {
         $adapters = [
-            FaqCategoryModel::class => $this->mockConfiguredAdapter(['findAll' => null]),
+            FaqCategoryModel::class => $this->createConfiguredAdapterStub(['findAll' => null]),
         ];
 
         $sitemapEvent = $this->createSitemapEvent([]);
@@ -49,13 +49,13 @@ class SitemapListenerTest extends ContaoTestCase
 
     public function testFaqEntryIsAdded(): void
     {
-        $jumpToPage = $this->mockClassWithProperties(PageModel::class, [
+        $jumpToPage = $this->createClassWithPropertiesStub(PageModel::class, [
             'published' => 1,
             'protected' => 1,
             'groups' => [1],
         ]);
 
-        $faqModel = $this->mockClassWithProperties(FaqModel::class);
+        $faqModel = $this->createClassWithPropertiesStub(FaqModel::class);
 
         $urlGenerator = $this->createMock(ContentUrlGenerator::class);
         $urlGenerator
@@ -66,15 +66,15 @@ class SitemapListenerTest extends ContaoTestCase
         ;
 
         $adapters = [
-            FaqCategoryModel::class => $this->mockConfiguredAdapter([
+            FaqCategoryModel::class => $this->createConfiguredAdapterStub([
                 'findAll' => [
-                    $this->mockClassWithProperties(FaqCategoryModel::class, ['jumpTo' => 42]),
+                    $this->createClassWithPropertiesStub(FaqCategoryModel::class, ['jumpTo' => 42]),
                 ],
             ]),
-            PageModel::class => $this->mockConfiguredAdapter([
+            PageModel::class => $this->createConfiguredAdapterStub([
                 'findWithDetails' => $jumpToPage,
             ]),
-            FaqModel::class => $this->mockConfiguredAdapter([
+            FaqModel::class => $this->createConfiguredAdapterStub([
                 'findPublishedByPid' => [$faqModel],
             ]),
         ];
@@ -88,20 +88,18 @@ class SitemapListenerTest extends ContaoTestCase
 
     private function createListener(array $allPages, array $adapters, ContentUrlGenerator|null $urlGenerator = null): SitemapListener
     {
-        $database = $this->createMock(Database::class);
-        $database
-            ->method('getChildRecords')
+        $framework = $this->createContaoFrameworkStub($adapters);
+
+        $hierarchy = $this->createStub(DcaHierarchy::class);
+        $hierarchy
+            ->method('getChildIds')
             ->willReturn($allPages)
         ;
 
-        $instances = [
-            Database::class => $database,
-        ];
-
-        $framework = $this->mockContaoFramework($adapters, $instances);
-        $security = $this->createMock(Security::class);
-
-        if ([] !== $allPages) {
+        if ([] === $allPages) {
+            $security = $this->createStub(Security::class);
+        } else {
+            $security = $this->createMock(Security::class);
             $security
                 ->expects($this->once())
                 ->method('isGranted')
@@ -110,15 +108,16 @@ class SitemapListenerTest extends ContaoTestCase
             ;
         }
 
-        $urlGenerator ??= $this->createMock(ContentUrlGenerator::class);
+        $urlGenerator ??= $this->createStub(ContentUrlGenerator::class);
 
-        return new SitemapListener($framework, $security, $urlGenerator);
+        return new SitemapListener($framework, $security, $urlGenerator, $hierarchy);
     }
 
     private function createSitemapEvent(array $rootPages): SitemapEvent
     {
         $sitemap = new \DOMDocument('1.0', 'UTF-8');
-        $urlSet = $sitemap->createElementNS('https://www.sitemaps.org/schemas/sitemap/0.9', 'urlset');
+        $urlSet = $sitemap->createElementNS('http://www.sitemaps.org/schemas/sitemap/0.9', 'urlset');
+
         $sitemap->appendChild($urlSet);
 
         return new SitemapEvent($sitemap, new Request(), $rootPages);

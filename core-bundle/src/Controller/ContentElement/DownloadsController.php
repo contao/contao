@@ -18,7 +18,6 @@ use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
 use Contao\CoreBundle\Filesystem\FilesystemUtil;
 use Contao\CoreBundle\Filesystem\SortMode;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Twig\FragmentTemplate;
 use Contao\FrontendUser;
@@ -32,7 +31,7 @@ class DownloadsController extends AbstractDownloadContentElementController
 {
     public function __construct(
         private readonly Security $security,
-        private readonly VirtualFilesystem $filesStorage,
+        private readonly VirtualFilesystemInterface $filesStorage,
     ) {
     }
 
@@ -52,6 +51,10 @@ class DownloadsController extends AbstractDownloadContentElementController
 
         // Explicitly define title/text metadata for a single file
         if ('download' === $model->type && $model->overwriteLink && $downloads) {
+            if ($model->titleText) {
+                trigger_deprecation('contao/core-bundle', '5.3', 'Setting a download title attribute is deprecated and will no longer work in Contao 7.');
+            }
+
             $downloads[0]['title'] = $model->titleText;
             $downloads[0]['text'] = $model->linkTitle;
         }
@@ -88,7 +91,11 @@ class DownloadsController extends AbstractDownloadContentElementController
         // Optionally filter out files without metadata
         if ('downloads' === $model->type && $model->metaIgnore) {
             $filesystemItems = $filesystemItems->filter(
-                static fn (FilesystemItem $item): bool => (bool) $item->getExtraMetadata()->getLocalized()?->getDefault(),
+                static function (FilesystemItem $item): bool {
+                    $metadata = $item->getExtraMetadata();
+
+                    return (bool) array_intersect_key($metadata->getTranslations(), array_flip($metadata->defaultLocales));
+                },
             );
         }
 

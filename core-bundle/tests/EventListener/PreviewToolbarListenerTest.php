@@ -19,9 +19,7 @@ use Contao\CoreBundle\Security\Authentication\Token\TokenChecker;
 use Contao\CoreBundle\Tests\TestCase;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
-use Symfony\Component\HttpFoundation\HeaderBag;
-use Symfony\Component\HttpFoundation\ParameterBag;
+use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\Session;
@@ -31,6 +29,7 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\RouterInterface;
 use Twig\Environment;
+use Twig\Loader\LoaderInterface;
 
 class PreviewToolbarListenerTest extends TestCase
 {
@@ -42,7 +41,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $response = new Response($content);
@@ -69,10 +68,9 @@ class PreviewToolbarListenerTest extends TestCase
     public function testInjectsTheToolbarIntoTheResponse(): void
     {
         $response = new Response('<html><head></head><body></body></html>');
-        $response->headers->set('Content-Type', 'text/html; charset=utf-8');
 
         $event = new ResponseEvent(
-            $this->createMock(HttpKernelInterface::class),
+            $this->createStub(HttpKernelInterface::class),
             $this->mockRequest(),
             HttpKernelInterface::MAIN_REQUEST,
             $response,
@@ -83,7 +81,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -97,7 +95,7 @@ class PreviewToolbarListenerTest extends TestCase
         $response->headers->set('Content-Type', 'text/html; charset=utf-8');
 
         $event = new ResponseEvent(
-            $this->createMock(HttpKernelInterface::class),
+            $this->createStub(HttpKernelInterface::class),
             $this->mockRequest(false),
             HttpKernelInterface::MAIN_REQUEST,
             $response,
@@ -108,7 +106,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -122,7 +120,7 @@ class PreviewToolbarListenerTest extends TestCase
         $response->headers->set('Content-Type', 'text/html; charset=utf-8');
 
         $event = new ResponseEvent(
-            $this->createMock(HttpKernelInterface::class),
+            $this->createStub(HttpKernelInterface::class),
             $this->mockRequest(false),
             HttpKernelInterface::MAIN_REQUEST,
             $response,
@@ -133,7 +131,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -147,7 +145,7 @@ class PreviewToolbarListenerTest extends TestCase
         $response->headers->set('Content-Type', 'text/xml');
 
         $event = new ResponseEvent(
-            $this->createMock(HttpKernelInterface::class),
+            $this->createStub(HttpKernelInterface::class),
             $this->mockRequest(),
             HttpKernelInterface::MAIN_REQUEST,
             $response,
@@ -158,7 +156,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -172,7 +170,7 @@ class PreviewToolbarListenerTest extends TestCase
         $response->headers->set('Content-Disposition', 'attachment; filename=test.html');
 
         $event = new ResponseEvent(
-            $this->createMock(HttpKernelInterface::class),
+            $this->createStub(HttpKernelInterface::class),
             $this->mockRequest(),
             HttpKernelInterface::MAIN_REQUEST,
             $response,
@@ -183,7 +181,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -198,7 +196,7 @@ class PreviewToolbarListenerTest extends TestCase
         $response->headers->set('Content-Type', 'text/html; charset=utf-8');
 
         $event = new ResponseEvent(
-            $this->createMock(HttpKernelInterface::class),
+            $this->createStub(HttpKernelInterface::class),
             $this->mockRequest(true, false, 'html', $hasSession),
             HttpKernelInterface::MAIN_REQUEST,
             $response,
@@ -209,7 +207,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -237,7 +235,7 @@ class PreviewToolbarListenerTest extends TestCase
         $response->headers->set('Content-Type', 'text/html; charset=utf-8');
 
         $event = new ResponseEvent(
-            $this->createMock(HttpKernelInterface::class),
+            $this->createStub(HttpKernelInterface::class),
             $this->mockRequest(true, false, 'html', $hasSession),
             HttpKernelInterface::MAIN_REQUEST,
             $response,
@@ -248,7 +246,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -278,7 +276,7 @@ class PreviewToolbarListenerTest extends TestCase
         $response->headers->set('Content-Type', 'text/html; charset=utf-8');
 
         $event = new ResponseEvent(
-            $this->createMock(HttpKernelInterface::class),
+            $this->createStub(HttpKernelInterface::class),
             $this->mockRequest(),
             HttpKernelInterface::MAIN_REQUEST,
             $response,
@@ -289,7 +287,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -303,7 +301,7 @@ class PreviewToolbarListenerTest extends TestCase
         $response->headers->set('Content-Type', 'text/html; charset=utf-8');
 
         $event = new ResponseEvent(
-            $this->createMock(HttpKernelInterface::class),
+            $this->createStub(HttpKernelInterface::class),
             $this->mockRequest(true, true),
             HttpKernelInterface::MAIN_REQUEST,
             $response,
@@ -314,7 +312,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -328,7 +326,7 @@ class PreviewToolbarListenerTest extends TestCase
         $response->headers->set('Content-Type', 'text/html; charset=utf-8');
 
         $event = new ResponseEvent(
-            $this->createMock(HttpKernelInterface::class),
+            $this->createStub(HttpKernelInterface::class),
             $this->mockRequest(true, false, 'json'),
             HttpKernelInterface::MAIN_REQUEST,
             $response,
@@ -339,7 +337,7 @@ class PreviewToolbarListenerTest extends TestCase
             $this->mockTokenChecker(),
             $this->mockTwig(),
             $this->mockRouterWithContext(),
-            new CspHandlerFactory(new CspParser(new PolicyManager())),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
         );
 
         $listener($event);
@@ -347,41 +345,78 @@ class PreviewToolbarListenerTest extends TestCase
         $this->assertSame('<html><head></head><body></body></html>', $response->getContent());
     }
 
-    private function mockRequest(bool $isPreview = true, bool $isXmlHttpRequest = false, string $requestFormat = 'html', bool $hasSession = true): Request&MockObject
+    #[DataProvider('providePreviewToolbarTemplateScenarios')]
+    public function testRendersCorrectTemplate(bool $legacyTemplateExists, string $expectedTemplate): void
     {
-        $request = $this->createMock(Request::class);
-        $request->headers = new HeaderBag();
-        $request->attributes = new ParameterBag();
+        $response = new Response('<html><head></head><body></body></html>');
+        $response->headers->set('Content-Type', 'text/html; charset=utf-8');
+
+        $event = new ResponseEvent(
+            $this->createStub(HttpKernelInterface::class),
+            $this->mockRequest(),
+            HttpKernelInterface::MAIN_REQUEST,
+            $response,
+        );
+
+        $loader = $this->createStub(LoaderInterface::class);
+        $loader
+            ->method('exists')
+            ->willReturnMap([['@ContaoCore/Frontend/preview_toolbar_base_js.html.twig', $legacyTemplateExists]])
+        ;
+
+        $twig = $this->createMock(Environment::class);
+        $twig
+            ->method('getLoader')
+            ->willReturn($loader)
+        ;
+        $twig
+            ->expects($this->once())
+            ->method('render')
+            ->with($expectedTemplate, $this->anything())
+        ;
+
+        $listener = new PreviewToolbarListener(
+            $this->mockScopeMatcher(),
+            $this->mockTokenChecker(),
+            $twig,
+            $this->mockRouterWithContext(),
+            new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class)),
+        );
+
+        $listener($event);
+    }
+
+    public static function providePreviewToolbarTemplateScenarios(): iterable
+    {
+        yield 'legacy template' => [true, '@ContaoCore/Frontend/preview_toolbar_base_js.html.twig'];
+
+        yield 'modern template' => [false, '@Contao/frontend_preview/toolbar_js.html.twig'];
+    }
+
+    private function mockRequest(bool $isPreview = true, bool $isXmlHttpRequest = false, string $requestFormat = 'html', bool $hasSession = true): Request
+    {
+        $request = Request::create('/');
 
         if ($isPreview) {
             $request->attributes->set('_preview', true);
         }
 
-        $request
-            ->method('isXmlHttpRequest')
-            ->willReturn($isXmlHttpRequest)
-        ;
+        $request->setRequestFormat($requestFormat);
 
-        $request
-            ->method('getRequestFormat')
-            ->willReturn($requestFormat)
-        ;
-
-        $request
-            ->method('getScriptName')
-            ->willReturn('preview.php')
-        ;
+        if ($isXmlHttpRequest) {
+            $request->headers->set('X-Requested-With', 'XMLHttpRequest');
+        }
 
         if ($hasSession) {
-            $request->setSession($this->createMock(Session::class));
+            $request->setSession($this->createStub(Session::class));
         }
 
         return $request;
     }
 
-    private function mockTwig(): Environment&MockObject
+    private function mockTwig(): Environment&Stub
     {
-        $twig = $this->createMock(Environment::class);
+        $twig = $this->createStub(Environment::class);
         $twig
             ->method('render')
             ->willReturn('CONTAO')
@@ -390,14 +425,9 @@ class PreviewToolbarListenerTest extends TestCase
         return $twig;
     }
 
-    private function mockRouterWithContext(): RouterInterface&MockObject
+    private function mockRouterWithContext(): RouterInterface&Stub
     {
-        $router = $this->createMock(RouterInterface::class);
-        $router
-            ->method('generate')
-            ->with('contao_backend_switch', [], UrlGeneratorInterface::ABSOLUTE_PATH)
-        ;
-
+        $router = $this->createStub(RouterInterface::class);
         $router
             ->method('getContext')
             ->willReturn(new RequestContext())
@@ -406,9 +436,9 @@ class PreviewToolbarListenerTest extends TestCase
         return $router;
     }
 
-    private function mockTokenChecker(): TokenChecker&MockObject
+    private function mockTokenChecker(): Stub&TokenChecker
     {
-        $tokenChecker = $this->createMock(TokenChecker::class);
+        $tokenChecker = $this->createStub(TokenChecker::class);
         $tokenChecker
             ->method('hasBackendUser')
             ->willReturn(true)

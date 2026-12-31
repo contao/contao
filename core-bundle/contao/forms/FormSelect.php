@@ -179,18 +179,13 @@ class FormSelect extends Widget
 	 */
 	public function parse($arrAttributes=null)
 	{
-		$strClass = 'select';
-
-		if ($this->multiple)
-		{
-			$strClass = 'multiselect';
-		}
-
 		// Make sure there are no multiple options in single mode
-		elseif (\is_array($this->varValue))
+		if (!$this->multiple && \is_array($this->varValue))
 		{
 			$this->varValue = $this->varValue[0] ?? null;
 		}
+
+		$strClass = '';
 
 		// Chosen
 		if ($this->chosen)
@@ -271,64 +266,5 @@ class FormSelect extends Widget
 		}
 
 		return $arrOptions;
-	}
-
-	/**
-	 * Generate the widget and return it as string
-	 *
-	 * @return string The widget markup
-	 */
-	public function generate()
-	{
-		$strOptions = '';
-		$blnHasGroups = false;
-
-		// Make sure there are no multiple options in single mode
-		if (!$this->multiple && \is_array($this->varValue))
-		{
-			$this->varValue = $this->varValue[0];
-		}
-
-		// Add empty option if there are none
-		if (empty($this->arrOptions))
-		{
-			$this->arrOptions = array(array('value'=>'', 'label'=>'-'));
-		}
-
-		foreach ($this->arrOptions as $arrOption)
-		{
-			if ($arrOption['group'] ?? null)
-			{
-				if ($blnHasGroups)
-				{
-					$strOptions .= '</optgroup>';
-				}
-
-				$strOptions .= \sprintf('<optgroup label="%s">', StringUtil::specialchars($arrOption['label'] ?? ''));
-				$blnHasGroups = true;
-				continue;
-			}
-
-			$strOptions .= \sprintf(
-				'<option value="%s"%s>%s</option>',
-				$arrOption['value'] ?? null,
-				$this->isSelected($arrOption),
-				$arrOption['label'] ?? null
-			);
-		}
-
-		if ($blnHasGroups)
-		{
-			$strOptions .= '</optgroup>';
-		}
-
-		return \sprintf(
-			'<select name="%s" id="ctrl_%s" class="%s"%s>%s</select>',
-			$this->name,
-			$this->strId,
-			$this->class,
-			$this->getAttributes(),
-			$strOptions
-		);
 	}
 }

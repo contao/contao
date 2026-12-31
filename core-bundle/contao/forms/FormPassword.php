@@ -56,8 +56,6 @@ class FormPassword extends Widget
 	public function __construct($arrAttributes=null)
 	{
 		parent::__construct($arrAttributes);
-
-		$this->useRawRequestData = true;
 	}
 
 	/**
@@ -149,22 +147,5 @@ class FormPassword extends Widget
 		$this->confirmLabel = \sprintf($GLOBALS['TL_LANG']['MSC']['confirm'][0], $this->strLabel);
 
 		return parent::parse($arrAttributes);
-	}
-
-	/**
-	 * Generate the widget and return it as string
-	 *
-	 * @return string The widget markup
-	 */
-	public function generate()
-	{
-		return \sprintf(
-			'<input type="password" name="%s" id="ctrl_%s" class="text password%s" value="" autocomplete="new-password"%s%s',
-			$this->strName,
-			$this->strId,
-			$this->strClass ? ' ' . $this->strClass : '',
-			$this->getAttributes(),
-			$this->strTagEnding
-		);
 	}
 }

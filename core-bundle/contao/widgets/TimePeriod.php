@@ -10,6 +10,8 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\String\HtmlAttributes;
+
 /**
  * Provide methods to handle text fields with interval drop down menu.
  *
@@ -139,7 +141,7 @@ class TimePeriod extends Widget
 				'<option value="%s"%s>%s</option>',
 				self::specialcharsValue($arrUnit['value'] ?? ''),
 				$this->isSelected($arrUnit),
-				$arrUnit['label'] ?? '-'
+				StringUtil::specialchars($arrUnit['label'] ?? '-')
 			);
 		}
 
@@ -149,12 +151,12 @@ class TimePeriod extends Widget
 		}
 
 		return \sprintf(
-			'<input type="text" name="%s[value]" id="ctrl_%s" class="tl_text_interval%s" value="%s"%s data-action="focus->contao--scroll-offset#store"> <select name="%s[unit]" class="tl_select_interval" data-action="focus->contao--scroll-offset#store"%s>%s</select>%s',
+			'<input type="text" name="%s[value]" id="ctrl_%s" class="tl_text_interval%s" value="%s"%s> <select name="%s[unit]" class="tl_select_interval" data-action="focus->contao--scroll-offset#store"%s>%s</select>%s',
 			$this->strName,
 			$this->strId,
 			$this->strClass ? ' ' . $this->strClass : '',
 			self::specialcharsValue($this->varValue['value'] ?? ''),
-			$this->getAttributes(),
+			(new HtmlAttributes($this->getAttributes()))->add('data-action', 'focus->contao--scroll-offset#store'),
 			$this->strName,
 			$this->getAttribute('disabled'),
 			implode('', $arrUnits),

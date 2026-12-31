@@ -12,18 +12,21 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\InsertTag;
 
-use Contao\CoreBundle\Controller\InsertTagsController;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsInsertTagFlag;
+use Contao\CoreBundle\EventListener\SubrequestCacheSubscriber;
 use Contao\CoreBundle\Framework\ContaoFramework;
+use Contao\CoreBundle\InsertTag\Exception\RecursionException;
+use Contao\CoreBundle\String\HtmlDecoder;
 use Contao\Environment;
 use Contao\InsertTags;
 use Contao\StringUtil;
 use Contao\System;
+use FOS\HttpCache\ResponseTagger;
 use Psr\Log\LoggerInterface;
-use Symfony\Component\HttpFoundation\RequestStack;
-use Symfony\Component\HttpKernel\Controller\ControllerReference;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Fragment\FragmentHandler;
 use Symfony\Contracts\Service\ResetInterface;
+use Twig\Runtime\EscaperRuntime;
 
 /**
  * Parse and replace insert tags.
@@ -56,6 +59,10 @@ class InsertTagParser implements ResetInterface
             |'.self::TAG_REGEX.'  # Or an insert tag
         )*';
 
+    private const MAX_RECURSION = 64;
+
+    private array $recursionTrace = [];
+
     /**
      * @var array<string, InsertTagSubscription>
      */
@@ -72,19 +79,28 @@ class InsertTagParser implements ResetInterface
     private array $blockSubscriptionEndTags = [];
 
     /**
-     * @var array<string, \Closure(InsertTagFlag, InsertTagResult):InsertTagResult>
+     * @var array<string, \Closure(InsertTagFlag, InsertTagResult): InsertTagResult>
      */
     private array $flagCallbacks = [];
 
     private readonly string $allowedTagsRegex;
 
+    private readonly EscaperRuntime $escaperRuntime;
+
+    private readonly HtmlDecoder $htmlDecoder;
+
+    private readonly string $allowedUrlProtocolsRegex;
+
     public function __construct(
         private readonly ContaoFramework $framework,
         private readonly LoggerInterface $logger,
         private readonly FragmentHandler $fragmentHandler,
-        private readonly RequestStack $requestStack,
         private InsertTags|null $insertTags = null,
         array $allowedTags = ['*'],
+        private readonly ResponseTagger|null $responseTagger = null,
+        private readonly SubrequestCacheSubscriber|null $subrequestCacheSubscriber = null,
+        EscaperRuntime|null $escaperRuntime = null,
+        array $allowedUrlProtocols = ['http', 'https', 'mailto'],
     ) {
         $this->allowedTagsRegex = '('.implode(
             '|',
@@ -93,10 +109,18 @@ class InsertTagParser implements ResetInterface
                 $allowedTags ?: [''],
             ),
         ).')';
+
+        $this->allowedUrlProtocolsRegex = '(^(?:'.implode('|', array_map(preg_quote(...), $allowedUrlProtocols)).'):)i';
+        $this->escaperRuntime = $escaperRuntime ?? new EscaperRuntime();
+        $this->htmlDecoder = new HtmlDecoder($this);
     }
 
     public function addSubscription(InsertTagSubscription $subscription): void
     {
+        if ($subscription->asFragment) {
+            trigger_deprecation('contao/core-bundle', '5.3', 'Using "asFragment: true" in the #[AsInsertTag] attribute is no longer effective and will fail in Contao 7. Render the desired ESI tag directly or use the fragment insert tag instead.');
+        }
+
         if (1 !== preg_match($this->allowedTagsRegex, $subscription->name)) {
             return;
         }
@@ -143,49 +167,60 @@ class InsertTagParser implements ResetInterface
         return implode(
             '',
             array_map(
-                static fn ($result) => OutputType::html !== $result->getOutputType() ? StringUtil::specialchars($result->getValue()) : $result->getValue(),
-                $this->executeReplace($input, true, OutputType::html),
+                fn ($result) => $this->toOutputType($result, OutputType::html),
+                $this->handleCaching($this->executeReplace($input, true, OutputType::html)),
             ),
         );
     }
 
     /**
      * @return ChunkedText may include <esi> tags
+     *
+     * @deprecated Deprecated since Contao 6.0, to be removed in Contao 7.
      */
     public function replaceChunked(string $input): ChunkedText
     {
-        return $this->toChunkedText($this->executeReplace($input, true));
+        trigger_deprecation('contao/core-bundle', '6.0', 'Using "%s" is deprecated an will no longer work in Contao 7. Use "replace()" instead.', __METHOD__);
+
+        return $this->toChunkedText($this->handleCaching($this->executeReplace($input, true, OutputType::html)));
     }
 
     /**
      * @return string does not include <esi> tags
      */
-    public function replaceInline(ParsedSequence|string $input): string
+    public function replaceInline(ParsedSequence|string $input, OutputType $outputType = OutputType::html): string
     {
+        $parts = $this->handleCaching($this->executeReplace($input, false, $outputType));
+
         return implode(
             '',
             array_map(
-                static fn ($result) => OutputType::html !== $result->getOutputType() ? StringUtil::specialchars($result->getValue()) : $result->getValue(),
-                $this->executeReplace($input, false, OutputType::html),
+                fn ($result, $key) => $this->toOutputType($result, $outputType, 0 === $key || ('mailto:' === $parts[0] && 1 === $key)),
+                $parts,
+                array_keys($parts),
             ),
         );
     }
 
     /**
      * @return ChunkedText does not include <esi> tags
+     *
+     * @deprecated Deprecated since Contao 6.0, to be removed in Contao 7.
      */
     public function replaceInlineChunked(string $input): ChunkedText
     {
-        return $this->toChunkedText($this->executeReplace($input, false));
+        trigger_deprecation('contao/core-bundle', '6.0', 'Using "%s" is deprecated an will no longer work in Contao 7. Use "replaceInline(…, OutputType::html)" instead.', __METHOD__);
+
+        return $this->toChunkedText($this->handleCaching($this->executeReplace($input, false, OutputType::html)));
     }
 
     /**
-     * @deprecated Deprecated since Contao 5.1, to be removed in Contao 6;
+     * @deprecated Deprecated since Contao 5.1, to be removed in Contao 7;
      *             use renderTag() instead.
      */
     public function render(string $input): string
     {
-        trigger_deprecation('contao/core-bundle', '5.1', 'Using "%s()" has been deprecated and will no longer work in Contao 6. Use "%s::renderTag()" instead.', __METHOD__, self::class);
+        trigger_deprecation('contao/core-bundle', '5.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "%s::renderTag()" instead.', __METHOD__, self::class);
 
         return $this->renderTag($input)->getValue();
     }
@@ -198,7 +233,8 @@ class InsertTagParser implements ResetInterface
             try {
                 $tag = $this->parseTag($input);
             } catch (\InvalidArgumentException $exception) {
-                trigger_deprecation('contao/core-bundle', '5.0', $exception->getMessage().'. This will no longer work in Contao 6.');
+                trigger_deprecation('contao/core-bundle', '5.0', $exception->getMessage().'. This will no longer work in Contao 7.');
+
                 $tag = null;
             }
         }
@@ -228,7 +264,7 @@ class InsertTagParser implements ResetInterface
     /**
      * @internal
      */
-    public function renderFlagForLegacyResult(string $flag, string $result): string|false
+    public function renderFlagForLegacyResult(string $flag, string $result): false|string
     {
         if (!$callback = $this->flagCallbacks[strtolower($flag)] ?? null) {
             return false;
@@ -237,16 +273,18 @@ class InsertTagParser implements ResetInterface
         return $callback(new InsertTagFlag($flag), new InsertTagResult($result, OutputType::html))->getValue();
     }
 
-    public function parse(string $input): ParsedSequence
+    public function parse(string $input, OutputType $outputType = OutputType::html): ParsedSequence
     {
         if (!$this->insertTags) {
             $this->framework->initialize();
             $this->insertTags = new InsertTags();
         }
 
-        $input = $this->insertTags->encodeHtmlAttributes($input);
+        if (OutputType::html === $outputType) {
+            $input = $this->insertTags->encodeHtmlAttributes($input);
+        }
 
-        return $this->doParse($input);
+        return $this->doParse($input, $outputType);
     }
 
     public function parseTag(string $insertTag): InsertTag
@@ -280,13 +318,14 @@ class InsertTagParser implements ResetInterface
         }
 
         if (strtolower($name) !== $name) {
-            trigger_deprecation('contao/core-bundle', '5.0', 'Insert tags with uppercase letters ("%s") have been deprecated and will no longer work in Contao 6.', $name);
+            trigger_deprecation('contao/core-bundle', '5.0', 'Insert tags with uppercase letters ("%s") are deprecated and will no longer work in Contao 7.', $name);
+
             $name = strtolower($name);
         }
 
         foreach ($flags as $flag) {
             if (strtolower($flag) !== $flag) {
-                trigger_deprecation('contao/core-bundle', '5.0', 'Insert tag flags with uppercase letters ("%s") have been deprecated and will no longer work in Contao 6.', $flag);
+                trigger_deprecation('contao/core-bundle', '5.0', 'Insert tag flags with uppercase letters ("%s") are deprecated and will no longer work in Contao 7.', $flag);
             }
         }
 
@@ -305,6 +344,8 @@ class InsertTagParser implements ResetInterface
 
     public function reset(): void
     {
+        $this->recursionTrace = [];
+
         InsertTags::reset();
     }
 
@@ -316,7 +357,7 @@ class InsertTagParser implements ResetInterface
         return isset($this->subscriptions[$name]) || isset($this->blockSubscriptions[$name]) || ($this->blockSubscriptionEndTags[$name] ?? 0) > 0;
     }
 
-    private function doParse(string $input): ParsedSequence
+    private function doParse(string $input, OutputType $outputType): ParsedSequence
     {
         if (!preg_match_all('('.self::TAG_REGEX.')ix', $input, $matches, PREG_OFFSET_CAPTURE)) {
             return new ParsedSequence([$input]);
@@ -329,7 +370,13 @@ class InsertTagParser implements ResetInterface
             $result[] = substr($input, $lastOffset, $offset - $lastOffset);
 
             try {
-                $result[] = $this->parseTag(substr($insertTag, 2, -2));
+                $tagContent = substr($insertTag, 2, -2);
+
+                if (OutputType::html === $outputType) {
+                    $tagContent = html_entity_decode($tagContent, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
+                }
+
+                $result[] = $this->parseTag($tagContent);
             } catch (\Throwable) {
                 $result[] = $insertTag;
             }
@@ -343,12 +390,36 @@ class InsertTagParser implements ResetInterface
     }
 
     /**
-     * @return list<InsertTagResult>
+     * @param list<InsertTagResult|string> $replaced
+     *
+     * @return list<InsertTagResult|string>
      */
-    private function executeReplace(ParsedSequence|string $input, bool $allowEsiTags, OutputType $sourceType = OutputType::text): array
+    private function handleCaching(array $replaced): array
+    {
+        foreach ($replaced as $result) {
+            if (\is_string($result)) {
+                continue;
+            }
+
+            if ($result->getExpiresAt()) {
+                $this->subrequestCacheSubscriber?->addToCurrentStrategy(
+                    new Response()->setSharedMaxAge($result->getExpiresAt()->getTimestamp() - new \DateTimeImmutable()->getTimestamp()),
+                );
+            }
+
+            $this->responseTagger?->addTags($result->getCacheTags());
+        }
+
+        return $replaced;
+    }
+
+    /**
+     * @return list<InsertTagResult|string>
+     */
+    private function executeReplace(ParsedSequence|string $input, bool $allowEsiTags, OutputType $sourceType): array
     {
         if (!$input instanceof ParsedSequence) {
-            $input = $this->parse($input);
+            $input = $this->parse($input, $sourceType);
         }
 
         $input = $this->handleLegacyTagsHook($input, $allowEsiTags);
@@ -394,7 +465,7 @@ class InsertTagParser implements ResetInterface
             }
 
             if (\is_string($item)) {
-                $return[] = new InsertTagResult($item, $sourceType);
+                $return[] = $item;
                 continue;
             }
 
@@ -403,12 +474,12 @@ class InsertTagParser implements ResetInterface
                 continue;
             }
 
-            $return[] = $this->renderSubscription($item, $allowEsiTags) ?? new InsertTagResult($item->serialize(), OutputType::text);
+            $return[] = $this->renderSubscription($item, $allowEsiTags) ?? $item->serialize();
         }
 
         // Missing end tag
         if ($wrapStart) {
-            $return[] = new InsertTagResult($wrapStart->serialize(), OutputType::text);
+            $return[] = $wrapStart->serialize();
             $return = [...$return, ...$this->executeReplace(new ParsedSequence($wrapContent), $allowEsiTags, $sourceType)];
         }
 
@@ -421,27 +492,107 @@ class InsertTagParser implements ResetInterface
             return null;
         }
 
-        if ($allowEsiTags && $subscription->asFragment) {
-            return $this->getFragmentForTag($tag);
-        }
-
         if ($subscription->resolveNestedTags) {
             $tag = $this->resolveNestedTags($tag);
         } else {
             $tag = $this->unresolveTag($tag);
         }
 
-        $result = $subscription->service->{$subscription->method}($tag);
-
-        foreach ($tag->getFlags() as $flag) {
-            if ($callback = $this->flagCallbacks[strtolower($flag->getName())] ?? null) {
-                $result = $callback($flag, $result);
-            } else {
-                $result = $this->handleLegacyFlagsHook($result, $flag, $tag);
-            }
+        if (\count($this->recursionTrace) >= self::MAX_RECURSION) {
+            throw new RecursionException(\sprintf('Maximum insert tag nesting level of %s reached. Trace: %s', self::MAX_RECURSION, self::formatRecursionTrace([...$this->recursionTrace, $tag->serialize()])));
         }
 
-        return $result;
+        $this->recursionTrace[] = $tag->serialize();
+
+        try {
+            $result = $subscription->service->{$subscription->method}($tag);
+
+            foreach ($tag->getFlags() as $flag) {
+                // Backwards compatibility
+                if ('email_url' === $tag->getName() && 1 === \count($tag->getFlags()) && \in_array($tag->getFlags()[0]->getName(), ['attr', 'urlattr'], true)) {
+                    break;
+                }
+
+                // ESI tags need to be replaced before flags can be applied
+                $result = $this->replaceEsiTags($result, $esiTagsCount);
+
+                if ($esiTagsCount) {
+                    $this->logger->error(
+                        \sprintf(
+                            'Using the insert tag flag "%s" in %s on page %s disables lazy loading of the fragment',
+                            $flag->getName(),
+                            $tag->serialize(),
+                            $this->framework->getAdapter(Environment::class)->get('uri'),
+                        ),
+                    );
+                }
+
+                if ($callback = $this->flagCallbacks[strtolower($flag->getName())] ?? null) {
+                    $result = $callback($flag, $result);
+                } else {
+                    $result = $this->handleLegacyFlagsHook($result, $flag, $tag);
+                }
+            }
+
+            if (!$allowEsiTags) {
+                $result = $this->replaceEsiTags($result);
+            }
+
+            return $result;
+        } finally {
+            array_pop($this->recursionTrace);
+        }
+    }
+
+    /**
+     * @see \Symfony\Component\HttpKernel\HttpCache\Esi::process()
+     *
+     * @param-out int $esiTagsCount
+     */
+    private function replaceEsiTags(InsertTagResult $result, int|null &$esiTagsCount = 0): InsertTagResult
+    {
+        $esiTagsCount = 0;
+
+        if (OutputType::html !== $result->getOutputType()) {
+            return $result;
+        }
+
+        $chunks = preg_split('#<esi\:include\s+(.*?)\s*(?:/|</esi\:include)>#', $result->getValue(), -1, PREG_SPLIT_DELIM_CAPTURE);
+
+        if (\count($chunks) < 2) {
+            return $result;
+        }
+
+        $i = 1;
+
+        while (isset($chunks[$i])) {
+            ++$esiTagsCount;
+
+            $options = [];
+
+            preg_match_all('/(src|onerror|alt)="([^"]*?)"/', $chunks[$i], $matches, PREG_SET_ORDER);
+
+            foreach ($matches as $set) {
+                $options[$set[1]] = $set[2];
+            }
+
+            if (!isset($options['src'])) {
+                throw new \RuntimeException('Unable to process an ESI tag without a "src" attribute.');
+            }
+
+            $chunks[$i] = $this->fragmentHandler->render(
+                $options['src'],
+                'inline',
+                [
+                    'alt' => $options['alt'] ?? '',
+                    'ignore_errors' => 'continue' === ($options['onerror'] ?? ''),
+                ],
+            );
+
+            $i += 2;
+        }
+
+        return $result->withValue(implode('', $chunks));
     }
 
     private function renderBlockSubscription(InsertTag $tag, ParsedSequence|null $content = null): ParsedSequence|null
@@ -456,30 +607,76 @@ class InsertTagParser implements ResetInterface
             $tag = $this->unresolveTag($tag);
         }
 
-        return $subscription->service->{$subscription->method}($tag, $content);
-    }
-
-    private function getFragmentForTag(InsertTag $tag): InsertTagResult
-    {
-        $attributes = ['insertTag' => $tag->serialize()];
-
-        if ($scope = $this->requestStack->getCurrentRequest()?->attributes->get('_scope')) {
-            $attributes['_scope'] = $scope;
+        if (\count($this->recursionTrace) > self::MAX_RECURSION) {
+            throw new \RuntimeException(\sprintf('Maximum insert tag recursion level of %s reached. Trace: %s', self::MAX_RECURSION, self::formatRecursionTrace([...$this->recursionTrace, $tag->serialize()])));
         }
 
-        $query = [
-            'clientCache' => $GLOBALS['objPage']->clientCache ?? 0,
-            'pageId' => $GLOBALS['objPage']->id ?? null,
-            'request' => $this->requestStack->getCurrentRequest()?->getRequestUri(),
-        ];
+        $this->recursionTrace[] = $tag->serialize();
 
-        $esiTag = $this->fragmentHandler->render(
-            new ControllerReference(InsertTagsController::class.'::renderAction', $attributes, $query),
-            'esi',
-            ['ignore_errors' => false], // see #48
-        );
+        try {
+            return $subscription->service->{$subscription->method}($tag, $content);
+        } finally {
+            array_pop($this->recursionTrace);
+        }
+    }
 
-        return new InsertTagResult($esiTag, OutputType::html);
+    private function toOutputType(InsertTagResult|string $result, OutputType $outputType, bool $allowFullUrl = false): string
+    {
+        if (\is_string($result)) {
+            return $result;
+        }
+
+        if ($result->getOutputType() === $outputType) {
+            return $result->getValue();
+        }
+
+        $value = $result->getValue();
+
+        if (OutputType::text === $outputType && OutputType::html === $result->getOutputType()) {
+            $value = $this->htmlDecoder->htmlToPlainText($result->getValue(), null, false);
+        }
+
+        if (OutputType::url === $outputType && OutputType::html === $result->getOutputType()) {
+            $value = StringUtil::revertInputEncoding($result->getValue());
+        }
+
+        if (
+            $allowFullUrl
+            && OutputType::url === $outputType
+            && OutputType::html === $result->getOutputType()
+            && (preg_match($this->allowedUrlProtocolsRegex, $value) || !preg_match('/^[\x00-\x20]*[a-z][a-z0-9+.-]*:/i', $value))
+        ) {
+            return preg_replace_callback('/[^A-Za-z0-9\-_.~;\/?:@&=+$,#%\[\]]+/', static fn ($matches) => rawurlencode($matches[0]), $value);
+        }
+
+        return match ($outputType) {
+            OutputType::text => $value,
+            OutputType::html => StringUtil::specialchars($value),
+            OutputType::js => (string) $this->escaperRuntime->escape($value, 'js', 'UTF-8'),
+            OutputType::css => (string) $this->escaperRuntime->escape($value, 'css', 'UTF-8'),
+            OutputType::url => (string) $this->escaperRuntime->escape($value, 'url', 'UTF-8'),
+        };
+    }
+
+    private static function formatRecursionTrace(array $trace): string
+    {
+        if (!$trace) {
+            return '';
+        }
+
+        $seen = [];
+
+        foreach ($trace as $index => $entry) {
+            if (isset($seen[$entry])) {
+                $trace = [...\array_slice($trace, 0, $index + 1), '... (repeats)'];
+
+                break;
+            }
+
+            $seen[$entry] = $index;
+        }
+
+        return implode(' -> ', $trace);
     }
 
     private function resolveNestedTags(InsertTag $tag): ResolvedInsertTag
@@ -540,19 +737,22 @@ class InsertTagParser implements ResetInterface
     }
 
     /**
-     * @param list<InsertTagResult> $results
+     * @param list<InsertTagResult|string> $results
      */
     private function toChunkedText(array $results): ChunkedText
     {
         $chunked = [];
 
         foreach ($results as $result) {
-            if (OutputType::html === $result->getOutputType()) {
+            if (\is_string($result)) {
+                $chunked[] = $result;
+                $chunked[] = '';
+            } elseif (OutputType::html === $result->getOutputType()) {
                 $chunked[] = '';
                 $chunked[] = $result->getValue();
             } else {
-                $chunked[] = $result->getValue();
                 $chunked[] = '';
+                $chunked[] = StringUtil::specialchars($result->getValue());
             }
         }
 
@@ -595,7 +795,7 @@ class InsertTagParser implements ResetInterface
 
         foreach ($this->callLegacyClass($input->serialize(), $allowEsiTags) as [$type, $chunk]) {
             $outputs[] = match ($type) {
-                ChunkedText::TYPE_TEXT => iterator_to_array($this->doParse($chunk)),
+                ChunkedText::TYPE_TEXT => iterator_to_array($this->doParse($chunk, OutputType::html)),
                 ChunkedText::TYPE_RAW => [new InsertTagResult($chunk, OutputType::html)],
             };
         }
@@ -609,7 +809,7 @@ class InsertTagParser implements ResetInterface
             return $result;
         }
 
-        trigger_deprecation('contao/core-bundle', '5.2', 'Using the "insertTagFlags" hook has been deprecated and will no longer work in Contao 6. Use the "%s" attribute instead.', AsInsertTagFlag::class);
+        trigger_deprecation('contao/core-bundle', '5.2', 'Using the "insertTagFlags" hook is deprecated and will no longer work in Contao 7. Use the "%s" attribute instead.', AsInsertTagFlag::class);
 
         // Set up as variables as they may be used by reference in the hooks
         $flagName = $flag->getName();

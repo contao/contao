@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Routing;
 
+use Contao\CoreBundle\Controller\RedirectController;
 use Contao\CoreBundle\Exception\NoRootPageFoundException;
 use Contao\CoreBundle\Routing\Page\PageRoute;
 use Contao\Model\Collection;
@@ -100,7 +101,7 @@ class RouteProvider extends AbstractPageRouteProvider
         $routes = [];
 
         $models = $pages->getModels();
-        $models = array_filter($models, fn (PageModel $page): bool => $this->pageRegistry->isRoutable($page));
+        $models = array_filter($models, $this->pageRegistry->isRoutable(...));
 
         $this->addRoutesForPages($models, $routes);
         $this->sortRoutes($routes);
@@ -196,7 +197,7 @@ class RouteProvider extends AbstractPageRouteProvider
             '/',
             [
                 ...$route->getDefaults(),
-                '_controller' => 'Symfony\Bundle\FrameworkBundle\Controller\RedirectController::urlRedirectAction',
+                '_controller' => RedirectController::class.'::urlRedirectAction',
                 'path' => '/'.$urlPrefix.'/',
                 'permanent' => false,
             ],
@@ -211,9 +212,9 @@ class RouteProvider extends AbstractPageRouteProvider
     /**
      * Sorts routes so that the FinalMatcher will correctly resolve them.
      *
-     * 1. The ones with hostname should come first, so the ones with empty host are only taken if no hostname matches
-     * 2. Root pages come last, so non-root pages with index alias (= identical path) match first
-     * 3. Root/Index pages must be sorted by accept language and fallback, so the best language matches first
+     * 1. Group routes by hostname, with empty hosts last so they are only taken if no hostname matches
+     * 2. Root/Index pages must be sorted by accept language and fallback, so the best language matches first
+     * 3. Otherwise, root pages come last, so non-root pages with index alias (= identical path) match first
      * 4. Pages with longer alias (folder page) must come first to match if applicable
      */
     private function sortRoutes(array &$routes, array|null $languages = null): void
@@ -261,13 +262,13 @@ class RouteProvider extends AbstractPageRouteProvider
         $models = [];
 
         $pageModel = $this->framework->getAdapter(PageModel::class);
-        $pages = $pageModel->findBy(["(tl_page.type='root' AND (tl_page.dns=? OR tl_page.dns=''))"], $httpHost);
+        $pages = $pageModel->findBy(["(tl_page.type = 'root' AND (tl_page.dns = ? OR tl_page.dns = ''))"], $httpHost);
 
         if ($pages instanceof Collection) {
             $models = $pages->getModels();
         }
 
-        $pages = $pageModel->findBy(['tl_page.alias=? OR tl_page.alias=?'], ['index', '/']);
+        $pages = $pageModel->findBy(['tl_page.alias = ? OR tl_page.alias = ?'], ['index', '/']);
 
         if ($pages instanceof Collection) {
             foreach ($pages as $page) {

@@ -22,12 +22,13 @@ class ContaoLoginFactoryTest extends TestCase
 {
     public function testReturnsTheCorrectKey(): void
     {
-        $this->assertSame('contao-login', (new ContaoLoginFactory())->getKey());
+        $this->assertSame('contao-login', new ContaoLoginFactory()->getKey());
     }
 
     public function testConfiguresTheContainerServices(): void
     {
         $container = new ContainerBuilder();
+
         $factory = new ContaoLoginFactory();
 
         $authenticatorId = $factory->createAuthenticator(
@@ -39,7 +40,7 @@ class ContaoLoginFactoryTest extends TestCase
 
         $twoFactorAuthenticatorId = TwoFactorFactory::AUTHENTICATOR_ID_PREFIX.'contao_frontend';
         $twoFactorListenerId = TwoFactorFactory::PROVIDER_PREPARATION_LISTENER_ID_PREFIX.'contao_frontend';
-        $twoFactorFirewallConfigId = 'contao.security.two_factor_firewall_config.contao_frontend';
+        $twoFactorFirewallConfigId = TwoFactorFactory::FIREWALL_CONFIG_ID_PREFIX.'contao_frontend';
 
         $this->assertSame('contao.security.login_authenticator.contao_frontend', $authenticatorId);
 
@@ -51,7 +52,7 @@ class ContaoLoginFactoryTest extends TestCase
         $this->assertEquals(new Reference('contao.security.frontend_user_provider'), $arguments['index_0']);
         $this->assertEquals(new Reference('contao.security.authentication_success_handler'), $arguments['index_1']);
         $this->assertEquals(new Reference('contao.security.authentication_failure_handler'), $arguments['index_2']);
-        $this->assertEquals(new Reference('security.authenticator.two_factor.contao_frontend'), $arguments['index_11']);
+        $this->assertEquals(new Reference('security.authenticator.two_factor.contao_frontend'), $arguments['index_10']);
 
         $this->assertTrue($container->hasDefinition($twoFactorFirewallConfigId));
 
@@ -59,6 +60,7 @@ class ContaoLoginFactoryTest extends TestCase
 
         $this->assertSame(['remember_me' => true], $arguments['index_0']);
         $this->assertSame('contao_frontend', $arguments['index_1']);
+        $this->assertSame([['firewall' => 'contao_frontend']], $container->getDefinition($twoFactorFirewallConfigId)->getTag('scheb_two_factor.firewall_config'));
 
         $this->assertTrue($container->hasDefinition($twoFactorAuthenticatorId));
 

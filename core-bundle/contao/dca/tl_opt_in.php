@@ -10,13 +10,17 @@
 
 use Contao\Backend;
 use Contao\Controller;
+use Contao\CoreBundle\DataContainer\DataContainerOperation;
+use Contao\CoreBundle\Exception\InvalidRequestTokenException;
 use Contao\Database;
 use Contao\DataContainer;
 use Contao\DC_Table;
-use Contao\Image;
+use Contao\Input;
 use Contao\Message;
 use Contao\OptInModel;
 use Contao\System;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
+use Symfony\Component\Security\Csrf\CsrfToken;
 
 $GLOBALS['TL_DCA']['tl_opt_in'] = array
 (
@@ -40,7 +44,7 @@ $GLOBALS['TL_DCA']['tl_opt_in'] = array
 				'id' => 'primary',
 				'tstamp' => 'index',
 				'token' => 'unique',
-				'removeOn' => 'index'
+				'removeOn,confirmedOn' => 'index'
 			)
 		)
 	),
@@ -52,7 +56,7 @@ $GLOBALS['TL_DCA']['tl_opt_in'] = array
 		(
 			'mode'                    => DataContainer::MODE_SORTABLE,
 			'fields'                  => array('createdOn DESC'),
-			'panelLayout'             => 'filter;sort,search,limit',
+			'panelLayout'             => 'search,filter,sort,limit',
 			'defaultSearchField'      => 'email'
 		),
 		'label' => array
@@ -66,7 +70,8 @@ $GLOBALS['TL_DCA']['tl_opt_in'] = array
 			(
 				'href'                => 'key=resend',
 				'icon'                => 'resend.svg',
-				'button_callback'     => array('tl_opt_in', 'resendButton')
+				'button_callback'     => array('tl_opt_in', 'resendButton'),
+				'method'              => 'POST',
 			),
 			'show'
 		)
@@ -77,16 +82,16 @@ $GLOBALS['TL_DCA']['tl_opt_in'] = array
 	(
 		'id' => array
 		(
-			'sql'                     => "int(10) unsigned NOT NULL auto_increment"
+			'sql'                     => array('type' => 'integer', 'unsigned' => true, 'autoincrement' => true)
 		),
 		'tstamp' => array
 		(
-			'sql'                     => "int(10) unsigned NOT NULL default 0"
+			'sql'                     => array('type' => 'integer', 'unsigned' => true, 'default' => 0)
 		),
 		'token' => array
 		(
 			'search'                  => true,
-			'sql'                     => "varchar(24) NOT NULL default ''"
+			'sql'                     => array('type' => 'string', 'length' => 24, 'default' => '')
 		),
 		'createdOn' => array
 		(
@@ -94,47 +99,47 @@ $GLOBALS['TL_DCA']['tl_opt_in'] = array
 			'filter'                  => true,
 			'sorting'                 => true,
 			'flag'                    => DataContainer::SORT_DAY_DESC,
-			'eval'                    => array('rgxp'=>'datim'),
-			'sql'                     => "int(10) unsigned NOT NULL default 0"
+			'eval'                    => array('rgxp' => 'datim'),
+			'sql'                     => array('type' => 'integer', 'unsigned' => true, 'default' => 0)
 		),
 		'confirmedOn' => array
 		(
 			'filter'                  => true,
 			'sorting'                 => true,
 			'flag'                    => DataContainer::SORT_DAY_DESC,
-			'eval'                    => array('rgxp'=>'datim'),
-			'sql'                     => "int(10) unsigned NOT NULL default 0"
+			'eval'                    => array('rgxp' => 'datim'),
+			'sql'                     => array('type' => 'integer', 'unsigned' => true, 'default' => 0)
 		),
 		'removeOn' => array
 		(
 			'filter'                  => true,
 			'sorting'                 => true,
 			'flag'                    => DataContainer::SORT_DAY_DESC,
-			'eval'                    => array('rgxp'=>'datim'),
-			'sql'                     => "int(10) unsigned NOT NULL default 0"
+			'eval'                    => array('rgxp' => 'datim'),
+			'sql'                     => array('type' => 'integer', 'unsigned' => true, 'default' => 0)
 		),
 		'invalidatedThrough' => array
 		(
 			'search'                  => true,
-			'sql'                     => "varchar(24) NOT NULL default ''"
+			'sql'                     => array('type' => 'string', 'length' => 24, 'default' => '')
 		),
 		'email' => array
 		(
 			'label'                   => &$GLOBALS['TL_LANG']['MSC']['emailAddress'],
 			'search'                  => true,
 			'sorting'                 => true,
-			'eval'                    => array('rgxp'=>'email'),
-			'sql'                     => "varchar(255) NOT NULL default ''"
+			'eval'                    => array('rgxp' => 'email'),
+			'sql'                     => array('type' => 'string', 'length' => 255, 'default' => '')
 		),
 		'emailSubject' => array
 		(
 			'search'                  => true,
-			'sql'                     => "varchar(255) NOT NULL default ''"
+			'sql'                     => array('type' => 'string', 'length' => 255, 'default' => '')
 		),
 		'emailText' => array
 		(
 			'search'                  => true,
-			'sql'                     => "text NULL"
+			'sql'                     => array('type' => 'text', 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_TEXT, 'notnull' => false)
 		)
 	)
 );
@@ -166,7 +171,7 @@ class tl_opt_in extends Backend
 			$arrAdd = array();
 			$arrRow = $objRelated->row();
 
-			foreach ($arrRow as $k=>$v)
+			foreach ($arrRow as $k => $v)
 			{
 				$label = is_array($GLOBALS['TL_DCA']['tl_opt_in_related']['fields'][$k]['label'] ?? null) ? $GLOBALS['TL_DCA']['tl_opt_in_related']['fields'][$k]['label'][0] : ($GLOBALS['TL_DCA']['tl_opt_in_related']['fields'][$k]['label'] ?? null);
 
@@ -186,6 +191,13 @@ class tl_opt_in extends Backend
 	 */
 	public function resendToken(DataContainer $dc)
 	{
+		$request = System::getContainer()->get('request_stack')->getCurrentRequest();
+
+		if ((!$request || $request->isMethodSafe()) && !System::getContainer()->get('contao.csrf.token_manager')->isTokenValid(new CsrfToken(System::getContainer()->getParameter('contao.csrf_token_name'), Input::get('rt'))))
+		{
+			throw new InvalidRequestTokenException('Invalid CSRF token. Please reload the page and try again.');
+		}
+
 		$model = OptInModel::findById($dc->id);
 
 		System::getContainer()->get('contao.opt_in')->find($model->token)->send();
@@ -194,19 +206,15 @@ class tl_opt_in extends Backend
 	}
 
 	/**
-	 * Return the resend token button
-	 *
-	 * @param array  $row
-	 * @param string $href
-	 * @param string $label
-	 * @param string $title
-	 * @param string $icon
-	 * @param string $attributes
-	 *
-	 * @return string
+	 * Adjust the resend token button
 	 */
-	public function resendButton($row, $href, $label, $title, $icon, $attributes)
+	public function resendButton(DataContainerOperation $operation): void
 	{
-		return (!$row['confirmedOn'] &&!$row['invalidatedThrough'] && $row['emailSubject'] && $row['emailText'] && $row['createdOn'] > strtotime('-24 hours')) ? '<a href="' . $this->addToUrl($href . '&amp;id=' . $row['id']) . '"' . $attributes . '>' . Image::getHtml($icon, $title) . '</a> ' : '';
+		$row = $operation->getRecord();
+
+		if ($row['confirmedOn'] || $row['invalidatedThrough'] || !$row['emailSubject'] || !$row['emailText'] || $row['removeOn'] <= time())
+		{
+			$operation->hide();
+		}
 	}
 }

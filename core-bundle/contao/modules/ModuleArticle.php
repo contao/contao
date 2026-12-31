@@ -43,6 +43,8 @@ class ModuleArticle extends Module
 	 */
 	protected $blnNoMarkup = false;
 
+	protected $arrPreloadedContentElements = array();
+
 	/**
 	 * Check whether the article is published
 	 *
@@ -69,9 +71,19 @@ class ModuleArticle extends Module
 		return parent::generate();
 	}
 
+	/**
+	 * @internal
+	 */
+	public function setPreloadedContentElements(array $arrPreloadedContentElements)
+	{
+		$this->arrPreloadedContentElements = $arrPreloadedContentElements;
+	}
+
 	protected function isHidden()
 	{
-		$isUnpublished = !$this->published || ($this->start && $this->start > time()) || ($this->stop && $this->stop <= time());
+		// Same time as in the Model (see #10108)
+		$time = Date::floorToMinute();
+		$isUnpublished = !$this->published || ($this->start && $this->start > $time) || ($this->stop && $this->stop <= $time);
 
 		// The article is published, so show it
 		if (!$isUnpublished)
@@ -103,8 +115,6 @@ class ModuleArticle extends Module
 	 */
 	protected function compile()
 	{
-		global $objPage;
-
 		$id = 'article-' . $this->id;
 
 		// Generate the CSS ID if it is not set
@@ -115,6 +125,8 @@ class ModuleArticle extends Module
 
 		$this->Template->column = $this->inColumn;
 		$this->Template->noMarkup = $this->blnNoMarkup;
+
+		$objPage = System::getContainer()->get('contao.routing.page_finder')->getCurrentPage();
 
 		// Add the modification date
 		$this->Template->timestamp = $this->tstamp;
@@ -141,8 +153,10 @@ class ModuleArticle extends Module
 			$this->Template->headline = $this->headline;
 			$this->Template->href = $objPage->getFrontendUrl('/articles/' . ($this->alias ?: $this->id));
 			$this->Template->teaser = $this->teaser ?? '';
-			$this->Template->readMore = StringUtil::specialchars(\sprintf($GLOBALS['TL_LANG']['MSC']['readMore'], $this->headline), true);
+
+			// Backwards compatibility
 			$this->Template->more = $GLOBALS['TL_LANG']['MSC']['more'];
+			$this->Template->readMore = StringUtil::stripInsertTags(\sprintf($GLOBALS['TL_LANG']['MSC']['readMore'], $this->headline));
 
 			return;
 		}
@@ -157,13 +171,12 @@ class ModuleArticle extends Module
 
 			if ($responseContext?->has(HtmlHeadBag::class))
 			{
-				$htmlDecoder = System::getContainer()->get('contao.string.html_decoder');
-
 				$htmlHeadBag = $responseContext->get(HtmlHeadBag::class);
-				$htmlHeadBag->setTitle($htmlDecoder->inputEncodedToPlainText($this->title));
+				$htmlHeadBag->setTitle($this->title);
 
 				if ($this->teaser)
 				{
+					$htmlDecoder = System::getContainer()->get('contao.string.html_decoder');
 					$htmlHeadBag->setMetaDescription($htmlDecoder->htmlToPlainText($this->teaser));
 				}
 			}
@@ -176,7 +189,9 @@ class ModuleArticle extends Module
 		if (!$this->multiMode && $strArticle && ($strArticle == $this->id || $strArticle == $this->alias))
 		{
 			$this->Template->backlink = $objPage->getFrontendUrl();
-			$this->Template->back = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['goBack']);
+
+			// Backwards compatibility
+			$this->Template->back = $GLOBALS['TL_LANG']['MSC']['goBack'];
 		}
 
 		$arrElements = array();
@@ -186,7 +201,14 @@ class ModuleArticle extends Module
 		{
 			while ($objCte->next())
 			{
-				$arrElements[] = $this->getContentElement($objCte->current(), $this->strColumn);
+				if (isset($this->arrPreloadedContentElements[$objCte->id]))
+				{
+					$arrElements[] = $this->arrPreloadedContentElements[$objCte->id];
+				}
+				else
+				{
+					$arrElements[] = $this->getContentElement($objCte->current(), $this->strColumn);
+				}
 			}
 		}
 
@@ -214,9 +236,10 @@ class ModuleArticle extends Module
 			$this->Template->encUrl = Environment::get('uri');
 			$this->Template->encTitle = $objPage->pageTitle;
 
-			$this->Template->printTitle = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['printPage']);
-			$this->Template->facebookTitle = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['facebookShare']);
-			$this->Template->twitterTitle = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['twitterShare']);
+			// Backwards compatibility
+			$this->Template->printTitle = $GLOBALS['TL_LANG']['MSC']['printPage'];
+			$this->Template->facebookTitle = $GLOBALS['TL_LANG']['MSC']['facebookShare'];
+			$this->Template->twitterTitle = $GLOBALS['TL_LANG']['MSC']['twitterShare'];
 		}
 
 		// HOOK: add custom logic

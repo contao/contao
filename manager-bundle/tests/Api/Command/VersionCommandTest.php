@@ -24,7 +24,7 @@ class VersionCommandTest extends TestCase
 {
     private Application&MockObject $application;
 
-    private PluginLoader&MockObject $pluginLoader;
+    private MockObject&PluginLoader $pluginLoader;
 
     private VersionCommand $command;
 
@@ -41,11 +41,6 @@ class VersionCommandTest extends TestCase
         ;
 
         $this->command = new VersionCommand($this->application);
-    }
-
-    public function testHasCorrectName(): void
-    {
-        $this->assertSame('version', $this->command->getName());
     }
 
     public function testOutputsApiVersion(): void

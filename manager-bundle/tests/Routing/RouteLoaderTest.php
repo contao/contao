@@ -34,7 +34,7 @@ class RouteLoaderTest extends ContaoTestCase
         $loader
             ->expects($this->once())
             ->method('load')
-            ->with(Path::join(__DIR__, '../Fixtures/Routing/WithRoutingYaml/config/routes.yaml'))
+            ->with(Path::join(__DIR__, '../Fixtures/src/Routing/WithRoutingYaml/config/routes.yaml'))
         ;
 
         $loaderResolver = $this->createMock(LoaderResolverInterface::class);
@@ -62,8 +62,8 @@ class RouteLoaderTest extends ContaoTestCase
         $routeLoader = new RouteLoader(
             $loader,
             $pluginLoader,
-            $this->createMock(ContaoKernel::class),
-            __DIR__.'/../Fixtures/Routing/WithRoutingYaml',
+            $this->createStub(ContaoKernel::class),
+            __DIR__.'/../Fixtures/src/Routing/WithRoutingYaml',
         );
 
         $routeLoader->loadFromPlugins();
@@ -75,7 +75,7 @@ class RouteLoaderTest extends ContaoTestCase
         $loader
             ->expects($this->once())
             ->method('load')
-            ->with(Path::join(__DIR__, '../Fixtures/Routing/WithAppController/src/Controller'))
+            ->with(Path::join(__DIR__, '../Fixtures/src/Routing/WithAppController/src/Controller'))
         ;
 
         $loaderResolver = $this->createMock(LoaderResolverInterface::class);
@@ -103,8 +103,8 @@ class RouteLoaderTest extends ContaoTestCase
         $routeLoader = new RouteLoader(
             $loader,
             $pluginLoader,
-            $this->createMock(ContaoKernel::class),
-            __DIR__.'/../Fixtures/Routing/WithAppController',
+            $this->createStub(ContaoKernel::class),
+            __DIR__.'/../Fixtures/src/Routing/WithAppController',
         );
 
         $routeLoader->loadFromPlugins();
@@ -112,7 +112,7 @@ class RouteLoaderTest extends ContaoTestCase
 
     public function testLoadFromPlugins(): void
     {
-        $loaderResolver = $this->createMock(LoaderResolverInterface::class);
+        $loaderResolver = $this->createStub(LoaderResolverInterface::class);
 
         $loader = $this->createMock(LoaderInterface::class);
         $loader
@@ -135,7 +135,7 @@ class RouteLoaderTest extends ContaoTestCase
         $routeLoader = new RouteLoader(
             $loader,
             $pluginLoader,
-            $this->createMock(ContaoKernel::class),
+            $this->createStub(ContaoKernel::class),
             $this->getTempDir(),
         );
 
@@ -150,7 +150,7 @@ class RouteLoaderTest extends ContaoTestCase
 
     public function testCatchAllIsLast(): void
     {
-        $loaderResolver = $this->createMock(LoaderResolverInterface::class);
+        $loaderResolver = $this->createStub(LoaderResolverInterface::class);
 
         $loader = $this->createMock(LoaderInterface::class);
         $loader
@@ -175,7 +175,7 @@ class RouteLoaderTest extends ContaoTestCase
         $routeLoader = new RouteLoader(
             $loader,
             $pluginLoader,
-            $this->createMock(ContaoKernel::class),
+            $this->createStub(ContaoKernel::class),
             $this->getTempDir(),
         );
 
@@ -186,7 +186,7 @@ class RouteLoaderTest extends ContaoTestCase
         $this->assertSame(3, array_search('contao_catch_all', array_keys($routes), true));
     }
 
-    private function mockRoutePlugin(string $routeName, string $routePath): RoutingPluginInterface&MockObject
+    private function mockRoutePlugin(string $routeName, string $routePath): MockObject&RoutingPluginInterface
     {
         $collection = new RouteCollection();
         $collection->add($routeName, new Route($routePath));

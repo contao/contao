@@ -35,11 +35,11 @@ class LinkInsertTag
     ) {
     }
 
-    #[AsInsertTag('link')]
-    #[AsInsertTag('link_open')]
-    #[AsInsertTag('link_title')]
-    #[AsInsertTag('link_name')]
-    #[AsInsertTag('link_url')]
+    #[AsInsertTag('link', suggestions: ['{{link::*}}'], group: 'link')]
+    #[AsInsertTag('link_open', suggestions: ['{{link_open::*}}{{link_close}}'], group: 'link')]
+    #[AsInsertTag('link_title', suggestions: ['{{link_title::*}}'], group: 'link')]
+    #[AsInsertTag('link_name', suggestions: ['{{link_name::*}}'], group: 'link')]
+    #[AsInsertTag('link_url', suggestions: ['{{link_url::*}}'], group: 'link')]
     public function replaceInsertTag(ResolvedInsertTag $insertTag): InsertTagResult
     {
         $strTarget = null;
@@ -72,6 +72,10 @@ class LinkInsertTag
             $objNextPage = $this->framework->getAdapter(PageModel::class)->findByIdOrAlias($urlParam);
 
             if (!$objNextPage) {
+                if ('link_url' === $insertTag->getName()) {
+                    trigger_deprecation('contao/core-bundle', '6.1', 'Returning an empty string for "%s" because the page does not exist is deprecated. Contao 7 will return "https://missing-page.invalid/" instead.', $insertTag->serialize());
+                }
+
                 // Prevent broken markup with link_open and link_close (see #92)
                 if ('link_open' === $insertTag->getName()) {
                     return new InsertTagResult('<a>', OutputType::html);
@@ -109,7 +113,7 @@ class LinkInsertTag
 
             $strName = $objNextPage->title;
             $strTarget = $objNextPage->target ? ' target="_blank" rel="noreferrer noopener"' : '';
-            $strClass = $objNextPage->cssClass ? \sprintf(' class="%s"', $objNextPage->cssClass) : '';
+            $strClass = $objNextPage->cssClass ? \sprintf(' class="%s"', StringUtil::specialchars($objNextPage->cssClass)) : '';
             $strTitle = $objNextPage->pageTitle ?: $objNextPage->title;
         }
 
@@ -118,8 +122,8 @@ class LinkInsertTag
         }
 
         return match ($insertTag->getName()) {
-            'link' => new InsertTagResult(\sprintf('<a href="%s"%s%s>%s</a>', $strUrl, $strClass, $strTarget, $strName), OutputType::html),
-            'link_open' => new InsertTagResult(\sprintf('<a href="%s"%s%s>', $strUrl, $strClass, $strTarget), OutputType::html),
+            'link' => new InsertTagResult(\sprintf('<a href="%s"%s%s>%s</a>', StringUtil::specialchars($strUrl, false, false), $strClass, $strTarget, StringUtil::specialchars($strName)), OutputType::html),
+            'link_open' => new InsertTagResult(\sprintf('<a href="%s"%s%s>', StringUtil::specialchars($strUrl, false, false), $strClass, $strTarget), OutputType::html),
             'link_url' => new InsertTagResult($strUrl, OutputType::url),
             'link_title' => new InsertTagResult(StringUtil::specialcharsAttribute($strTitle), OutputType::html),
             'link_name' => new InsertTagResult(StringUtil::specialcharsAttribute($strName), OutputType::html),

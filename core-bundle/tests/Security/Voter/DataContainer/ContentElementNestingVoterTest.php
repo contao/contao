@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Security\Voter\DataContainer;
 
+use Contao\CoreBundle\DataContainer\DcaHierarchy;
+use Contao\CoreBundle\Doctrine\DBAL\ParentTraversalOptions;
 use Contao\CoreBundle\Fragment\FragmentCompositor;
 use Contao\CoreBundle\Fragment\Reference\ContentElementReference;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
@@ -31,8 +33,9 @@ class ContentElementNestingVoterTest extends TestCase
     public function testVoter(): void
     {
         $voter = new ContentElementNestingVoter(
-            $this->createMock(Connection::class),
-            $this->createMock(FragmentCompositor::class),
+            $this->createStub(Connection::class),
+            $this->createStub(FragmentCompositor::class),
+            $this->createStub(DcaHierarchy::class),
         );
 
         $this->assertTrue($voter->supportsAttribute(ContaoCorePermissions::DC_PREFIX.'tl_content'));
@@ -42,7 +45,7 @@ class ContentElementNestingVoterTest extends TestCase
         $this->assertTrue($voter->supportsType(UpdateAction::class));
         $this->assertTrue($voter->supportsType(DeleteAction::class));
 
-        $token = $this->createMock(TokenInterface::class);
+        $token = $this->createStub(TokenInterface::class);
 
         $this->assertSame(
             VoterInterface::ACCESS_ABSTAIN,
@@ -64,13 +67,12 @@ class ContentElementNestingVoterTest extends TestCase
     }
 
     #[DataProvider('nestedElementsProvider')]
-    public function testNestedElements(CreateAction|DeleteAction|ReadAction|UpdateAction $action, string|false $databaseResult, bool $supportsNesting, bool $isGranted): void
+    public function testNestedElements(CreateAction|DeleteAction|ReadAction|UpdateAction $action, false|string $databaseResult, bool $supportsNesting, bool $isGranted): void
     {
-        $connection = $this->createMock(Connection::class);
+        $connection = $this->createStub(Connection::class);
         $connection
             ->method('fetchOne')
-            ->with('SELECT type FROM tl_content WHERE id=?', [42])
-            ->willReturn($databaseResult)
+            ->willReturnMap([['SELECT type FROM tl_content WHERE id = ?', [42], $databaseResult]])
         ;
 
         $fragmentCompositor = $this->createMock(FragmentCompositor::class);
@@ -81,13 +83,57 @@ class ContentElementNestingVoterTest extends TestCase
             ->willReturn($supportsNesting)
         ;
 
-        $voter = new ContentElementNestingVoter($connection, $fragmentCompositor);
-        $token = $this->createMock(TokenInterface::class);
+        $voter = new ContentElementNestingVoter($connection, $fragmentCompositor, $this->createStub(DcaHierarchy::class));
+        $token = $this->createStub(TokenInterface::class);
 
         $this->assertSame(
             $isGranted ? VoterInterface::ACCESS_ABSTAIN : VoterInterface::ACCESS_DENIED,
             $voter->vote($token, $action, [ContaoCorePermissions::DC_PREFIX.'tl_content']),
         );
+    }
+
+    #[DataProvider('circularReferenceProvider')]
+    public function testDeniesMovingAnElementIntoItselfOrItsChildren(UpdateAction $action, int $newPid, array $parentIds, bool $isGranted): void
+    {
+        $dcaHierarchy = $this->createMock(DcaHierarchy::class);
+        $dcaHierarchy
+            ->expects($this->once())
+            ->method('getParentRows')
+            ->with(
+                $newPid,
+                'tl_content',
+                $this->callback(static fn (ParentTraversalOptions $options): bool => $options->includesBoundaryRow()),
+            )
+            ->willReturn(array_map(static fn (int $id): array => ['id' => $id], $parentIds))
+        ;
+
+        $fragmentCompositor = $this->createStub(FragmentCompositor::class);
+        $fragmentCompositor
+            ->method('supportsNesting')
+            ->willReturn(true)
+        ;
+
+        $connection = $this->createStub(Connection::class);
+        $connection
+            ->method('fetchOne')
+            ->willReturn('element_group')
+        ;
+
+        $voter = new ContentElementNestingVoter($connection, $fragmentCompositor, $dcaHierarchy);
+
+        $this->assertSame(
+            $isGranted ? VoterInterface::ACCESS_ABSTAIN : VoterInterface::ACCESS_DENIED,
+            $voter->vote($this->createStub(TokenInterface::class), $action, [ContaoCorePermissions::DC_PREFIX.'tl_content']),
+        );
+    }
+
+    public static function circularReferenceProvider(): iterable
+    {
+        $move = static fn (int $pid): UpdateAction => new UpdateAction('tl_content', ['id' => 21, 'pid' => 1, 'ptable' => 'tl_content'], ['pid' => $pid, 'ptable' => 'tl_content']);
+
+        yield 'Denies moving an element into itself' => [$move(21), 21, [21], false];
+        yield 'Denies moving an element into one of its nested elements' => [$move(42), 42, [42, 21], false];
+        yield 'Allows moving an element into an unrelated element' => [$move(42), 42, [42, 7], true];
     }
 
     public static function nestedElementsProvider(): iterable
@@ -158,6 +204,13 @@ class ContentElementNestingVoterTest extends TestCase
         yield 'Allows update action if new parent supports nesting' => [
             new UpdateAction('tl_content', ['pid' => 21, 'ptable' => 'tl_content'], ['pid' => 42, 'ptable' => 'tl_content']),
             'foo',
+            true,
+            true,
+        ];
+
+        yield 'Allows copying an element into itself' => [
+            new CreateAction('tl_content', ['id' => 42, 'pid' => 42, 'ptable' => 'tl_content']),
+            'element_group',
             true,
             true,
         ];

@@ -12,12 +12,13 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\EventListener;
 
-use Contao\ArticleModel;
+use Contao\CoreBundle\DataContainer\DcaHierarchy;
+use Contao\CoreBundle\DataContainer\DcaUrlAnalyzer;
 use Contao\CoreBundle\Event\PreviewUrlCreateEvent;
 use Contao\CoreBundle\EventListener\PreviewUrlCreateListener;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Tests\TestCase;
-use Contao\PageModel;
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class PreviewUrlCreateListenerTest extends TestCase
@@ -25,15 +26,8 @@ class PreviewUrlCreateListenerTest extends TestCase
     public function testCreatesThePreviewUrlForPages(): void
     {
         $event = new PreviewUrlCreateEvent('page', 42);
-        $pageModel = $this->mockClassWithProperties(PageModel::class);
 
-        $adapters = [
-            PageModel::class => $this->mockConfiguredAdapter(['findById' => $pageModel]),
-        ];
-
-        $framework = $this->mockContaoFramework($adapters);
-
-        $listener = new PreviewUrlCreateListener($framework);
+        $listener = new PreviewUrlCreateListener($this->createContaoFrameworkStub(), $this->createStub(DcaUrlAnalyzer::class), $this->createStub(Connection::class), $this->createStub(DcaHierarchy::class));
         $listener($event);
 
         $this->assertSame('page=42', $event->getQuery());
@@ -41,18 +35,57 @@ class PreviewUrlCreateListenerTest extends TestCase
 
     public function testCreatesThePreviewUrlForArticles(): void
     {
+        $dcaUrlAnalyzer = $this->createMock(DcaUrlAnalyzer::class);
+        $dcaUrlAnalyzer
+            ->expects($this->once())
+            ->method('getCurrentTableId')
+            ->willReturn(['tl_article', 3])
+        ;
+
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('fetchOne')
+            ->with('SELECT pid FROM tl_article WHERE id = ?', [3])
+            ->willReturn(42)
+        ;
+
         $event = new PreviewUrlCreateEvent('article', 3);
-        $articleModel = $this->mockClassWithProperties(ArticleModel::class, ['pid' => 42]);
-        $pageModel = $this->mockClassWithProperties(PageModel::class);
 
-        $adapters = [
-            ArticleModel::class => $this->mockConfiguredAdapter(['findById' => $articleModel]),
-            PageModel::class => $this->mockConfiguredAdapter(['findById' => $pageModel]),
-        ];
+        $listener = new PreviewUrlCreateListener($this->createContaoFrameworkStub(), $dcaUrlAnalyzer, $connection, $this->createStub(DcaHierarchy::class));
+        $listener($event);
 
-        $framework = $this->mockContaoFramework($adapters);
+        $this->assertSame('page=42', $event->getQuery());
+    }
 
-        $listener = new PreviewUrlCreateListener($framework);
+    public function testCreatesThePreviewUrlForContentElements(): void
+    {
+        $dcaUrlAnalyzer = $this->createMock(DcaUrlAnalyzer::class);
+        $dcaUrlAnalyzer
+            ->expects($this->once())
+            ->method('getCurrentTableId')
+            ->willReturn(['tl_content', 18])
+        ;
+
+        $dcaHierarchy = $this->createMock(DcaHierarchy::class);
+        $dcaHierarchy
+            ->expects($this->once())
+            ->method('getParentTableAndId')
+            ->with(18, 'tl_content')
+            ->willReturn(['tl_article', 3])
+        ;
+
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('fetchOne')
+            ->with('SELECT pid FROM tl_article WHERE id = ?', [3])
+            ->willReturn(42)
+        ;
+
+        $event = new PreviewUrlCreateEvent('article', 3);
+
+        $listener = new PreviewUrlCreateListener($this->createContaoFrameworkStub(), $dcaUrlAnalyzer, $connection, $dcaHierarchy);
         $listener($event);
 
         $this->assertSame('page=42', $event->getQuery());
@@ -61,7 +94,7 @@ class PreviewUrlCreateListenerTest extends TestCase
     #[DataProvider('getValidDoParameters')]
     public function testDoesNotCreateAnyPreviewUrlIfTheFrameworkIsNotInitialized(string $do): void
     {
-        $framework = $this->createMock(ContaoFramework::class);
+        $framework = $this->createStub(ContaoFramework::class);
         $framework
             ->method('isInitialized')
             ->willReturn(false)
@@ -69,7 +102,7 @@ class PreviewUrlCreateListenerTest extends TestCase
 
         $event = new PreviewUrlCreateEvent($do, 42);
 
-        $listener = new PreviewUrlCreateListener($framework);
+        $listener = new PreviewUrlCreateListener($framework, $this->createStub(DcaUrlAnalyzer::class), $this->createStub(Connection::class), $this->createStub(DcaHierarchy::class));
         $listener($event);
 
         $this->assertNull($event->getQuery());
@@ -78,10 +111,9 @@ class PreviewUrlCreateListenerTest extends TestCase
     #[DataProvider('getInvalidDoParameters')]
     public function testDoesNotCreateThePreviewUrlIfNeitherPageNorArticleParameterIsSet(string $do): void
     {
-        $framework = $this->mockContaoFramework();
         $event = new PreviewUrlCreateEvent($do, 1);
 
-        $listener = new PreviewUrlCreateListener($framework);
+        $listener = new PreviewUrlCreateListener($this->createContaoFrameworkStub(), $this->createStub(DcaUrlAnalyzer::class), $this->createStub(Connection::class), $this->createStub(DcaHierarchy::class));
         $listener($event);
 
         $this->assertNull($event->getQuery());
@@ -90,29 +122,15 @@ class PreviewUrlCreateListenerTest extends TestCase
     #[DataProvider('getValidDoParameters')]
     public function testDoesNotCreateThePreviewUrlIfThereIsNoId(string $do): void
     {
-        $framework = $this->mockContaoFramework();
+        $dcaUrlAnalyzer = $this->createStub(DcaUrlAnalyzer::class);
+        $dcaUrlAnalyzer
+            ->method('getCurrentTableId')
+            ->willReturn(['tl_article', null])
+        ;
+
         $event = new PreviewUrlCreateEvent($do, 0);
 
-        $listener = new PreviewUrlCreateListener($framework);
-        $listener($event);
-
-        $this->assertNull($event->getQuery());
-    }
-
-    #[DataProvider('getValidDoParameters')]
-    public function testDoesNotCreateThePreviewUrlIfThereIsNoPageItem(string $do): void
-    {
-        $articleModel = $this->mockClassWithProperties(ArticleModel::class, ['pid' => 42]);
-
-        $adapters = [
-            PageModel::class => $this->mockConfiguredAdapter(['findById' => null]),
-            ArticleModel::class => $this->mockConfiguredAdapter(['findById' => $articleModel]),
-        ];
-
-        $framework = $this->mockContaoFramework($adapters);
-        $event = new PreviewUrlCreateEvent($do, 1);
-
-        $listener = new PreviewUrlCreateListener($framework);
+        $listener = new PreviewUrlCreateListener($this->createContaoFrameworkStub(), $dcaUrlAnalyzer, $this->createStub(Connection::class), $this->createStub(DcaHierarchy::class));
         $listener($event);
 
         $this->assertNull($event->getQuery());

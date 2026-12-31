@@ -13,10 +13,17 @@ declare(strict_types=1);
 namespace Contao\FaqBundle\Tests\InsertTag;
 
 use Contao\CoreBundle\Exception\ForwardPageNotFoundException;
+use Contao\CoreBundle\InsertTag\InsertTagParser;
 use Contao\CoreBundle\InsertTag\OutputType;
 use Contao\CoreBundle\InsertTag\ResolvedInsertTag;
 use Contao\CoreBundle\InsertTag\ResolvedParameters;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
+use Contao\CoreBundle\Twig\Extension\ContaoExtension;
+use Contao\CoreBundle\Twig\Global\ContaoVariable;
+use Contao\CoreBundle\Twig\Inspector\InspectorNodeVisitor;
+use Contao\CoreBundle\Twig\Inspector\Storage;
+use Contao\CoreBundle\Twig\Loader\ContaoFilesystemLoader;
+use Contao\CoreBundle\Twig\Runtime\InsertTagRuntime;
 use Contao\FaqBundle\InsertTag\FaqInsertTag;
 use Contao\FaqCategoryModel;
 use Contao\FaqModel;
@@ -24,21 +31,24 @@ use Contao\PageModel;
 use Contao\TestCase\ContaoTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Twig\Environment;
+use Twig\Loader\LoaderInterface;
+use Twig\RuntimeLoader\FactoryRuntimeLoader;
 
 class FaqInsertTagTest extends ContaoTestCase
 {
     #[DataProvider('replacesTheFaqTagsProvider')]
     public function testReplacesTheFaqTags(string $insertTag, array $parameters, int|null $referenceType, string|null $url, string $expectedValue, OutputType $expectedOutputType): void
     {
-        $page = $this->createMock(PageModel::class);
+        $page = $this->createStub(PageModel::class);
 
-        $categoryModel = $this->createMock(FaqCategoryModel::class);
+        $categoryModel = $this->createStub(FaqCategoryModel::class);
         $categoryModel
             ->method('getRelated')
             ->willReturn($page)
         ;
 
-        $faqModel = $this->mockClassWithProperties(FaqModel::class);
+        $faqModel = $this->createClassWithPropertiesStub(FaqModel::class);
         $faqModel->alias = 'what-does-foobar-mean';
         $faqModel->question = 'What does "foobar" mean?';
 
@@ -48,7 +58,7 @@ class FaqInsertTagTest extends ContaoTestCase
         ;
 
         $adapters = [
-            FaqModel::class => $this->mockConfiguredAdapter(['findByIdOrAlias' => $faqModel]),
+            FaqModel::class => $this->createConfiguredAdapterStub(['findByIdOrAlias' => $faqModel]),
         ];
 
         $urlGenerator = $this->createMock(ContentUrlGenerator::class);
@@ -59,21 +69,21 @@ class FaqInsertTagTest extends ContaoTestCase
             ->willReturn($url ?? '')
         ;
 
-        $listener = new FaqInsertTag($this->mockContaoFramework($adapters), $urlGenerator);
+        $listener = $this->createFaqInsertTag($adapters, $urlGenerator);
         $result = $listener(new ResolvedInsertTag($insertTag, new ResolvedParameters($parameters), []));
 
         $this->assertSame($expectedValue, $result->getValue());
         $this->assertSame($expectedOutputType, $result->getOutputType());
     }
 
-    public static function replacesTheFaqTagsProvider(): \Generator
+    public static function replacesTheFaqTagsProvider(): iterable
     {
         yield [
             'faq',
             ['2'],
             UrlGeneratorInterface::ABSOLUTE_PATH,
             'faq/what-does-foobar-mean.html',
-            '<a href="faq/what-does-foobar-mean.html">What does "foobar" mean?</a>',
+            '<a href="faq/what-does-foobar-mean.html">What does &quot;foobar&quot; mean?</a>',
             OutputType::html,
         ];
 
@@ -82,7 +92,7 @@ class FaqInsertTagTest extends ContaoTestCase
             ['2', 'blank'],
             UrlGeneratorInterface::ABSOLUTE_PATH,
             'faq/what-does-foobar-mean.html',
-            '<a href="faq/what-does-foobar-mean.html" target="_blank" rel="noreferrer noopener">What does "foobar" mean?</a>',
+            '<a href="faq/what-does-foobar-mean.html" target="_blank" rel="noreferrer noopener">What does &quot;foobar&quot; mean?</a>',
             OutputType::html,
         ];
 
@@ -170,19 +180,19 @@ class FaqInsertTagTest extends ContaoTestCase
 
     public function testHandlesEmptyUrls(): void
     {
-        $page = $this->createMock(PageModel::class);
+        $page = $this->createStub(PageModel::class);
         $page
             ->method('getFrontendUrl')
             ->willReturn('')
         ;
 
-        $categoryModel = $this->createMock(FaqCategoryModel::class);
+        $categoryModel = $this->createStub(FaqCategoryModel::class);
         $categoryModel
             ->method('getRelated')
             ->willReturn($page)
         ;
 
-        $faqModel = $this->mockClassWithProperties(FaqModel::class);
+        $faqModel = $this->createClassWithPropertiesStub(FaqModel::class);
         $faqModel->alias = 'what-does-foobar-mean';
         $faqModel->question = 'What does "foobar" mean?';
 
@@ -192,13 +202,13 @@ class FaqInsertTagTest extends ContaoTestCase
         ;
 
         $adapters = [
-            FaqModel::class => $this->mockConfiguredAdapter(['findByIdOrAlias' => $faqModel]),
+            FaqModel::class => $this->createConfiguredAdapterStub(['findByIdOrAlias' => $faqModel]),
         ];
 
-        $listener = new FaqInsertTag($this->mockContaoFramework($adapters), $this->createMock(ContentUrlGenerator::class));
+        $listener = $this->createFaqInsertTag($adapters);
 
         $this->assertSame(
-            '<a href="./">What does "foobar" mean?</a>',
+            '<a href="./">What does &quot;foobar&quot; mean?</a>',
             $listener(new ResolvedInsertTag('faq', new ResolvedParameters(['2']), []))->getValue(),
         );
 
@@ -216,24 +226,24 @@ class FaqInsertTagTest extends ContaoTestCase
     public function testReturnsAnEmptyStringIfThereIsNoModel(): void
     {
         $adapters = [
-            FaqModel::class => $this->mockConfiguredAdapter(['findByIdOrAlias' => null]),
+            FaqModel::class => $this->createConfiguredAdapterStub(['findByIdOrAlias' => null]),
         ];
 
-        $listener = new FaqInsertTag($this->mockContaoFramework($adapters), $this->createMock(ContentUrlGenerator::class));
+        $listener = $this->createFaqInsertTag($adapters);
 
         $this->assertSame('', $listener(new ResolvedInsertTag('faq_url', new ResolvedParameters(['2']), []))->getValue());
     }
 
     public function testReturnsAnEmptyStringIfTheRouterThrowsAnException(): void
     {
-        $faqModel = $this->createMock(FaqModel::class);
+        $faqModel = $this->createStub(FaqModel::class);
         $faqModel
             ->method('getRelated')
             ->willReturn(null)
         ;
 
         $adapters = [
-            FaqModel::class => $this->mockConfiguredAdapter(['findByIdOrAlias' => $faqModel]),
+            FaqModel::class => $this->createConfiguredAdapterStub(['findByIdOrAlias' => $faqModel]),
         ];
 
         $urlGenerator = $this->createMock(ContentUrlGenerator::class);
@@ -243,8 +253,38 @@ class FaqInsertTagTest extends ContaoTestCase
             ->willThrowException(new ForwardPageNotFoundException())
         ;
 
-        $listener = new FaqInsertTag($this->mockContaoFramework($adapters), $urlGenerator);
+        $listener = $this->createFaqInsertTag($adapters, $urlGenerator);
 
         $this->assertSame('', $listener(new ResolvedInsertTag('faq_url', new ResolvedParameters(['3']), []))->getValue());
+    }
+
+    private function createFaqInsertTag(array $adapters = [], ContentUrlGenerator|null $urlGenerator = null): FaqInsertTag
+    {
+        $twig = new Environment($this->createStub(LoaderInterface::class));
+
+        $twig->addExtension(
+            new ContaoExtension(
+                $twig,
+                $this->createStub(ContaoFilesystemLoader::class),
+                $this->createStub(ContaoVariable::class),
+                new InspectorNodeVisitor($this->createStub(Storage::class), $twig),
+            ),
+        );
+
+        $insertTagParser = $this->createStub(InsertTagParser::class);
+        $insertTagParser
+            ->method('replace')
+            ->willReturnArgument(0)
+        ;
+
+        $twig->addRuntimeLoader(
+            new FactoryRuntimeLoader([
+                InsertTagRuntime::class => static fn () => new InsertTagRuntime($insertTagParser),
+            ]),
+        );
+
+        $urlGenerator ??= $this->createStub(ContentUrlGenerator::class);
+
+        return new FaqInsertTag($this->createContaoFrameworkStub($adapters), $urlGenerator, $twig);
     }
 }

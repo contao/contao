@@ -10,11 +10,17 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\Controller\ContentElement\DownloadsController;
 use Contao\CoreBundle\Exception\PageNotFoundException;
 use Contao\Model\Collection;
 
+trigger_deprecation('contao/core-bundle', '5.6', 'Using the "%s" class is deprecated and will no longer work in Contao 7. Use the "%s" class instead.', ContentDownloads::class, DownloadsController::class);
+
 /**
  * Front end content element "downloads".
+ *
+ * @deprecated Deprecated since Contao 5.6, to be removed in Contao 7;
+ *             use Contao\CoreBundle\Controller\ContentElement\DownloadsController instead.
  */
 class ContentDownloads extends ContentDownload
 {
@@ -43,11 +49,11 @@ class ContentDownloads extends ContentDownload
 		}
 
 		// Use the home directory of the current user as file source
-		if ($this->useHomeDir && System::getContainer()->get('contao.security.token_checker')->hasFrontendUser())
+		if ($this->useHomeDir)
 		{
-			$user = FrontendUser::getInstance();
+			$user = System::getContainer()->get('security.helper')->getUser();
 
-			if ($user->assignDir && $user->homeDir)
+			if ($user instanceof FrontendUser && $user->assignDir && $user->homeDir)
 			{
 				$this->multiSRC = array($user->homeDir);
 			}
@@ -135,8 +141,7 @@ class ContentDownloads extends ContentDownload
 				}
 				else
 				{
-					global $objPage;
-
+					$objPage = System::getContainer()->get('contao.routing.page_finder')->getCurrentPage();
 					$arrMeta = $this->getMetaData($objFiles->meta, $objPage->language);
 
 					if (empty($arrMeta))
@@ -156,7 +161,7 @@ class ContentDownloads extends ContentDownload
 				// Use the file name as title if none is given
 				if (empty($arrMeta['title']))
 				{
-					$arrMeta['title'] = StringUtil::specialchars($objFile->basename);
+					$arrMeta['title'] = $objFile->basename;
 				}
 
 				$strHref = Environment::get('requestUri');
@@ -172,7 +177,7 @@ class ContentDownloads extends ContentDownload
 					$strHref = preg_replace('/(&(amp;)?|\?)cid=\d+/', '', $strHref);
 				}
 
-				$strHref .= (str_contains($strHref, '?') ? '&amp;' : '?') . 'file=' . System::urlEncode($objFiles->path) . '&amp;cid=' . $this->id;
+				$strHref .= (str_contains($strHref, '?') ? '&' : '?') . 'file=' . System::urlEncode($objFiles->path) . '&cid=' . $this->id;
 
 				// Add the image
 				$files[$objFiles->path] = array
@@ -180,7 +185,7 @@ class ContentDownloads extends ContentDownload
 					'id'        => $objFiles->id,
 					'uuid'      => $objFiles->uuid,
 					'name'      => $objFile->basename,
-					'title'     => StringUtil::specialchars(\sprintf($GLOBALS['TL_LANG']['MSC']['download'], $objFile->basename)),
+					'title'     => \sprintf($GLOBALS['TL_LANG']['MSC']['download'], $objFile->basename),
 					'link'      => $arrMeta['title'] ?? null,
 					'caption'   => $arrMeta['caption'] ?? null,
 					'href'      => $strHref,
@@ -207,8 +212,8 @@ class ContentDownloads extends ContentDownload
 
 				while ($objSubfiles->next())
 				{
-					// Skip subfolders
-					if ($objSubfiles->type == 'folder')
+					// Skip subfolders and files that do not exist
+					if ($objSubfiles->type == 'folder' || !file_exists($projectDir . '/' . $objSubfiles->path))
 					{
 						continue;
 					}
@@ -226,8 +231,7 @@ class ContentDownloads extends ContentDownload
 					}
 					else
 					{
-						global $objPage;
-
+						$objPage = System::getContainer()->get('contao.routing.page_finder')->getCurrentPage();
 						$arrMeta = $this->getMetaData($objSubfiles->meta, $objPage->language);
 
 						if (empty($arrMeta))
@@ -247,7 +251,7 @@ class ContentDownloads extends ContentDownload
 					// Use the file name as title if none is given
 					if (empty($arrMeta['title']))
 					{
-						$arrMeta['title'] = StringUtil::specialchars($objFile->basename);
+						$arrMeta['title'] = $objFile->basename;
 					}
 
 					$strHref = Environment::get('requestUri');
@@ -258,7 +262,7 @@ class ContentDownloads extends ContentDownload
 						$strHref = preg_replace('/(&(amp;)?|\?)file=[^&]+/', '', $strHref);
 					}
 
-					$strHref .= (str_contains($strHref, '?') ? '&amp;' : '?') . 'file=' . System::urlEncode($objSubfiles->path);
+					$strHref .= (str_contains($strHref, '?') ? '&' : '?') . 'file=' . System::urlEncode($objSubfiles->path);
 
 					// Add the image
 					$files[$objSubfiles->path] = array
@@ -266,7 +270,7 @@ class ContentDownloads extends ContentDownload
 						'id'        => $objSubfiles->id,
 						'uuid'      => $objSubfiles->uuid,
 						'name'      => $objFile->basename,
-						'title'     => StringUtil::specialchars(\sprintf($GLOBALS['TL_LANG']['MSC']['download'], $objFile->basename)),
+						'title'     => \sprintf($GLOBALS['TL_LANG']['MSC']['download'], $objFile->basename),
 						'link'      => $arrMeta['title'],
 						'caption'   => $arrMeta['caption'] ?? null,
 						'href'      => $strHref,

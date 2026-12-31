@@ -12,6 +12,7 @@ namespace Contao;
 
 use Contao\CoreBundle\ContaoCoreBundle;
 use Contao\CoreBundle\Exception\AccessDeniedException;
+use Contao\CoreBundle\Routing\ResponseContext\HtmlHeadBag\HtmlHeadBag;
 use Knp\Bundle\TimeBundle\DateTimeFormatter;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -45,23 +46,28 @@ class BackendMain extends Backend
 		parent::__construct();
 
 		$container = System::getContainer();
-		$authorizationChecker = $container->get('security.authorization_checker');
+		$security = $container->get('security.helper');
 
-		if (!$authorizationChecker->isGranted('ROLE_USER'))
+		if (!$security->isGranted('ROLE_USER'))
 		{
 			throw new AccessDeniedException('Access denied');
 		}
 
-		$user = BackendUser::getInstance();
+		$user = $security->getUser();
+
+		if (!$user instanceof BackendUser)
+		{
+			throw new AccessDeniedException('Access denied');
+		}
 
 		// Password change required
-		if ($user->pwChange && !$authorizationChecker->isGranted('ROLE_PREVIOUS_ADMIN'))
+		if ($user->pwChange && !$security->isGranted('IS_IMPERSONATOR'))
 		{
 			$this->redirect($container->get('router')->generate('contao_backend_password'));
 		}
 
 		// Two-factor setup required
-		if (!$user->useTwoFactor && $container->getParameter('contao.security.two_factor.enforce_backend') && Input::get('do') != 'security')
+		if (!$user->useTwoFactor && $container->getParameter('contao.security.two_factor.enforce_backend') && Input::get('do') != 'security' && !$security->isGranted('ROLE_PREVIOUS_ADMIN'))
 		{
 			$this->redirect($container->get('router')->generate('contao_backend', array('do'=>'security')));
 		}
@@ -74,7 +80,6 @@ class BackendMain extends Backend
 				'do' => 'login',
 				'act' => 'edit',
 				'id' => $user->id,
-				'ref' => Input::get('ref') ?: $container->get('request_stack')->getCurrentRequest()->attributes->get('_contao_referer_id'),
 			));
 
 			$this->redirect($strUrl);
@@ -95,12 +100,6 @@ class BackendMain extends Backend
 
 		$this->Template = new BackendTemplate('be_main');
 		$this->Template->version = $version;
-
-		if (isset($GLOBALS['TL_LANG']['MSC']['version']))
-		{
-			$this->Template->version = $GLOBALS['TL_LANG']['MSC']['version'] . ' ' . $version;
-		}
-
 		$this->Template->main = '';
 
 		// Ajax request
@@ -149,7 +148,7 @@ class BackendMain extends Backend
 		// Turbo can handle form errors.
 		$response = $this->output();
 
-		if (System::getContainer()->get('request_stack')?->getMainRequest()->attributes->has('_contao_widget_error'))
+		if (200 === $response->getStatusCode() && System::getContainer()->get('request_stack')->getMainRequest()->attributes->has('_contao_widget_errors'))
 		{
 			$response->setStatusCode(Response::HTTP_UNPROCESSABLE_ENTITY);
 		}
@@ -170,29 +169,29 @@ class BackendMain extends Backend
 		$objTemplate->messages = Message::generateUnwrapped() . Backend::getSystemMessages();
 		$objTemplate->loginMsg = $GLOBALS['TL_LANG']['MSC']['firstLogin'];
 
-		$user = BackendUser::getInstance();
+		$user = System::getContainer()->get('security.helper')->getUser();
+		$lastLogin = $user instanceof BackendUser ? $user->lastLogin : 0;
 
 		// Add the login message
-		if ($user->lastLogin > 0)
+		if ($lastLogin > 0)
 		{
 			$formatter = new DateTimeFormatter(System::getContainer()->get('translator'));
-			$diff = $formatter->formatDiff(new \DateTime(date('Y-m-d H:i:s', $user->lastLogin)), new \DateTime());
+			$diff = $formatter->formatDiff(new \DateTime(date('Y-m-d H:i:s', $lastLogin)), new \DateTime());
 
 			$objTemplate->loginMsg = \sprintf(
 				$GLOBALS['TL_LANG']['MSC']['lastLogin'][1],
-				'<time title="' . Date::parse(Config::get('datimFormat'), $user->lastLogin) . '">' . $diff . '</time>'
+				'<time title="' . StringUtil::specialchars(Date::parse(Config::get('datimFormat'), $lastLogin)) . '" data-contao--tooltips-target="tooltip">' . StringUtil::specialchars($diff) . '</time>'
 			);
 		}
 
 		// Add the versions overview
 		Versions::addToTemplate($objTemplate);
 
-		$objTemplate->showDifferences = StringUtil::specialchars(str_replace("'", "\\'", $GLOBALS['TL_LANG']['MSC']['showDifferences']));
-		$objTemplate->recordOfTable = StringUtil::specialchars(str_replace("'", "\\'", $GLOBALS['TL_LANG']['MSC']['recordOfTable']));
+		// Backwards compatibility
 		$objTemplate->systemMessages = $GLOBALS['TL_LANG']['MSC']['systemMessages'];
 		$objTemplate->shortcuts = $GLOBALS['TL_LANG']['MSC']['shortcuts'][0];
 		$objTemplate->shortcutsLink = \sprintf($GLOBALS['TL_LANG']['MSC']['shortcuts'][1], 'https://to.contao.org/docs/shortcuts');
-		$objTemplate->editElement = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['editElement']);
+		$objTemplate->editElement = $GLOBALS['TL_LANG']['MSC']['editElement'];
 
 		return $objTemplate->parse();
 	}
@@ -234,21 +233,29 @@ class BackendMain extends Backend
 		}
 
 		$container = System::getContainer();
+		$user = $container->get('security.helper')->getUser();
+		$request = $container->get('request_stack')->getCurrentRequest();
+		$renderMainOnly  = $request->query->has('popup') || 'contao-main' === $request->headers->get('turbo-frame');
 
-		$data['theme'] = Backend::getTheme();
 		$data['language'] = $GLOBALS['TL_LANGUAGE'];
-		$data['title'] = StringUtil::specialchars(preg_replace('/^\s*›\s*|\s*›\s*$/u', '', strip_tags(preg_replace('/<span.*?>/', ' › ', $data['title'] ?? ''))));
+		$data['title'] = trim(strip_tags(preg_replace('~</span> <span.*?>~', ' › ', (string) $data['title'])));
 		$data['host'] = Backend::getDecodedHostname();
-		$data['charset'] = System::getContainer()->getParameter('kernel.charset');
+		$data['charset'] = $container->getParameter('kernel.charset');
 		$data['home'] = $GLOBALS['TL_LANG']['MSC']['home'];
-		$data['isPopup'] = Input::get('popup');
+		$data['isPopup'] = $request->query->get('popup');
+		$data['renderMainOnly'] = $renderMainOnly;
 		$data['learnMore'] = \sprintf($GLOBALS['TL_LANG']['MSC']['learnMore'], '<a href="https://contao.org" target="_blank" rel="noreferrer noopener">contao.org</a>');
+		$data['backendWidth'] = $user instanceof BackendUser ? $user->backendWidth : '';
 
 		$twig = $container->get('twig');
 		$searchEnabled = $container->has('contao.search.backend') && $container->get('contao.search.backend')->isAvailable();
 
-		$data['menu'] = $twig->render('@Contao/backend/chrome/main_menu.html.twig');
-		$data['headerMenu'] = $twig->render('@Contao/backend/chrome/header_menu.html.twig', array('searchEnabled' => $searchEnabled));
+		$data['menu'] = !$renderMainOnly ? $twig->render('@Contao/backend/chrome/main_menu.html.twig') : '';
+		$data['headerMenu'] = !$renderMainOnly ? $twig->render('@Contao/backend/chrome/header_menu.html.twig', array('searchEnabled' => $searchEnabled)) : '';
+		$data['isDebug'] = $container->getParameter('kernel.debug');
+
+		$responseContext = System::getContainer()->get('contao.routing.response_context_accessor')->getResponseContext();
+		$data['metaTags'] = $responseContext?->has(HtmlHeadBag::class) ? $responseContext->get(HtmlHeadBag::class)->getMetaTags() : array();
 
 		return $data;
 	}

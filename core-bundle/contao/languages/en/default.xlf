@@ -48,7 +48,7 @@
         <source>Please enter a valid phone number!</source>
       </trans-unit>
       <trans-unit id="ERR.extnd">
-        <source>For security reasons you can not use the following characters here: #&lt;&gt;()\=</source>
+        <source>For security reasons, you cannot use the following characters here: #&lt;&gt;()\=</source>
       </trans-unit>
       <trans-unit id="ERR.email">
         <source>Please enter a valid e-mail address!</source>
@@ -110,6 +110,9 @@
       <trans-unit id="ERR.filetarget">
         <source>Cannot move %s to %s because the target exists!</source>
       </trans-unit>
+      <trans-unit id="ERR.multipleFilesNotAllowed">
+        <source>Uploading multiple files is not allowed for this field!</source>
+      </trans-unit>
       <trans-unit id="ERR.invalidReferer">
         <source>Access denied! The current host address (%s) does not match the referer host address (%s)!</source>
       </trans-unit>
@@ -169,6 +172,9 @@
       </trans-unit>
       <trans-unit id="ERR.invalidFile">
         <source>The file or folder "%s" is invalid!</source>
+      </trans-unit>
+      <trans-unit id="ERR.fileNotMounted">
+        <source>You can only select files or folders within your filemounts!</source>
       </trans-unit>
       <trans-unit id="ERR.fileExists">
         <source>The file "%s" already exists!</source>
@@ -272,6 +278,9 @@
       <trans-unit id="ERR.versionNotRestored">
         <source>Version %d could not be restored because it is no longer compatible with the current database structure. Please restore the data manually.</source>
       </trans-unit>
+      <trans-unit id="ERR.undoNotRestored">
+        <source>The deleted records could not be restored. No changes have been made.</source>
+      </trans-unit>
       <trans-unit id="ERR.startStop">
         <source>The end time must be later than the start time.</source>
       </trans-unit>
@@ -287,14 +296,8 @@
       <trans-unit id="ERR.altchaVerificationFailed">
         <source>Anti-spam verification failed. Are you a human or a robot?</source>
       </trans-unit>
-      <trans-unit id="ERR.altchaWidgetError">
-        <source>Verification failed. Try again later.</source>
-      </trans-unit>
       <trans-unit id="ERR.altchaInsecureConnection">
         <source>ALTCHA is not available without a secure HTTPS connection. If your production website does not use HTTPS (not recommended), please use the security question instead.</source>
-      </trans-unit>
-      <trans-unit id="ERR.personalDataPassword">
-        <source>There is at least one "personal data" module that allows the password to be changed. This is a security weakness and will no longer work in Contao 6. Use the "change password" module instead.</source>
       </trans-unit>
       <trans-unit id="ERR.passkeysUnsupported">
         <source>Passkeys are not supported on this device.</source>
@@ -305,8 +308,23 @@
       <trans-unit id="ERR.passkeyAttestationFailure">
         <source>Passkey could not be created.</source>
       </trans-unit>
+      <trans-unit id="ERR.moveFailed">
+        <source>The record could not be moved.</source>
+      </trans-unit>
       <trans-unit id="ERR.copyUnique">
         <source>Element ID %d cannot be inserted here because it conflicts with an existing element.</source>
+      </trans-unit>
+      <trans-unit id="ERR.grantAdminOnly">
+        <source>You can only grant access to "%s" if you are an admin.</source>
+      </trans-unit>
+      <trans-unit id="ERR.sizesStartWithAuto">
+        <source>The "auto" keyword is only allowed at the beginning of the sizes attribute and must be followed by a comma if there are additional values.</source>
+      </trans-unit>
+      <trans-unit id="ERR.lazyLoadingSizesAuto">
+        <source>Lazy loading must be enabled if the sizes attribute is set to "auto".</source>
+      </trans-unit>
+      <trans-unit id="ERR.fragmentResponseException">
+        <source>This element cannot be previewed.</source>
       </trans-unit>
       <trans-unit id="SEC.question1">
         <source>Please add %d and %d.</source>
@@ -319,6 +337,18 @@
       </trans-unit>
       <trans-unit id="CTE.texts">
         <source>Text elements</source>
+      </trans-unit>
+      <trans-unit id="CTE.change_password.0">
+        <source>Change password</source>
+      </trans-unit>
+      <trans-unit id="CTE.change_password.1">
+        <source>Generates a form to change the password.</source>
+      </trans-unit>
+      <trans-unit id="CTE.close_account.0">
+        <source>Close account</source>
+      </trans-unit>
+      <trans-unit id="CTE.close_account.1">
+        <source>Generates a form to delete a member account.</source>
       </trans-unit>
       <trans-unit id="CTE.headline.0">
         <source>Headline</source>
@@ -530,8 +560,35 @@
       <trans-unit id="CTE.teaser.1">
         <source>Displays the teaser text of an article.</source>
       </trans-unit>
+      <trans-unit id="CTE.two_factor.0">
+        <source>Two-factor authentication</source>
+      </trans-unit>
+      <trans-unit id="CTE.two_factor.1">
+        <source>Generates a form to set up or change two-factor authentication.</source>
+      </trans-unit>
       <trans-unit id="CTE.legacy">
         <source>Legacy elements</source>
+      </trans-unit>
+      <trans-unit id="CTE.user">
+        <source>User</source>
+      </trans-unit>
+      <trans-unit id="CTE.manage_passkeys.0">
+        <source>Manage passkeys</source>
+      </trans-unit>
+      <trans-unit id="CTE.manage_passkeys.1">
+        <source>Allows members to manage their passkeys.</source>
+      </trans-unit>
+      <trans-unit id="CTE.login.0">
+        <source>Login form</source>
+      </trans-unit>
+      <trans-unit id="CTE.login.1">
+        <source>Generates a login form.</source>
+      </trans-unit>
+      <trans-unit id="CTE.root_page_dependent_elements.0">
+        <source>Root page dependent elements</source>
+      </trans-unit>
+      <trans-unit id="CTE.root_page_dependent_elements.1">
+        <source>Generates different elements depending on the website root page.</source>
       </trans-unit>
       <trans-unit id="FFL.explanation.0">
         <source>Explanation</source>
@@ -707,20 +764,26 @@
       <trans-unit id="FOP.f6">
         <source>Synchronize the file system with the database</source>
       </trans-unit>
+      <trans-unit id="CHMOD.createpage">
+        <source>Create pages</source>
+      </trans-unit>
       <trans-unit id="CHMOD.editpage">
-        <source>Edit page</source>
+        <source>Edit pages</source>
       </trans-unit>
       <trans-unit id="CHMOD.editnavigation">
-        <source>Edit page hierarchy</source>
+        <source>Move pages</source>
       </trans-unit>
       <trans-unit id="CHMOD.deletepage">
-        <source>Delete page</source>
+        <source>Delete pages</source>
+      </trans-unit>
+      <trans-unit id="CHMOD.createarticles">
+        <source>Create articles</source>
       </trans-unit>
       <trans-unit id="CHMOD.editarticles">
         <source>Edit articles</source>
       </trans-unit>
       <trans-unit id="CHMOD.movearticles">
-        <source>Edit article hierarchy</source>
+        <source>Move articles</source>
       </trans-unit>
       <trans-unit id="CHMOD.deletearticles">
         <source>Delete articles</source>
@@ -1013,6 +1076,42 @@
       <trans-unit id="MSC.tw_cdelete">
         <source>Delete the column</source>
       </trans-unit>
+      <trans-unit id="MSC.tw_insert_above">
+        <source>Insert above</source>
+      </trans-unit>
+      <trans-unit id="MSC.tw_insert_below">
+        <source>Insert below</source>
+      </trans-unit>
+      <trans-unit id="MSC.tw_insert_left">
+        <source>Insert left</source>
+      </trans-unit>
+      <trans-unit id="MSC.tw_insert_right">
+        <source>Insert right</source>
+      </trans-unit>
+      <trans-unit id="MSC.tw_duplicate">
+        <source>Duplicate</source>
+      </trans-unit>
+      <trans-unit id="MSC.tw_clear">
+        <source>Clear content</source>
+      </trans-unit>
+      <trans-unit id="MSC.tw_delete">
+        <source>Delete</source>
+      </trans-unit>
+      <trans-unit id="MSC.tw_row_actions">
+        <source>Row actions and sorting</source>
+      </trans-unit>
+      <trans-unit id="MSC.tw_col_actions">
+        <source>Column actions and sorting</source>
+      </trans-unit>
+      <trans-unit id="MSC.tw_add_row">
+        <source>Click to add a new row. Drag to add or remove rows.</source>
+      </trans-unit>
+      <trans-unit id="MSC.tw_add_column">
+        <source>Click to add a new column. Drag to add or remove columns.</source>
+      </trans-unit>
+      <trans-unit id="MSC.tw_add_row_column">
+        <source>Click to add rows/columns. Drag to add or remove rows/columns.</source>
+      </trans-unit>
       <trans-unit id="MSC.ow_copy">
         <source>Duplicate the row</source>
       </trans-unit>
@@ -1078,6 +1177,9 @@
       </trans-unit>
       <trans-unit id="MSC.aw_caption">
         <source>Caption</source>
+      </trans-unit>
+      <trans-unit id="MSC.aw_description">
+        <source>Description</source>
       </trans-unit>
       <trans-unit id="MSC.aw_license">
         <source>License URL</source>
@@ -1341,13 +1443,13 @@
         <source>Go back</source>
       </trans-unit>
       <trans-unit id="MSC.backBTTitle">
-        <source>Back to the previous page</source>
+        <source>Go up one level</source>
       </trans-unit>
       <trans-unit id="MSC.cancelBT">
         <source>Cancel</source>
       </trans-unit>
       <trans-unit id="MSC.confirmTitle">
-          <source>Are you sure?</source>
+        <source>Are you sure?</source>
       </trans-unit>
       <trans-unit id="MSC.deleteConfirm">
         <source>Do you really want to delete element ID %s?</source>
@@ -1366,6 +1468,9 @@
       </trans-unit>
       <trans-unit id="MSC.filterAll">
         <source>All</source>
+      </trans-unit>
+      <trans-unit id="MSC.treeRecordLimitReached">
+        <source>More records are available but hidden for performance reasons. Collapse the tree or apply filters to restrict the view.</source>
       </trans-unit>
       <trans-unit id="MSC.showRecord">
         <source>Show the details of record %s</source>
@@ -1388,8 +1493,14 @@
       <trans-unit id="MSC.search">
         <source>Search</source>
       </trans-unit>
+      <trans-unit id="MSC.file">
+        <source>File</source>
+      </trans-unit>
       <trans-unit id="MSC.noResult">
         <source>No records found.</source>
+      </trans-unit>
+      <trans-unit id="MSC.noResultWithFilter">
+        <source>No records match the current filter settings.</source>
       </trans-unit>
       <trans-unit id="MSC.searchExclude">
         <source>Unsynchronized directories are not included in the search results.</source>
@@ -1402,9 +1513,6 @@
       </trans-unit>
       <trans-unit id="MSC.saveNedit">
         <source>Save and edit child elements</source>
-      </trans-unit>
-      <trans-unit id="MSC.saveNback">
-        <source>Save and go back</source>
       </trans-unit>
       <trans-unit id="MSC.saveNcreate">
         <source>Save and new</source>
@@ -1550,6 +1658,12 @@
       <trans-unit id="MSC.version">
         <source>Version</source>
       </trans-unit>
+      <trans-unit id="MSC.versionA">
+        <source>Version A</source>
+      </trans-unit>
+      <trans-unit id="MSC.versionB">
+        <source>Version B</source>
+      </trans-unit>
       <trans-unit id="MSC.restore">
         <source>Restore</source>
       </trans-unit>
@@ -1652,6 +1766,9 @@
       <trans-unit id="MSC.resetTitle">
         <source>Reset the filters</source>
       </trans-unit>
+      <trans-unit id="MSC.filterTitle">
+        <source>Filter</source>
+      </trans-unit>
       <trans-unit id="MSC.searchAndFilter">
         <source>Search and filter functions</source>
       </trans-unit>
@@ -1713,7 +1830,7 @@
         <source>Register</source>
       </trans-unit>
       <trans-unit id="MSC.resendActivation">
-        <source>The activation mail has been re-sent to your e-mail address.</source>
+        <source>The activation mail has been resent to your e-mail address.</source>
       </trans-unit>
       <trans-unit id="MSC.accountActivated">
         <source>Your account has been activated.</source>
@@ -1728,7 +1845,7 @@
         <source>New registration on %s</source>
       </trans-unit>
       <trans-unit id="MSC.adminText">
-        <source>A new member (ID %s) has registered at your website.%sIf you did not allow e-mail activation, you have to enable the account manually in the back end.</source>
+        <source>A new member (ID %s) has registered on your website.%sIf you have not enabled e-mail activation, you must activate the account manually in the back end.</source>
       </trans-unit>
       <trans-unit id="MSC.requestPassword">
         <source>Request password</source>
@@ -1880,9 +1997,6 @@
       <trans-unit id="MSC.totalPages">
         <source>Page %s of %s</source>
       </trans-unit>
-      <trans-unit id="MSC.global">
-        <source>global</source>
-      </trans-unit>
       <trans-unit id="MSC.fileUploaded">
         <source>File %s uploaded successfully.</source>
       </trans-unit>
@@ -1980,13 +2094,16 @@
         <source>The e-mail address of the token does not match</source>
       </trans-unit>
       <trans-unit id="MSC.resendToken">
-        <source>The token has been re-sent to %s.</source>
+        <source>The token has been resent to %s.</source>
       </trans-unit>
       <trans-unit id="MSC.invalidTokenUrl">
         <source>The link you were trying to open could not be verified. If you have clicked the link yourself or have received it by a trustworthy person, you can confirm the process below.</source>
       </trans-unit>
       <trans-unit id="MSC.tooManyPasswordResetAttempts">
         <source>You have tried to reset your password too many times. Please try again in 15 minutes.</source>
+      </trans-unit>
+      <trans-unit id="MSC.tooManyResendActivationAttempts">
+        <source>You have tried to resend the activation email too many times. Please try again in 15 minutes.</source>
       </trans-unit>
       <trans-unit id="MSC.versionConflict">
         <source>Version conflict</source>
@@ -2020,6 +2137,18 @@
       </trans-unit>
       <trans-unit id="MSC.headerNavigation">
         <source>Header</source>
+      </trans-unit>
+      <trans-unit id="MSC.showProfile">
+        <source>Show user profile</source>
+      </trans-unit>
+      <trans-unit id="MSC.hideProfile">
+        <source>Hide user profile</source>
+      </trans-unit>
+      <trans-unit id="MSC.showMainNavigation">
+        <source>Show main navigation</source>
+      </trans-unit>
+      <trans-unit id="MSC.hideMainNavigation">
+        <source>Hide main navigation</source>
       </trans-unit>
       <trans-unit id="MSC.pagination">
         <source>Pagination</source>
@@ -2070,7 +2199,7 @@
         <source>Backup codes</source>
       </trans-unit>
       <trans-unit id="MSC.twoFactorBackupCodesExplain">
-        <source>Backup codes can be used to access your account if you have lost your authentication device and cannot generate two-factor codes anymore. Treat your backup codes with the same level of attention as your password! It is recommended to save them with a password manager such as Lastpass, 1Password or Keeper.</source>
+        <source>Backup codes can be used to access your account if you have lost your authentication device and cannot generate two-factor codes anymore. Treat your backup codes with the same level of attention as your password! It is recommended to save them with a password manager such as LastPass, 1Password or Keeper.</source>
       </trans-unit>
       <trans-unit id="MSC.twoFactorBackupCodesInfo">
         <source>Make sure to copy the codes now. You will not be able to see them again!</source>
@@ -2090,32 +2219,59 @@
       <trans-unit id="MSC.favorites">
         <source>Favorites</source>
       </trans-unit>
+      <trans-unit id="MSC.trail">
+        <source>Show trail</source>
+      </trans-unit>
+      <trans-unit id="MSC.siblings">
+        <source>Show siblings</source>
+      </trans-unit>
       <trans-unit id="MSC.favorite">
         <source>Save URL as favorite</source>
+      </trans-unit>
+      <trans-unit id="MSC.unfavorite">
+        <source>Remove URL from favorites</source>
+      </trans-unit>
+      <trans-unit id="MSC.confirmUnfavorite">
+        <source>Do you really want to remove the current URL from your favorites?</source>
       </trans-unit>
       <trans-unit id="MSC.editFavorites">
         <source>Edit favorites</source>
       </trans-unit>
       <trans-unit id="MSC.userTemplateEditor">
-        <source>There is at least one regular user with access to the template editor. Since templates are PHP files, these users implicitly have full control over the system!</source>
+        <source>There is at least one regular user with access to the template editor. Since templates are PHP files, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
       </trans-unit>
       <trans-unit id="MSC.groupTemplateEditor">
-        <source>There is at least one user group granting access to the template editor. Since templates are PHP files, users of these groups implicitly have full control over the system!</source>
+        <source>There is at least one user group granting access to the template editor. Since templates are PHP files, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+      </trans-unit>
+      <trans-unit id="MSC.userSettingsModule">
+        <source>There is at least one regular user with access to the settings module. Since settings include security-related settings, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+      </trans-unit>
+      <trans-unit id="MSC.groupSettingsModule">
+        <source>There is at least one user group granting access to the settings module. Since settings include security-related settings, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
       </trans-unit>
       <trans-unit id="MSC.userThemeImport">
-        <source>There is at least one regular user with permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, these users implicitly have full control over the system!</source>
+        <source>There is at least one regular user with permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
       </trans-unit>
       <trans-unit id="MSC.groupThemeImport">
-        <source>There is at least one user group granting permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, users of these groups implicitly have full control over the system!</source>
+        <source>There is at least one user group granting permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+      </trans-unit>
+      <trans-unit id="MSC.userThemeLayout">
+        <source>There is at least one regular user with permission to edit page layouts. Since layouts can contain arbitrary scripts, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+      </trans-unit>
+      <trans-unit id="MSC.groupThemeLayout">
+        <source>There is at least one user group granting permission to edit page layouts. Since layouts can contain arbitrary scripts, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+      </trans-unit>
+      <trans-unit id="MSC.userListingModule">
+        <source>There is at least one regular user with access to the listing module. Since the module can contain arbitrary SQL queries, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
       </trans-unit>
       <trans-unit id="MSC.groupListingModule">
-        <source>There is at least one user group granting permission to the front end module "Listing" and its "list_*" fields. Since they can contain arbitrary SQL queries, users of these groups implicitly have full control over the system!</source>
+        <source>There is at least one user group granting access to the listing module. Since the module can contain arbitrary SQL queries, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
       </trans-unit>
       <trans-unit id="MSC.groupUnfilteredHtml">
-        <source>There is at least one user group that grants access to the unfiltered HTML element. Since the HTML code of this element is not filtered, the users of these groups implicitly have full control over the system!</source>
+        <source>There is at least one user group that grants access to the unfiltered HTML element. Since the HTML code of this element is not filtered, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
       </trans-unit>
       <trans-unit id="MSC.userUnfilteredHtml">
-        <source>There is at least one regular user with access to the unfiltered HTML element. Since the HTML code of that element is not filtered, these users implicitly have full control over the system!</source>
+        <source>There is at least one regular user with access to the unfiltered HTML element. Since the HTML code of that element is not filtered, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
       </trans-unit>
       <trans-unit id="MSC.enable">
         <source>Enable</source>
@@ -2165,6 +2321,12 @@
       <trans-unit id="MSC.noSerpPreview">
         <source>The preview URL cannot be generated, because the route has mandatory parameters.</source>
       </trans-unit>
+      <trans-unit id="MSC.noSerpPreviewPost">
+        <source>The preview URL cannot be generated, because the form has errors.</source>
+      </trans-unit>
+      <trans-unit id="MSC.noSerpIndexSetting">
+        <source>The URL will not be indexed due to the robots tag settings.</source>
+      </trans-unit>
       <trans-unit id="MSC.unknownOption">
         <source>Unknown option: %s</source>
       </trans-unit>
@@ -2179,6 +2341,18 @@
       </trans-unit>
       <trans-unit id="MSC.manual">
         <source>Manual</source>
+      </trans-unit>
+      <trans-unit id="MSC.confirmJobAdded">
+        <source>The task has been queued. Check the jobs overview for status updates.</source>
+      </trans-unit>
+      <trans-unit id="MSC.jobs">
+        <source>Job overview</source>
+      </trans-unit>
+      <trans-unit id="MSC.viewAttachments">
+        <source>View attachments</source>
+      </trans-unit>
+      <trans-unit id="MSC.downloadAttachment">
+        <source>Download attachment %s</source>
       </trans-unit>
       <trans-unit id="MSC.splashScreen">
         <source>Please click to load the video.</source>
@@ -2207,21 +2381,6 @@
       <trans-unit id="MSC.lightMode">
         <source>Light mode</source>
       </trans-unit>
-      <trans-unit id="MSC.altchaFooter">
-        <source>Protected by &lt;a href="https://altcha.org/" target="_blank"&gt;ALTCHA&lt;/a&gt;</source>
-      </trans-unit>
-      <trans-unit id="MSC.altchaLabel">
-        <source>I'm not a robot</source>
-      </trans-unit>
-      <trans-unit id="MSC.altchaVerified">
-        <source>I'm human</source>
-      </trans-unit>
-      <trans-unit id="MSC.altchaVerifying">
-        <source>Verifying …</source>
-      </trans-unit>
-      <trans-unit id="MSC.altchaWaitAlert">
-        <source>Verifying … please wait.</source>
-      </trans-unit>
       <trans-unit id="MSC.passkeys">
         <source>Passkeys</source>
       </trans-unit>
@@ -2235,13 +2394,70 @@
         <source>Name/ID</source>
       </trans-unit>
       <trans-unit id="MSC.passkeyNameInput">
-        <source>Name this passkey …</source>
+        <source>Name this passkey</source>
       </trans-unit>
       <trans-unit id="MSC.passkeysCreatedAt">
         <source>Created at</source>
       </trans-unit>
       <trans-unit id="MSC.addPasskey">
         <source>Add passkey</source>
+      </trans-unit>
+      <trans-unit id="MSC.editPasskey">
+        <source>Edit passkey &quot;%s&quot;</source>
+      </trans-unit>
+      <trans-unit id="MSC.savePasskey">
+        <source>Save passkey &quot;%s&quot;</source>
+      </trans-unit>
+      <trans-unit id="MSC.deletePasskey">
+        <source>Delete passkey &quot;%s&quot;</source>
+      </trans-unit>
+      <trans-unit id="MSC.personalAccessTokens">
+        <source>Personal access tokens</source>
+      </trans-unit>
+      <trans-unit id="MSC.personalAccessTokensDescription">
+        <source>Personal access tokens allow you to authenticate as your backend user for stateless APIs.</source>
+      </trans-unit>
+      <trans-unit id="MSC.generatePersonalAccessToken">
+        <source>Generate token</source>
+      </trans-unit>
+      <trans-unit id="MSC.personalAccessTokenName">
+        <source>Name</source>
+      </trans-unit>
+      <trans-unit id="MSC.personalAccessTokenNameDescription">
+        <source>What’s this token for?</source>
+      </trans-unit>
+      <trans-unit id="MSC.personalAccessTokenCopy">
+        <source>Copy the token to your clipboard</source>
+      </trans-unit>
+      <trans-unit id="MSC.personalAccessTokenExpiresAt">
+        <source>Expires at</source>
+      </trans-unit>
+      <trans-unit id="MSC.personalAccessTokenExpiresIn">
+        <source>Expires in</source>
+      </trans-unit>
+      <trans-unit id="MSC.personalAccessTokenExpiresAtDescription">
+        <source>The token will expire on the given date.</source>
+      </trans-unit>
+      <trans-unit id="MSC.personalAccessTokenExpiresAtOptions.7">
+        <source>7 days</source>
+      </trans-unit>
+      <trans-unit id="MSC.personalAccessTokenExpiresAtOptions.30">
+        <source>30 days</source>
+      </trans-unit>
+      <trans-unit id="MSC.personalAccessTokenExpiresAtOptions.60">
+        <source>60 days</source>
+      </trans-unit>
+      <trans-unit id="MSC.personalAccessTokenExpiresAtOptions.90">
+        <source>90 days</source>
+      </trans-unit>
+      <trans-unit id="MSC.personalAccessTokenExpiresAtOptions.365">
+        <source>1 year</source>
+      </trans-unit>
+      <trans-unit id="MSC.personalAccessTokenExpiresAtOptions.unlimited">
+        <source>No expiration</source>
+      </trans-unit>
+      <trans-unit id="MSC.lastUsed">
+        <source>Last used</source>
       </trans-unit>
       <trans-unit id="MSC.searchResultsPlaceholder">
         <source>Type to start searching</source>
@@ -2250,13 +2466,28 @@
         <source>Please enter at least %s characters</source>
       </trans-unit>
       <trans-unit id="MSC.searchResultsLoading">
-        <source>Loading results...</source>
+        <source>Loading results …</source>
+      </trans-unit>
+      <trans-unit id="MSC.searchShortcut">
+        <source>Ctrl+K</source>
+      </trans-unit>
+      <trans-unit id="MSC.searchShortcutMacos">
+        <source>⌘+K</source>
       </trans-unit>
       <trans-unit id="MSC.searchHitView">
         <source>View %s</source>
       </trans-unit>
       <trans-unit id="MSC.searchHitEdit">
         <source>Edit %s</source>
+      </trans-unit>
+      <trans-unit id="MSC.searchFacetTitle.type">
+        <source>Type</source>
+      </trans-unit>
+      <trans-unit id="MSC.searchFacetTitle.tags">
+        <source>Tags</source>
+      </trans-unit>
+      <trans-unit id="MSC.noResultsOrNotEnoughPermissions">
+        <source>No results found or not enough permissions to view the corresponding results.</source>
       </trans-unit>
       <trans-unit id="MSC.noResults">
         <source>No results found.</source>
@@ -2267,8 +2498,62 @@
       <trans-unit id="MSC.removeItem">
         <source>Remove item</source>
       </trans-unit>
+      <trans-unit id="MSC.ariaMenuExpand">
+        <source>Expand menu: </source>
+      </trans-unit>
+      <trans-unit id="MSC.ariaMenuCollapse">
+        <source>Collapse menu: </source>
+      </trans-unit>
+      <trans-unit id="MSC.ariaMenuToggle">
+        <source>Toggle menu</source>
+      </trans-unit>
+      <trans-unit id="MSC.ariaMenuToggleLabel">
+        <source>Toggle menu: %s</source>
+      </trans-unit>
       <trans-unit id="MSC.skipToContent">
         <source>Skip to content</source>
+      </trans-unit>
+      <trans-unit id="MSC.clipboardCopy">
+        <source>Copied to clipboard.</source>
+      </trans-unit>
+      <trans-unit id="MSC.searchIndexer.0">
+        <source>Search indexer</source>
+      </trans-unit>
+      <trans-unit id="MSC.searchIndexer.1">
+        <source>Here you can override the robots meta tag setting for the internal search index.</source>
+      </trans-unit>
+      <trans-unit id="MSC.always_index">
+        <source>Always index</source>
+      </trans-unit>
+      <trans-unit id="MSC.never_index">
+        <source>Never index</source>
+      </trans-unit>
+      <trans-unit id="MSC.field">
+        <source>Field</source>
+      </trans-unit>
+      <trans-unit id="MSC.keyword">
+        <source>Keyword</source>
+      </trans-unit>
+      <trans-unit id="MSC.enter_fullscreen">
+        <source>Enter fullscreen mode</source>
+      </trans-unit>
+      <trans-unit id="MSC.scrollLeft">
+        <source>Scroll left</source>
+      </trans-unit>
+      <trans-unit id="MSC.scrollRight">
+        <source>Scroll right</source>
+      </trans-unit>
+      <trans-unit id="MSC.outdent">
+        <source>Outdent</source>
+      </trans-unit>
+      <trans-unit id="MSC.indent">
+        <source>Indent</source>
+      </trans-unit>
+      <trans-unit id="MSC.previewTime">
+        <source>Time</source>
+      </trans-unit>
+      <trans-unit id="MSC.clearPreviewTime">
+        <source>Clear preview time</source>
       </trans-unit>
       <trans-unit id="UNITS.0">
         <source>Byte</source>
@@ -2301,13 +2586,16 @@
         <source>Module</source>
       </trans-unit>
       <trans-unit id="CONFIRM.table">
-        <source>Affected table</source>
+        <source>Table</source>
+      </trans-unit>
+      <trans-unit id="CONFIRM.field">
+        <source>Field</source>
       </trans-unit>
       <trans-unit id="CONFIRM.act">
         <source>Action</source>
       </trans-unit>
       <trans-unit id="CONFIRM.id">
-        <source>Affected record</source>
+        <source>Record</source>
       </trans-unit>
       <trans-unit id="DP.select_a_time">
         <source>Select a time</source>
@@ -2384,34 +2672,76 @@
       <trans-unit id="DCA.collapseNodes.1">
         <source>Collapse all nodes</source>
       </trans-unit>
+      <trans-unit id="DCA.toggleFilter.0">
+        <source>Filter</source>
+      </trans-unit>
+      <trans-unit id="DCA.toggleFilter.1">
+        <source>Show the filter panel</source>
+      </trans-unit>
+      <trans-unit id="DCA.toggleFilter.2">
+        <source>Hide the filter panel</source>
+      </trans-unit>
       <trans-unit id="DCA.new.0">
         <source>New</source>
       </trans-unit>
       <trans-unit id="DCA.new.1">
         <source>Create a new element</source>
       </trans-unit>
-      <trans-unit id="DCA.show">
+      <trans-unit id="DCA.show.0">
+        <source>Details</source>
+      </trans-unit>
+      <trans-unit id="DCA.show.1">
         <source>Show the details of element ID %s</source>
       </trans-unit>
-      <trans-unit id="DCA.edit">
+      <trans-unit id="DCA.edit.0">
+        <source>Edit</source>
+      </trans-unit>
+      <trans-unit id="DCA.edit.1">
         <source>Edit element ID %s</source>
       </trans-unit>
-      <trans-unit id="DCA.cut">
+      <trans-unit id="DCA.cut.0">
+        <source>Move</source>
+      </trans-unit>
+      <trans-unit id="DCA.cut.1">
         <source>Move element ID %s</source>
       </trans-unit>
-      <trans-unit id="DCA.copy">
-        <source>Duplicate element ID %s</source>
+      <trans-unit id="DCA.copy.0">
+        <source>Copy</source>
       </trans-unit>
-      <trans-unit id="DCA.delete">
+      <trans-unit id="DCA.copy.1">
+        <source>Copy element ID %s</source>
+      </trans-unit>
+      <trans-unit id="DCA.copyChildren.0">
+        <source>Copy recursively</source>
+      </trans-unit>
+      <trans-unit id="DCA.copyChildren.1">
+        <source>Copy element ID %s with child nodes</source>
+      </trans-unit>
+      <trans-unit id="DCA.delete.0">
+        <source>Delete</source>
+      </trans-unit>
+      <trans-unit id="DCA.delete.1">
         <source>Delete element ID %s</source>
+      </trans-unit>
+      <trans-unit id="DCA.versions.0">
+        <source>Versions</source>
+      </trans-unit>
+      <trans-unit id="DCA.versions.1">
+        <source>Show the versions of element ID %s</source>
       </trans-unit>
       <trans-unit id="DCA.drag">
         <source>Drag element ID %s</source>
       </trans-unit>
+      <trans-unit id="DCA.global_operations">
+        <source>Show all global operations</source>
+      </trans-unit>
       <trans-unit id="DCA.operations">
         <source>Show operations for element ID %s</source>
       </trans-unit>
-      <trans-unit id="DCA.children">
+      <trans-unit id="DCA.children.0">
+        <source>Child elements</source>
+      </trans-unit>
+      <trans-unit id="DCA.children.1">
         <source>Edit the child elements of element ID %s</source>
       </trans-unit>
       <trans-unit id="DCA.toggle.0">
@@ -2423,23 +2753,62 @@
       <trans-unit id="DCA.toggle.2">
         <source>Publish element ID %s</source>
       </trans-unit>
-      <trans-unit id="DCA.pasteinto.0">
+      <trans-unit id="DCA.toggle.3">
+        <source>Unpublish</source>
+      </trans-unit>
+      <trans-unit id="DCA.toggle.4">
+        <source>Publish</source>
+      </trans-unit>
+      <trans-unit id="DCA.pastetop">
         <source>Paste at the top</source>
+      </trans-unit>
+      <trans-unit id="DCA.pasteroot">
+        <source>Paste at the top</source>
+      </trans-unit>
+      <trans-unit id="DCA.pasteinto.0">
+        <source>Paste into</source>
       </trans-unit>
       <trans-unit id="DCA.pasteinto.1">
         <source>Paste into element ID %s</source>
       </trans-unit>
       <trans-unit id="DCA.pasteafter.0">
-        <source>Paste at the top</source>
+        <source>Paste after</source>
       </trans-unit>
       <trans-unit id="DCA.pasteafter.1">
         <source>Paste after element ID %s</source>
       </trans-unit>
-      <trans-unit id="DCA.pastenew.0">
+      <trans-unit id="DCA.pastenewtop.0">
+        <source>New at the top</source>
+      </trans-unit>
+      <trans-unit id="DCA.pastenewtop.1">
         <source>Create a new element at the top</source>
       </trans-unit>
-      <trans-unit id="DCA.pastenew.1">
+      <trans-unit id="DCA.pastenewafter.0">
+        <source>New after</source>
+      </trans-unit>
+      <trans-unit id="DCA.pastenewafter.1">
         <source>Create a new element after element ID %s</source>
+      </trans-unit>
+      <trans-unit id="DCA.pastenewinto.0">
+        <source>New inside</source>
+      </trans-unit>
+      <trans-unit id="DCA.pastenewinto.1">
+        <source>Create a new element inside element ID %s</source>
+      </trans-unit>
+      <trans-unit id="DCA.permissions_legend">
+        <source>Permissions</source>
+      </trans-unit>
+      <trans-unit id="DCA.permissions.0">
+        <source>Back end permissions</source>
+      </trans-unit>
+      <trans-unit id="DCA.permissions.1">
+        <source>The changes made here are saved in the user and group settings.</source>
+      </trans-unit>
+      <trans-unit id="DCA.permissions.groups">
+        <source>Groups</source>
+      </trans-unit>
+      <trans-unit id="DCA.permissions.users">
+        <source>Users</source>
       </trans-unit>
       <trans-unit id="CRAWL.searchIndex.summary">
         <source>Indexed %d URI(s) successfully. %d failed.</source>

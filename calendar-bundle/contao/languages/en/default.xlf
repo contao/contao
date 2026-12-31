@@ -6,10 +6,10 @@
         <source>%d event(s)</source>
       </trans-unit>
       <trans-unit id="MSC.cal_previous">
-        <source>&amp;lt;</source>
+        <source>‹</source>
       </trans-unit>
       <trans-unit id="MSC.cal_next">
-        <source>&amp;gt;</source>
+        <source>›</source>
       </trans-unit>
       <trans-unit id="MSC.cal_timeSeparator">
         <source>–</source>
@@ -67,6 +67,12 @@
       </trans-unit>
       <trans-unit id="MSC.eventOverview">
         <source>Back to the event overview</source>
+      </trans-unit>
+      <trans-unit id="PTY.calendar_feed.0">
+        <source>Calendar feed</source>
+      </trans-unit>
+      <trans-unit id="PTY.calendar_feed.1">
+        <source>Create an RSS, Atom or JSON feed from your calendars.</source>
       </trans-unit>
     </body>
   </file>

@@ -31,13 +31,6 @@ use Symfony\Component\Security\Http\HttpUtils;
 
 class LogoutListenerTest extends TestCase
 {
-    protected function tearDown(): void
-    {
-        unset($GLOBALS['TL_USERNAME']);
-
-        parent::tearDown();
-    }
-
     public function testReturnsIfResponseIsAlreadySet(): void
     {
         $response = new Response();
@@ -184,7 +177,7 @@ class LogoutListenerTest extends TestCase
             ->with('User "foobar" has logged out')
         ;
 
-        $user = $this->mockClassWithProperties(BackendUser::class);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class);
         $user->username = 'foobar';
 
         $token = $this->createMock(TokenInterface::class);
@@ -222,7 +215,7 @@ class LogoutListenerTest extends TestCase
         $token
             ->expects($this->once())
             ->method('getUser')
-            ->willReturn($this->createMock(UserInterface::class))
+            ->willReturn($this->createStub(UserInterface::class))
         ;
 
         $security = $this->createMock(Security::class);
@@ -346,11 +339,11 @@ class LogoutListenerTest extends TestCase
     private function mockLogoutListener(HttpUtils|null $httpUtils = null, ScopeMatcher|null $scopeMatcher = null, Security|null $security = null, LoggerInterface|null $logger = null): LogoutListener
     {
         if (!$httpUtils) {
-            $httpUtils = $this->createMock(HttpUtils::class);
+            $httpUtils = $this->createStub(HttpUtils::class);
         }
 
         if (!$scopeMatcher) {
-            $scopeMatcher = $this->createMock(ScopeMatcher::class);
+            $scopeMatcher = $this->createStub(ScopeMatcher::class);
         }
 
         if (!$security) {

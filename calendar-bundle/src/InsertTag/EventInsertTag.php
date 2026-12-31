@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Contao\CalendarBundle\InsertTag;
 
 use Contao\CalendarEventsModel;
-use Contao\CalendarFeedModel;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsInsertTag;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\InsertTag\Exception\InvalidInsertTagException;
@@ -22,50 +21,37 @@ use Contao\CoreBundle\InsertTag\OutputType;
 use Contao\CoreBundle\InsertTag\ResolvedInsertTag;
 use Contao\CoreBundle\InsertTag\Resolver\InsertTagResolverNestedResolvedInterface;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
+use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\StringUtil;
+use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Twig\Environment;
 
 /**
  * @internal
  */
-#[AsInsertTag('event')]
-#[AsInsertTag('event_open')]
-#[AsInsertTag('event_url')]
-#[AsInsertTag('event_title')]
+#[AsInsertTag('event', suggestions: ['{{event::*}}'], group: 'event')]
+#[AsInsertTag('event_open', suggestions: ['{{event_open::*}}{{link_close}}'], group: 'event')]
+#[AsInsertTag('event_url', suggestions: ['{{event_url::*}}'], group: 'event')]
+#[AsInsertTag('event_title', suggestions: ['{{event_title::*}}'], group: 'event')]
 #[AsInsertTag('event_teaser')]
-#[AsInsertTag('calendar_feed')]
 class EventInsertTag implements InsertTagResolverNestedResolvedInterface
 {
     public function __construct(
         private readonly ContaoFramework $framework,
         private readonly ContentUrlGenerator $urlGenerator,
+        private readonly Environment $twig,
+        private readonly HtmlSanitizerInterface $htmlSanitizer,
     ) {
     }
 
     public function __invoke(ResolvedInsertTag $insertTag): InsertTagResult
     {
-        if ('calendar_feed' === $insertTag->getName()) {
-            return $this->replaceCalendarFeedInsertTag($insertTag->getParameters()->get(0));
-        }
-
         return $this->replaceEventInsertTag(
             $insertTag->getName(),
             $insertTag->getParameters()->get(0),
             \array_slice($insertTag->getParameters()->all(), 1),
         );
-    }
-
-    private function replaceCalendarFeedInsertTag(string $feedId): InsertTagResult
-    {
-        $this->framework->initialize();
-
-        $adapter = $this->framework->getAdapter(CalendarFeedModel::class);
-
-        if (!$feed = $adapter->findById($feedId)) {
-            return new InsertTagResult('');
-        }
-
-        return new InsertTagResult(\sprintf('%sshare/%s.xml', $feed->feedBase, $feed->alias), OutputType::url);
     }
 
     private function replaceEventInsertTag(string $insertTag, string $idOrAlias, array $arguments): InsertTagResult
@@ -86,20 +72,18 @@ class EventInsertTag implements InsertTagResolverNestedResolvedInterface
 
         return match ($insertTag) {
             'event' => new InsertTagResult(
-                \sprintf(
-                    '<a href="%s"%s>%s</a>',
-                    StringUtil::specialcharsAttribute($generateUrl()),
-                    \in_array('blank', $arguments, true) ? ' target="_blank" rel="noreferrer noopener"' : '',
-                    $model->title,
-                ),
+                $this->twig->createTemplate('<a href="{{ url }}"{{ attributes }}>{{ label|insert_tag_html }}</a>')->render([
+                    'url' => $generateUrl(),
+                    'attributes' => new HtmlAttributes(\in_array('blank', $arguments, true) ? 'target="_blank" rel="noreferrer noopener"' : ''),
+                    'label' => $model->title,
+                ]),
                 OutputType::html,
             ),
             'event_open' => new InsertTagResult(
-                \sprintf(
-                    '<a href="%s"%s>',
-                    StringUtil::specialcharsAttribute($generateUrl()),
-                    \in_array('blank', $arguments, true) ? ' target="_blank" rel="noreferrer noopener"' : '',
-                ),
+                $this->twig->createTemplate('<a href="{{ url }}"{{ attributes }}>')->render([
+                    'url' => $generateUrl(),
+                    'attributes' => new HtmlAttributes(\in_array('blank', $arguments, true) ? 'target="_blank" rel="noreferrer noopener"' : ''),
+                ]),
                 OutputType::html,
             ),
             'event_url' => new InsertTagResult(
@@ -107,7 +91,7 @@ class EventInsertTag implements InsertTagResolverNestedResolvedInterface
                 OutputType::url,
             ),
             'event_title' => new InsertTagResult($model->title),
-            'event_teaser' => new InsertTagResult($model->teaser ?? '', OutputType::html),
+            'event_teaser' => new InsertTagResult($this->htmlSanitizer->sanitize($model->teaser ?? ''), OutputType::html),
             default => throw new InvalidInsertTagException(),
         };
     }

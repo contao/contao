@@ -1,0 +1,81 @@
+/* TODO: remove `ul.sortable` when Moo_Sortable is gone */
+ul.sortable li,
+[data-contao--input-map-target="source"] {
+    position: relative;
+    border-radius: var(--border-radius);
+    overflow: clip;
+}
+
+ul.sortable li,
+[data-controller*="contao--sortable"] > [data-contao--input-map-target="source"] {
+    cursor: move;
+}
+
+[data-contao--input-map-target="source"] {
+    &:has(.gimage) {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 100px;
+        min-height: 75px;
+        margin: 0;
+        padding: 0;
+        background: var(--form-button);
+    }
+
+    &:has([data-action="contao--input-map#removeElement"]) {
+        padding: 0;
+    }
+}
+
+ul:not(.sgallery):has([data-action="contao--input-map#removeElement"]) {
+    padding: 3px 0 0;
+}
+
+ul.sortable button,
+[data-action="contao--input-map#removeElement"] {
+    position: absolute;
+    top: 0;
+    right: 0;
+    border: 0;
+    border-radius: 3px;
+    background: var(--form-button);
+    margin: 0;
+    padding: 0;
+    font-size: 22px;
+    line-height: 9px;
+    cursor: pointer;
+    transition: all 0.1s linear;
+
+    &:hover {
+        background: var(--form-button-hover);
+    }
+
+    &[disabled] {
+        color: var(--gray);
+        cursor: not-allowed;
+
+        &:hover {
+            background: rgb(255 255 255 / 70%);
+        }
+    }
+}
+
+.drag-handle {
+    cursor: move;
+}
+
+/* TODO: remove once moo_sortables has been removed */
+ul.sortable li {
+    .dirname {
+        display: none;
+    }
+
+    &:hover .dirname {
+        display: inline;
+    }
+}
+
+.sortable-chosen {
+    opacity: 0.6;
+}

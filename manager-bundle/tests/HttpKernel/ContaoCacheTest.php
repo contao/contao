@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Contao\ManagerBundle\Tests\HttpKernel;
 
 use Contao\CoreBundle\EventListener\HttpCache\StripCookiesSubscriber;
+use Contao\CoreBundle\EventListener\HttpCache\StripQueryParametersSubscriber;
 use Contao\ManagerBundle\HttpKernel\ContaoCache;
 use Contao\ManagerBundle\HttpKernel\ContaoKernel;
 use Contao\TestCase\ContaoTestCase;
@@ -30,7 +31,7 @@ class ContaoCacheTest extends ContaoTestCase
 {
     public function testAddsTheEventSubscribers(): void
     {
-        $cache = new ContaoCache($this->createMock(ContaoKernel::class), $this->getTempDir());
+        $cache = new ContaoCache($this->createStub(ContaoKernel::class), $this->getTempDir());
         $dispatcher = $cache->getEventDispatcher();
         $preHandle = $dispatcher->getListeners(Events::PRE_HANDLE);
         $preInvalidateListeners = $dispatcher->getListeners(Events::PRE_INVALIDATE);
@@ -41,7 +42,8 @@ class ContaoCacheTest extends ContaoTestCase
 
         $postHandleListeners = $dispatcher->getListeners(Events::POST_HANDLE);
 
-        $this->assertInstanceOf(CleanupCacheTagsListener::class, $postHandleListeners[0][0]);
+        $this->assertInstanceOf(StripQueryParametersSubscriber::class, $postHandleListeners[0][0]);
+        $this->assertInstanceOf(CleanupCacheTagsListener::class, $postHandleListeners[1][0]);
     }
 
     #[DataProvider('cookieAllowListProvider')]
@@ -49,7 +51,7 @@ class ContaoCacheTest extends ContaoTestCase
     {
         $_SERVER['COOKIE_ALLOW_LIST'] = $env;
 
-        $cache = new ContaoCache($this->createMock(ContaoKernel::class), $this->getTempDir());
+        $cache = new ContaoCache($this->createStub(ContaoKernel::class), $this->getTempDir());
         $dispatcher = $cache->getEventDispatcher();
         $preHandle = $dispatcher->getListeners(Events::PRE_HANDLE);
 
@@ -82,14 +84,14 @@ class ContaoCacheTest extends ContaoTestCase
 
     public function testCreatesTheCacheStore(): void
     {
-        $cache = new ContaoCache($this->createMock(ContaoKernel::class), $this->getTempDir());
+        $cache = new ContaoCache($this->createStub(ContaoKernel::class), $this->getTempDir());
 
         $this->assertInstanceOf(Psr6Store::class, $cache->getStore());
     }
 
     public function testDoesNotDispatchTerminateEventOnCacheHit(): void
     {
-        $response = (new Response())->setSharedMaxAge(500);
+        $response = new Response()->setSharedMaxAge(500);
 
         $kernel = $this->createMock(ContaoKernel::class);
         $kernel
@@ -97,13 +99,11 @@ class ContaoCacheTest extends ContaoTestCase
             ->method('getContainer')
             ->willReturn(new Container())
         ;
-
         $kernel
             ->expects($this->once()) // Second is coming from the cache
             ->method('handle')
             ->willReturnOnConsecutiveCalls($response, $response)
         ;
-
         $kernel
             ->expects($this->once()) // Second is coming from the cache
             ->method('terminate')

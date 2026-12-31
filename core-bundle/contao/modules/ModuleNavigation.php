@@ -37,7 +37,7 @@ class ModuleNavigation extends Module
 			$objTemplate->title = $this->headline;
 			$objTemplate->id = $this->id;
 			$objTemplate->link = $this->name;
-			$objTemplate->href = StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id)));
+			$objTemplate->href = System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id));
 
 			return $objTemplate->parse();
 		}
@@ -52,8 +52,6 @@ class ModuleNavigation extends Module
 	 */
 	protected function compile()
 	{
-		global $objPage;
-
 		// Set the trail and level
 		if ($this->defineRoot && $this->rootPage > 0)
 		{
@@ -62,6 +60,7 @@ class ModuleNavigation extends Module
 		}
 		else
 		{
+			$objPage = System::getContainer()->get('contao.routing.page_finder')->getCurrentPage();
 			$trail = $objPage->trail;
 			$level = ($this->levelOffset > 0) ? $this->levelOffset : 0;
 		}
@@ -76,10 +75,12 @@ class ModuleNavigation extends Module
 			$host = $objRootPage->domain;
 		}
 
-		$this->Template->ariaLabel = StringUtil::specialchars($this->ariaLabel);
-		$this->Template->request = StringUtil::ampersand(Environment::get('requestUri'));
+		$this->Template->ariaLabel = $this->ariaLabel;
+		$this->Template->request = Environment::get('requestUri');
 		$this->Template->skipId = 'skipNavigation' . $this->id;
-		$this->Template->skipNavigation = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['skipNavigation']);
 		$this->Template->items = isset($trail[$level]) ? $this->renderNavigation($trail[$level], 1, $host, $lang) : '';
+
+		// Backwards compatibility
+		$this->Template->skipNavigation = $GLOBALS['TL_LANG']['MSC']['skipNavigation'];
 	}
 }

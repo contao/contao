@@ -43,13 +43,11 @@ class BinaryStringTypeTest extends TestCase
             ->onlyMethods(['getBinaryTypeDeclarationSQL', 'getBlobTypeDeclarationSQL'])
             ->getMock()
         ;
-
         $platform
             ->expects($this->once())
             ->method('getBinaryTypeDeclarationSQL')
             ->willReturn('BINARY(255)')
         ;
-
         $platform
             ->expects($this->never())
             ->method('getBlobTypeDeclarationSQL')
@@ -67,12 +65,10 @@ class BinaryStringTypeTest extends TestCase
             ->onlyMethods(['getBinaryTypeDeclarationSQL', 'getBlobTypeDeclarationSQL'])
             ->getMock()
         ;
-
         $platform
             ->expects($this->never())
             ->method('getBinaryTypeDeclarationSQL')
         ;
-
         $platform
             ->expects($this->once())
             ->method('getBlobTypeDeclarationSQL')
@@ -84,11 +80,6 @@ class BinaryStringTypeTest extends TestCase
 
     public function testReturnsTheCorrectName(): void
     {
-        $this->assertSame(BinaryStringType::NAME, $this->type->getName());
-    }
-
-    public function testRequiresAnSqlCommentHintForTheCustomType(): void
-    {
-        $this->assertTrue($this->type->requiresSQLCommentHint($this->createMock(MySQLPlatform::class)));
+        $this->assertSame(BinaryStringType::NAME, Type::getTypeRegistry()->lookupName($this->type));
     }
 }

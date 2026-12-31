@@ -13,38 +13,28 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Twig;
 
 use Contao\Config;
-use Contao\CoreBundle\Config\ResourceFinder;
-use Contao\CoreBundle\Csrf\ContaoCsrfTokenManager;
 use Contao\CoreBundle\Framework\ContaoFramework;
-use Contao\CoreBundle\InsertTag\ChunkedText;
 use Contao\CoreBundle\InsertTag\InsertTagParser;
-use Contao\CoreBundle\InsertTag\InsertTagSubscription;
-use Contao\CoreBundle\InsertTag\Resolver\LegacyInsertTag;
-use Contao\CoreBundle\Routing\PageFinder;
+use Contao\CoreBundle\Routing\ScopeMatcher;
+use Contao\CoreBundle\String\RecordingHtmlAttributes;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\CoreBundle\Twig\Extension\ContaoExtension;
 use Contao\CoreBundle\Twig\Global\ContaoVariable;
 use Contao\CoreBundle\Twig\Inspector\InspectorNodeVisitor;
+use Contao\CoreBundle\Twig\Inspector\Storage;
 use Contao\CoreBundle\Twig\Interop\ContextFactory;
 use Contao\CoreBundle\Twig\Loader\ContaoFilesystemLoader;
-use Contao\CoreBundle\Twig\Loader\TemplateLocator;
-use Contao\CoreBundle\Twig\Loader\ThemeNamespace;
+use Contao\CoreBundle\Twig\Runtime\AutolinkRuntime;
 use Contao\CoreBundle\Twig\Runtime\HighlighterRuntime;
 use Contao\CoreBundle\Twig\Runtime\InsertTagRuntime;
 use Contao\FormText;
-use Contao\FrontendTemplate;
 use Contao\System;
-use Contao\TemplateLoader;
-use Doctrine\DBAL\Connection;
 use Highlight\Highlighter;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Psr\Log\LoggerInterface;
-use Symfony\Component\Cache\Adapter\NullAdapter;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
-use Symfony\Component\HttpKernel\Fragment\FragmentHandler;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
 use Twig\RuntimeLoader\FactoryRuntimeLoader;
@@ -55,7 +45,7 @@ class TwigIntegrationTest extends TestCase
     {
         parent::setUp();
 
-        (new Filesystem())->mkdir(Path::join($this->getTempDir(), 'templates'));
+        new Filesystem()->mkdir(Path::join($this->getTempDir(), 'templates'));
 
         $GLOBALS['TL_FFL'] = [
             'text' => FormText::class,
@@ -63,15 +53,13 @@ class TwigIntegrationTest extends TestCase
 
         $GLOBALS['TL_LANG']['MSC'] = [
             'mandatory' => 'mandatory',
-            'global' => 'global',
+            'user' => 'user',
         ];
     }
 
     protected function tearDown(): void
     {
-        (new Filesystem())->remove(Path::join($this->getTempDir(), 'templates'));
-
-        TemplateLoader::reset();
+        new Filesystem()->remove(Path::join($this->getTempDir(), 'templates'));
 
         unset($GLOBALS['TL_LANG'], $GLOBALS['TL_FFL'], $GLOBALS['TL_MIME']);
 
@@ -84,28 +72,22 @@ class TwigIntegrationTest extends TestCase
     {
         $content = "{{ strClass }}\n{{ strLabel }} {{ this.label }}\n {{ getErrorAsString }}";
 
-        // Setup legacy framework and environment
-        (new Filesystem())->touch(Path::join($this->getTempDir(), 'templates/form_text.html5'));
-        TemplateLoader::addFile('form_text', 'templates');
-
         $environment = new Environment(new ArrayLoader(['@Contao/form_text.html.twig' => $content]));
 
         $environment->addExtension(
             new ContaoExtension(
                 $environment,
-                $this->createMock(ContaoFilesystemLoader::class),
-                $this->createMock(ContaoCsrfTokenManager::class),
-                $this->createMock(ContaoVariable::class),
-                new InspectorNodeVisitor(new NullAdapter(), $environment),
+                $this->createStub(ContaoFilesystemLoader::class),
+                $this->createStub(ContaoVariable::class),
+                new InspectorNodeVisitor($this->createStub(Storage::class), $environment),
             ),
         );
 
-        $requestStack = new RequestStack();
-        $requestStack->push($request = new Request());
+        $requestStack = new RequestStack([$request = new Request()]);
 
         $container = $this->getContainerWithContaoConfiguration($this->getTempDir());
         $container->set('twig', $environment);
-        $container->set(ContextFactory::class, new ContextFactory());
+        $container->set(ContextFactory::class, new ContextFactory($this->createStub(ScopeMatcher::class)));
         $container->set('request_stack', $requestStack);
 
         System::setContainer($container);
@@ -115,88 +97,31 @@ class TwigIntegrationTest extends TestCase
         $textField->addError('bar');
 
         $this->assertSame("my_class error\nfoo foo\n bar", $textField->parse(), 'HTML is built correctly');
-        $this->assertTrue($request->attributes->get('_contao_widget_error'), 'error attribute is set');
+        $this->assertCount(1, $request->attributes->get('_contao_widget_errors'));
+        $this->assertSame('bar', $request->attributes->get('_contao_widget_errors')[0]->getMessage());
     }
 
-    public function testRendersTwigTemplateWithLegacyParent(): void
+    public function testReplaysAttributesAcrossTemplateInheritance(): void
     {
-        (new Filesystem())->dumpFile(
-            Path::join($this->getTempDir(), 'templates/legacy_template.html5'),
-            <<<'EOF'
-                <?php
-                    echo $this->value;
-                    echo ',test1';
-                    $this->block('a');
-                    echo ',test2';
-                    $this->endblock('a');
-                    echo ',test3';
-                    $this->block('b');
-                    echo ',test4';
-                    $this->block('b1');
-                    echo ',test5';
-                    $this->endblock('b1');
-                    echo ',test6';
-                    $this->endblock('b');
-                    echo ',test7';
-                EOF,
+        $environment = new Environment(
+            new ArrayLoader([
+                'parent.html.twig' => '{% block attributes %}{% set attributes = attrs({class: "foo bar", title: "<safe>", "data-controller": "parent"}).mergeWith(attributes|default) %}<div{{ attributes }}></div>{% endblock %}',
+                'child.html.twig' => '{% extends "parent.html.twig" %}{% block attributes %}{% set attributes = attrs().removeClass("foo").add("data-controller", "contao--collection contao--fragment") %}{{ parent() }}{% endblock %}',
+            ]),
+            ['autoescape' => 'html'],
         );
-
-        TemplateLoader::addFile('legacy_template', 'templates');
-
-        (new Filesystem())->dumpFile(
-            Path::join($this->getTempDir(), 'templates/twig_template.html.twig'),
-            <<<'EOF'
-                {% extends "@Contao/legacy_template.html5" %}
-                {% block a %}<<{{ parent() }}>>{% endblock %}
-                {% block b1 %}{{ parent() }},({{ value }}){% endblock %}
-                EOF,
-        );
-
-        $templateLocator = new TemplateLocator(
-            $this->getTempDir(),
-            $this->createMock(ResourceFinder::class),
-            $themeNamespace = new ThemeNamespace(),
-            $this->createMock(Connection::class),
-        );
-
-        $filesystemLoader = new ContaoFilesystemLoader(
-            new NullAdapter(),
-            $templateLocator,
-            $themeNamespace,
-            $this->createMock(ContaoFramework::class),
-            $this->createMock(PageFinder::class),
-            $this->getTempDir(),
-        );
-
-        $environment = new Environment($filesystemLoader);
 
         $environment->addExtension(
             new ContaoExtension(
                 $environment,
-                $filesystemLoader,
-                $this->createMock(ContaoCsrfTokenManager::class),
-                $this->createMock(ContaoVariable::class),
-                new InspectorNodeVisitor(new NullAdapter(), $environment),
+                $this->createStub(ContaoFilesystemLoader::class),
+                $this->createStub(ContaoVariable::class),
+                new InspectorNodeVisitor($this->createStub(Storage::class), $environment),
             ),
         );
 
-        $container = $this->getContainerWithContaoConfiguration($this->getTempDir());
-        $container->set('twig', $environment);
-        $container->set(ContextFactory::class, new ContextFactory());
-
-        $insertTagParser = new InsertTagParser($this->createMock(ContaoFramework::class), $this->createMock(LoggerInterface::class), $this->createMock(FragmentHandler::class), $this->createMock(RequestStack::class));
-        $insertTagParser->addSubscription(new InsertTagSubscription(new LegacyInsertTag($container), '__invoke', 'br', null, true, false));
-
-        $container->set('contao.insert_tag.parser', $insertTagParser);
-
-        System::setContainer($container);
-
-        $template = new FrontendTemplate('twig_template');
-        $template->setData(['value' => 'value{{br}}']);
-
-        $obLevel = ob_get_level();
-        $this->assertSame('value<br>,test1<<,test2>>,test3,test4,test5,(value{{br}}),test6,test7', $template->parse());
-        $this->assertSame($obLevel, ob_get_level());
+        $this->assertInstanceOf(RecordingHtmlAttributes::class, ($environment->getFunction('attrs')->getCallable())());
+        $this->assertSame('<div class="bar" title="&lt;safe&gt;" data-controller="parent contao--collection contao--fragment"></div>', $environment->render('child.html.twig'));
     }
 
     public function testRendersAttributes(): void
@@ -224,10 +149,9 @@ class TwigIntegrationTest extends TestCase
         $environment->addExtension(
             new ContaoExtension(
                 $environment,
-                $this->createMock(ContaoFilesystemLoader::class),
-                $this->createMock(ContaoCsrfTokenManager::class),
-                $this->createMock(ContaoVariable::class),
-                new InspectorNodeVisitor(new NullAdapter(), $environment),
+                $this->createStub(ContaoFilesystemLoader::class),
+                $this->createStub(ContaoVariable::class),
+                new InspectorNodeVisitor($this->createStub(Storage::class), $environment),
             ),
         );
 
@@ -276,10 +200,9 @@ class TwigIntegrationTest extends TestCase
         $environment->addExtension(
             new ContaoExtension(
                 $environment,
-                $this->createMock(ContaoFilesystemLoader::class),
-                $this->createMock(ContaoCsrfTokenManager::class),
-                $this->createMock(ContaoVariable::class),
-                new InspectorNodeVisitor(new NullAdapter(), $environment),
+                $this->createStub(ContaoFilesystemLoader::class),
+                $this->createStub(ContaoVariable::class),
+                new InspectorNodeVisitor($this->createStub(Storage::class), $environment),
             ),
         );
 
@@ -295,9 +218,9 @@ class TwigIntegrationTest extends TestCase
     public function testPreservesSafetyInInsertTagFilters(): void
     {
         $templateContent = <<<'TEMPLATE'
-            {{ '<i>foo</i>{{br}}'|insert_tag_raw }}
-            {{ unsafe|raw|insert_tag }}
-            {{ unsafe|insert_tag_raw }}
+            {{ '<i>foo</i>{{br}}'|insert_tag_html }}
+            {{ unsafe|insert_tag|raw }}
+            {{ unsafe|insert_tag_html }}
             TEMPLATE;
 
         // With 'preserve_safety' set, we expect the unescaped versions in the first two
@@ -308,21 +231,26 @@ class TwigIntegrationTest extends TestCase
             &lt;i&gt;foo&lt;/i&gt;<br>
             TEMPLATE;
 
-        $parser = $this->createMock(InsertTagParser::class);
+        $parser = $this->createStub(InsertTagParser::class);
         $parser
-            ->method('replaceChunked')
+            ->method('replace')
             ->willReturnCallback(
-                static fn (string $input): ChunkedText => match ($input) {
-                    '<i>foo</i>{{br}}' => new ChunkedText(['<i>foo</i>', '<br>']),
-                    default => new ChunkedText([$input]),
+                static fn (string $input): string => match ($input) {
+                    '<i>foo</i>{{br}}' => '<i>foo</i><br>',
+                    '&lt;i&gt;foo&lt;/i&gt;{{br}}' => '&lt;i&gt;foo&lt;/i&gt;<br>',
+                    default => $input,
                 },
             )
         ;
-
         $parser
             ->method('replaceInline')
-            ->with('<i>foo</i>{{br}}')
-            ->willReturn('<i>foo</i><br>')
+            ->willReturnCallback(
+                static fn (string $input): string => match ($input) {
+                    '<i>foo</i>{{br}}' => '<i>foo</i><br>',
+                    '&lt;i&gt;foo&lt;/i&gt;{{br}}' => '&lt;i&gt;foo&lt;/i&gt;<br>',
+                    default => $input,
+                },
+            )
         ;
 
         $environment = new Environment(new ArrayLoader(['test.html.twig' => $templateContent]));
@@ -331,10 +259,9 @@ class TwigIntegrationTest extends TestCase
         $environment->addExtension(
             new ContaoExtension(
                 $environment,
-                $this->createMock(ContaoFilesystemLoader::class),
-                $this->createMock(ContaoCsrfTokenManager::class),
-                $this->createMock(ContaoVariable::class),
-                new InspectorNodeVisitor(new NullAdapter(), $environment),
+                $this->createStub(ContaoFilesystemLoader::class),
+                $this->createStub(ContaoVariable::class),
+                new InspectorNodeVisitor($this->createStub(Storage::class), $environment),
             ),
         );
 
@@ -359,10 +286,9 @@ class TwigIntegrationTest extends TestCase
         $environment->addExtension(
             new ContaoExtension(
                 $environment,
-                $this->createMock(ContaoFilesystemLoader::class),
-                $this->createMock(ContaoCsrfTokenManager::class),
-                $this->createMock(ContaoVariable::class),
-                new InspectorNodeVisitor(new NullAdapter(), $environment),
+                $this->createStub(ContaoFilesystemLoader::class),
+                $this->createStub(ContaoVariable::class),
+                new InspectorNodeVisitor($this->createStub(Storage::class), $environment),
             ),
         );
 
@@ -448,5 +374,68 @@ class TwigIntegrationTest extends TestCase
                 </ul>
                 HTML,
         ];
+    }
+
+    public function testAutolinkUrls(): void
+    {
+        $templateContent = <<<'TEMPLATE'
+            <div class="comment">
+                {{ comment|autolink_url }}
+            </div>
+            TEMPLATE;
+
+        $expectedOutput = <<<'TEMPLATE'
+            <div class="comment">
+                Also see &lt;b&gt;<a href="https://example.com" target="_blank" rel="noreferrer noopener">https://example.com</a>&lt;/b&gt; for the full setup guide. If that one is down, the mirror at <a href="https://example.org" target="_blank" rel="noreferrer noopener">example.org</a> has the same content, just a &lt;b&gt;slightly older version&lt;/b&gt;.
+            </div>
+            TEMPLATE;
+
+        $runtime = $this->getContainerWithContaoConfiguration()->get('contao.twig.autolink_runtime');
+
+        $environment = new Environment(new ArrayLoader(['test.html.twig' => $templateContent]));
+        $environment->addRuntimeLoader(new FactoryRuntimeLoader([AutolinkRuntime::class => static fn () => $runtime]));
+
+        $environment->addExtension(
+            new ContaoExtension(
+                $environment,
+                $this->createStub(ContaoFilesystemLoader::class),
+                $this->createStub(ContaoVariable::class),
+                new InspectorNodeVisitor($this->createStub(Storage::class), $environment),
+            ),
+        );
+
+        $output = $environment->render('test.html.twig', [
+            'comment' => 'Also see <b>https://example.com</b> for the full setup guide. If that one is down, the mirror at example.org has the same content, just a <b>slightly older version</b>.',
+        ]);
+
+        $this->assertSame($expectedOutput, $output);
+    }
+
+    public function testLanguageTagFilter(): void
+    {
+        $templateContent = <<<'TEMPLATE'
+            <html lang="{{ locale|language_tag }}">
+            TEMPLATE;
+
+        $expectedOutput = <<<'TEMPLATE'
+            <html lang="en-US">
+            TEMPLATE;
+
+        $environment = new Environment(new ArrayLoader(['test.html.twig' => $templateContent]));
+
+        $environment->addExtension(
+            new ContaoExtension(
+                $environment,
+                $this->createStub(ContaoFilesystemLoader::class),
+                $this->createStub(ContaoVariable::class),
+                new InspectorNodeVisitor($this->createStub(Storage::class), $environment),
+            ),
+        );
+
+        $output = $environment->render('test.html.twig', [
+            'locale' => 'en_US@currency=eur',
+        ]);
+
+        $this->assertSame($expectedOutput, $output);
     }
 }

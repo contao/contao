@@ -14,6 +14,7 @@ namespace Contao\CoreBundle\Tests\DataCollector;
 
 use Contao\ArticleModel;
 use Contao\CoreBundle\ContaoCoreBundle;
+use Contao\CoreBundle\Cron\Cron;
 use Contao\CoreBundle\DataCollector\ContaoDataCollector;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Routing\PageFinder;
@@ -23,7 +24,7 @@ use Contao\LayoutModel;
 use Contao\Model;
 use Contao\Model\Registry;
 use Contao\PageModel;
-use Imagine\Image\ImagineInterface;
+use Imagine\Gd\Imagine;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
@@ -41,14 +42,15 @@ class ContaoDataCollectorTest extends TestCase
     public function testCollectsDataInBackEnd(): void
     {
         $collector = new ContaoDataCollector(
-            $this->createMock(TokenChecker::class),
-            $this->createMock(RequestStack::class),
-            $this->createMock(ImagineInterface::class),
-            $this->createMock(RouterInterface::class),
-            $this->createMock(PageFinder::class),
+            $this->createStub(TokenChecker::class),
+            $this->createStub(RequestStack::class),
+            $this->createStub(Imagine::class),
+            $this->createStub(RouterInterface::class),
+            $this->createStub(PageFinder::class),
+            $this->createStub(Cron::class),
         );
 
-        $collector->setFramework($this->createMock(ContaoFramework::class));
+        $collector->setFramework($this->createStub(ContaoFramework::class));
         $collector->collect(new Request(), new Response());
 
         $version = ContaoCoreBundle::getVersion();
@@ -76,32 +78,38 @@ class ContaoDataCollectorTest extends TestCase
 
     public function testCollectsDataInFrontEnd(): void
     {
-        $layout = $this->mockClassWithProperties(LayoutModel::class);
-        $layout->name = 'Default';
+        $layout = $this->createClassWithPropertiesStub(LayoutModel::class);
+        $layout->name = 'Default & custom';
         $layout->id = 2;
         $layout->template = 'fe_page';
 
-        $adapter = $this->mockConfiguredAdapter(['findById' => $layout]);
-        $articleModelAdapter = $this->mockConfiguredAdapter(['findByPid' => []]);
-        $framework = $this->mockContaoFramework([LayoutModel::class => $adapter, ArticleModel::class => $articleModelAdapter]);
+        $adapter = $this->createConfiguredAdapterStub(['findById' => $layout]);
 
-        $page = $this->mockClassWithProperties(PageModel::class);
+        $article = $this->createClassWithPropertiesStub(ArticleModel::class);
+        $article->id = 3;
+        $article->title = 'Article & content';
+
+        $articleModelAdapter = $this->createConfiguredAdapterStub(['findByPid' => [$article]]);
+        $framework = $this->createContaoFrameworkStub([LayoutModel::class => $adapter, ArticleModel::class => $articleModelAdapter]);
+
+        $page = $this->createClassWithPropertiesStub(PageModel::class);
         $page->id = 2;
-        $page->title = 'Page';
+        $page->title = 'Page & title';
         $page->layoutId = 2;
 
-        $pageFinder = $this->createMock(PageFinder::class);
+        $pageFinder = $this->createStub(PageFinder::class);
         $pageFinder
             ->method('getCurrentPage')
             ->willReturn($page)
         ;
 
         $collector = new ContaoDataCollector(
-            $this->createMock(TokenChecker::class),
-            $this->createMock(RequestStack::class),
-            $this->createMock(ImagineInterface::class),
-            $this->createMock(RouterInterface::class),
+            $this->createStub(TokenChecker::class),
+            $this->createStub(RequestStack::class),
+            $this->createStub(Imagine::class),
+            $this->createStub(RouterInterface::class),
             $pageFinder,
+            $this->createStub(Cron::class),
         );
 
         $collector->setFramework($framework);
@@ -113,11 +121,16 @@ class ContaoDataCollectorTest extends TestCase
                 'framework' => true,
                 'frontend' => true,
                 'preview' => false,
-                'page' => 'Page (ID 2)',
+                'page' => 'Page & title (ID 2)',
                 'page_url' => '',
-                'layout' => 'Default (ID 2)',
+                'layout' => 'Default & custom (ID 2)',
                 'layout_url' => '',
-                'articles' => [],
+                'articles' => [
+                    [
+                        'url' => '',
+                        'label' => 'Article & content (ID 3)',
+                    ],
+                ],
                 'template' => 'fe_page',
             ],
             $collector->getSummary(),
@@ -130,16 +143,16 @@ class ContaoDataCollectorTest extends TestCase
 
     public function testSetsTheFrontendPreviewFromTokenChecker(): void
     {
-        $layout = $this->mockClassWithProperties(LayoutModel::class);
+        $layout = $this->createClassWithPropertiesStub(LayoutModel::class);
         $layout->name = 'Default';
         $layout->id = 2;
         $layout->template = 'fe_page';
 
-        $adapter = $this->mockConfiguredAdapter(['findById' => $layout]);
-        $articleModelAdapter = $this->mockConfiguredAdapter(['findByPid' => []]);
-        $framework = $this->mockContaoFramework([LayoutModel::class => $adapter, ArticleModel::class => $articleModelAdapter]);
+        $adapter = $this->createConfiguredAdapterStub(['findById' => $layout]);
+        $articleModelAdapter = $this->createConfiguredAdapterStub(['findByPid' => []]);
+        $framework = $this->createContaoFrameworkStub([LayoutModel::class => $adapter, ArticleModel::class => $articleModelAdapter]);
 
-        $page = $this->mockClassWithProperties(PageModel::class);
+        $page = $this->createClassWithPropertiesStub(PageModel::class);
         $page->id = 2;
         $page->title = 'Page';
         $page->layoutId = 2;
@@ -151,7 +164,7 @@ class ContaoDataCollectorTest extends TestCase
             ->willReturn(true)
         ;
 
-        $pageFinder = $this->createMock(PageFinder::class);
+        $pageFinder = $this->createStub(PageFinder::class);
         $pageFinder
             ->method('getCurrentPage')
             ->willReturn($page)
@@ -159,10 +172,11 @@ class ContaoDataCollectorTest extends TestCase
 
         $collector = new ContaoDataCollector(
             $tokenChecker,
-            $this->createMock(RequestStack::class),
-            $this->createMock(ImagineInterface::class),
-            $this->createMock(RouterInterface::class),
+            $this->createStub(RequestStack::class),
+            $this->createStub(Imagine::class),
+            $this->createStub(RouterInterface::class),
             $pageFinder,
+            $this->createStub(Cron::class),
         );
 
         $collector->setFramework($framework);
@@ -183,18 +197,17 @@ class ContaoDataCollectorTest extends TestCase
             ],
             $collector->getSummary(),
         );
-
-        unset($GLOBALS['objPage']);
     }
 
     public function testReturnsAnEmptyArrayIfTheKeyIsUnknown(): void
     {
         $collector = new ContaoDataCollector(
-            $this->createMock(TokenChecker::class),
-            $this->createMock(RequestStack::class),
-            $this->createMock(ImagineInterface::class),
-            $this->createMock(RouterInterface::class),
-            $this->createMock(PageFinder::class),
+            $this->createStub(TokenChecker::class),
+            $this->createStub(RequestStack::class),
+            $this->createStub(Imagine::class),
+            $this->createStub(RouterInterface::class),
+            $this->createStub(PageFinder::class),
+            $this->createStub(Cron::class),
         );
 
         $method = new \ReflectionMethod($collector, 'getData');

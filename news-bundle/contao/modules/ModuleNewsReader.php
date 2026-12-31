@@ -14,7 +14,10 @@ use Contao\CoreBundle\Exception\InternalServerErrorException;
 use Contao\CoreBundle\Exception\PageNotFoundException;
 use Contao\CoreBundle\Exception\RedirectResponseException;
 use Contao\CoreBundle\Routing\ResponseContext\HtmlHeadBag\HtmlHeadBag;
+use Contao\CoreBundle\Routing\ResponseContext\JsonLd\ContaoPageSchema;
+use Contao\CoreBundle\Routing\ResponseContext\JsonLd\JsonLdManager;
 use Contao\CoreBundle\Util\UrlUtil;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
@@ -50,7 +53,7 @@ class ModuleNewsReader extends ModuleNews
 			$objTemplate->title = $this->headline;
 			$objTemplate->id = $this->id;
 			$objTemplate->link = $this->name;
-			$objTemplate->href = StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id)));
+			$objTemplate->href = System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id));
 
 			return $objTemplate->parse();
 		}
@@ -95,6 +98,8 @@ class ModuleNewsReader extends ModuleNews
 			throw new PageNotFoundException('Page not found: ' . Environment::get('uri'));
 		}
 
+		$objArchive = NewsArchiveModel::findById($objArticle->pid);
+
 		// Redirect if the news item has a target URL (see #1498)
 		switch ($objArticle->source)
 		{
@@ -116,7 +121,11 @@ class ModuleNewsReader extends ModuleNews
 		if ($responseContext?->has(HtmlHeadBag::class))
 		{
 			$htmlHeadBag = $responseContext->get(HtmlHeadBag::class);
-			$htmlDecoder = System::getContainer()->get('contao.string.html_decoder');
+
+			if ($objArticle->headline)
+			{
+				$htmlHeadBag->setName($objArticle->headline);
+			}
 
 			if ($objArticle->pageTitle)
 			{
@@ -124,15 +133,16 @@ class ModuleNewsReader extends ModuleNews
 			}
 			elseif ($objArticle->headline)
 			{
-				$htmlHeadBag->setTitle($htmlDecoder->inputEncodedToPlainText($objArticle->headline));
+				$htmlHeadBag->setTitle($objArticle->headline);
 			}
 
 			if ($objArticle->description)
 			{
-				$htmlHeadBag->setMetaDescription($htmlDecoder->inputEncodedToPlainText($objArticle->description));
+				$htmlHeadBag->setMetaDescription($objArticle->description);
 			}
 			elseif ($objArticle->teaser)
 			{
+				$htmlDecoder = System::getContainer()->get('contao.string.html_decoder');
 				$htmlHeadBag->setMetaDescription($htmlDecoder->htmlToPlainText($objArticle->teaser));
 			}
 
@@ -164,6 +174,23 @@ class ModuleNewsReader extends ModuleNews
 			}
 		}
 
+		if ($responseContext?->has(JsonLdManager::class))
+		{
+			$pageSchema = $responseContext->get(JsonLdManager::class)->getGraphForSchema(JsonLdManager::SCHEMA_CONTAO)->get(ContaoPageSchema::class);
+
+			// Update the JSON+LD "searchIndexer" setting
+			if ($objArticle->searchIndexer)
+			{
+				$pageSchema['searchIndexer'] = $objArticle->searchIndexer;
+			}
+
+			if ($objArchive?->protected)
+			{
+				$pageSchema->setProtected(true);
+				$pageSchema->setGroups(StringUtil::deserialize($objArchive->groups, true));
+			}
+		}
+
 		$arrArticle = $this->parseArticle($objArticle);
 		$this->Template->articles = $arrArticle;
 
@@ -177,7 +204,7 @@ class ModuleNewsReader extends ModuleNews
 			return;
 		}
 
-		if (!$objArchive = NewsArchiveModel::findById($objArticle->pid))
+		if (!$objArchive)
 		{
 			return;
 		}
@@ -213,9 +240,13 @@ class ModuleNewsReader extends ModuleNews
 		$objConfig->template = $this->com_template;
 		$objConfig->requireLogin = $objArchive->requireLogin;
 		$objConfig->disableCaptcha = $objArchive->disableCaptcha;
-		$objConfig->bbcode = $objArchive->bbcode;
 		$objConfig->moderate = $objArchive->moderate;
 
 		(new Comments())->addCommentsToTemplate($this->Template, $objConfig, 'tl_news', $objArticle->id, $arrNotifies);
+	}
+
+	public static function shouldPreload(string $type, PageModel $objPage, Request $request): bool
+	{
+		return $request->attributes->has('auto_item');
 	}
 }

@@ -15,6 +15,7 @@ namespace Contao\CoreBundle\Tests\Twig\Runtime;
 use Contao\ContentModel;
 use Contao\Controller;
 use Contao\CoreBundle\Fragment\Reference\ContentElementReference;
+use Contao\CoreBundle\Fragment\Reference\FrontendModuleReference;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\CoreBundle\Twig\Runtime\FragmentRuntime;
 use Contao\ModuleModel;
@@ -23,7 +24,7 @@ class FragmentRuntimeTest extends TestCase
 {
     public function testRenderModuleFromType(): void
     {
-        $controllerAdapter = $this->mockAdapter(['getFrontendModule']);
+        $controllerAdapter = $this->createAdapterMock(['getFrontendModule']);
         $controllerAdapter
             ->expects($this->once())
             ->method('getFrontendModule')
@@ -37,9 +38,9 @@ class FragmentRuntimeTest extends TestCase
             ->willReturn('runtime-result')
         ;
 
-        $framework = $this->mockContaoFramework(
+        $framework = $this->createContaoFrameworkStub(
             [Controller::class => $controllerAdapter],
-            [ModuleModel::class => $this->mockClassWithProperties(ModuleModel::class)],
+            [ModuleModel::class => $this->createClassWithPropertiesStub(ModuleModel::class)],
         );
 
         $runtime = new FragmentRuntime($framework);
@@ -50,7 +51,7 @@ class FragmentRuntimeTest extends TestCase
 
     public function testRenderModuleFromId(): void
     {
-        $controllerAdapter = $this->mockAdapter(['getFrontendModule']);
+        $controllerAdapter = $this->createAdapterMock(['getFrontendModule']);
         $controllerAdapter
             ->expects($this->once())
             ->method('getFrontendModule')
@@ -64,15 +65,15 @@ class FragmentRuntimeTest extends TestCase
             ->willReturn('runtime-result')
         ;
 
-        $moduleAdapter = $this->mockAdapter(['findById']);
+        $moduleAdapter = $this->createAdapterMock(['findById']);
         $moduleAdapter
             ->expects($this->once())
             ->method('findById')
             ->with(42)
-            ->willReturn($this->mockClassWithProperties(ModuleModel::class, ['id' => 42, 'type' => 'navigation']))
+            ->willReturn($this->createClassWithPropertiesStub(ModuleModel::class, ['id' => 42, 'type' => 'navigation']))
         ;
 
-        $framework = $this->mockContaoFramework([
+        $framework = $this->createContaoFrameworkStub([
             Controller::class => $controllerAdapter,
             ModuleModel::class => $moduleAdapter,
         ]);
@@ -85,7 +86,7 @@ class FragmentRuntimeTest extends TestCase
 
     public function testRenderArticleModule(): void
     {
-        $controllerAdapter = $this->mockAdapter(['getFrontendModule']);
+        $controllerAdapter = $this->createAdapterMock(['getFrontendModule']);
         $controllerAdapter
             ->expects($this->once())
             ->method('getFrontendModule')
@@ -93,9 +94,9 @@ class FragmentRuntimeTest extends TestCase
             ->willReturn('runtime-result')
         ;
 
-        $framework = $this->mockContaoFramework(
+        $framework = $this->createContaoFrameworkStub(
             [Controller::class => $controllerAdapter],
-            [ModuleModel::class => $this->mockClassWithProperties(ModuleModel::class)],
+            [ModuleModel::class => $this->createClassWithPropertiesStub(ModuleModel::class)],
         );
 
         $runtime = new FragmentRuntime($framework);
@@ -104,9 +105,38 @@ class FragmentRuntimeTest extends TestCase
         $this->assertSame('runtime-result', $result);
     }
 
+    public function testRenderModuleFromUnavailableId(): void
+    {
+        $controllerAdapter = $this->createAdapterMock(['getFrontendModule']);
+        $controllerAdapter
+            ->expects($this->once())
+            ->method('getFrontendModule')
+            ->with(null)
+            ->willReturn('')
+        ;
+
+        $moduleAdapter = $this->createAdapterMock(['findById']);
+        $moduleAdapter
+            ->expects($this->once())
+            ->method('findById')
+            ->with(42)
+            ->willReturn(null)
+        ;
+
+        $framework = $this->createContaoFrameworkStub([
+            Controller::class => $controllerAdapter,
+            ModuleModel::class => $moduleAdapter,
+        ]);
+
+        $runtime = new FragmentRuntime($framework);
+        $result = $runtime->renderModule([], 42, ['foo' => 'bar']);
+
+        $this->assertSame('', $result);
+    }
+
     public function testRenderContentFromType(): void
     {
-        $controllerAdapter = $this->mockAdapter(['getContentElement']);
+        $controllerAdapter = $this->createAdapterMock(['getContentElement']);
         $controllerAdapter
             ->expects($this->once())
             ->method('getContentElement')
@@ -120,9 +150,9 @@ class FragmentRuntimeTest extends TestCase
             ->willReturn('runtime-result')
         ;
 
-        $framework = $this->mockContaoFramework(
+        $framework = $this->createContaoFrameworkStub(
             [Controller::class => $controllerAdapter],
-            [ContentModel::class => $this->mockClassWithProperties(ContentModel::class)],
+            [ContentModel::class => $this->createClassWithPropertiesStub(ContentModel::class)],
         );
 
         $runtime = new FragmentRuntime($framework);
@@ -133,7 +163,7 @@ class FragmentRuntimeTest extends TestCase
 
     public function testRenderNestedContent(): void
     {
-        $controllerAdapter = $this->mockAdapter(['getContentElement']);
+        $controllerAdapter = $this->createAdapterMock(['getContentElement']);
         $controllerAdapter
             ->expects($this->once())
             ->method('getContentElement')
@@ -143,6 +173,7 @@ class FragmentRuntimeTest extends TestCase
                         ['type' => 'slider', 'headline' => serialize(['unit' => 'h2', 'value' => 'Test'])],
                         $reference->getContentModel()->row(),
                     );
+
                     $this->assertSame(
                         ['type' => 'text', 'text' => '<p>Test</p>'],
                         $reference->attributes['nestedFragments'][0]->getContentModel()->row(),
@@ -154,9 +185,9 @@ class FragmentRuntimeTest extends TestCase
             ->willReturn('runtime-result')
         ;
 
-        $framework = $this->mockContaoFramework(
+        $framework = $this->createContaoFrameworkStub(
             [Controller::class => $controllerAdapter],
-            [ContentModel::class => fn () => $this->mockClassWithProperties(ContentModel::class)],
+            [ContentModel::class => fn () => $this->createClassWithPropertiesStub(ContentModel::class)],
         );
 
         $runtime = new FragmentRuntime($framework);
@@ -179,7 +210,7 @@ class FragmentRuntimeTest extends TestCase
 
     public function testRenderContentFromId(): void
     {
-        $controllerAdapter = $this->mockAdapter(['getContentElement']);
+        $controllerAdapter = $this->createAdapterMock(['getContentElement']);
         $controllerAdapter
             ->expects($this->once())
             ->method('getContentElement')
@@ -193,15 +224,15 @@ class FragmentRuntimeTest extends TestCase
             ->willReturn('runtime-result')
         ;
 
-        $contentAdapter = $this->mockAdapter(['findById']);
+        $contentAdapter = $this->createAdapterMock(['findById']);
         $contentAdapter
             ->expects($this->once())
             ->method('findById')
             ->with(42)
-            ->willReturn($this->mockClassWithProperties(ContentModel::class, ['id' => 42, 'type' => 'text']))
+            ->willReturn($this->createClassWithPropertiesStub(ContentModel::class, ['id' => 42, 'type' => 'text']))
         ;
 
-        $framework = $this->mockContaoFramework([
+        $framework = $this->createContaoFrameworkStub([
             Controller::class => $controllerAdapter,
             ContentModel::class => $contentAdapter,
         ]);
@@ -210,5 +241,52 @@ class FragmentRuntimeTest extends TestCase
         $result = $runtime->renderContent(42, ['foo' => 'bar']);
 
         $this->assertSame('runtime-result', $result);
+    }
+
+    public function testRenderContentFromUnavailableId(): void
+    {
+        $controllerAdapter = $this->createAdapterMock(['getContentElement']);
+        $controllerAdapter
+            ->expects($this->once())
+            ->method('getContentElement')
+            ->with(null)
+            ->willReturn('')
+        ;
+
+        $contentAdapter = $this->createAdapterMock(['findById']);
+        $contentAdapter
+            ->expects($this->once())
+            ->method('findById')
+            ->with(42)
+            ->willReturn(null)
+        ;
+
+        $framework = $this->createContaoFrameworkStub([
+            Controller::class => $controllerAdapter,
+            ContentModel::class => $contentAdapter,
+        ]);
+
+        $runtime = new FragmentRuntime($framework);
+        $result = $runtime->renderContent(42, ['foo' => 'bar']);
+
+        $this->assertSame('', $result);
+    }
+
+    public function testRenderModuleFromReference(): void
+    {
+        $model = $this->createClassWithPropertiesStub(ModuleModel::class, ['id' => 42, 'type' => 'navigation']);
+        $reference = new FrontendModuleReference($model, 'header', ['cssID' => ' id="example"'], true);
+
+        $controllerAdapter = $this->createAdapterMock(['getFrontendModule']);
+        $controllerAdapter
+            ->expects($this->once())
+            ->method('getFrontendModule')
+            ->with($this->identicalTo($reference))
+            ->willReturn('runtime-result')
+        ;
+
+        $runtime = new FragmentRuntime($this->createContaoFrameworkStub([Controller::class => $controllerAdapter]));
+
+        $this->assertSame('runtime-result', $runtime->renderModule(['_slot_name' => 'footer'], $reference));
     }
 }

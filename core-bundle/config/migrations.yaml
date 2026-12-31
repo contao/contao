@@ -17,71 +17,63 @@ services:
             - '@database_connection'
             - '@contao.doctrine.schema_provider'
 
+    contao.migration.database_checks:
+        class: Contao\CoreBundle\Migration\DatabaseMigrationChecks
+        arguments:
+            - '@database_connection'
+            - '@contao.migration.command_compiler'
+            - '@contao.doctrine.schema.mysql_innodb_row_size_calculator'
+
+    contao.migration.database_runner:
+        class: Contao\CoreBundle\Migration\DatabaseMigrationRunner
+        arguments:
+            - '@contao.migration.command_compiler'
+            - '@contao.migration.collection'
+            - '@contao.doctrine.backup_manager'
+
     contao.migration.environment.dns:
         class: Contao\CoreBundle\Migration\Environment\DnsMigration
         arguments:
             - '@database_connection'
             - '%contao.dns_mapping%'
 
-    contao.migration.version_500.accesskey:
-        class: Contao\CoreBundle\Migration\Version500\AccesskeyMigration
+    contao.migration.version_600.column_to_virtual:
+        class: Contao\CoreBundle\Migration\Version600\ColumnToVirtualMigration
         arguments:
             - '@database_connection'
 
-    contao.migration.version_500.basic_entities:
-        class: Contao\CoreBundle\Migration\Version500\BasicEntitiesMigration
+    contao.migration.version_600.cron_job:
+        class: Contao\CoreBundle\Migration\Version600\CronJobMigration
+        arguments:
+            - '@database_connection'
+            - '@doctrine.orm.entity_manager'
+
+    contao.migration.version_600.default_dbafs_hashing_algorithm:
+        class: Contao\CoreBundle\Migration\Version600\DefaultDbafsHashingAlgorithmMigration
+        arguments:
+            - '@database_connection'
+            - '@contao.filesystem.dbafs.files'
+            - md5
+
+    contao.migration.version_600.output_encoding:
+        class: Contao\CoreBundle\Migration\Version600\OutputEncodingMigration
+        arguments:
+            - '@database_connection'
+        tags:
+            # The priority must be higher than the one of the "column to virtual" migration (see #10042)
+            - { name: contao.migration, priority: 1 }
+
+    contao.migration.version_600.remember_me_signature:
+        class: Contao\CoreBundle\Migration\Version600\RememberMeSignatureMigration
         arguments:
             - '@database_connection'
 
-    contao.migration.version_500.boolean_fields:
-        class: Contao\CoreBundle\Migration\Version500\BooleanFieldsMigration
-        arguments:
-            - '@database_connection'
-            - '@contao.framework'
-            - '@contao.resource_finder'
-
-    contao.migration.version_500.empty_ptable:
-        class: Contao\CoreBundle\Migration\Version500\EmptyPtableMigration
+    contao.migration.version_600.unique_altcha_challenge:
+        class: Contao\CoreBundle\Migration\Version600\UniqueAltchaChallengeMigration
         arguments:
             - '@database_connection'
 
-    contao.migration.version_500.guests:
-        class: Contao\CoreBundle\Migration\Version500\GuestsMigration
-        arguments:
-            - '@database_connection'
-
-    contao.migration.version_500.member_country_uppercase:
-        class: Contao\CoreBundle\Migration\Version500\MemberCountryUppercaseMigration
-        arguments:
-            - '@database_connection'
-
-    contao.migration.version_500.order_field:
-        class: Contao\CoreBundle\Migration\Version500\OrderFieldMigration
-        arguments:
-            - '@database_connection'
-
-    contao.migration.version_502.always_forward:
-        class: Contao\CoreBundle\Migration\Version502\AlwaysForwardMigration
-        arguments:
-            - '@database_connection'
-
-    contao.migration.version_503.file_extension:
-        class: Contao\CoreBundle\Migration\Version503\FileExtensionMigration
-        arguments:
-            - '@database_connection'
-
-    contao.migration.version_503.frontend_modules:
-        class: Contao\CoreBundle\Migration\Version503\FrontendModulesMigration
-        arguments:
-            - '@database_connection'
-            - '@contao.framework'
-
-    contao.migration.version_503.remember_me:
-        class: Contao\CoreBundle\Migration\Version503\RememberMeMigration
-        arguments:
-            - '@database_connection'
-
-    contao.migration.version_505.overwrite_meta:
-        class: Contao\CoreBundle\Migration\Version505\OverwriteMetaMigration
+    contao.migration.version_600.uploader:
+        class: Contao\CoreBundle\Migration\Version600\UploaderMigration
         arguments:
             - '@database_connection'

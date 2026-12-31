@@ -19,6 +19,8 @@ use Twig\Loader\FilesystemLoader;
  * The FailTolerantFilesystemLoader is a drop in replacement for Twig's
  * FilesystemLoader that does not care about paths that do not exist at the time
  * they are added/prepended.
+ *
+ * @internal
  */
 class FailTolerantFilesystemLoader extends FilesystemLoader
 {
@@ -28,10 +30,10 @@ class FailTolerantFilesystemLoader extends FilesystemLoader
      * @param string $path      A path where to look for templates
      * @param string $namespace A path namespace
      */
-    public function addPath(string $path, string $namespace = self::MAIN_NAMESPACE): void
+    public function addPath(string $path, string $namespace = self::MAIN_NAMESPACE, bool $check = true): void
     {
         try {
-            parent::addPath($path, $namespace);
+            parent::addPath($path, $namespace, $check);
         } catch (LoaderError) {
             // Ignore
         }
@@ -43,10 +45,10 @@ class FailTolerantFilesystemLoader extends FilesystemLoader
      * @param string $path      A path where to look for templates
      * @param string $namespace A path namespace
      */
-    public function prependPath(string $path, string $namespace = self::MAIN_NAMESPACE): void
+    public function prependPath(string $path, string $namespace = self::MAIN_NAMESPACE, bool $check = true): void
     {
         try {
-            parent::prependPath($path, $namespace);
+            parent::prependPath($path, $namespace, $check);
         } catch (LoaderError) {
             // Ignore
         }

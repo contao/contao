@@ -93,7 +93,7 @@ class BrokenLinkCheckerSubscriber implements EscargotSubscriberInterface, Escarg
         ++$this->stats['ok'];
 
         // Skip any redirected URLs that are now outside our base hosts (#4213)
-        $actualHost = (new Uri($response->getInfo('url')))->getHost();
+        $actualHost = new Uri($response->getInfo('url'))->getHost();
 
         if ($crawlUri->getUri()->getHost() !== $actualHost && !$this->escargot->getBaseUris()->containsHost($actualHost)) {
             return SubscriberInterface::DECISION_NEGATIVE;
@@ -132,7 +132,7 @@ class BrokenLinkCheckerSubscriber implements EscargotSubscriberInterface, Escarg
         return $result;
     }
 
-    public function onTransportException(CrawlUri $crawlUri, TransportExceptionInterface $exception, ResponseInterface $response): void
+    public function onTransportException(CrawlUri $crawlUri, TransportExceptionInterface $exception, ResponseInterface|null $response): void
     {
         $this->logError($crawlUri, 'Could not request properly: '.$exception->getMessage());
     }

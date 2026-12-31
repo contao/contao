@@ -12,6 +12,8 @@ namespace Contao;
 
 use Contao\CoreBundle\Framework\Adapter;
 
+trigger_deprecation('contao/core-bundle', '5.7', 'Using the "%s" class is deprecated and will no longer work in Contao 7. Use the "contao.pagination.factory" instead.', Pagination::class);
+
 /**
  * Provide methods to render a pagination menu.
  */
@@ -149,12 +151,11 @@ class Pagination
 		$this->lblLast = $GLOBALS['TL_LANG']['MSC']['last'];
 		$this->lblTotal = $GLOBALS['TL_LANG']['MSC']['totalPages'];
 
-		/** @var Adapter<Input> $input */
-		$input = System::getContainer()->get('contao.framework')->getAdapter(Input::class);
+		$request = System::getContainer()->get('request_stack')->getCurrentRequest();
 
-		if ($input->get($strParameter) > 0)
+		if ($request?->query->get($strParameter) > 0)
 		{
-			$this->intPage = (int) $input->get($strParameter);
+			$this->intPage = (int) $request->query->get($strParameter);
 		}
 
 		$this->strParameter = $strParameter;
@@ -233,12 +234,12 @@ class Pagination
 		{
 			if (!str_contains($fragment, $this->strParameter . '='))
 			{
-				$this->strUrl .= (!$blnQuery ? '?' : '&amp;') . $fragment;
+				$this->strUrl .= (!$blnQuery ? '?' : '&') . $fragment;
 				$blnQuery = true;
 			}
 		}
 
-		$this->strVarConnector = $blnQuery ? '&amp;' : '?';
+		$this->strVarConnector = $blnQuery ? '&' : '?';
 
 		// Return if there is only one page
 		if ($this->intTotalPages < 2 || $this->intRows < 1)
@@ -265,34 +266,34 @@ class Pagination
 		(
 			'link' => $this->lblFirst,
 			'href' => $this->linkToPage(1),
-			'title' => \sprintf(StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['goToPage']), 1)
+			'title' => \sprintf($GLOBALS['TL_LANG']['MSC']['goToPage'], 1)
 		);
 
 		$objTemplate->previous = array
 		(
 			'link' => $this->lblPrevious,
 			'href' => $this->linkToPage($this->intPage - 1),
-			'title' => \sprintf(StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['goToPage']), $this->intPage - 1)
+			'title' => \sprintf($GLOBALS['TL_LANG']['MSC']['goToPage'], $this->intPage - 1)
 		);
 
 		$objTemplate->next = array
 		(
 			'link' => $this->lblNext,
 			'href' => $this->linkToPage($this->intPage + 1),
-			'title' => \sprintf(StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['goToPage']), $this->intPage + 1)
+			'title' => \sprintf($GLOBALS['TL_LANG']['MSC']['goToPage'], $this->intPage + 1)
 		);
 
 		$objTemplate->last = array
 		(
 			'link' => $this->lblLast,
 			'href' => $this->linkToPage($this->intTotalPages),
-			'title' => \sprintf(StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['goToPage']), $this->intTotalPages)
+			'title' => \sprintf($GLOBALS['TL_LANG']['MSC']['goToPage'], $this->intTotalPages)
 		);
 
 		$objTemplate->class = 'pagination-' . $this->strParameter;
 
 		// Backwards compatibility
-		$objTemplate->pagination = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['pagination']);
+		$objTemplate->pagination = $GLOBALS['TL_LANG']['MSC']['pagination'];
 
 		// Adding rel="prev" and rel="next" links is not possible
 		// anymore with unique variable names (see #3515 and #4141)
@@ -315,11 +316,16 @@ class Pagination
 		{
 			if ($arrItem['href'] === null)
 			{
-				$arrLinks[] = \sprintf('<li><strong class="active">%s</strong></li>', $arrItem['page']);
+				$arrLinks[] = \sprintf('<li><strong class="active">%s</strong></li>', StringUtil::specialchars($arrItem['page']));
 			}
 			else
 			{
-				$arrLinks[] = \sprintf('<li><a href="%s" class="link" title="%s">%s</a></li>', $arrItem['href'], $arrItem['title'], $arrItem['page']);
+				$arrLinks[] = \sprintf(
+					'<li><a href="%s" class="link" title="%s" data-contao--tooltips-target="tooltip">%s</a></li>',
+					StringUtil::specialchars($arrItem['href']),
+					StringUtil::specialchars($arrItem['title']),
+					StringUtil::specialchars($arrItem['page']),
+				);
 			}
 		}
 
@@ -388,7 +394,7 @@ class Pagination
 				(
 					'page'  => $i,
 					'href'  => $this->linkToPage($i),
-					'title' => StringUtil::specialchars(\sprintf($GLOBALS['TL_LANG']['MSC']['goToPage'], $i))
+					'title' => \sprintf($GLOBALS['TL_LANG']['MSC']['goToPage'], $i)
 				);
 			}
 		}
@@ -407,9 +413,9 @@ class Pagination
 	{
 		if ($intPage <= 1 && !$this->blnForceParam)
 		{
-			return StringUtil::ampersand($this->strUrl);
+			return $this->strUrl;
 		}
 
-		return StringUtil::ampersand($this->strUrl) . $this->strVarConnector . $this->strParameter . '=' . $intPage;
+		return $this->strUrl . $this->strVarConnector . $this->strParameter . '=' . $intPage;
 	}
 }

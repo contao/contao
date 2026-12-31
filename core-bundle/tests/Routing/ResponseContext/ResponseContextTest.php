@@ -73,8 +73,11 @@ class ResponseContextTest extends TestCase
 
         $this->assertFalse($context->has(ParameterBag::class));
 
+        /** @var InputBag<string> $inputBag */
+        $inputBag = new InputBag();
+
         $context->addLazy(ServerBag::class, static fn () => new ServerBag());
-        $context->addLazy(InputBag::class, static fn () => new InputBag());
+        $context->addLazy(InputBag::class, static fn () => $inputBag);
 
         $this->assertInstanceOf(ServerBag::class, $context->get(ServerBag::class));
         $this->assertInstanceOf(InputBag::class, $context->get(ParameterBag::class));
@@ -107,10 +110,10 @@ class ResponseContextTest extends TestCase
         // Using some anonymous classes here, so we don't have to create nonsense classes
         // implementing nonsense interfaces here. We took the BundleInterface as that is
         // very unlikely to change.
-        $serviceA = new class() extends Bundle {
+        $serviceA = new class extends Bundle {
         };
 
-        $serviceB = new class() extends Bundle {
+        $serviceB = new class extends Bundle {
         };
 
         $serviceAClassname = $serviceA::class;

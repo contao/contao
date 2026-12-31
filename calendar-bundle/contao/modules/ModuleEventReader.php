@@ -14,7 +14,10 @@ use Contao\CoreBundle\Exception\InternalServerErrorException;
 use Contao\CoreBundle\Exception\PageNotFoundException;
 use Contao\CoreBundle\Exception\RedirectResponseException;
 use Contao\CoreBundle\Routing\ResponseContext\HtmlHeadBag\HtmlHeadBag;
+use Contao\CoreBundle\Routing\ResponseContext\JsonLd\ContaoPageSchema;
+use Contao\CoreBundle\Routing\ResponseContext\JsonLd\JsonLdManager;
 use Contao\CoreBundle\Util\UrlUtil;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
@@ -51,7 +54,7 @@ class ModuleEventReader extends Events
 			$objTemplate->title = $this->headline;
 			$objTemplate->id = $this->id;
 			$objTemplate->link = $this->name;
-			$objTemplate->href = StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id)));
+			$objTemplate->href = System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id));
 
 			return $objTemplate->parse();
 		}
@@ -77,8 +80,6 @@ class ModuleEventReader extends Events
 	 */
 	protected function compile()
 	{
-		global $objPage;
-
 		$this->Template->event = '';
 
 		$urlGenerator = System::getContainer()->get('contao.routing.content_url_generator');
@@ -98,6 +99,8 @@ class ModuleEventReader extends Events
 			throw new PageNotFoundException('Page not found: ' . Environment::get('uri'));
 		}
 
+		$objCalendar = CalendarModel::findById($objEvent->pid);
+
 		// Redirect if the event has a target URL (see #1498)
 		switch ($objEvent->source)
 		{
@@ -113,7 +116,11 @@ class ModuleEventReader extends Events
 		if ($responseContext?->has(HtmlHeadBag::class))
 		{
 			$htmlHeadBag = $responseContext->get(HtmlHeadBag::class);
-			$htmlDecoder = System::getContainer()->get('contao.string.html_decoder');
+
+			if ($objEvent->title)
+			{
+				$htmlHeadBag->setName($objEvent->title);
+			}
 
 			if ($objEvent->pageTitle)
 			{
@@ -121,15 +128,16 @@ class ModuleEventReader extends Events
 			}
 			elseif ($objEvent->title)
 			{
-				$htmlHeadBag->setTitle($htmlDecoder->inputEncodedToPlainText($objEvent->title));
+				$htmlHeadBag->setTitle($objEvent->title);
 			}
 
 			if ($objEvent->description)
 			{
-				$htmlHeadBag->setMetaDescription($htmlDecoder->inputEncodedToPlainText($objEvent->description));
+				$htmlHeadBag->setMetaDescription($objEvent->description);
 			}
 			elseif ($objEvent->teaser)
 			{
+				$htmlDecoder = System::getContainer()->get('contao.string.html_decoder');
 				$htmlHeadBag->setMetaDescription($htmlDecoder->htmlToPlainText($objEvent->teaser));
 			}
 
@@ -158,6 +166,23 @@ class ModuleEventReader extends Events
 			elseif (!$this->cal_keepCanonical)
 			{
 				$htmlHeadBag->setCanonicalUri($urlGenerator->generate($objEvent, array(), UrlGeneratorInterface::ABSOLUTE_URL));
+			}
+		}
+
+		if ($responseContext?->has(JsonLdManager::class))
+		{
+			$pageSchema = $responseContext->get(JsonLdManager::class)->getGraphForSchema(JsonLdManager::SCHEMA_CONTAO)->get(ContaoPageSchema::class);
+
+			// Update the JSON+LD "searchIndexer" setting
+			if ($objEvent->searchIndexer)
+			{
+				$pageSchema['searchIndexer'] = $objEvent->searchIndexer;
+			}
+
+			if ($objCalendar?->protected)
+			{
+				$pageSchema->setProtected(true);
+				$pageSchema->setGroups(StringUtil::deserialize($objCalendar->groups, true));
 			}
 		}
 
@@ -194,6 +219,7 @@ class ModuleEventReader extends Events
 			$objEvent->cssClass .= ' current';
 		}
 
+		$objPage = System::getContainer()->get('contao.routing.page_finder')->getCurrentPage();
 		list($strDate, $strTime) = $this->getDateAndTime($objEvent, $objPage, $intStartTime, $intEndTime, $span);
 
 		$until = '';
@@ -246,12 +272,14 @@ class ModuleEventReader extends Events
 		$objTemplate->class = $objEvent->cssClass ? ' ' . trim($objEvent->cssClass) : '';
 		$objTemplate->recurring = $recurring;
 		$objTemplate->until = $until;
-		$objTemplate->locationLabel = $GLOBALS['TL_LANG']['MSC']['location'];
-		$objTemplate->calendar = CalendarModel::findById($objEvent->pid);
+		$objTemplate->calendar = $objCalendar;
 		$objTemplate->count = 0; // see #74
-		$objTemplate->details = '';
+		$objTemplate->details = Template::once(static fn (): string => '');
 		$objTemplate->hasTeaser = false;
 		$objTemplate->hasReader = true;
+
+		// Backwards compatibility
+		$objTemplate->locationLabel = $GLOBALS['TL_LANG']['MSC']['location'];
 
 		// Clean the RTE output
 		if ($objEvent->teaser)
@@ -263,7 +291,7 @@ class ModuleEventReader extends Events
 		// Display the "read more" button for external/article links
 		if ($objEvent->source != 'default')
 		{
-			$objTemplate->hasDetails = true;
+			$objTemplate->hasDetails = Template::once(static fn (): bool => true);
 			$objTemplate->hasReader = false;
 		}
 
@@ -272,7 +300,7 @@ class ModuleEventReader extends Events
 		{
 			$id = $objEvent->id;
 
-			$objTemplate->details = Template::once(function () use ($id) {
+			$objTemplate->details = Template::once(function () use ($id): string {
 				$strDetails = '';
 				$objElement = ContentModel::findPublishedByPidAndTable($id, 'tl_calendar_events');
 
@@ -287,7 +315,7 @@ class ModuleEventReader extends Events
 				return $strDetails;
 			});
 
-			$objTemplate->hasDetails = Template::once(static function () use ($id) {
+			$objTemplate->hasDetails = Template::once(static function () use ($id): bool {
 				return ContentModel::countPublishedByPidAndTable($id, 'tl_calendar_events') > 0;
 			});
 		}
@@ -419,6 +447,11 @@ class ModuleEventReader extends Events
 
 		$this->Template->event = $objTemplate->parse();
 
+		if ($objCalendar?->protected)
+		{
+			$this->Template->event = "\n<!-- indexer::stop --><!-- indexer::protected -->" . $this->Template->event . "<!-- indexer::continue -->\n";
+		}
+
 		// Tag the event (see #2137)
 		if (System::getContainer()->has('fos_http_cache.http.symfony_response_tagger'))
 		{
@@ -436,7 +469,7 @@ class ModuleEventReader extends Events
 			return;
 		}
 
-		if (!$objCalendar = CalendarModel::findById($objEvent->pid))
+		if (!$objCalendar)
 		{
 			return;
 		}
@@ -473,7 +506,6 @@ class ModuleEventReader extends Events
 		$objConfig->template = $this->com_template;
 		$objConfig->requireLogin = $objCalendar->requireLogin;
 		$objConfig->disableCaptcha = $objCalendar->disableCaptcha;
-		$objConfig->bbcode = $objCalendar->bbcode;
 		$objConfig->moderate = $objCalendar->moderate;
 
 		(new Comments())->addCommentsToTemplate($this->Template, $objConfig, 'tl_calendar_events', $objEvent->id, $arrNotifies);
@@ -518,5 +550,10 @@ class ModuleEventReader extends Events
 		}
 
 		return array($strDate, $strTime);
+	}
+
+	public static function shouldPreload(string $type, PageModel $objPage, Request $request): bool
+	{
+		return $request->attributes->has('auto_item');
 	}
 }

@@ -9,12 +9,12 @@ export default class extends Controller {
     connect() {
         // Create a div to apply the editor to
         this.container = document.createElement('div');
-        this.container.id = this.element.id + '_div';
+        this.container.id = `${this.element.id}_div`;
         this.container.className = this.element.className;
         this.element.parentNode.insertBefore(this.container, this.element.nextSibling);
 
         // Hide the textarea
-        this.element.style['display'] = 'none';
+        this.element.style.display = 'none';
 
         // Instantiate the editor
         this.editor = ace.edit(this.container);
@@ -33,9 +33,8 @@ export default class extends Controller {
 
         // Execute the config callback
         this.element?.configCallback(this.editor);
-
         this.setMaxLines();
-        window.addEventListener('resize', this.setMaxLines.bind(this));
+        this.restorePosition();
     }
 
     disconnect() {
@@ -49,6 +48,35 @@ export default class extends Controller {
         this.disconnect();
     }
 
+    storePosition(event) {
+        if (event.target !== this.element.form) {
+            return;
+        }
+
+        const { row, column } = this.editor.getCursorPosition();
+
+        window.sessionStorage.setItem(
+            this.positionKey,
+            JSON.stringify({ row, column, scrollTop: this.editor.getSession().getScrollTop() }),
+        );
+    }
+
+    restorePosition() {
+        const position = window.sessionStorage.getItem(this.positionKey);
+
+        if (!position) {
+            return;
+        }
+
+        window.sessionStorage.removeItem(this.positionKey);
+
+        const { row, column, scrollTop } = JSON.parse(position);
+
+        this.editor.moveCursorTo(row, column);
+        this.editor.clearSelection();
+        this.editor.getSession().setScrollTop(scrollTop);
+    }
+
     colorChange(event) {
         this.editor.setTheme(`ace/theme/${event.detail.mode === 'dark' ? 'twilight' : 'clouds'}`);
     }
@@ -58,5 +86,9 @@ export default class extends Controller {
             'maxLines',
             Math.floor((window.innerHeight - 320) / Math.floor(12 * this.editor.container.style.lineHeight)),
         );
+    }
+
+    get positionKey() {
+        return `contao_ace_position_${window.location.pathname}${window.location.search}_${this.element.name}`;
     }
 }

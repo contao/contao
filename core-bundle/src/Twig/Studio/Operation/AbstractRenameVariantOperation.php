@@ -2,6 +2,14 @@
 
 declare(strict_types=1);
 
+/*
+ * This file is part of Contao.
+ *
+ * (c) Leo Feyer
+ *
+ * @license LGPL-3.0-or-later
+ */
+
 namespace Contao\CoreBundle\Twig\Studio\Operation;
 
 use Doctrine\DBAL\Connection;
@@ -11,11 +19,22 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * @experimental
  */
-abstract class AbstractRenameVariantOperation extends AbstractOperation
+abstract class AbstractRenameVariantOperation extends AbstractOperation implements OperationDescriptionInterface
 {
+    public function getDescription(): string
+    {
+        return <<<'MARKDOWN'
+            Rename an existing user template variant outside a theme context. Provide identifier_fragment as a non-empty
+            string containing the new variant name without the base identifier or file extension (for example,
+            {"identifier_fragment": "compact"}). Choose an unused name. Omit the fragment to obtain the current fragment
+            and allowed_identifier_fragment_pattern without renaming the file. The operation moves the file and updates
+            its configured database references. The response contains old_identifier and new_identifier.
+            MARKDOWN;
+    }
+
     public function canExecute(OperationContext $context): bool
     {
-        if ($context->isThemeContext()) {
+        if ($context->isThemeContext() || !$this->userTemplateExists($context)) {
             return false;
         }
 
@@ -25,6 +44,7 @@ abstract class AbstractRenameVariantOperation extends AbstractOperation
     public function execute(Request $request, OperationContext $context): Response|null
     {
         preg_match('%^('.preg_quote($this->getPrefix(), '%').'/.+)/(.+)$%', $context->getIdentifier(), $matches);
+
         [, $baseIdentifier, $oldFragment] = $matches;
 
         // Show a confirmation dialog
@@ -43,14 +63,16 @@ abstract class AbstractRenameVariantOperation extends AbstractOperation
         $newStoragePath = "$newIdentifier.{$context->getExtension()}";
 
         if ($this->getUserTemplatesStorage()->fileExists($newStoragePath)) {
-            return $this->error($context, 'message.rename_variant.error');
+            return $this->error($context, 'template_studio.message.rename_variant.error');
         }
 
         // Rename the variant template file
         $this->getUserTemplatesStorage()->move($context->getUserTemplatesStoragePath(), $newStoragePath);
 
-        $this->migrateDatabaseUsages($context->getIdentifier(), $newIdentifier);
+        $this->invalidateTemplateCache($context);
         $this->refreshTemplateHierarchy();
+
+        $this->migrateDatabaseUsages($context->getIdentifier(), $newIdentifier);
 
         return $this->render('@Contao/backend/template_studio/operation/rename_variant_result.stream.html.twig', [
             'old_identifier' => $context->getIdentifier(),
@@ -61,7 +83,6 @@ abstract class AbstractRenameVariantOperation extends AbstractOperation
     public static function getSubscribedServices(): array
     {
         $services = parent::getSubscribedServices();
-
         $services['database_connection'] = Connection::class;
 
         return $services;
@@ -100,7 +121,7 @@ abstract class AbstractRenameVariantOperation extends AbstractOperation
         // Disallow selecting a name of an existing variant
         return \sprintf(
             '^(?!(%s)$).*',
-            implode('|', array_map(preg_quote(...), $existingVariantNames)),
+            implode('|', $existingVariantNames),
         );
     }
 

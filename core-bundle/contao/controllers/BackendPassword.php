@@ -19,28 +19,6 @@ use Symfony\Component\HttpFoundation\Response;
 class BackendPassword extends Backend
 {
 	/**
-	 * Initialize the controller
-	 *
-	 * 1. Import the user
-	 * 2. Call the parent constructor
-	 * 3. Authenticate the user
-	 * 4. Load the language files
-	 * DO NOT CHANGE THIS ORDER!
-	 */
-	public function __construct()
-	{
-		parent::__construct();
-
-		if (!System::getContainer()->get('security.authorization_checker')->isGranted('ROLE_USER'))
-		{
-			throw new AccessDeniedException('Access denied');
-		}
-
-		System::loadLanguageFile('default');
-		System::loadLanguageFile('modules');
-	}
-
-	/**
 	 * Run the controller and parse the password template
 	 *
 	 * @return Response
@@ -48,22 +26,32 @@ class BackendPassword extends Backend
 	public function run()
 	{
 		$container = System::getContainer();
+		$security = $container->get('security.helper');
+		$user = $security->getUser();
+
+		if (!$user instanceof BackendUser || !$security->isGranted('ROLE_USER'))
+		{
+			throw new AccessDeniedException('Access denied');
+		}
+
+		System::loadLanguageFile('default');
+		System::loadLanguageFile('modules');
+
 		$request = $container->get('request_stack')->getCurrentRequest();
 
 		Controller::loadDataContainer('tl_user');
-
-		$user = BackendUser::getInstance();
 
 		$dc = new DC_Table('tl_user');
 		$dc->id = $user->id;
 		$dc->activeRecord = $user;
 
 		$widget = new Password(Password::getAttributesFromDca($GLOBALS['TL_DCA']['tl_user']['fields']['password'], 'password'));
-		$widget->template = 'be_widget_chpw';
 		$widget->dataContainer = $dc;
+		$widget->label = null;
+		$widget->prependLabel = true;
+		$widget->autofocus = true;
 		$widget->password = $GLOBALS['TL_LANG']['MSC']['password'][0];
 		$widget->confirm = $GLOBALS['TL_LANG']['MSC']['confirm'][0];
-		$widget->wizard = Backend::getTogglePasswordWizard('password');
 		$widget->currentRecord = $user->id;
 
 		$objTemplate = new BackendTemplate('be_password');
@@ -129,15 +117,16 @@ class BackendPassword extends Backend
 			$this->reload();
 		}
 
-		$objTemplate->theme = Backend::getTheme();
 		$objTemplate->messages = Message::generate();
-		$objTemplate->language = $GLOBALS['TL_LANGUAGE'];
-		$objTemplate->title = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['pw_new']);
 		$objTemplate->host = Backend::getDecodedHostname();
 		$objTemplate->charset = System::getContainer()->getParameter('kernel.charset');
+
+		// Backwards compatibility
+		$objTemplate->language = $GLOBALS['TL_LANGUAGE'];
+		$objTemplate->title = $GLOBALS['TL_LANG']['MSC']['pw_new'];
 		$objTemplate->headline = $GLOBALS['TL_LANG']['MSC']['pw_new'];
 		$objTemplate->explain = $GLOBALS['TL_LANG']['MSC']['pw_change'];
-		$objTemplate->submitButton = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['continue']);
+		$objTemplate->submitButton = $GLOBALS['TL_LANG']['MSC']['continue'];
 
 		return $objTemplate->getResponse();
 	}

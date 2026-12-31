@@ -73,7 +73,7 @@ abstract class AbstractPageRouteProvider implements RouteProviderInterface
 
         $models = $pages->getModels();
 
-        return array_filter($models, fn (PageModel $model) => $this->pageRegistry->isRoutable($model));
+        return array_filter($models, $this->pageRegistry->isRoutable(...));
     }
 
     /**
@@ -102,12 +102,10 @@ abstract class AbstractPageRouteProvider implements RouteProviderInterface
 
     protected function compareRoutes(Route $a, Route $b, array|null $languages = null): int
     {
-        if ('' !== $a->getHost() && '' === $b->getHost()) {
-            return -1;
-        }
-
-        if ('' === $a->getHost() && '' !== $b->getHost()) {
-            return 1;
+        // Group routes by host so language priorities on other domains cannot affect
+        // their order. Sort empty hosts last as they are fallbacks.
+        if ($a->getHost() !== $b->getHost()) {
+            return strcmp($b->getHost(), $a->getHost()) <=> 0;
         }
 
         /** @var PageModel|null $pageA */
@@ -125,7 +123,7 @@ abstract class AbstractPageRouteProvider implements RouteProviderInterface
         $langA = null;
         $langB = null;
 
-        if (null !== $languages && $pageA->rootLanguage !== $pageB->rootLanguage) {
+        if (null !== $languages && ($pageA->rootLanguage !== $pageB->rootLanguage || $pageA->domain !== $pageB->domain)) {
             $fallbackA = LocaleUtil::getFallbacks($pageA->rootLanguage);
             $fallbackB = LocaleUtil::getFallbacks($pageB->rootLanguage);
             $langA = $this->getLocalePriority($fallbackA, $fallbackB, $languages);
@@ -148,22 +146,14 @@ abstract class AbstractPageRouteProvider implements RouteProviderInterface
             if ($pageB->rootIsFallback && !$pageA->rootIsFallback) {
                 return 1;
             }
-        } else {
-            if (null === $langA && null !== $langB) {
-                return 1;
-            }
-
-            if (null !== $langA && null === $langB) {
-                return -1;
-            }
-
-            if ($langA < $langB) {
-                return -1;
-            }
-
-            if ($langA > $langB) {
-                return 1;
-            }
+        } elseif (null === $langA && null !== $langB) {
+            return 1;
+        } elseif (null === $langB) {
+            return -1;
+        } elseif ($langA < $langB) {
+            return -1;
+        } elseif ($langA > $langB) {
+            return 1;
         }
 
         if ('root' !== $pageA->type && 'root' === $pageB->type) {
@@ -181,7 +171,7 @@ abstract class AbstractPageRouteProvider implements RouteProviderInterface
         $pathA = $a instanceof PageRoute && $a->getUrlSuffix() ? substr($a->getPath(), 0, -\strlen($a->getUrlSuffix())) : $a->getPath();
         $pathB = $b instanceof PageRoute && $b->getUrlSuffix() ? substr($b->getPath(), 0, -\strlen($b->getUrlSuffix())) : $b->getPath();
 
-        // Prioritize the default behaviour when "requireItem" is enabled
+        // Prioritize the default behavior when "requireItem" is enabled
         if ($pathA === $pathB && str_ends_with($pathA, '{!parameters}')) {
             $paramA = $a->getRequirement('parameters');
             $paramB = $b->getRequirement('parameters');

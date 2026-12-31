@@ -45,7 +45,7 @@ class ModuleSubscribe extends Module
 			$objTemplate->title = $this->headline;
 			$objTemplate->id = $this->id;
 			$objTemplate->link = $this->name;
-			$objTemplate->href = StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id)));
+			$objTemplate->href = System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id));
 
 			return $objTemplate->parse();
 		}
@@ -94,10 +94,19 @@ class ModuleSubscribe extends Module
 				'name' => 'subscribe_' . $this->id,
 				'label' => $GLOBALS['TL_LANG']['MSC']['securityQuestion'],
 				'inputType' => 'captcha',
-				'eval' => array('mandatory'=>true)
+				'eval' => array('mandatory'=>true, 'required'=>true)
 			);
 
-			$objWidget = new FormCaptcha(FormCaptcha::getAttributesFromDca($arrField, $arrField['name']));
+			/** @var class-string<FormCaptcha> $strClass */
+			$strClass = $GLOBALS['TL_FFL']['captcha'] ?? null;
+
+			// Fallback to default if the class is not defined
+			if (!class_exists($strClass))
+			{
+				$strClass = FormCaptcha::class;
+			}
+
+			$objWidget = new $strClass($strClass::getAttributesFromDca($arrField, $arrField['name']));
 		}
 
 		$strFormId = 'tl_subscribe_' . $this->id;
@@ -126,9 +135,9 @@ class ModuleSubscribe extends Module
 		{
 			$flashBag = $session->getFlashBag();
 
-			if ($flashBag->has('nl_confirm'))
+			if ($flashBag->has('nl_confirm_' . $this->id))
 			{
-				$arrMessages = $flashBag->get('nl_confirm');
+				$arrMessages = $flashBag->get('nl_confirm_' . $this->id);
 
 				$this->Template->mclass = 'confirm';
 				$this->Template->message = $arrMessages[0];
@@ -150,12 +159,14 @@ class ModuleSubscribe extends Module
 		// Default template variables
 		$this->Template->channels = $arrChannels;
 		$this->Template->showChannels = !$this->nl_hideChannels;
-		$this->Template->submit = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['subscribe']);
-		$this->Template->channelsLabel = $GLOBALS['TL_LANG']['MSC']['nl_channels'];
-		$this->Template->emailLabel = $GLOBALS['TL_LANG']['MSC']['emailAddress'];
+		$this->Template->submit = $GLOBALS['TL_LANG']['MSC']['subscribe'];
 		$this->Template->formId = $strFormId;
 		$this->Template->id = $this->id;
 		$this->Template->text = $this->nl_text;
+
+		// Backwards compatibility
+		$this->Template->channelsLabel = $GLOBALS['TL_LANG']['MSC']['nl_channels'];
+		$this->Template->emailLabel = $GLOBALS['TL_LANG']['MSC']['emailAddress'];
 	}
 
 	/**
@@ -219,6 +230,15 @@ class ModuleSubscribe extends Module
 
 			$optInToken->confirm();
 
+			// Remove the deny list entries (see #4999)
+			foreach ($arrRecipients as $objRecipient)
+			{
+				if ($objDenyList = NewsletterDenyListModel::findByHashAndPid(md5($objRecipient->email), $objRecipient->pid))
+				{
+					$objDenyList->delete();
+				}
+			}
+
 			// HOOK: post activation callback
 			if (isset($GLOBALS['TL_HOOKS']['activateRecipient']) && \is_array($GLOBALS['TL_HOOKS']['activateRecipient']))
 			{
@@ -279,6 +299,17 @@ class ModuleSubscribe extends Module
 
 		$this->Template->selectedChannels = $arrChannels;
 
+		// Validate the captcha before checking for new subscriptions
+		if ($objWidget !== null)
+		{
+			$objWidget->validate();
+
+			if ($objWidget->hasErrors())
+			{
+				return false;
+			}
+		}
+
 		// Check if there are any new subscriptions
 		$arrSubscriptions = array();
 
@@ -295,17 +326,6 @@ class ModuleSubscribe extends Module
 			$this->Template->message = $GLOBALS['TL_LANG']['ERR']['subscribed'];
 
 			return false;
-		}
-
-		// Validate the captcha
-		if ($objWidget !== null)
-		{
-			$objWidget->validate();
-
-			if ($objWidget->hasErrors())
-			{
-				return false;
-			}
 		}
 
 		return array($varInput, $arrChannels);
@@ -342,12 +362,6 @@ class ModuleSubscribe extends Module
 			$objRecipient->addedOn = $time;
 			$objRecipient->save();
 
-			// Remove the deny list entry (see #4999)
-			if (($objDenyList = NewsletterDenyListModel::findByHashAndPid(md5($strEmail), $id)) !== null)
-			{
-				$objDenyList->delete();
-			}
-
 			$arrRelated['tl_newsletter_recipients'][] = $objRecipient->id;
 		}
 
@@ -383,7 +397,7 @@ class ModuleSubscribe extends Module
 			}
 		}
 
-		System::getContainer()->get('request_stack')->getSession()->getFlashBag()->set('nl_confirm', $GLOBALS['TL_LANG']['MSC']['nl_confirm']);
+		System::getContainer()->get('request_stack')->getSession()->getFlashBag()->set('nl_confirm_' . $this->id, $GLOBALS['TL_LANG']['MSC']['nl_confirm']);
 
 		$this->reload();
 	}

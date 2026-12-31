@@ -20,42 +20,33 @@ class LayoutFeedOptionsListenerTest extends ContaoTestCase
 {
     public function testReturnsAllNewsFeeds(): void
     {
-        $pageAdapter = $this->mockAdapter(['findByType']);
+        $pageAdapter = $this->createAdapterMock(['findByType']);
         $pageAdapter
             ->expects($this->once())
             ->method('findByType')
             ->with('news_feed')
             ->willReturn(
                 [
-                    $this->mockClassWithProperties(
-                        PageModel::class,
-                        [
-                            'id' => 1,
-                            'title' => 'Example Feed',
-                            'feedFormat' => 'rss',
-                        ],
-                    ),
-                    $this->mockClassWithProperties(
-                        PageModel::class,
-                        [
-                            'id' => 2,
-                            'title' => 'Example Feed',
-                            'feedFormat' => 'atom',
-                        ],
-                    ),
-                    $this->mockClassWithProperties(
-                        PageModel::class,
-                        [
-                            'id' => 3,
-                            'title' => 'Example Feed',
-                            'feedFormat' => 'json',
-                        ],
-                    ),
+                    $this->createClassWithPropertiesStub(PageModel::class, [
+                        'id' => 1,
+                        'title' => 'Example Feed',
+                        'feedFormat' => 'rss',
+                    ]),
+                    $this->createClassWithPropertiesStub(PageModel::class, [
+                        'id' => 2,
+                        'title' => 'Example Feed',
+                        'feedFormat' => 'atom',
+                    ]),
+                    $this->createClassWithPropertiesStub(PageModel::class, [
+                        'id' => 3,
+                        'title' => 'Example Feed',
+                        'feedFormat' => 'json',
+                    ]),
                 ],
             )
         ;
 
-        $framework = $this->mockContaoFramework([PageModel::class => $pageAdapter]);
+        $framework = $this->createContaoFrameworkStub([PageModel::class => $pageAdapter]);
         $listener = new LayoutFeedOptionsListener($framework);
 
         $this->assertSame(
@@ -70,7 +61,7 @@ class LayoutFeedOptionsListenerTest extends ContaoTestCase
 
     public function testReturnsEmptyArrayIfNoFeedsExist(): void
     {
-        $pageAdapter = $this->mockAdapter(['findByType']);
+        $pageAdapter = $this->createAdapterMock(['findByType']);
         $pageAdapter
             ->expects($this->once())
             ->method('findByType')
@@ -78,7 +69,7 @@ class LayoutFeedOptionsListenerTest extends ContaoTestCase
             ->willReturn(null)
         ;
 
-        $framework = $this->mockContaoFramework([PageModel::class => $pageAdapter]);
+        $framework = $this->createContaoFrameworkStub([PageModel::class => $pageAdapter]);
         $listener = new LayoutFeedOptionsListener($framework);
 
         $this->assertSame([], $listener());

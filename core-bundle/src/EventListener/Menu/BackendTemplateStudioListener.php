@@ -12,14 +12,13 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\EventListener\Menu;
 
-use Contao\CoreBundle\Controller\BackendTemplateStudioController;
+use Contao\CoreBundle\Controller\Backend\TemplateStudioController;
 use Contao\CoreBundle\Event\MenuEvent;
 use Knp\Menu\Util\MenuManipulator;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\RouterInterface;
-use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * @internal
@@ -31,7 +30,6 @@ class BackendTemplateStudioListener
         private readonly Security $security,
         private readonly RouterInterface $router,
         private readonly RequestStack $requestStack,
-        private readonly TranslatorInterface $translator,
         private readonly bool $templateStudioEnabled,
     ) {
     }
@@ -61,16 +59,16 @@ class BackendTemplateStudioListener
 
         $templateStudioNode = $event->getFactory()
             ->createItem('template-studio')
-            ->setLabel('Template Studio')
+            ->setLabel('MOD.template_studio.0')
+            ->setExtra('translation_domain', 'contao_modules')
+            ->setExtra('title', 'MOD.template_studio.1')
             ->setUri($this->router->generate('contao_template_studio'))
-            ->setLinkAttribute('class', 'navigation template-studio')
-            ->setLinkAttribute('title', $this->translator->trans('MOD.template_studio', [], 'contao_modules'))
-            ->setCurrent(BackendTemplateStudioController::class === $request->get('_controller'))
+            ->setCurrent(TemplateStudioController::class === $request->attributes->get('_controller'))
         ;
 
         $categoryNode->addChild($templateStudioNode);
 
         // Add the node before the legacy templates module.
-        (new MenuManipulator())->moveToPosition($templateStudioNode, 1);
+        new MenuManipulator()->moveToPosition($templateStudioNode, 1);
     }
 }

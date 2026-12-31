@@ -2,10 +2,43 @@
   "entrypoints": {
     "backend": {
       "css": [
-        "/bundles/contaocore/backend.1ca1bd26.css"
+        "/bundles/contaocore/backend.dc47d45a.css"
       ],
       "js": [
-        "/bundles/contaocore/backend.5fed1865.js"
+        "/bundles/contaocore/backend.6d88beb3.js"
+      ]
+    },
+    "navigation": {
+      "css": [
+        "/bundles/contaocore/navigation.87b0fe2d.css"
+      ],
+      "js": [
+        "/bundles/contaocore/navigation.85a29788.js"
+      ]
+    },
+    "passkey_login": {
+      "js": [
+        "/bundles/contaocore/passkey_login.b02349f0.js"
+      ]
+    },
+    "passkey_create": {
+      "js": [
+        "/bundles/contaocore/passkey_create.0e3a19e1.js"
+      ]
+    },
+    "login": {
+      "css": [
+        "/bundles/contaocore/login.4fed64ab.css"
+      ]
+    },
+    "hugerte": {
+      "css": [
+        "/bundles/contaocore/hugerte.84b1625a.css"
+      ]
+    },
+    "hugerte-dark": {
+      "css": [
+        "/bundles/contaocore/hugerte-dark.fbda69ff.css"
       ]
     }
   }

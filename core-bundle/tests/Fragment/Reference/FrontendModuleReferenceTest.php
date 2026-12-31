@@ -20,7 +20,7 @@ class FrontendModuleReferenceTest extends TestCase
 {
     public function testCreatesTheControllerNameFromTheModelType(): void
     {
-        $model = $this->mockClassWithProperties(ModuleModel::class, ['type' => 'foobar']);
+        $model = $this->createClassWithPropertiesStub(ModuleModel::class, ['type' => 'foobar']);
 
         $reference = new FrontendModuleReference($model);
         $this->assertSame(FrontendModuleReference::TAG_NAME.'.foobar', $reference->controller);
@@ -28,7 +28,7 @@ class FrontendModuleReferenceTest extends TestCase
 
     public function testAddsTheSectionAttribute(): void
     {
-        $model = $this->createMock(ModuleModel::class);
+        $model = $this->createStub(ModuleModel::class);
 
         $reference = new FrontendModuleReference($model);
         $this->assertSame('main', $reference->attributes['section']);
@@ -38,5 +38,18 @@ class FrontendModuleReferenceTest extends TestCase
 
         $reference = new FrontendModuleReference($model, 'footer');
         $this->assertSame('footer', $reference->attributes['section']);
+    }
+
+    public function testGetsModelAndSectionFromReference(): void
+    {
+        $model = $this->createClassWithPropertiesStub(ModuleModel::class, ['id' => 42]);
+
+        $reference = new FrontendModuleReference($model, 'header');
+        $this->assertSame(42, $reference->getModuleModel());
+        $this->assertSame('header', $reference->getSection());
+
+        $reference = new FrontendModuleReference($model, 'footer', inline: true);
+        $this->assertSame($model, $reference->getModuleModel());
+        $this->assertSame('footer', $reference->getSection());
     }
 }

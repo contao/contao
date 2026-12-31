@@ -63,7 +63,7 @@ class FilesystemItemIterator implements \IteratorAggregate, \Countable
     }
 
     /**
-     * @param callable(FilesystemItem):bool $filter
+     * @param callable(FilesystemItem): bool $filter
      */
     public function filter(callable $filter): self
     {
@@ -101,7 +101,7 @@ class FilesystemItemIterator implements \IteratorAggregate, \Countable
                 SortMode::pathNaturalDescending => static fn (FilesystemItem $a, FilesystemItem $b): int => -strnatcasecmp($a->getPath(), $b->getPath()),
                 SortMode::lastModifiedAscending => static fn (FilesystemItem $a, FilesystemItem $b): int => $a->getLastModified() <=> $b->getLastModified(),
                 SortMode::lastModifiedDescending => static fn (FilesystemItem $a, FilesystemItem $b): int => $b->getLastModified() <=> $a->getLastModified(),
-                SortMode::mediaTypePriority => static fn (FilesystemItem $a, FilesystemItem $b): int => self::sortByMediaTypePriority($a, $b),
+                SortMode::mediaTypePriority => self::sortByMediaTypePriority(...),
             },
         );
 
@@ -109,7 +109,7 @@ class FilesystemItemIterator implements \IteratorAggregate, \Countable
     }
 
     /**
-     * @param callable(FilesystemItem):bool $condition
+     * @param callable(FilesystemItem): bool $condition
      */
     public function any(callable $condition): bool
     {
@@ -123,7 +123,7 @@ class FilesystemItemIterator implements \IteratorAggregate, \Countable
     }
 
     /**
-     * @param callable(FilesystemItem):bool $condition
+     * @param callable(FilesystemItem): bool $condition
      */
     public function all(callable $condition): bool
     {
