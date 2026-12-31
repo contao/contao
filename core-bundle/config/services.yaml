@@ -1353,9 +1353,10 @@ services:
         class: Contao\CoreBundle\Security\User\BackendUserFactory
         public: true
         arguments:
-            $framework: '@contao.framework'
-            $connection: '@database_connection'
-            $permissionFields: '%contao.security.permission_fields%'
+            - '@contao.framework'
+            - '@database_connection'
+            - '@clock'
+            - '%contao.security.permission_fields%'
 
     contao.security.backend_user_provider:
         class: Contao\CoreBundle\Security\User\ContaoUserProvider

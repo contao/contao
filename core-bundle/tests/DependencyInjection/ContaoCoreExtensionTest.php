@@ -82,8 +82,10 @@ class ContaoCoreExtensionTest extends TestCase
     {
         $registrations = new ContainerBuilder();
         $registrations->registerExtension(new ContaoCoreExtension());
+
         BackendUserFactory::registerPermissionFields($registrations, 'news');
         BackendUserFactory::registerPermissionFields($registrations, 'calendars', 'news');
+
         $registrations->loadFromExtension('contao', ['security' => ['permission_fields' => ['custom']]]);
 
         $container = $this->getContainerBuilder($registrations->getExtensionConfig('contao'));

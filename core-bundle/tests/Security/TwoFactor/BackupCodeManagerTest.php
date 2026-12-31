@@ -83,10 +83,11 @@ class BackupCodeManagerTest extends TestCase
 
     public function testInvalidatesBackupCode(): void
     {
+        $remainingCode = '$2y$04$77eT1qrNoPVw7NZedUe3xuGgPDrxgAETi0jvq46yq2eUHMMfQ34Ei'; // 0082ec-b95f03
         $backupCodes = json_encode(
             [
                 '$2y$04$fHlPcz85jpnvCsgNzGRRauZqAoLHE34Ye5RCxoEoQF6T04uuzQCiW', // 4ead45-4ea70a
-                '$2y$04$77eT1qrNoPVw7NZedUe3xuGgPDrxgAETi0jvq46yq2eUHMMfQ34Ei', // 0082ec-b95f03
+                $remainingCode,
             ],
             JSON_THROW_ON_ERROR,
         );
@@ -96,6 +97,7 @@ class BackupCodeManagerTest extends TestCase
             ->method('getTable')
             ->willReturn('tl_user')
         ;
+
         $user->id = 1;
         $user->backupCodes = $backupCodes;
 
@@ -105,13 +107,7 @@ class BackupCodeManagerTest extends TestCase
             ->method('update')
             ->with(
                 'tl_user',
-                $this->callback(
-                    static function (array $data): bool {
-                        $codes = json_decode($data['backupCodes'], true);
-
-                        return 1 === \count($codes) && '$2y$10$Ie2VHgQLiNTfAI1kDV19U.i9dsvIE4tt3h75rpVHnoWqJFS0Lq1Yy' === $codes[0];
-                    },
-                ),
+                ['backupCodes' => json_encode([$remainingCode], JSON_THROW_ON_ERROR)],
                 ['id' => 1],
             )
         ;
@@ -127,31 +123,31 @@ class BackupCodeManagerTest extends TestCase
             ->method('getTable')
             ->willReturn('tl_user')
         ;
+
         $user->id = 1;
+
+        $hashedBackupCodes = [];
 
         $connection = $this->createMock(Connection::class);
         $connection
             ->expects($this->once())
             ->method('update')
-            ->with(
-                'tl_user',
-                $this->callback(
-                    static function (array $data): bool {
-                        $codes = json_decode($data['backupCodes'], true);
+            ->with('tl_user', $this->isArray(), ['id' => 1])
+            ->willReturnCallback(
+                static function (string $table, array $data) use (&$hashedBackupCodes): int {
+                    $hashedBackupCodes = json_decode($data['backupCodes'], true, 512, JSON_THROW_ON_ERROR);
 
-                        return 10 === \count($codes);
-                    },
-                ),
-                ['id' => 1],
+                    return 1;
+                },
             )
         ;
 
-        $backupCodeManager = new BackupCodeManager($connection);
+        $backupCodeManager = new BackupCodeManager($connection, ['cost' => 4]);
         $backupCodes = $backupCodeManager->generateBackupCodes($user);
 
         $this->assertCount(10, $backupCodes);
 
-        $hashedBackupCodes = json_decode($user->backupCodes, true, 512, JSON_THROW_ON_ERROR);
+        $this->assertTrue(password_verify($backupCodes[0], $hashedBackupCodes[0]));
         $this->assertCount(10, $hashedBackupCodes);
         $this->assertStringStartsWith('$2y$04$', $hashedBackupCodes[0]);
         $this->assertMatchesRegularExpression('/[a-f0-9]{6}-[a-f0-9]{6}/', $backupCodes[0]);

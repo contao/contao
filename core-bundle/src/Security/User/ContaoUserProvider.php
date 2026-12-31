@@ -55,6 +55,8 @@ class ContaoUserProvider implements UserProviderInterface, PasswordUpgraderInter
 
     public function loadUserById(int $id): User
     {
+        $this->framework->initialize();
+
         $data = $this->getUserData('id', $id);
 
         if (null !== $data) {

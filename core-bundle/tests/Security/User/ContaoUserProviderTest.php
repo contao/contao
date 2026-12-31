@@ -35,6 +35,7 @@ class ContaoUserProviderTest extends TestCase
 
         $container = $this->getContainerWithContaoConfiguration();
         $container->set('database_connection', $this->createStub(Connection::class));
+
         System::setContainer($container);
 
         $GLOBALS['TL_MODELS']['tl_user'] = UserModel::class;
@@ -52,6 +53,7 @@ class ContaoUserProviderTest extends TestCase
     public function testLoadsUsersByUsername(): void
     {
         $user = $this->createStub(BackendUser::class);
+
         $connection = $this->createMock(Connection::class);
         $connection
             ->expects($this->once())
@@ -65,7 +67,6 @@ class ContaoUserProviderTest extends TestCase
             ->method('getTable')
             ->willReturn('tl_user')
         ;
-
         $userFactory
             ->expects($this->once())
             ->method('create')
@@ -87,6 +88,7 @@ class ContaoUserProviderTest extends TestCase
     public function testLoadsUsersById(): void
     {
         $user = $this->createStub(BackendUser::class);
+
         $connection = $this->createMock(Connection::class);
         $connection
             ->expects($this->once())
@@ -100,7 +102,6 @@ class ContaoUserProviderTest extends TestCase
             ->method('getTable')
             ->willReturn('tl_user')
         ;
-
         $userFactory
             ->expects($this->once())
             ->method('create')
@@ -114,7 +115,13 @@ class ContaoUserProviderTest extends TestCase
             ->willReturnArgument(0)
         ;
 
-        $provider = $this->getProvider(null, $connection, $userFactory, $virtualFieldsHandler);
+        $framework = $this->createMock(ContaoFramework::class);
+        $framework
+            ->expects($this->once())
+            ->method('initialize')
+        ;
+
+        $provider = $this->getProvider($framework, $connection, $userFactory, $virtualFieldsHandler);
 
         $this->assertSame($user, $provider->loadUserById(1));
     }
@@ -151,12 +158,10 @@ class ContaoUserProviderTest extends TestCase
             ->method('getTable')
             ->willReturn('tl_user')
         ;
-
         $userFactory
             ->method('supportsClass')
             ->willReturn(true)
         ;
-
         $userFactory
             ->method('create')
             ->willReturn($user)
@@ -219,7 +224,6 @@ class ContaoUserProviderTest extends TestCase
             ->method('supportsClass')
             ->willReturn(true)
         ;
-
         $userFactory
             ->method('getTable')
             ->willReturn('tl_user')

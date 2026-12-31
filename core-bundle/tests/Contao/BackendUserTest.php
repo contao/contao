@@ -13,9 +13,9 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Contao;
 
 use Contao\Config;
-use Contao\CoreBundle\Security\User\BackendUser;
 use Contao\CoreBundle\Security\Authentication\Token\TokenChecker;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
+use Contao\CoreBundle\Security\User\BackendUser;
 use Contao\Database;
 use Contao\Environment;
 use Contao\System;
@@ -61,5 +61,17 @@ class BackendUserTest extends ContaoTestCase
         $this->assertSame('virtual-user', $user->getUserIdentifier());
         $this->assertFalse($user->isAdmin);
         $this->assertSame([], $user->groups);
+    }
+
+    public function testRestoresRolesAndTwoFactorFingerprintFromSession(): void
+    {
+        System::setContainer($this->getContainerWithContaoConfiguration());
+
+        $user = new BackendUser(['id' => 1, 'username' => 'foobar', 'useTwoFactor' => true, 'secret' => 'secret'], ['ROLE_USER', 'ROLE_CUSTOM']);
+        $restored = unserialize(serialize($user));
+
+        $this->assertSame('foobar', $restored->getUserIdentifier());
+        $this->assertSame(['ROLE_USER', 'ROLE_CUSTOM'], $restored->getRoles());
+        $this->assertSame($user->getTwoFactorFingerprint(), $restored->getTwoFactorFingerprint());
     }
 }

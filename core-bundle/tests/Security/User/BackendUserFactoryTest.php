@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Security\User;
 
+use Contao\Config;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\User\BackendUser;
@@ -30,6 +31,8 @@ class BackendUserFactoryTest extends TestCase
     protected function tearDown(): void
     {
         unset($GLOBALS['TL_MIME']);
+
+        $this->resetStaticProperties([Config::class, System::class]);
 
         parent::tearDown();
     }
@@ -186,6 +189,7 @@ class BackendUserFactoryTest extends TestCase
 
         $dateTime = new \DateTimeImmutable();
         $time = $dateTime->getTimestamp();
+
         $clock = $this->createStub(ClockInterface::class);
         $clock
             ->method('now')
@@ -230,6 +234,7 @@ class BackendUserFactoryTest extends TestCase
 
         $dateTime = new \DateTimeImmutable();
         $time = $dateTime->getTimestamp();
+
         $clock = $this->createStub(ClockInterface::class);
         $clock
             ->method('now')

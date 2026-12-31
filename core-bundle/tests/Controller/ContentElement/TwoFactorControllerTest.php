@@ -50,7 +50,6 @@ class TwoFactorControllerTest extends ContentElementTestCase
         $container = $this->getContainerWithFrameworkTemplate($this->createStub(BackendUser::class), true);
 
         $controller = $this->getController();
-
         $controller->setContainer($container);
 
         $model = $this->createClassWithPropertiesStub(ContentModel::class);
@@ -66,7 +65,6 @@ class TwoFactorControllerTest extends ContentElementTestCase
         $container = $this->getContainerWithFrameworkTemplate($this->createStub(BackendUser::class), true);
 
         $controller = $this->getController();
-
         $controller->setContainer($container);
 
         $model = $this->createClassWithPropertiesStub(ContentModel::class);
@@ -82,7 +80,6 @@ class TwoFactorControllerTest extends ContentElementTestCase
         $container = $this->getContainerWithFrameworkTemplate();
 
         $controller = $this->getController();
-
         $controller->setContainer($container);
 
         $model = $this->createClassWithPropertiesStub(ContentModel::class);
@@ -103,7 +100,6 @@ class TwoFactorControllerTest extends ContentElementTestCase
         $container = $this->getContainerWithFrameworkTemplate($user, true);
 
         $controller = $this->getController();
-
         $controller->setContainer($container);
 
         $model = $this->createClassWithPropertiesStub(ContentModel::class);
@@ -123,7 +119,6 @@ class TwoFactorControllerTest extends ContentElementTestCase
         $container = $this->getContainerWithFrameworkTemplate($user, true);
 
         $controller = $this->getController();
-
         $controller->setContainer($container);
 
         $model = $this->createClassWithPropertiesStub(ContentModel::class);
@@ -192,7 +187,6 @@ class TwoFactorControllerTest extends ContentElementTestCase
         $container = $this->getContainerWithFrameworkTemplate($user, true);
 
         $controller = $this->getController();
-
         $controller->setContainer($container);
 
         $model = $this->createClassWithPropertiesStub(ContentModel::class);
@@ -335,7 +329,6 @@ class TwoFactorControllerTest extends ContentElementTestCase
         $container = $this->getContainerWithFrameworkTemplate($user, true);
 
         $controller = $this->getController();
-
         $controller->setContainer($container);
 
         $model = $this->createClassWithPropertiesStub(ContentModel::class);

@@ -74,6 +74,7 @@ class TrustedDeviceManagerTest extends TestCase
             ->method('getTable')
             ->willReturn('tl_user')
         ;
+
         $user->id = 1;
 
         $query = $this->getMockBuilder(Query::class)
@@ -81,7 +82,6 @@ class TrustedDeviceManagerTest extends TestCase
             ->onlyMethods(['execute'])
             ->getMock()
         ;
-
         $query
             ->expects($this->once())
             ->method('execute')
@@ -93,22 +93,18 @@ class TrustedDeviceManagerTest extends TestCase
             ->method('select')
             ->willReturnSelf()
         ;
-
         $queryBuilder
             ->method('from')
             ->willReturnSelf()
         ;
-
         $queryBuilder
             ->method('andWhere')
             ->willReturnSelf()
         ;
-
         $queryBuilder
             ->method('setParameter')
             ->willReturnSelf()
         ;
-
         $queryBuilder
             ->method('getQuery')
             ->willReturn($query)
@@ -120,7 +116,6 @@ class TrustedDeviceManagerTest extends TestCase
             ->method('createQueryBuilder')
             ->willReturn($queryBuilder)
         ;
-
         $entityManager
             ->expects($this->once())
             ->method('flush')

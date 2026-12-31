@@ -384,7 +384,7 @@ abstract class User extends System implements UserInterface, EquatableInterface,
 
 	public function __unserialize(array $data): void
 	{
-		if (array_keys($data) != array('id', 'username', 'password', 'disable', 'start', 'stop', 'twoFactorFingerprint'))
+		if (array_keys($data) != array('id', 'username', 'password', 'disable', 'start', 'stop', 'roles', 'twoFactorFingerprint'))
 		{
 			// Backwards compatibility
 			if (array_keys($data) != array('id', 'username', 'password', 'disable', 'start', 'stop', 'roles'))

@@ -178,7 +178,7 @@ class LinkInsertTagTest extends TestCase
 
         $listener = new LinkInsertTag(
             $this->createContaoFrameworkStub([PageModel::class => $pages]),
-            $this->createStub(TokenChecker::class),
+            $this->createStub(Security::class),
             $this->createStub(ContentUrlGenerator::class),
         );
 
