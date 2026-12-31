@@ -16,12 +16,12 @@ use Contao\ContentModel;
 use Contao\CoreBundle\Cache\CacheTagManager;
 use Contao\CoreBundle\Controller\ContentElement\CloseAccountController;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
+use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
 use Contao\CoreBundle\Twig\FragmentTemplate;
-use Contao\FilesModel;
 use Contao\FrontendUser;
 use Contao\MemberModel;
 use Contao\PageModel;
@@ -190,9 +190,6 @@ class CloseAccountControllerTest extends ContentElementTestCase
         $homeDirUuid = Uuid::fromString('f81d4fae-7dec-11d0-a765-00a0c91e6bf6');
         $memberModel->homeDir = $homeDirUuid->toBinary();
 
-        $filesModel = $this->createClassWithPropertiesStub(FilesModel::class);
-        $filesModel->path = 'files/path/to/homedir/';
-
         $contentUrlGenerator = $this->createMock(ContentUrlGenerator::class);
         $contentUrlGenerator
             ->expects($this->once())
@@ -215,7 +212,7 @@ class CloseAccountControllerTest extends ContentElementTestCase
         $virtualFileSystem->write('path/to/homedir/file.txt', 'personal data');
 
         $controller = new CloseAccountController(
-            $this->mockFrameworkWithTemplate($memberModel, $filesModel, $this->createClassWithPropertiesStub(PageModel::class)),
+            $this->mockFrameworkWithTemplate($memberModel, $this->createClassWithPropertiesStub(PageModel::class)),
             $this->mockEventDispatcher(),
             $this->mockSecurity(),
             $contentUrlGenerator,
@@ -249,6 +246,65 @@ class CloseAccountControllerTest extends ContentElementTestCase
             $virtualFileSystem->directoryExists('path/to/homedir'),
             'Home directory files/path/to/homedir was not deleted.',
         );
+    }
+
+    public function testDeletesMemberIfHomeDirectoryIsNotInDbafs(): void
+    {
+        $user = $this->createClassWithPropertiesStub(FrontendUser::class);
+
+        $container = $this->getContainerWithFrameworkTemplate($user, true);
+
+        $memberModel = $this->createMock(MemberModel::class);
+        $memberModel->assignDir = true;
+        $memberModel->homeDir = Uuid::fromString('f81d4fae-7dec-11d0-a765-00a0c91e6bf6')->toBinary();
+        $memberModel
+            ->expects($this->once())
+            ->method('delete')
+        ;
+
+        $contentUrlGenerator = $this->createStub(ContentUrlGenerator::class);
+        $contentUrlGenerator
+            ->method('generate')
+            ->willReturn('/')
+        ;
+
+        $dbafsManager = $this->createStub(DbafsManager::class);
+        $dbafsManager
+            ->method('resolveUuid')
+            ->willThrowException(new UnableToResolveUuidException(Uuid::v4()))
+        ;
+
+        $virtualFileSystem = new VirtualFilesystem(
+            (new MountManager())->mount(new InMemoryFilesystemAdapter()),
+            $dbafsManager,
+            'files',
+        );
+
+        $controller = new CloseAccountController(
+            $this->mockFrameworkWithTemplate($memberModel, $this->createClassWithPropertiesStub(PageModel::class)),
+            $this->mockEventDispatcher(),
+            $this->mockSecurity(),
+            $contentUrlGenerator,
+            $this->mockLogger(),
+            $virtualFileSystem,
+        );
+
+        $controller->setContainer($container);
+
+        $model = $this->createClassWithPropertiesMock(ContentModel::class, ['reg_close' => 'close_delete', 'reg_deleteDir' => true, 'jumpTo' => 1]);
+        $model
+            ->expects($this->once())
+            ->method('cloneDetached')
+            ->willReturn($this->createStub(ContentModel::class))
+        ;
+
+        $request = new Request();
+        $request->request->set('FORM_SUBMIT', 'tl_close_account_');
+        $request->request->set('password', '12345678');
+
+        $response = $controller($request, $model, 'main');
+
+        $this->assertSame(Response::HTTP_FOUND, $response->getStatusCode());
     }
 
     private function mockSecurity(): MockObject&Security
@@ -285,7 +341,7 @@ class CloseAccountControllerTest extends ContentElementTestCase
         return $eventDispatcher;
     }
 
-    private function mockFrameworkWithTemplate(MemberModel|null $member = null, FilesModel|null $homeDir = null, PageModel|null $jumpTo = null): ContaoFramework|Stub
+    private function mockFrameworkWithTemplate(MemberModel|null $member = null, PageModel|null $jumpTo = null): ContaoFramework|Stub
     {
         $template = new FragmentTemplate('close_account', static fn () => new Response());
 
@@ -293,12 +349,6 @@ class CloseAccountControllerTest extends ContentElementTestCase
         $memberModel
             ->method('findById')
             ->willReturn($member)
-        ;
-
-        $filesModel = $this->createAdapterStub(['findByUuid']);
-        $filesModel
-            ->method('findByUuid')
-            ->willReturn($homeDir)
         ;
 
         $pageModel = $this->createAdapterStub(['findById']);
@@ -309,7 +359,6 @@ class CloseAccountControllerTest extends ContentElementTestCase
 
         $framework = $this->createContaoFrameworkStub([
             MemberModel::class => $memberModel,
-            FilesModel::class => $filesModel,
             PageModel::class => $pageModel,
         ]);
 

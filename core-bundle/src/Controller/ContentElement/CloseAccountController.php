@@ -15,12 +15,12 @@ namespace Contao\CoreBundle\Controller\ContentElement;
 use Contao\ContentModel;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsContentElement;
 use Contao\CoreBundle\Event\CloseAccountEvent;
+use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Form\Type\CloseAccountType;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
 use Contao\CoreBundle\Twig\FragmentTemplate;
-use Contao\FilesModel;
 use Contao\FrontendUser;
 use Contao\Idna;
 use Contao\MemberModel;
@@ -70,11 +70,12 @@ class CloseAccountController extends AbstractContentElementController
             $this->eventDispatcher->dispatch(new CloseAccountEvent($member, $model->cloneDetached()));
 
             if ('close_delete' === $model->reg_close) {
-                $filesModelAdapter = $this->framework->getAdapter(FilesModel::class);
-                $homeDir = $filesModelAdapter->findByUuid($member->homeDir);
-
-                if ($model->reg_deleteDir && $member->assignDir && $homeDir) {
-                    $this->storage->deleteDirectory(Uuid::fromBinary($member->homeDir));
+                if ($model->reg_deleteDir && $member->assignDir && $member->homeDir) {
+                    try {
+                        $this->storage->deleteDirectory(Uuid::fromBinary($member->homeDir));
+                    } catch (UnableToResolveUuidException) {
+                        // The home directory is not (or no longer) in the DBAFS, so there is nothing to delete
+                    }
                 }
 
                 $member->delete();
