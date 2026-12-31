@@ -40,6 +40,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Core\Authentication\Token\PreAuthenticatedToken;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
+use Symfony\Component\Uid\Uuid;
 
 class CloseAccountControllerTest extends ContentElementTestCase
 {
@@ -186,7 +187,8 @@ class CloseAccountControllerTest extends ContentElementTestCase
 
         $memberModel = $this->createClassWithPropertiesStub(MemberModel::class);
         $memberModel->assignDir = true;
-        $memberModel->homeDir = 'f81d4fae-7dec-11d0-a765-00a0c91e6bf6';
+        $homeDirUuid = Uuid::fromString('f81d4fae-7dec-11d0-a765-00a0c91e6bf6');
+        $memberModel->homeDir = $homeDirUuid->toBinary();
 
         $filesModel = $this->createClassWithPropertiesStub(FilesModel::class);
         $filesModel->path = 'files/path/to/homedir/';
@@ -200,7 +202,15 @@ class CloseAccountControllerTest extends ContentElementTestCase
 
         $mountManager = (new MountManager())->mount(new InMemoryFilesystemAdapter());
 
-        $virtualFileSystem = new VirtualFilesystem($mountManager, $this->createStub(DbafsManager::class), 'files');
+        $dbafsManager = $this->createMock(DbafsManager::class);
+        $dbafsManager
+            ->expects($this->once())
+            ->method('resolveUuid')
+            ->with($homeDirUuid, 'files')
+            ->willReturn('path/to/homedir')
+        ;
+
+        $virtualFileSystem = new VirtualFilesystem($mountManager, $dbafsManager, 'files');
         $virtualFileSystem->createDirectory('path/to/homedir');
         $virtualFileSystem->write('path/to/homedir/file.txt', 'personal data');
 
@@ -213,7 +223,6 @@ class CloseAccountControllerTest extends ContentElementTestCase
             $virtualFileSystem,
         );
 
-        $container->setParameter('contao.upload_path', 'files');
         $controller->setContainer($container);
 
         $model = $this->createClassWithPropertiesStub(ContentModel::class);
