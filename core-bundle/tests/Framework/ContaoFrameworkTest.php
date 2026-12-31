@@ -311,6 +311,39 @@ class ContaoFrameworkTest extends TestCase
         );
     }
 
+    public function testRegistersTheModelsBeforeLoadingTheConfiguration(): void
+    {
+        $models = null;
+
+        $config = $this->createAdapterStub(['preload', 'getInstance', 'get']);
+        $config
+            ->method('getInstance')
+            ->willReturnCallback(
+                static function () use (&$models): void {
+                    $models = $GLOBALS['TL_MODELS'];
+                    $GLOBALS['TL_MODELS']['tl_page'] = 'App\Model\PageModel';
+                },
+            )
+        ;
+        $config
+            ->method('get')
+            ->willReturnMap([['timeZone', \ini_get('date.timezone')]])
+        ;
+
+        $framework = $this->getFramework();
+        $framework->setContainer($this->getContainerWithContaoConfiguration());
+        $framework->setModels(['tl_page' => PageModel::class]);
+
+        new \ReflectionProperty($framework, 'adapterCache')->setValue($framework, [Config::class => $config]);
+
+        $framework->initialize();
+
+        $this->assertSame(['tl_page' => PageModel::class], $models);
+        $this->assertSame(['tl_page' => 'App\Model\PageModel'], $GLOBALS['TL_MODELS']);
+
+        unset($GLOBALS['TL_MODELS']);
+    }
+
     public function testServiceIsResetable(): void
     {
         $framework = $this->getFramework();

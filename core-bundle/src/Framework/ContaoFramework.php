@@ -42,6 +42,8 @@ class ContaoFramework implements ResetInterface
 
     private array $hookListeners = [];
 
+    private array $models = [];
+
     /**
      * @internal Do not use this class in your code; use the "contao.framework" service instead
      */
@@ -106,6 +108,11 @@ class ContaoFramework implements ResetInterface
         $this->hookListeners = $hookListeners;
     }
 
+    public function setModels(array $models): void
+    {
+        $this->models = $models;
+    }
+
     /**
      * @template T of object
      *
@@ -163,6 +170,8 @@ class ContaoFramework implements ResetInterface
         $config->preload();
 
         $this->setDefaultLanguage();
+
+        $GLOBALS['TL_MODELS'] = $this->models;
 
         // Fully load the configuration
         $config->getInstance();
