@@ -41,9 +41,6 @@ if (System::getContainer()->get('contao.routing.scope_matcher')->isBackendReques
 	$GLOBALS['TL_CSS'][] = 'bundles/contaonews/news.min.css|static';
 }
 
-// Add permissions
-$GLOBALS['TL_PERMISSIONS'][] = 'news';
-
 // Models
 $GLOBALS['TL_MODELS']['tl_news_archive'] = NewsArchiveModel::class;
 $GLOBALS['TL_MODELS']['tl_news'] = NewsModel::class;

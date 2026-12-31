@@ -42,9 +42,6 @@ $GLOBALS['TL_HOOKS']['createNewUser'][] = array(Newsletter::class, 'createNewUse
 $GLOBALS['TL_HOOKS']['activateAccount'][] = array(Newsletter::class, 'activateAccount');
 $GLOBALS['TL_HOOKS']['closeAccount'][] = array(Newsletter::class, 'removeSubscriptions');
 
-// Add permissions
-$GLOBALS['TL_PERMISSIONS'][] = 'newsletters';
-
 // Models
 $GLOBALS['TL_MODELS']['tl_newsletter_channel'] = NewsletterChannelModel::class;
 $GLOBALS['TL_MODELS']['tl_newsletter_deny_list'] = NewsletterDenyListModel::class;

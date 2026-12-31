@@ -12,14 +12,14 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Contao;
 
-use Contao\BackendUser;
 use Contao\Config;
 use Contao\CoreBundle\Security\Authentication\Token\TokenChecker;
+use Contao\CoreBundle\Security\ContaoCorePermissions;
+use Contao\CoreBundle\Security\User\BackendUser;
 use Contao\Database;
 use Contao\Environment;
 use Contao\System;
 use Contao\TestCase\ContaoTestCase;
-use Doctrine\DBAL\Connection;
 
 class BackendUserTest extends ContaoTestCase
 {
@@ -41,27 +41,37 @@ class BackendUserTest extends ContaoTestCase
     public function testCreatesUserFromData(): void
     {
         $container = $this->getContainerWithContaoConfiguration();
-        $container->set('database_connection', $this->createStub(Connection::class));
         $container->set('contao.security.token_checker', $this->createStub(TokenChecker::class));
 
         System::setContainer($container);
 
-        $user = BackendUser::createFromData([
+        $user = new BackendUser([
             'id' => 0,
             'username' => 'virtual-user',
             'admin' => false,
-            'inherit' => 'group',
+            'inherit' => ContaoCorePermissions::USER_INHERIT_GROUP,
             'groups' => [],
             'showHelp' => true,
             'useRTE' => false,
             'useCE' => false,
             'doNotCollapse' => false,
             'thumbnails' => true,
-            'backendTheme' => 'flexible',
         ]);
 
         $this->assertSame('virtual-user', $user->getUserIdentifier());
         $this->assertFalse($user->isAdmin);
         $this->assertSame([], $user->groups);
+    }
+
+    public function testRestoresRolesAndTwoFactorFingerprintFromSession(): void
+    {
+        System::setContainer($this->getContainerWithContaoConfiguration());
+
+        $user = new BackendUser(['id' => 1, 'username' => 'foobar', 'useTwoFactor' => true, 'secret' => 'secret'], ['ROLE_USER', 'ROLE_CUSTOM']);
+        $restored = unserialize(serialize($user));
+
+        $this->assertSame('foobar', $restored->getUserIdentifier());
+        $this->assertSame(['ROLE_USER', 'ROLE_CUSTOM'], $restored->getRoles());
+        $this->assertSame($user->getTwoFactorFingerprint(), $restored->getTwoFactorFingerprint());
     }
 }

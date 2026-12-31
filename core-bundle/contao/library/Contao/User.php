@@ -16,13 +16,6 @@ use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 
 /**
- * Authenticates and initializes user objects
- *
- * The class supports user authentication, login and logout, persisting the
- * session data and initializing the user object from a database row. It
- * functions as abstract parent class for the "BackendUser" and "FrontendUser"
- * classes of the core.
- *
  * @property integer           $id
  * @property integer           $tstamp
  * @property string|null       $username
@@ -384,16 +377,17 @@ abstract class User extends System implements UserInterface, EquatableInterface,
 			'disable' => $this->disable,
 			'start' => $this->start,
 			'stop' => $this->stop,
+			'roles' => $this->roles,
 			'twoFactorFingerprint' => $this->getTwoFactorFingerprint(),
 		);
 	}
 
 	public function __unserialize(array $data): void
 	{
-		if (array_keys($data) != array('id', 'username', 'password', 'disable', 'start', 'stop', 'twoFactorFingerprint'))
+		if (array_keys($data) != array('id', 'username', 'password', 'disable', 'start', 'stop', 'roles', 'twoFactorFingerprint'))
 		{
 			// Backwards compatibility
-			if (array_keys($data) != array('id', 'username', 'password', 'disable', 'start', 'stop'))
+			if (array_keys($data) != array('id', 'username', 'password', 'disable', 'start', 'stop', 'roles'))
 			{
 				return;
 			}
@@ -402,7 +396,7 @@ abstract class User extends System implements UserInterface, EquatableInterface,
 			$data['twoFactorFingerprint'] = 'invalidate';
 		}
 
-		list($this->id, $this->username, $this->password, $this->disable, $this->start, $this->stop, $this->twoFactorFingerprint) = array_values($data);
+		list($this->id, $this->username, $this->password, $this->disable, $this->start, $this->stop, $this->roles, $this->twoFactorFingerprint) = array_values($data);
 	}
 
 	/**

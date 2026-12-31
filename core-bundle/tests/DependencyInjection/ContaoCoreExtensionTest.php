@@ -32,6 +32,7 @@ use Contao\CoreBundle\Fixtures\ClassWithMethod;
 use Contao\CoreBundle\Fragment\Reference\ContentElementReference;
 use Contao\CoreBundle\Fragment\Reference\FrontendModuleReference;
 use Contao\CoreBundle\Search\Indexer\IndexerInterface;
+use Contao\CoreBundle\Security\User\BackendUserFactory;
 use Contao\CoreBundle\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\DependencyInjection\ChildDefinition;
@@ -75,6 +76,24 @@ class ContaoCoreExtensionTest extends TestCase
         $container = $this->getContainerBuilder(['contao' => ['max_file_upload_size' => 1234]]);
 
         $this->assertSame(1234, $container->getParameter('contao.max_file_upload_size'));
+    }
+
+    public function testMergesBackendPermissionFields(): void
+    {
+        $registrations = new ContainerBuilder();
+        $registrations->registerExtension(new ContaoCoreExtension());
+
+        BackendUserFactory::registerPermissionFields($registrations, 'news');
+        BackendUserFactory::registerPermissionFields($registrations, 'calendars', 'news');
+
+        $registrations->loadFromExtension('contao', ['security' => ['permission_fields' => ['custom']]]);
+
+        $container = $this->getContainerBuilder($registrations->getExtensionConfig('contao'));
+
+        $this->assertSame(
+            ['calendars', 'news', 'custom'],
+            $container->getParameter('contao.security.permission_fields'),
+        );
     }
 
     public function testRegistersApiWidgetsWhenTheApiBundleIsEnabled(): void
@@ -794,7 +813,7 @@ class ContaoCoreExtensionTest extends TestCase
         $this->assertSame(42, $allowedGroupsResolver->getArgument('$maxGroups'));
 
         $documentAccessEvaluator = $container->getDefinition('contao.search.backend.security.document_access_evaluator');
-        $this->assertSame('contao.search.security.virtual_backend_user_factory', (string) $documentAccessEvaluator->getArgument(0));
+        $this->assertSame('contao.security.backend_user_factory', (string) $documentAccessEvaluator->getArgument(0));
     }
 
     public function testCspConfiguration(): void

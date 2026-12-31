@@ -116,7 +116,7 @@ class UserRootListener implements ResetInterface
         }
 
         // Add the permissions on group level
-        if ('custom' !== $user->inherit) {
+        if (ContaoCorePermissions::USER_INHERIT_CUSTOM !== $user->inherit) {
             $groups = $this->connection->fetchAllAssociative(
                 'SELECT * FROM tl_user_group WHERE id IN (?)',
                 [$user->groups],
@@ -129,7 +129,7 @@ class UserRootListener implements ResetInterface
         }
 
         // Add the permissions on user level
-        if ('group' !== $user->inherit) {
+        if (ContaoCorePermissions::USER_INHERIT_GROUP !== $user->inherit) {
             $this->addNewPermission('tl_user', $user->getData(), $rootField, $insertId);
         }
 

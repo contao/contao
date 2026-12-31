@@ -41,9 +41,6 @@ if (System::getContainer()->get('contao.routing.scope_matcher')->isBackendReques
 	$GLOBALS['TL_CSS'][] = 'bundles/contaocalendar/calendar.min.css|static';
 }
 
-// Add permissions
-$GLOBALS['TL_PERMISSIONS'][] = 'calendars';
-
 // Models
 $GLOBALS['TL_MODELS']['tl_calendar_events'] = CalendarEventsModel::class;
 $GLOBALS['TL_MODELS']['tl_calendar'] = CalendarModel::class;

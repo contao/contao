@@ -253,6 +253,12 @@ final class ContaoCorePermissions
      */
     public const USER_CAN_ACCESS_BACKEND_SEARCH_DOCUMENT = 'contao_backend_search.can_access_document';
 
+    public const string USER_INHERIT_GROUP = 'group';
+
+    public const string USER_INHERIT_EXTEND = 'extend';
+
+    public const string USER_INHERIT_CUSTOM = 'custom';
+
     /**
      * Access is granted if the front end member is in at least one of the groups, or
      * no member is logged in and subject contains a group "-1". Subject must be a
