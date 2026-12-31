@@ -402,6 +402,12 @@ class Date
 			$intYear = 1970;
 		}
 
+		// Map two-digit years to 2000-2069 and 1970-1999 like mktime() does
+		if (preg_match('/^[0-9]{2}$/', $intYear))
+		{
+			$intYear += $intYear < 70 ? 2000 : 1900;
+		}
+
 		// Validate the date (see #5086 and #7955)
 		if (!is_numeric($intMonth) || !is_numeric($intDay) || !is_numeric($intYear) || checkdate($intMonth, $intDay, $intYear) === false)
 		{
