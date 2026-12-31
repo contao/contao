@@ -530,7 +530,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 				&& $this->ptable
 				&& $this->currentPid
 				&& !($GLOBALS['TL_DCA'][$this->strTable]['config']['dynamicPtable'] ?? null)
-				&& ($GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['fields'][0] ?? null) != 'sorting'
+				&& !Database::getInstance()->fieldExists('sorting', $this->strTable)
 				&& Database::getInstance()->prepare("SELECT COUNT(*) AS count FROM " . $this->ptable)->execute()->count == 1
 			) {
 				$this->redirect(Backend::addToUrl('act=copy&mode=' . self::PASTE_INTO . '&pid=' . $this->currentPid, false, array('mode')));
