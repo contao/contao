@@ -146,6 +146,8 @@ class TwoFactorController extends AbstractFrontendModuleController
                     ['useTwoFactor' => Types::BOOLEAN],
                 );
 
+                $this->container->get('contao.security.two_factor.trusted_device_manager')->clearTrustedDevices($user);
+
                 return new RedirectResponse($return);
             }
 

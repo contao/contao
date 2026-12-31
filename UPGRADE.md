@@ -1,5 +1,101 @@
 # API changes
 
+## Version 6.0 to 6.1
+
+### Virtual filesystems
+
+If you call `FilesystemConfiguration::addVirtualFilesystem()` with named arguments, replace `name:` with `identity:`.
+
+Register the canonical filesystem before its DBAFS. Pass the filesystem name as the second argument to
+`FilesystemConfiguration::registerDbafs()` (previously the mount prefix). If you call `DbafsManager::register()`
+directly, pass the canonical filesystem instance as the third argument. Calls to `addDefaultDbafs()` stay unchanged.
+
+Use `addVirtualFilesystemView()` to register another view of the same filesystem. Views share the root and identity.
+Configure decorators, permission checks and `readonly` separately for each view. A new view allows writes by
+default even when the canonical service is read-only, provided the adapter permits writes.
+
+The File API now uses a separate permission-checked view. Decorate that service too if your decorator must
+also apply to API requests.
+When deserializing a filesystem reference for a user, pass the intended view explicitly. Without a view,
+the serializer selects the canonical filesystem. Stored references carry no permissions.
+
+On permission-checked views of `files`, metadata writes require the general file, module and table permissions
+and a grant for each changed logical field, including deletions. Core maps the MetaWizard fields to
+`tl_files::meta` and checks all associated DCA fields for `importantPart` and `textTrack`.
+
+Use `ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA_FIELD` to check a field before editing.
+Core abstains for fields outside the legacy mappings. Implement a voter for the same permission
+and limit it to the filesystem identities and logical fields your extension handles.
+
+Before granting access, check `USER_CAN_EDIT_FILE_METADATA` with the supplied token and path reference.
+This includes file mount access and the general editing permissions. For example, in `voteOnAttribute()`:
+
+```php
+if (!$this->accessDecisionManager->decide($token, [ContaoCorePermissions::USER_CAN_EDIT_FILE_METADATA], $subject->reference)) {
+    return false;
+}
+```
+
+### File metadata
+
+`VirtualFilesystemInterface::setExtraMetadata()` now replaces all mapped metadata for a file across all matching
+DBAFS instances. **Omitted fields and translations are deleted.** To update a single value, start with the current
+metadata:
+
+```php
+$metadata = $filesystem->getExtraMetadata($path);
+$filesystem->setExtraMetadata($path, $metadata->withLocalized('title', 'en', 'Munich'));
+```
+
+Declare new localized fields for `tl_files.meta` in the DCA's `metaFields` configuration or register them with
+`LocalizedMetadataMapper::addField()`. Undeclared fields can only be updated on files that already contain them.
+
+`RetrieveDbafsMetadataEvent` and `StoreDbafsMetadataEvent` are deprecated and will be removed in Contao 7.
+Move the conversion logic to `MetadataMapperInterface::fromDatabase()` and `toDatabase()`, respectively.
+Tag the mapper service with `contao.filesystem.dbafs_metadata_mapper` and specify the target DBAFS (e.g. `dbafs: files`).
+
+`StoreDbafsMetadataEvent` is skipped for unchanged records. Listeners can still write custom columns, but writes
+to mapped columns such as `meta` and `importantPartX` are ignored. Set translations and the important part on
+the `ExtraMetadata` object before calling `setExtraMetadata()`.
+
+Custom implementations of `DbafsInterface` must replace `setExtraMetadata()` with `getMetadataFields()`,
+`computeExtraMetadataChangeSet()` and `applyExtraMetadataChangeSet()`.
+
+### File metadata validation
+
+`setExtraMetadata()` now validates logical changes on all filesystem views, including those without permission
+checks. All permission checks complete before validation. If validation fails, no matching DBAFS writes its
+changes. Catch `Contao\CoreBundle\Filesystem\InvalidMetadataException` and call `getViolations()` to inspect
+the Symfony violations. The File API reports these violations with HTTP 422.
+
+On the `files` filesystem, deriving validation rules from `rgxp` and HTML `maxlength` attributes in
+`tl_files.fields.meta.eval.metaFields` is deprecated and will stop working in Contao 7. Keep presentation
+settings in the DCA and register Symfony constraints in a compiler pass. For example, to limit each
+translation of an existing `credit` field to 100 characters:
+
+```php
+use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\Validator\Constraints\Length;
+
+$container->getDefinition('contao.filesystem.files_metadata_validator')
+    ->addMethodCall('addField', ['credit', new Definition(Length::class, ['$max' => 100])])
+;
+```
+
+`addField()` appends constraints. They apply to created and updated values, including explicit `null`.
+Unchanged values and deleted fields or translations are skipped. Use `Valid` to validate a value object's
+own constraints. When migrating a regular expression that rejects empty strings, also register
+`NotBlank(allowNull: true)` because Symfony's `Regex` skips empty strings.
+
+For rules that depend on the path, other fields or deletions, implement
+`Contao\CoreBundle\Filesystem\MetadataValidatorInterface`. Tag the service with
+`contao.filesystem.metadata_validator` and set `filesystem` to the canonical filesystem name (e.g. `files`).
+Each call receives a `PathReference` and the non-empty `MetadataChangeSet` of one DBAFS. Use violation paths
+such as `[rating]` or `[credit][de]` so editors can identify the field and translation.
+
+If you instantiate `DbafsManager` directly, pass the `VirtualFilesystemRegistry` and a
+`MetadataValidatorInterface` as the second and third constructor arguments.
+
 ## Version 5.* to 6.0
 
 ### Input encoding

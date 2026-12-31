@@ -15,7 +15,6 @@ namespace Contao\CoreBundle\Tests\Config\Dumper;
 use Contao\CoreBundle\Config\Dumper\CombinedFileDumper;
 use Contao\CoreBundle\Config\Loader\PhpFileLoader;
 use Contao\CoreBundle\Tests\TestCase;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
@@ -80,47 +79,6 @@ class CombinedFileDumperTest extends TestCase
         $this->expectException('InvalidArgumentException');
 
         $dumper->setHeader('No opening PHP tag');
-    }
-
-    #[DataProvider('provideSourceContents')]
-    public function testIndexesMultipleSources(string $first, string $second): void
-    {
-        $loader = $this->createStub(PhpFileLoader::class);
-        $loader
-            ->method('load')
-            ->willReturnMap([
-                ['first.php', null, $first],
-                ['empty.php', null, ''],
-                ['second.php', null, $second],
-            ])
-        ;
-
-        $expected = <<<'PHP'
-            <?php
-
-            /*
-             * Source files (line ranges in this cache file):
-             * 9-9: first.php
-             * 13-13: second.php
-             */
-
-            // START of file: first.php
-            echo 'first';
-            // END of file: first.php
-
-            // START of file: second.php
-            echo 'second';
-            // END of file: second.php
-            PHP;
-
-        $dumper = new CombinedFileDumper($this->mockFilesystem($expected."\n"), $loader, $this->getTempDir());
-        $dumper->dump(['first.php', 'empty.php', 'second.php'], 'test.php');
-    }
-
-    public static function provideSourceContents(): iterable
-    {
-        yield 'with trailing newlines' => ["\necho 'first';\n", "echo 'second';\n"];
-        yield 'without trailing newlines' => ["\necho 'first';", "echo 'second';"];
     }
 
     private function mockFilesystem(string $expects): Filesystem&MockObject

@@ -36,6 +36,13 @@ services:
             - '@database_connection'
             - '@security.access.decision_manager'
 
+    contao_comments.security.default_comments_voter:
+        class: Contao\CommentsBundle\Security\Voter\DefaultCommentsVoter
+        arguments:
+            - '@security.access.decision_manager'
+        tags:
+            - { name: security.voter, priority: -1024 } # Should always come last
+
     contao_comments.security.faq_comments_voter:
         class: Contao\CommentsBundle\Security\Voter\FaqCommentsVoter
         arguments:

@@ -135,6 +135,8 @@ class TwoFactorController extends AbstractContentElementController
             ['id' => $user->id],
             ['useTwoFactor' => Types::BOOLEAN],
         );
+
+        $this->trustedDeviceManager->clearTrustedDevices($user);
     }
 
     private function disable2FA(FrontendUser $user): void

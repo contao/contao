@@ -26,6 +26,18 @@ final readonly class VirtualFilesystemItemFactory
 
     public function create(FilesystemItem $item): VirtualFilesystemItem
     {
+        $metadata = $this->objectNormalizer->toArray($item->getExtraMetadata());
+
+        if ($uuid = $item->getUuid()?->toRfc4122()) {
+            $metadata = ['uuid' => $uuid] + $metadata;
+
+            // TODO: Remove the redundant UUIDs from localized metadata and its JSON schema
+            // in Contao 7.
+            foreach ($metadata['localized'] ?? [] as $locale => $values) {
+                $metadata['localized'][$locale]['uuid'] = $uuid;
+            }
+        }
+
         return new VirtualFilesystemItem(
             $item->getPath(),
             $item->getName(),
@@ -33,7 +45,7 @@ final readonly class VirtualFilesystemItemFactory
             $item->getLastModified(),
             $item->isFile() ? $item->getFileSize() : null,
             $item->isFile() ? ($item->getMimeType('') ?: null) : null,
-            $this->objectNormalizer->toArray($item->getExtraMetadata()),
+            $metadata,
         );
     }
 }

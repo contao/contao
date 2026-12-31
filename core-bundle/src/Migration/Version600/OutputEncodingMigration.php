@@ -90,6 +90,9 @@ class OutputEncodingMigration extends AbstractMigration
         }
     }
 
+    /**
+     * @return list<int|string>
+     */
     private function migrateColumn(string $table, string $column, string|null $virtualTarget, \Closure $convert): array
     {
         $convertedIds = [];

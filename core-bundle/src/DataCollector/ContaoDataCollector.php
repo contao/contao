@@ -282,6 +282,9 @@ class ContaoDataCollector extends DataCollector implements FrameworkAwareInterfa
         return $this->router->generate('contao_backend', ['do' => 'themes', 'table' => 'tl_layout', 'act' => 'edit', 'id' => $layout->id]);
     }
 
+    /**
+     * @return list<array{url: string, label: string}>
+     */
     private function getArticles(): array
     {
         if (!$page = $this->pageFinder->getCurrentPage()) {

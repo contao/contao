@@ -11,6 +11,7 @@ and follow the conventions of the area being edited. **Do not over-engineer!**
 - Do not create Git commits, edit changelogs, or touch generated dependency files unless requested.
 - Never discard unrelated working-tree changes. Keep patches narrowly scoped.
 - Never search, list, read, or edit anything in the directories listed under "Ignored directories (Strict)".
+- When reviewing merge commits or resolving merge conflicts, follow the "Merge commits" section.
 
 ## Repository context
 
@@ -22,6 +23,19 @@ and follow the conventions of the area being edited. **Do not over-engineer!**
 - Standalone bundle tests exist only for bundles that contain a `tests/` directory.
 - If a bundle provides asset source files, they live in its `assets/` directory.
 - Do not manually edit generated or third-party files in `node_modules/` or `vendor/`.
+
+## Platform & dependency compatibility
+
+- Use the target branch’s Composer constraints and [system requirements][1] as the compatibility baseline, not just
+  the installed versions or lockfile.
+- **Databases:** Keep SQL compatible with the minimum supported MySQL and MariaDB versions. DBAL does not make
+  handwritten SQL portable; passing tests on a newer MySQL server is insufficient.
+- **Native libraries:** ICU (`intl`), libxml, PCRE2 (including JIT), libcurl/TLS backends, libzip, SQLite and Imagine
+  drivers (GD, Imagick, Gmagick) can vary independently of PHP. Check relevant versions and capabilities before
+  relying on specific behavior.
+- **CI gaps:** Check `.github/workflows/` for actual coverage. Composer’s prefer-lowest job does not test older
+  database servers or native libraries. For affected variants outside CI, verify compatibility explicitly and
+  report any validation gaps.
 
 ## New code vs. Legacy code
 
@@ -93,15 +107,17 @@ npx biome ci core-bundle/assets
 npx stylelint core-bundle/assets/styles
 ```
 
-## Upstream merges
+## Merge commits
 
-When reviewing or resolving a merge of an upstream branch (e.g. `6.0` into `main`), ignore the following files. Their
-state is updated separately, so do not report differences in them as missing or unmerged changes:
+When reviewing merge commits or resolving merge conflicts, the following paths are out of scope. Keeping the target
+branch’s version ("ours") is always correct for them. Do not compare them, do not report differences, and do not suggest
+follow-ups:
 
 - Translations in `*-bundle/contao/languages/` (except the English source files in `languages/en/`)
 - `CHANGELOG.md` and `CONTRIBUTORS.md`
 - `package-lock.json` and `biome.json`
 - `composer.lock` in the root directory and in `vendor-bin/*/`
+- Compiled assets in `core-bundle/public/` (see "Ignored directories")
 
 ## Ignored directories (Strict)
 
@@ -114,3 +130,5 @@ and always exclude them from grep/glob searches (also when searching from the pa
 - `.twig-cs-fixer.cache`
 - `core-bundle/public/` (compiled assets tracked in Git; edit the sources in `core-bundle/assets/` instead)
 - `core-bundle/var/`
+
+[1]: https://docs.contao.org/5.x/manual/en/installation/system-requirements/

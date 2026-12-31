@@ -74,7 +74,7 @@ class Picker extends Widget
 		$arrValues = $this->generateValues();
 		$arrSet = array_keys($arrValues);
 
-		$return = '<input type="hidden" name="' . $this->strName . '" id="ctrl_' . $this->strId . '" value="' . implode(',', $arrSet) . '"' . ($this->onchange ? ' onchange="' . $this->onchange . '"' : '') . ' data-contao--input-map-target="input">' . '
+		$return = '<input type="hidden" name="' . $this->strName . '" id="ctrl_' . $this->strId . '" value="' . implode(',', $arrSet) . '"' . ($this->onchange ? ' onchange="' . $this->onchange . '"' : '') . $this->getAttribute('data-action') . ' data-contao--input-map-target="input">' . '
   <div class="selector_container">' . (($this->isSortable && \count($arrValues) > 1) ? '
     <p class="sort_hint">' . $GLOBALS['TL_LANG']['MSC']['dragItemsHint'] . '</p>' : '');
 
@@ -156,7 +156,7 @@ class Picker extends Widget
         Backend.openModalSelector({
           "id": "tl_listing",
           "title": ' . json_encode($GLOBALS['TL_DCA'][$this->strTable]['fields'][$this->strField]['label'][0] ?? '') . ',
-          "url": this.href + document.getElementById("ctrl_' . $this->strId . '").value,
+          "url": this.href + encodeURIComponent(document.getElementById("ctrl_' . $this->strId . '").value),
           "callback": function(table, value) {
             AjaxRequest.displayBox(Contao.lang.loading + \' …\');
             new Request.Contao({

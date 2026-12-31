@@ -19,6 +19,7 @@ use Contao\CoreBundle\InsertTag\InsertTagParser;
 use Contao\CoreBundle\InsertTag\OutputType;
 use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\CoreBundle\Twig\FragmentTemplate;
+use Contao\CoreBundle\Util\UrlUtil;
 use Contao\Validator;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -38,7 +39,7 @@ class HyperlinkController extends AbstractContentElementController
         $href = $this->insertTagParser->replaceInline($model->url ?? '', OutputType::url);
 
         if (Validator::isRelativeUrl($href)) {
-            $href = $request->getBasePath().'/'.$href;
+            $href = UrlUtil::makeAbsolutePath($href, $request->getBasePath().'/');
         }
 
         // Link title

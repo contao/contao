@@ -194,6 +194,9 @@ class UserRootListener implements ResetInterface
             && $this->security->isGranted(ContaoCorePermissions::USER_CAN_EDIT_FIELD_OF_TABLE, $table.'::'.$rootField);
     }
 
+    /**
+     * @return list<int|string>
+     */
     private function loadPermissions(int $recordId, string $rootField, bool $canEditUsers, bool $canEditGroups): array
     {
         $users = $this->fetchRecords('tl_user', 'u', $rootField, $canEditUsers);

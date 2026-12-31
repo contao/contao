@@ -14,7 +14,6 @@ namespace Contao\E2eTests\Backend;
 
 use Contao\E2eTesting\Browser\BackendBrowser;
 use Contao\E2eTests\AbstractContaoMonorepoE2ETestCase;
-use Contao\InstallationRecipe\Fixture\FixtureSet;
 use OTPHP\TOTP;
 use Symfony\Component\Clock\NativeClock;
 
@@ -33,14 +32,25 @@ class TurboFormSubmissionTest extends AbstractContaoMonorepoE2ETestCase
 
     public function testRemovesTheTrustedDevicesFromTheList(): void
     {
-        self::managedEdition()->resetDatabase(new FixtureSet([
-            self::fixtureDirectory().'/'.self::FIXTURE_USERS,
-            self::fixtureDirectory().'/trusted-device.yaml',
-        ]));
+        self::managedEdition()->resetDatabase();
 
         $backend = $this->login(path: '/contao?do=security&act=enable');
-        $this->enableTwoFactor($backend);
+        $secret = $this->enableTwoFactor($backend);
 
+        $backend->visit('/contao/logout');
+
+        $backend->submitLogin(
+            self::managedEdition()->database()->fixtures()->value('kevin_jones', 'username'),
+            self::backendPassword('kevin_jones'),
+        );
+
+        $backend->page()->locator('#verify')->fill(TOTP::create($secret, clock: new NativeClock())->now());
+        $backend->check('trusted');
+        $backend->waitForNavigation(static fn () => $backend->clickButton('button[name="login"]'));
+
+        $this->assertBackendLogin($backend, self::managedEdition()->database()->fixtures()->value('kevin_jones', 'username'));
+
+        $backend->visit('/contao?do=security');
         $backend->waitFor('.tl_trusted_devices tbody tr');
 
         $backend->clickButton('.tl_trusted_devices button[type="submit"]');
@@ -48,12 +58,14 @@ class TurboFormSubmissionTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertSelectorTextContains('.tl_trusted_devices', 'Currently there are no trusted devices.');
     }
 
-    private function enableTwoFactor(BackendBrowser $backend): void
+    private function enableTwoFactor(BackendBrowser $backend): string
     {
         $secret = $backend->page()->locator('.tl_two_factor_form code')->textContent();
         $code = TOTP::create($secret, clock: new NativeClock())->now();
 
         $backend->page()->locator('#verify')->fill($code);
         $backend->waitForNavigation(static fn () => $backend->clickButton('.tl_two_factor_form button[type="submit"]'));
+
+        return $secret;
     }
 }

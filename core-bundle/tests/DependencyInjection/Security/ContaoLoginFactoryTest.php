@@ -40,7 +40,7 @@ class ContaoLoginFactoryTest extends TestCase
 
         $twoFactorAuthenticatorId = TwoFactorFactory::AUTHENTICATOR_ID_PREFIX.'contao_frontend';
         $twoFactorListenerId = TwoFactorFactory::PROVIDER_PREPARATION_LISTENER_ID_PREFIX.'contao_frontend';
-        $twoFactorFirewallConfigId = 'contao.security.two_factor_firewall_config.contao_frontend';
+        $twoFactorFirewallConfigId = TwoFactorFactory::FIREWALL_CONFIG_ID_PREFIX.'contao_frontend';
 
         $this->assertSame('contao.security.login_authenticator.contao_frontend', $authenticatorId);
 
@@ -60,6 +60,7 @@ class ContaoLoginFactoryTest extends TestCase
 
         $this->assertSame(['remember_me' => true], $arguments['index_0']);
         $this->assertSame('contao_frontend', $arguments['index_1']);
+        $this->assertSame([['firewall' => 'contao_frontend']], $container->getDefinition($twoFactorFirewallConfigId)->getTag('scheb_two_factor.firewall_config'));
 
         $this->assertTrue($container->hasDefinition($twoFactorAuthenticatorId));
 

@@ -18,6 +18,9 @@ enum Algorithm: string
     case sha384 = 'SHA-384';
     case sha512 = 'SHA-512';
 
+    /**
+     * @return list<string>
+     */
     public static function values(): array
     {
         return array_column(self::cases(), 'value');

@@ -15,6 +15,7 @@ namespace Contao\CoreBundle\Filesystem;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\StringUtil;
 use League\Flysystem\Filesystem;
+use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -70,6 +71,28 @@ class FilesystemUtil
         if (0 !== ftell($resource) && stream_get_meta_data($resource)['seekable']) {
             rewind($resource);
         }
+    }
+
+    /**
+     * Temporary workaround for image and preview libraries that require a local path.
+     *
+     * @param resource $stream
+     *
+     * @internal
+     *
+     * @todo Remove this helper once contao/image and the preview libraries accept streams directly.
+     *       Keep the local path check for sendfile in FileDownloadHelper.
+     */
+    public static function getLocalPathFromStream($stream): string|null
+    {
+        $metadata = stream_get_meta_data($stream);
+        $path = $metadata['uri'] ?? '';
+
+        if ('STDIO' !== $metadata['stream_type'] || 'plainfile' !== $metadata['wrapper_type'] || !Path::isAbsolute($path)) {
+            return null;
+        }
+
+        return $path;
     }
 
     /**

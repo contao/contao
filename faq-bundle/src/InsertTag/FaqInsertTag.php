@@ -26,10 +26,10 @@ use Symfony\Component\Routing\Exception\ExceptionInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Twig\Environment;
 
-#[AsInsertTag('faq')]
-#[AsInsertTag('faq_open')]
-#[AsInsertTag('faq_url')]
-#[AsInsertTag('faq_title')]
+#[AsInsertTag('faq', suggestions: ['{{faq::*}}'], group: 'faq')]
+#[AsInsertTag('faq_open', suggestions: ['{{faq_open::*}}{{link_close}}'], group: 'faq')]
+#[AsInsertTag('faq_url', suggestions: ['{{faq_url::*}}'], group: 'faq')]
+#[AsInsertTag('faq_title', suggestions: ['{{faq_title::*}}'], group: 'faq')]
 class FaqInsertTag implements InsertTagResolverNestedResolvedInterface
 {
     public function __construct(

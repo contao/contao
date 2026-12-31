@@ -296,6 +296,8 @@ class ModuleTwoFactor extends BackendModule
 					array('useTwoFactor' => Types::BOOLEAN),
 				);
 
+				$container->get('contao.security.two_factor.trusted_device_manager')->clearTrustedDevices($user);
+
 				throw new RedirectResponseException($return);
 			}
 

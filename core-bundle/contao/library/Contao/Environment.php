@@ -186,7 +186,9 @@ class Environment
 	 */
 	protected static function requestUri(Request $request)
 	{
-		return static::encodeRequestString($request->getRequestUri());
+		$uri = static::encodeRequestString($request->getRequestUri());
+
+		return str_starts_with($uri, '//') ? '/.' . $uri : (str_starts_with($uri, '/') ? $uri : '/' . $uri);
 	}
 
 	/**

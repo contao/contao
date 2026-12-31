@@ -242,6 +242,10 @@ class ContaoLoginAuthenticator extends AbstractAuthenticator implements Authenti
             $this->removeTargetPath($request->getSession(), 'contao_backend');
         }
 
+        if ($request->isXmlHttpRequest()) {
+            return new Response($url, Response::HTTP_UNAUTHORIZED, ['X-Ajax-Location' => $url]);
+        }
+
         return new RedirectResponse($url);
     }
 }

@@ -10,6 +10,8 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\String\HtmlAttributes;
+
 /**
  * Provide methods to handle radio button tables.
  *
@@ -118,7 +120,7 @@ class RadioTable extends Widget
 				{
 					$label = Image::getHtml($value . '.svg', $label, 'data-contao--tooltips-target="tooltip"');
 					$return .= '
-      <td><input type="radio" name="' . $this->strName . '" id="' . $this->strName . '_' . $i . '_' . $j . '" class="tl_radio" value="' . self::specialcharsValue($value) . '" data-action="focus->contao--scroll-offset#store"' . $this->isChecked($this->arrOptions[$j]) . $this->getAttributes() . '> <label for="' . $this->strName . '_' . $i . '_' . $j . '">' . $label . '</label></td>';
+      <td><input type="radio" name="' . $this->strName . '" id="' . $this->strName . '_' . $i . '_' . $j . '" class="tl_radio" value="' . self::specialcharsValue($value) . '"' . $this->isChecked($this->arrOptions[$j]) . (new HtmlAttributes($this->getAttributes()))->add('data-action', 'focus->contao--scroll-offset#store') . '> <label for="' . $this->strName . '_' . $i . '_' . $j . '">' . $label . '</label></td>';
 				}
 
 				// Else return an empty cell

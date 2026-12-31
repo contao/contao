@@ -86,6 +86,7 @@ services:
     contao.listener.data_container.check_implicit_admin_save:
         class: Contao\CoreBundle\EventListener\DataContainer\CheckImplicitAdminSaveListener
         arguments:
+            - '@contao.security.implicit_admin_users'
             - '@security.helper'
             - '@translator'
 
@@ -112,6 +113,7 @@ services:
             - '@contao.framework'
             - '@translator'
             - '@twig'
+            - '@contao.insert_tag.rich_text_url_converter'
 
     contao.listener.data_container.content_record_label:
         class: Contao\CoreBundle\EventListener\DataContainer\ContentRecordLabelListener
@@ -261,6 +263,8 @@ services:
         arguments:
             - '@contao.framework'
             - '@database_connection'
+        tags:
+            - contao.requires_search_indexer
 
     contao.listener.data_container.page_type_options:
         class: Contao\CoreBundle\EventListener\DataContainer\PageTypeOptionsListener
@@ -413,11 +417,6 @@ services:
         class: Contao\CoreBundle\EventListener\DataContainerCallbackListener
         arguments:
             - '@contao.framework'
-
-    contao.listener.dbafs_metadata:
-        class: Contao\CoreBundle\EventListener\DbafsMetadataSubscriber
-        arguments:
-            - '@request_stack'
 
     contao.listener.dca_switch_request:
         class: Contao\CoreBundle\EventListener\DcaSwitchRequestListener
@@ -635,6 +634,8 @@ services:
             - '@contao.routing.scope_matcher'
             - '%fragment.path%'
             - '%kernel.debug%'
+        tags:
+            - contao.requires_search_indexer
 
     contao.listener.security.complete_two_factor_provider:
         class: Contao\CoreBundle\EventListener\Security\CompleteTwoFactorProviderListener
@@ -697,6 +698,11 @@ services:
             - '@contao.framework'
             - '@security.helper'
             - '@translation.locale_switcher'
+
+    contao.listener.validate_request:
+        class: Contao\CoreBundle\EventListener\ValidateRequestListener
+        arguments:
+            - '@contao.routing.scope_matcher'
 
     contao.listener.virtual_fields_mapping:
         class: Contao\CoreBundle\EventListener\VirtualFieldsMappingListener

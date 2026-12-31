@@ -16,7 +16,6 @@ use Contao\CoreBundle\Filesystem\PublicUri\TemporaryAccessOption;
 use Contao\StringUtil;
 use Nyholm\Psr7\Uri;
 use Symfony\Bundle\SecurityBundle\Security;
-use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Request;
@@ -223,10 +222,8 @@ class FileDownloadHelper
      */
     private function generateResponse($stream, Request $request, FilesystemItem $file): Response
     {
-        $metadata = stream_get_meta_data($stream);
-
         // Prefer sendfile for local resources
-        if ('STDIO' === $metadata['stream_type'] && 'plainfile' === $metadata['wrapper_type'] && Path::isAbsolute($localPath = $metadata['uri'])) {
+        if (null !== ($localPath = FilesystemUtil::getLocalPathFromStream($stream))) {
             $response = new BinaryFileResponse($localPath);
         } else {
             $response = new StreamedResponse(

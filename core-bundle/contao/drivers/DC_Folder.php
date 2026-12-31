@@ -14,10 +14,7 @@ use Contao\CoreBundle\DataContainer\ClipboardManager;
 use Contao\CoreBundle\EventListener\BackendRebuildCacheMessageListener;
 use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Exception\BadRequestException;
-use Contao\CoreBundle\Exception\NotFoundException;
 use Contao\CoreBundle\Exception\ResponseException;
-use Contao\CoreBundle\File\Metadata;
-use Contao\CoreBundle\File\MetadataBag;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Picker\PickerInterface;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
@@ -1598,7 +1595,7 @@ class DC_Folder extends DataContainer implements ListableDataContainerInterface,
 		// Begin the form (-> DO NOT CHANGE THIS ORDER -> this way the onsubmit attribute of the form can be changed by a field)
 		$return = $version . Message::generate() . ($this->noReload ? '
 <p class="tl_error">' . $GLOBALS['TL_LANG']['ERR']['submit'] . '</p>' : '') . System::getContainer()->get('contao.data_container.global_operations_builder')->initialize($this->strTable)->addBackButton() . '
-<form id="' . $this->strTable . '" class="tl_form tl_edit_form" method="post"' . (!empty($this->onsubmit) ? ' onsubmit="' . implode(' ', $this->onsubmit) . '"' : '') . '>
+<form id="' . $this->strTable . '" class="tl_form tl_edit_form" method="post" data-controller="contao--auto-submit"' . (!empty($this->onsubmit) ? ' onsubmit="' . implode(' ', $this->onsubmit) . '"' : '') . '>
 <div class="tl_formbody_edit">
 <input type="hidden" name="FORM_SUBMIT" value="' . $this->strTable . '">
 <input type="hidden" name="REQUEST_TOKEN" value="' . htmlspecialchars(System::getContainer()->get('contao.csrf.token_manager')->getDefaultTokenValue(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5) . '">' . $return;
@@ -1859,7 +1856,7 @@ class DC_Folder extends DataContainer implements ListableDataContainerInterface,
 
 			// Add the form
 			$return = '
-<form id="' . $this->strTable . '" class="tl_form tl_edit_form" method="post">
+<form id="' . $this->strTable . '" class="tl_form tl_edit_form" method="post" data-controller="contao--auto-submit">
 <div class="tl_formbody_edit nogrid">
 <input type="hidden" name="FORM_SUBMIT" value="' . $this->strTable . '">
 <input type="hidden" name="REQUEST_TOKEN" value="' . htmlspecialchars(System::getContainer()->get('contao.csrf.token_manager')->getDefaultTokenValue(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5) . '">
@@ -1982,6 +1979,13 @@ class DC_Folder extends DataContainer implements ListableDataContainerInterface,
 			{
 				foreach ($ids as $id)
 				{
+					$this->isValid($id);
+
+					if (!file_exists($this->strRootDir . '/' . $id) || !$this->isMounted($id))
+					{
+						throw new AccessDeniedException('File or folder "' . $id . '" is not mounted or cannot be found.');
+					}
+
 					try
 					{
 						$this->denyAccessUnlessGranted(ContaoCorePermissions::DC_PREFIX . $this->strTable, new UpdateAction($this->strTable, array('id' => $id)));
@@ -2220,20 +2224,19 @@ class DC_Folder extends DataContainer implements ListableDataContainerInterface,
 	 *
 	 * @throws AccessDeniedException
 	 * @throws UnprocessableEntityHttpException
-	 * @throws NotFoundException
 	 */
 	public function source()
 	{
 		$this->isValid($this->intId);
 
+		if (!file_exists($this->strRootDir . '/' . $this->intId) || !$this->isMounted($this->intId))
+		{
+			throw new AccessDeniedException('File "' . $this->intId . '" is not mounted or cannot be found.');
+		}
+
 		if (is_dir($this->strRootDir . '/' . $this->intId))
 		{
 			throw new UnprocessableEntityHttpException('Folder "' . $this->intId . '" cannot be edited.');
-		}
-
-		if (!file_exists($this->strRootDir . '/' . $this->intId))
-		{
-			throw new NotFoundException('File "' . $this->intId . '" does not exist.');
 		}
 
 		$this->denyAccessUnlessGranted(ContaoCorePermissions::DC_PREFIX . $this->strTable, new UpdateAction($this->strTable, array('id' => $this->intId)));
@@ -2667,14 +2670,9 @@ class DC_Folder extends DataContainer implements ListableDataContainerInterface,
 					$dbafsManager = System::getContainer()->get('contao.filesystem.dbafs_manager');
 					$path = $this->objActiveRecord->path;
 
-					$metadata = $dbafsManager->getExtraMetadata($path);
-					$metadata->setLocalized(
-						new MetadataBag(
-							array_map(
-								static fn ($values) => new Metadata($values),
-								StringUtil::deserialize($varValue, true)
-							)
-						)
+					$metadata = $dbafsManager->getExtraMetadata($path)->withTranslations(
+						StringUtil::deserialize($varValue, true),
+						FilesModel::getMetaFields(),
 					);
 
 					$dbafsManager->setExtraMetadata($path, $metadata);

@@ -14,13 +14,10 @@ namespace Contao\CoreBundle\Tests\Functional;
 
 use Contao\Search;
 use Contao\System;
-use Contao\TestCase\ContaoDatabaseTrait;
 use Contao\TestCase\FunctionalTestCase;
 
 class SearchTest extends FunctionalTestCase
 {
-    use ContaoDatabaseTrait;
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -28,6 +25,7 @@ class SearchTest extends FunctionalTestCase
         $GLOBALS['TL_LANGUAGE'] = 'en';
 
         System::setContainer(static::getContainer());
+        self::resetDatabaseSchema();
     }
 
     protected function tearDown(): void
@@ -76,6 +74,41 @@ class SearchTest extends FunctionalTestCase
         $this->assertSame(2, Search::query('ABC')->getCount());
         $this->assertSame(2, Search::query('ＡＢＣ')->getCount());
         $this->assertSame(2, Search::query('ａｂｃ')->getCount());
+    }
+
+    public function testUpdatingPageWithSharedTerm(): void
+    {
+        $this->indexPage('first', 'shared shared obsolete');
+        $this->indexPage('second', 'shared');
+
+        $connection = self::getContainer()->get('doctrine')->getConnection();
+
+        $associations = "
+            SELECT CONCAT(url, ' ', term, ' ', relevance, ' ', documentFrequency)
+            FROM tl_search_term
+            LEFT JOIN tl_search_index ON termId = tl_search_term.id
+            LEFT JOIN tl_search ON tl_search.id = tl_search_index.pid
+            ORDER BY url, term
+        ";
+
+        $this->assertSame(
+            [
+                'https://contao.wip/first obsolete 1 1',
+                'https://contao.wip/first shared 2 2',
+                'https://contao.wip/second shared 1 2',
+            ],
+            $connection->fetchFirstColumn($associations),
+        );
+
+        $this->indexPage('first', 'fresh fresh');
+
+        $this->assertSame(
+            [
+                'https://contao.wip/first fresh 2 1',
+                'https://contao.wip/second shared 1 1',
+            ],
+            $connection->fetchFirstColumn($associations),
+        );
     }
 
     public function testRemoveEntry(): void

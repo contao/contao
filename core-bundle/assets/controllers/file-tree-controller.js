@@ -1,9 +1,9 @@
 import { Controller } from '@hotwired/stimulus';
+import { expandOnHover } from '../modules/hover-expand';
 
 export default class extends Controller {
     #dragged;
     #hoverTarget;
-    #hoverTimer;
     #dropzone;
 
     static classes = ['dragging', 'dropping', 'ghost', 'uploading'];
@@ -219,21 +219,17 @@ export default class extends Controller {
         }
 
         this.#hoverTarget?.classList.remove(this.droppingClass);
-        clearTimeout(this.#hoverTimer);
         this.#hoverTarget = target;
 
         if (!target) {
+            expandOnHover();
             return;
         }
 
         target.classList.add(this.droppingClass);
 
         // Expand the folder after one second hover time
-        const toggle = target.querySelector(':scope > .tl_left a.foldable:not(.foldable--open)');
-
-        if (toggle) {
-            this.#hoverTimer = setTimeout(() => toggle.click(), 1000);
-        }
+        expandOnHover(target.querySelector(':scope > .tl_left a.foldable:not(.foldable--open, .foldable--loading)'));
     }
 
     #getRow(event) {

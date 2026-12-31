@@ -81,6 +81,9 @@ class DeferTokenParserTest extends TestCase
         );
     }
 
+    /**
+     * @return array{counter: \Stringable}
+     */
     private function getDefaultContext(): array
     {
         return [

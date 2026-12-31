@@ -67,6 +67,10 @@ parameters:
         - identifier: argument.named
           path: %currentWorkingDirectory%/*-bundle/tests/*
 
+        # Backwards compatibility
+        - identifier: trait.unused
+          path: %currentWorkingDirectory%/test-case/src/ContaoDatabaseTrait.php
+
         # Backwards compatibility with symfony/framework-bundle <8.2
         - message: '#^Call to an undefined method Symfony\\Bundle\\FrameworkBundle\\Controller\\RedirectController::urlRedirectAction\(\)\.$#'
           path: %currentWorkingDirectory%/core-bundle/src/Controller/RedirectController.php

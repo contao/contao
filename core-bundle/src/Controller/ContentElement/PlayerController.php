@@ -103,7 +103,7 @@ class PlayerController extends AbstractContentElementController
 
         $sources = array_map(
             function (FilesystemItem $item) use (&$captions, $range): HtmlAttributes {
-                $captions[] = $item->getExtraMetadata()->getLocalized()?->getDefault()?->getCaption();
+                $captions[] = $item->getExtraMetadata()->getDefault()->getCaption();
 
                 return new HtmlAttributes()
                     ->setIfExists('type', $item->getMimeType(''))
@@ -135,7 +135,9 @@ class PlayerController extends AbstractContentElementController
                     continue;
                 }
 
-                if (!$label = $extraMetadata->getLocalized()?->getFirst()?->getTitle()) {
+                $translations = $extraMetadata->getTranslations();
+
+                if (!$label = reset($translations)['title'] ?? null) {
                     continue;
                 }
 
@@ -182,7 +184,7 @@ class PlayerController extends AbstractContentElementController
 
         $sources = array_map(
             function (FilesystemItem $item) use (&$captions): HtmlAttributes {
-                $captions[] = $item->getExtraMetadata()->getLocalized()?->getDefault()?->getCaption();
+                $captions[] = $item->getExtraMetadata()->getDefault()->getCaption();
 
                 return new HtmlAttributes()
                     ->setIfExists('type', $item->getMimeType(''))

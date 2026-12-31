@@ -66,6 +66,20 @@ class VirtualFieldsHandlerTest extends TestCase
             ['dolor' => 'foobar'],
             ['moo' => 'bar', 'dolor' => 'sit'],
         ];
+
+        yield 'Sets missing virtual fields to null' => [
+            ['foobar' => json_encode(['dolor' => 'sit']), 'moo' => 'bar'],
+            ['foobar'],
+            ['lorem' => 'foobar', 'dolor' => 'foobar'],
+            ['moo' => 'bar', 'lorem' => null, 'dolor' => 'sit'],
+        ];
+
+        yield 'Ignores missing storage fields' => [
+            ['moo' => 'bar'],
+            ['foobar'],
+            ['lorem' => 'foobar'],
+            ['moo' => 'bar'],
+        ];
     }
 
     #[DataProvider('combinesProvider')]

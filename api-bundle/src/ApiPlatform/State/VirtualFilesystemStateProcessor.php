@@ -14,15 +14,18 @@ namespace Contao\ApiBundle\ApiPlatform\State;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use ApiPlatform\Validator\Exception\ValidationException;
 use Contao\ApiBundle\Dto\VirtualFilesystemItem;
 use Contao\ApiBundle\Dto\VirtualFilesystemItemFactory;
 use Contao\ApiBundle\Dto\VirtualFilesystemLocation;
 use Contao\ApiBundle\Dto\VirtualFilesystemMove;
 use Contao\ApiBundle\Exception\ResourceNotFoundException;
 use Contao\ApiBundle\Serializer\SchemaAwareObjectNormalizer;
+use Contao\CoreBundle\File\LocalizedValue;
 use Contao\CoreBundle\File\UploadSizeProvider;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
+use Contao\CoreBundle\Filesystem\InvalidMetadataException;
 use Contao\CoreBundle\Filesystem\MaximumStreamSizeExceededException;
 use Contao\CoreBundle\Filesystem\SizeLimitingVirtualFilesystemWriter;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
@@ -93,11 +96,27 @@ final class VirtualFilesystemStateProcessor implements ProcessorInterface
 
         $metadata = $item->getExtraMetadata();
 
-        foreach ($update->all() as $key => $value) {
-            $metadata->set($key, $value);
+        if (isset($data['localized'])) {
+            $visible = $this->objectNormalizer->toArray($metadata)['localized'] ?? [];
+
+            // A field is visible if the API exposes it in at least one locale.
+            $visibleFields = array_merge(...array_values($visible));
+            $newFields = array_diff_key($update->all(), $metadata->all());
+
+            $metadata = $metadata->withTranslations($update->getTranslations(), array_keys($visibleFields + $newFields));
         }
 
-        $filesystem->setExtraMetadata($location, $metadata);
+        foreach ($update->all() as $key => $value) {
+            if (!$value instanceof LocalizedValue) {
+                $metadata = $metadata->with($key, $value);
+            }
+        }
+
+        try {
+            $filesystem->setExtraMetadata($location, $metadata);
+        } catch (InvalidMetadataException $exception) {
+            throw new ValidationException($exception->getViolations(), previous: $exception);
+        }
 
         return $this->getItem($location, $filesystem);
     }

@@ -11,14 +11,18 @@
 namespace Contao;
 
 use Contao\CoreBundle\Exception\InternalServerErrorException;
-use Contao\CoreBundle\Monolog\ContaoContext;
+use Contao\CoreBundle\Mailer\ContaoMailer;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\DataContainer\CreateAction;
 use Contao\CoreBundle\Security\DataContainer\ReadAction;
+use Contao\CoreBundle\Security\DataContainer\UpdateAction;
 use Contao\CoreBundle\Util\UrlUtil;
 use Contao\Database\Result;
 use Contao\NewsletterBundle\Event\SendNewsletterEvent;
 use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Messenger\Exception\HandlerFailedException;
+use Symfony\Component\Mime\Address;
+use Symfony\Component\Mime\Email as EmailMessage;
 use Symfony\Component\Mime\Exception\RfcComplianceException;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use TijsVerkoyen\CssToInlineStyles\CssToInlineStyles;
@@ -373,22 +377,14 @@ class Newsletter extends Backend
 	 * @param Result $objNewsletter
 	 * @param array  $arrAttachments
 	 *
-	 * @return Email
+	 * @return EmailMessage
 	 */
 	protected function generateEmailObject(Result $objNewsletter, $arrAttachments)
 	{
-		$objEmail = new Email();
-		$objEmail->from = $objNewsletter->sender;
-		$objEmail->subject = $objNewsletter->subject;
-
-		// Add sender name
-		if ($objNewsletter->senderName)
-		{
-			$objEmail->fromName = $objNewsletter->senderName;
-		}
-
-		$objEmail->embedImages = !$objNewsletter->externalImages;
-		$objEmail->logFile = ContaoContext::NEWSLETTER . '_' . $objNewsletter->id;
+		$objEmail = new EmailMessage()
+			->from(new Address($objNewsletter->sender, $objNewsletter->senderName))
+			->subject($objNewsletter->subject)
+		;
 
 		// Attachments
 		if (!empty($arrAttachments) && \is_array($arrAttachments))
@@ -397,14 +393,20 @@ class Newsletter extends Backend
 
 			foreach ($arrAttachments as $strAttachment)
 			{
-				$objEmail->attachFile($projectDir . '/' . $strAttachment);
+				$objEmail->attachFromPath($projectDir . '/' . $strAttachment, basename($strAttachment), 'application/octet-stream');
 			}
 		}
 
 		// Add transport
 		if (!empty($objNewsletter->mailerTransport) || !empty($objNewsletter->channelMailerTransport))
 		{
-			$objEmail->addHeader('X-Transport', $objNewsletter->mailerTransport ?: $objNewsletter->channelMailerTransport);
+			$objEmail->getHeaders()->addTextHeader('X-Transport', $objNewsletter->mailerTransport ?: $objNewsletter->channelMailerTransport);
+		}
+
+		// Embed images
+		if (!$objNewsletter->externalImages)
+		{
+			$objEmail->getHeaders()->addTextHeader(ContaoMailer::EMBED_IMAGES_HEADER, '1');
 		}
 
 		return $objEmail;
@@ -413,26 +415,26 @@ class Newsletter extends Backend
 	/**
 	 * Compile the newsletter and send it
 	 *
-	 * @param Email  $objEmail
-	 * @param Result $objNewsletter
-	 * @param array  $arrRecipient
-	 * @param string $text
-	 * @param string $html
+	 * @param EmailMessage $objEmail
+	 * @param Result       $objNewsletter
+	 * @param array        $arrRecipient
+	 * @param string       $text
+	 * @param string       $html
 	 *
 	 * @return boolean
 	 */
-	protected function sendNewsletter(Email $objEmail, Result $objNewsletter, $arrRecipient, $text, $html)
+	protected function sendNewsletter(EmailMessage $objEmail, Result $objNewsletter, $arrRecipient, $text, $html)
 	{
 		$simpleTokenParser = System::getContainer()->get('contao.string.simple_token_parser');
 
 		// Newsletters with an unsubscribe header are less likely to be blocked (see #2174)
 		if (isset($arrRecipient['recipient']))
 		{
-			$objEmail->addHeader('List-Unsubscribe', '<mailto:' . $objNewsletter->sender . '?subject=Unsubscribe%20ID%20' . $arrRecipient['recipient'] . '%20Channel%20' . $objNewsletter->pid . '>');
+			$objEmail->getHeaders()->addHeader('List-Unsubscribe', '<mailto:' . $objNewsletter->sender . '?subject=Unsubscribe%20ID%20' . $arrRecipient['recipient'] . '%20Channel%20' . $objNewsletter->pid . '>');
 		}
 
 		// Prepare the text content
-		$objEmail->text = $simpleTokenParser->parse($text, $arrRecipient);
+		$objEmail->text($simpleTokenParser->parse($text, $arrRecipient));
 
 		if (!$objNewsletter->sendText)
 		{
@@ -445,11 +447,10 @@ class Newsletter extends Backend
 			$objTemplate->recipient = $arrRecipient['email'];
 
 			// Parse the template
-			$objEmail->html = (new CssToInlineStyles())->convert($objTemplate->parse());
-			$objEmail->imageDir = System::getContainer()->getParameter('kernel.project_dir') . '/';
+			$objEmail->html(new CssToInlineStyles()->convert($objTemplate->parse()));
 		}
 
-		$event = (new SendNewsletterEvent($arrRecipient['email'], $objEmail->text, $objEmail->html ?? ''))
+		$event = (new SendNewsletterEvent($arrRecipient['email'], $objEmail->getTextBody(), $objEmail->getHtmlBody() ?? ''))
 			->setHtmlAllowed(!$objNewsletter->sendText)
 			->setNewsletterData($objNewsletter->row())
 			->setRecipientData($arrRecipient);
@@ -461,8 +462,8 @@ class Newsletter extends Backend
 			return false;
 		}
 
-		$objEmail->text = $event->getText();
-		$objEmail->html = $event->isHtmlAllowed() ? $event->getHtml() : '';
+		$objEmail->text($event->getText());
+		$objEmail->html($event->isHtmlAllowed() ? $event->getHtml() : null);
 		$arrRecipient = array_merge($event->getRecipientData(), array('email' => $event->getRecipientAddress()));
 
 		$objSession = System::getContainer()->get('request_stack')->getCurrentRequest()->getSession();
@@ -471,18 +472,16 @@ class Newsletter extends Backend
 		// Deactivate invalid addresses
 		try
 		{
-			$objEmail->sendTo($arrRecipient['email']);
-		}
-		catch (RfcComplianceException|TransportException $e)
-		{
-			$arrRejected[] = $arrRecipient['email'];
-			System::getContainer()->get('monolog.logger.contao.error')->error(\sprintf('Invalid recipient address "%s": %s', Idna::decodeEmail($arrRecipient['email']), $e->getMessage()));
-		}
+			$objEmail->to($arrRecipient['email']);
 
-		// Rejected recipients
-		if ($objEmail->hasFailures())
+			System::getContainer()->get('mailer')->send($objEmail);
+		}
+		catch (HandlerFailedException|RfcComplianceException|TransportException $e)
 		{
+			// Rejected recipients
 			$arrRejected[] = $arrRecipient['email'];
+
+			System::getContainer()->get('monolog.logger.contao.error')->error(\sprintf('Invalid recipient address "%s": %s', Idna::decodeEmail($arrRecipient['email']), $e->getMessage()));
 		}
 
 		$objSession->set('rejected_recipients', $arrRejected);
@@ -840,8 +839,14 @@ class Newsletter extends Backend
 			$blnIsFrontend = false;
 		}
 
-		// Nothing has changed or e-mail address is empty
-		if ($varValue == $objUser->newsletter || !$objUser->email)
+		// E-mail address is empty
+		if (!$objUser->email)
+		{
+			return $varValue;
+		}
+
+		// Nothing has changed (always synchronize in the back end, as the value stored in the member record might be outdated)
+		if ($blnIsFrontend && $varValue == $objUser->newsletter)
 		{
 			return $varValue;
 		}
@@ -895,6 +900,46 @@ class Newsletter extends Backend
 	}
 
 	/**
+	 * Load the newsletter subscriptions from the recipients table, as the value
+	 * stored in the member record might be outdated (e.g. in "edit multiple" mode)
+	 *
+	 * @param mixed $varValue
+	 * @param mixed $dc
+	 *
+	 * @return mixed
+	 */
+	public function loadSubscriptions($varValue, $dc)
+	{
+		// The front end passes the user object instead of a DataContainer
+		if (!$dc instanceof DataContainer)
+		{
+			return $varValue;
+		}
+
+		$arrUser = $dc->getCurrentRecord();
+
+		if (empty($arrUser['email']))
+		{
+			return $varValue;
+		}
+
+		$arrChannels = Database::getInstance()
+			->prepare("SELECT pid FROM tl_newsletter_recipients WHERE email=?")
+			->execute($arrUser['email'])
+			->fetchEach('pid');
+
+		$arrChannels = array_map('\strval', $arrChannels);
+
+		// The "override all" mode passes the deserialized value
+		if (\is_array($varValue))
+		{
+			return $arrChannels;
+		}
+
+		return empty($arrChannels) ? '' : serialize($arrChannels);
+	}
+
+	/**
 	 * Update a particular member account
 	 */
 	public function updateAccount()
@@ -932,25 +977,9 @@ class Newsletter extends Backend
 				$strEmail = Input::post('email', true);
 
 				// E-mail address has changed
-				if (Input::isPost() && $strEmail && $strEmail != $objUser->email)
+				if ($isFrontend && Input::isPost() && $strEmail && $strEmail != $objUser->email)
 				{
-					$objCount = $db
-						->prepare("SELECT COUNT(*) AS count FROM tl_newsletter_recipients WHERE email=?")
-						->execute($strEmail);
-
-					// Delete the old subscription if the new e-mail address exists (see #19)
-					if ($objCount->count > 0)
-					{
-						$db
-							->prepare("DELETE FROM tl_newsletter_recipients WHERE email=?")
-							->execute($objUser->email);
-					}
-					else
-					{
-						$db
-							->prepare("UPDATE tl_newsletter_recipients SET email=? WHERE email=?")
-							->execute($strEmail, $objUser->email);
-					}
+					$this->updateSubscriptionEmail($objUser->email, $strEmail);
 
 					$objUser->email = $strEmail;
 				}
@@ -1007,6 +1036,72 @@ class Newsletter extends Backend
 					->prepare("DELETE FROM tl_newsletter_recipients WHERE email=?")
 					->execute($objUser->email);
 			}
+		}
+	}
+
+	/**
+	 * Update the newsletter recipient e-mail address before saving a member
+	 *
+	 * @param array         $arrValues
+	 * @param DataContainer $dc
+	 *
+	 * @return array
+	 */
+	public function updateRecipientAddress($arrValues, DataContainer $dc)
+	{
+		$currentRecord = $dc->getCurrentRecord() ?? array();
+		$strOldEmail = $currentRecord['email'] ?? '';
+		$strNewEmail = $arrValues['email'] ?? '';
+
+		if ($strOldEmail && $strNewEmail && $strNewEmail != $strOldEmail)
+		{
+			if (!System::getContainer()->get('security.helper')->isGranted(ContaoCorePermissions::DC_PREFIX . $dc->table, new UpdateAction($dc->table, $currentRecord, $arrValues)))
+			{
+				return $arrValues;
+			}
+
+			$this->updateSubscriptionEmail($strOldEmail, $strNewEmail);
+		}
+
+		return $arrValues;
+	}
+
+	/**
+	 * Update the newsletter subscriptions e-mail address
+	 *
+	 * @param string $strOldEmail
+	 * @param string $strNewEmail
+	 */
+	private function updateSubscriptionEmail($strOldEmail, $strNewEmail): void
+	{
+		$db = Database::getInstance();
+
+		// If the address only differs in case, just update the record
+		if (mb_strtolower($strOldEmail) === mb_strtolower($strNewEmail))
+		{
+			$db
+				->prepare("UPDATE tl_newsletter_recipients SET email=? WHERE email=?")
+				->execute($strNewEmail, $strOldEmail);
+
+			return;
+		}
+
+		$objCount = $db
+			->prepare("SELECT COUNT(*) AS count FROM tl_newsletter_recipients WHERE email=?")
+			->execute($strNewEmail);
+
+		// Delete the old subscription if the new e-mail address exists (see #19)
+		if ($objCount->count > 0)
+		{
+			$db
+				->prepare("DELETE FROM tl_newsletter_recipients WHERE email=?")
+				->execute($strOldEmail);
+		}
+		else
+		{
+			$db
+				->prepare("UPDATE tl_newsletter_recipients SET email=? WHERE email=?")
+				->execute($strNewEmail, $strOldEmail);
 		}
 	}
 
