@@ -171,7 +171,9 @@ class ContaoFramework implements ResetInterface
 
         $this->setDefaultLanguage();
 
-        $GLOBALS['TL_MODELS'] = $this->models;
+        foreach ($this->models as $table => $class) {
+            $GLOBALS['TL_MODELS'][$table] = $class;
+        }
 
         // Fully load the configuration
         $config->getInstance();
