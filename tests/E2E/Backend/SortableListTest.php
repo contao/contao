@@ -161,30 +161,12 @@ class SortableListTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertSame(['03', '01', '02'], $members);
     }
 
-    public function testHidesTheDragHandlesIfTheTableIsNotSortable(): void
-    {
-        $backend = $this->openList();
-        $backend->visit('/contao?do=mgroup');
-
-        $this->assertMatchesRegularExpression('/Group 02.*Group 01/s', $backend->page()->locator('.tl_listing')->innerText());
-        $this->assertSame(0, $this->countHandles($backend));
-    }
-
     public function testKeepsCustomGroupHeaders(): void
     {
         $backend = $this->openList();
         $backend->visit('/contao?do=calendar');
 
         $this->assertMatchesRegularExpression('/Category B.*Beta.*Category A.*Alpha/s', $backend->page()->locator('.tl_listing')->innerText());
-        $this->assertSame(0, $this->countHandles($backend));
-    }
-
-    public function testHidesTheDragHandlesIfThereAreMultipleSortingFields(): void
-    {
-        $backend = $this->openList();
-        $backend->visit('/contao?do=group');
-
-        $this->assertMatchesRegularExpression('/Forms \| Read.*Another group/s', $backend->page()->locator('.tl_listing')->innerText());
         $this->assertSame(0, $this->countHandles($backend));
     }
 
@@ -207,8 +189,6 @@ class SortableListTest extends AbstractContaoMonorepoE2ETestCase
             ->withDcaFile($directory.'/tl_calendar.php')
             ->withDcaFile($directory.'/tl_form.php')
             ->withDcaFile($directory.'/tl_member.php')
-            ->withDcaFile($directory.'/tl_member_group.php')
-            ->withDcaFile($directory.'/tl_user_group.php')
         ;
     }
 

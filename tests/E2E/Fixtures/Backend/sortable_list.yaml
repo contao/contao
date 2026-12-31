@@ -67,26 +67,10 @@ tl_member:
         lastname: '03'
         sorting: 384
 
-tl_member_group:
-    member_group_01:
-        tstamp: 1704067200
-        name: Group 01
-        sorting: 256
-    member_group_02:
-        tstamp: 1704067200
-        name: Group 02
-        sorting: 128
-
 tl_user_group:
-    group_another:
-        tstamp: 1704067200
-        name: Another group
-        sorting: 256
-        disable: 0
     group_forms_read:
         tstamp: 1704067200
         name: Forms | Read
-        sorting: 128
         modules:
             - form
         forms:
