@@ -103,7 +103,9 @@ class DcTableTest extends TestCase
 
         $session = new Session(new MockArraySessionStorage());
         $session->registerBag($bag);
-        $session->getBag('contao_backend')->set('filter', ['tl_test' => ['limit' => $limit]]);
+        $session->start();
+
+        $bag->set('filter', ['tl_test' => ['limit' => $limit]]);
 
         $request = Request::create('/contao');
         $request->setSession($session);

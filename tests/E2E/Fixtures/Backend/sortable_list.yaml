@@ -203,9 +203,15 @@ tl_member_group:
         sorting: 128
 
 tl_user_group:
+    group_another:
+        tstamp: 1704067200
+        name: Another group
+        sorting: 256
+        disable: 0
     group_forms_read:
         tstamp: 1704067200
         name: Forms | Read
+        sorting: 128
         modules:
             - form
         forms:

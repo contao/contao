@@ -57,18 +57,37 @@ class SortableListTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertSame(['Form 34', 'Form 31', 'Form 32', 'Form 33', 'Form 35'], $this->titles($backend));
     }
 
-    public function testKeyboardSortingPersists(): void
+    public function testKeyboardSortingRetainsFocusAndPersists(): void
     {
+        $expected = ['Form 02', 'Form 01', 'Form 03'];
         $backend = $this->openList();
 
         $this->recordMoves($backend);
 
-        $backend->page()->locator('.tl_listing .drag-handle')->first()->press('ArrowDown');
+        $handle = $backend->page()->locator('.tl_listing tr:has-text("Form 01") .drag-handle');
+        $handle->press('ArrowDown');
 
         $this->waitForMove($backend);
 
+        $this->assertSame($expected, \array_slice($this->titles($backend), 0, 3));
+        $this->assertTrue($handle->evaluate('el => el === document.activeElement'));
+
         $backend->visit('/contao?do=form');
-        $this->assertSame(['Form 02', 'Form 01', 'Form 03'], \array_slice($this->titles($backend), 0, 3));
+        $this->assertSame($expected, \array_slice($this->titles($backend), 0, 3));
+    }
+
+    public function testFailedMoveRestoresTheList(): void
+    {
+        $backend = $this->openList();
+        $titles = $this->titles($backend);
+
+        $backend->page()->evaluate("() => { window.fetch = async () => new Response('', {status: 403}); }");
+
+        $rows = $backend->page()->locator('.tl_listing tr[data-id]');
+        $rows->nth(2)->locator('.drag-handle')->dragTo($rows->nth(0));
+
+        $backend->waitFor('[data-contao--message-outlet-target="message"]:has-text("The record could not be moved.")');
+        $this->assertSame($titles, $this->titles($backend));
     }
 
     public function testHidesTheDragHandlesWhileSearching(): void
@@ -156,7 +175,7 @@ class SortableListTest extends AbstractContaoMonorepoE2ETestCase
         $backend = $this->openList();
         $backend->visit('/contao?do=group');
 
-        $this->assertStringContainsString('Forms | Read', $backend->page()->locator('.tl_listing')->innerText());
+        $this->assertMatchesRegularExpression('/Forms \| Read.*Another group/s', $backend->page()->locator('.tl_listing')->innerText());
         $this->assertSame(0, $this->countHandles($backend));
     }
 
