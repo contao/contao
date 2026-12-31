@@ -1937,23 +1937,31 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			}
 		}
 
-		$previous = $position > 0 ? (int) $sorting[$ids[$position - 1]] : 0;
-		$next = isset($ids[$position]) ? (int) $sorting[$ids[$position]] : $previous + 256;
+		$previousId = $ids[$position - 1] ?? 0;
+		$nextId = $ids[$position] ?? 0;
 
-		if ($next - $previous > 1 && $next <= 4294967295)
-		{
-			return $previous + intdiv($next - $previous, 2);
-		}
+		$previous = (int) ($sorting[$previousId] ?? 0);
+		$next = (int) ($sorting[$nextId] ?? $previous + 256);
 
 		// Resort if there is no gap between the neighbors
-		foreach ($ids as $index => $id)
+		if ($next - $previous < 2 || $next > 4294967295)
 		{
-			$db
-				->prepare("UPDATE " . $this->strTable . " SET sorting=? WHERE id=?")
-				->execute(($index < $position ? $index + 1 : $index + 2) * 128, $id);
+			$count = 0;
+
+			foreach (array_keys($sorting) as $id)
+			{
+				$sorting[$id] = ++$count * 128;
+
+				$db
+					->prepare("UPDATE " . $this->strTable . " SET sorting=? WHERE id=?")
+					->execute($sorting[$id], $id);
+			}
+
+			$previous = $sorting[$previousId] ?? 0;
+			$next = $sorting[$nextId] ?? $previous + 256;
 		}
 
-		return ($position + 1) * 128;
+		return $previous + intdiv($next - $previous, 2);
 	}
 
 	/**
@@ -4983,8 +4991,8 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			}
 		}
 
-		$blnHasSorting = ($orderBy[0] ?? null) == 'sorting' && !$db->fieldExists('pid', $this->strTable);
-		$blnIsSortable = $blnHasSorting && empty($this->procedure) && !($GLOBALS['TL_DCA'][$this->strTable]['config']['notSortable'] ?? null) && Input::get('act') != 'select' && !$this->strPickerFieldType;
+		$blnHasSorting = $orderBy === array('sorting') && !($GLOBALS['TL_DCA'][$this->strTable]['config']['notSortable'] ?? null) && !$db->fieldExists('pid', $this->strTable);
+		$blnIsSortable = $blnHasSorting && empty($this->procedure) && Input::get('act') != 'select' && !$this->strPickerFieldType;
 
 		$objRowStmt = $db->prepare($query);
 

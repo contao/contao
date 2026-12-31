@@ -96,7 +96,7 @@ class DcTableTest extends TestCase
     }
 
     #[DataProvider('provideListPositions')]
-    public function testMovesRecordsWithoutAParentWithinTheList(array $records, int $id, int $pid, int $mode, string|null $limit, array $expected): void
+    public function testMovesRecordsWithoutAParentWithinTheList(array $records, int $id, int $pid, int $mode, string|null $limit, array $expected, array $root = []): void
     {
         $bag = new ArrayAttributeBag('_contao_be_attributes');
         $bag->setName('contao_backend');
@@ -147,10 +147,15 @@ class DcTableTest extends TestCase
         $dc = new \ReflectionClass(DC_Table::class)->newInstanceWithoutConstructor();
         new \ReflectionProperty($dc, 'strTable')->setValue($dc, 'tl_test');
         new \ReflectionProperty($dc, 'intId')->setValue($dc, $id);
+        new \ReflectionProperty($dc, 'root')->setValue($dc, $root);
         new \ReflectionMethod(DC_Table::class, 'getNewPosition')->invoke($dc, 'cut', $pid, $mode);
 
         $set = new \ReflectionProperty($dc, 'set')->getValue($dc);
         $this->assertSame(['sorting'], array_keys($set));
+
+        // The order must not change before the record itself has been moved
+        asort($records);
+        $this->assertSame(array_column($rows, 'id'), array_keys($records));
 
         $records[$id] = $set['sorting'];
 
@@ -170,6 +175,9 @@ class DcTableTest extends TestCase
         yield 'to the top' => [$records, 3, 0, DataContainer::PASTE_INTO, null, [3, 1, 2, 4]];
         yield 'to the top of the second page' => [$records, 4, 0, DataContainer::PASTE_INTO, '2,2', [1, 2, 4, 3]];
         yield 'to the end' => [$records, 1, 0, DataContainer::PASTE_INTO_APPEND, null, [2, 3, 4, 1]];
+        yield 'to the top of the second page with a restricted root' => [$records, 4, 0, DataContainer::PASTE_INTO, '1,1', [1, 2, 4, 3], [2, 3, 4]];
+        yield 'after a record on the second page' => [$records, 1, 3, DataContainer::PASTE_AFTER, '2,2', [2, 3, 1, 4]];
+        yield 'after the highest possible value' => [[1 => 128, 2 => 4294967295], 1, 2, DataContainer::PASTE_AFTER, null, [2, 1]];
         yield 'without a gap' => [[1 => 1, 2 => 2, 3 => 3, 4 => 4], 4, 1, DataContainer::PASTE_AFTER, null, [1, 4, 2, 3]];
         yield 'without a sorting value' => [[1 => 0, 2 => 0, 3 => 0, 4 => 0], 1, 2, DataContainer::PASTE_AFTER, null, [2, 1, 3, 4]];
     }

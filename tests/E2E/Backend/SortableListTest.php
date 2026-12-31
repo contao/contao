@@ -111,10 +111,73 @@ class SortableListTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertSame(['Form 01', 'Form 02', 'Form 03'], $this->titles($backend));
     }
 
+    public function testCopiesTheLastRecordToTheEnd(): void
+    {
+        $backend = $this->openList();
+        $backend->visit('/contao?do=form&lp=2');
+
+        $record = $backend->page()->locator('.tl_listing tbody tr:has-text("Form 35")');
+
+        $backend->submitRecordOperation($record, 'Duplicate');
+        $backend->submitForm('Save and close');
+
+        $this->assertSame(['Form 31', 'Form 32', 'Form 33', 'Form 34', 'Form 35', 'Form 35'], $this->titles($backend));
+        $this->assertStringContainsString('(copy)', $backend->page()->locator('.tl_listing tbody tr')->last()->innerText());
+    }
+
+    public function testDragReordersAListWithColumns(): void
+    {
+        $backend = $this->openList();
+        $backend->visit('/contao?do=member');
+
+        $this->assertSame(
+            $backend->page()->locator('.tl_listing thead th')->count(),
+            $backend->page()->locator('.tl_listing tbody tr')->first()->locator(':scope > td')->count(),
+        );
+
+        $this->drag($backend, 2, 0);
+
+        $backend->visit('/contao?do=member');
+        $members = $backend->page()->evaluate("[...document.querySelectorAll('.tl_listing tbody tr')].map(el => el.innerText.match(/\\b0[1-3]\\b/)?.[0])");
+        $this->assertSame(['03', '01', '02'], $members);
+    }
+
+    public function testHidesTheDragHandlesIfTheTableIsNotSortable(): void
+    {
+        $backend = $this->openList();
+        $backend->visit('/contao?do=mgroup');
+
+        $this->assertMatchesRegularExpression('/Group 02.*Group 01/s', $backend->page()->locator('.tl_listing')->innerText());
+        $this->assertSame(0, $this->countHandles($backend));
+    }
+
+    public function testHidesTheDragHandlesIfThereAreMultipleSortingFields(): void
+    {
+        $backend = $this->openList();
+        $backend->visit('/contao?do=group');
+
+        $this->assertStringContainsString('Forms | Read', $backend->page()->locator('.tl_listing')->innerText());
+        $this->assertSame(0, $this->countHandles($backend));
+    }
+
+    public function testHidesTheDragHandlesWhenEditingMultipleRecords(): void
+    {
+        $backend = $this->openList();
+        $backend->visit('/contao?do=form&act=select');
+
+        $this->assertCount(30, $this->titles($backend));
+        $this->assertSame(0, $this->countHandles($backend));
+    }
+
     protected static function createApplicationConfig(): ManagedEditionConfig
     {
+        $directory = self::projectDirectory().'/tests/E2E/Fixtures/SortableList';
+
         return self::createBackendConfig()
-            ->withDcaFile(self::projectDirectory().'/tests/E2E/Fixtures/SortableList/tl_form.php')
+            ->withDcaFile($directory.'/tl_form.php')
+            ->withDcaFile($directory.'/tl_member.php')
+            ->withDcaFile($directory.'/tl_member_group.php')
+            ->withDcaFile($directory.'/tl_user_group.php')
         ;
     }
 
