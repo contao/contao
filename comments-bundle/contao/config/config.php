@@ -8,8 +8,6 @@
  * @license LGPL-3.0-or-later
  */
 
-use Contao\CommentsModel;
-use Contao\CommentsNotifyModel;
 use Contao\ContentComments;
 use Contao\ModuleComments;
 
@@ -25,7 +23,3 @@ $GLOBALS['BE_MOD']['content']['comments'] = array
 	'tables'     => array('tl_comments'),
 	'stylesheet' => 'bundles/contaocomments/comments.min.css'
 );
-
-// Models
-$GLOBALS['TL_MODELS']['tl_comments'] = CommentsModel::class;
-$GLOBALS['TL_MODELS']['tl_comments_notify'] = CommentsNotifyModel::class;

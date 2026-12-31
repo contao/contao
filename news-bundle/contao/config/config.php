@@ -13,8 +13,6 @@ use Contao\ModuleNewsArchive;
 use Contao\ModuleNewsList;
 use Contao\ModuleNewsMenu;
 use Contao\ModuleNewsReader;
-use Contao\NewsArchiveModel;
-use Contao\NewsModel;
 use Contao\System;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -43,7 +41,3 @@ if (System::getContainer()->get('contao.routing.scope_matcher')->isBackendReques
 
 // Add permissions
 $GLOBALS['TL_PERMISSIONS'][] = 'news';
-
-// Models
-$GLOBALS['TL_MODELS']['tl_news_archive'] = NewsArchiveModel::class;
-$GLOBALS['TL_MODELS']['tl_news'] = NewsModel::class;
