@@ -17,6 +17,7 @@ use Contao\CoreBundle\Exception\InvalidResourceException;
 use Contao\CoreBundle\File\Metadata;
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\FilesystemUtil;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemException;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Framework\Adapter;
@@ -156,22 +157,7 @@ class FigureBuilder
      */
     public function fromFilesModel(FilesModel $filesModel): self
     {
-        $this->lastException = null;
-
-        if ('file' !== $filesModel->type) {
-            $this->lastException = new InvalidResourceException(\sprintf('DBAFS item "%s" is not a file.', $filesModel->path));
-
-            return $this;
-        }
-
-        $this->filePath = Path::makeAbsolute($filesModel->path, $this->projectDir);
-        $this->filesModel = $filesModel;
-
-        if (!$this->filesystem->exists($this->filePath)) {
-            $this->lastException = new InvalidResourceException(\sprintf('No resource could be located at path "%s".', $this->filePath));
-        }
-
-        return $this;
+        return $this->fromFilesModelAtPath($filesModel);
     }
 
     /**
@@ -310,7 +296,9 @@ class FigureBuilder
     {
         trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "fromStorage()" with the VFS storage and the item\'s path instead.', __METHOD__);
 
-        return $this->fromStorage($item->getStorage(), $item->getPath());
+        $reference = $item->getReference();
+
+        return $this->fromStorage($reference->filesystem, $reference->location);
     }
 
     /**
@@ -354,38 +342,42 @@ class FigureBuilder
      */
     public function fromStorage(VirtualFilesystemInterface $storage, Uuid|string $location): self
     {
-        // TODO: After contao/image supports a virtual storage, remove this workaround
-        // and replace it with something that can use $storage->generatePublicUri(). This
-        // workaround is currently required to support paths to symlinked folders inside
-        // the files directory.
-        if ($storage === $this->locator->get('contao.filesystem.virtual.files')) {
-            $path = Path::join($this->webDir, $this->uploadPath, $storage->get($location)->getPath());
-
-            if ($this->filesystem->exists($path)) {
-                return $this->fromPath($path);
-            }
-        }
-
         try {
             $stream = $storage->readStream($location);
+
+            // TODO: Pass the stream directly to the resizer once contao/image supports it.
+            $path = FilesystemUtil::getLocalPathFromStream($stream);
+
+            if (null === $path) {
+                $metadata = stream_get_meta_data($stream);
+                $this->lastException = new InvalidResourceException(\sprintf('Only streams of type STDIO/plainfile pointing to an absolute path are currently supported when reading an image from a storage, got "%s/%s" with URI "%s".', $metadata['stream_type'], $metadata['wrapper_type'], $metadata['uri'] ?? ''));
+
+                return $this;
+            }
+
+            $relativePath = $location instanceof Uuid ? $storage->resolveUuid($location) : $location;
         } catch (UnableToResolveUuidException|VirtualFilesystemException $e) {
             $this->lastException = new InvalidResourceException(\sprintf('Could not read resource from storage: %s', $e->getMessage()), previous: $e);
 
             return $this;
+        } finally {
+            if (isset($stream)) {
+                fclose($stream);
+            }
         }
 
-        // TODO: After stream support is added to contao/image, remove this workaround
-        // and type restriction and directly pass on the stream to the resizer.
-        $metadata = stream_get_meta_data($stream);
-        $uri = $metadata['uri'];
+        // Keep the public path for symlinked uploads until contao/image supports
+        // virtual storage
+        $publicRoot = Path::join($this->webDir, $this->uploadPath);
+        $publicPath = Path::join($publicRoot, $relativePath);
 
-        if ('STDIO' !== $metadata['stream_type'] || 'plainfile' !== $metadata['wrapper_type'] || !Path::isAbsolute($uri)) {
-            $this->lastException = new InvalidResourceException(\sprintf('Only streams of type STDIO/plainfile pointing to an absolute path are currently supported when reading an image from a storage, got "%s/%s" with URI "%s".', $metadata['stream_type'], $metadata['wrapper_type'], $uri));
+        if (Path::isBasePath($publicRoot, $publicPath) && false !== ($target = realpath($publicPath)) && $target === realpath($path)) {
+            $filesModel = $this->getFilesModelAdapter()->findByPath(Path::makeRelative($publicPath, $this->webDir));
 
-            return $this;
+            return $filesModel ? $this->fromFilesModelAtPath($filesModel, $publicPath) : $this->fromPath($publicPath, false);
         }
 
-        return $this->fromPath($uri);
+        return $this->fromPath($path);
     }
 
     /**
@@ -694,6 +686,26 @@ class FigureBuilder
             $settings->options,
             $this->locator->get('contao.string.html_decoder'),
         );
+    }
+
+    private function fromFilesModelAtPath(FilesModel $filesModel, string|null $path = null): self
+    {
+        $this->lastException = null;
+
+        if ('file' !== $filesModel->type) {
+            $this->lastException = new InvalidResourceException(\sprintf('DBAFS item "%s" is not a file.', $filesModel->path));
+
+            return $this;
+        }
+
+        $this->filePath = $path ?? Path::makeAbsolute($filesModel->path, $this->projectDir);
+        $this->filesModel = $filesModel;
+
+        if (!$this->filesystem->exists($this->filePath)) {
+            $this->lastException = new InvalidResourceException(\sprintf('No resource could be located at path "%s".', $this->filePath));
+        }
+
+        return $this;
     }
 
     /**

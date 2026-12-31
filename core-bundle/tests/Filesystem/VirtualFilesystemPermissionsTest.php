@@ -42,7 +42,14 @@ class VirtualFilesystemPermissionsTest extends TestCase
     public function testDecoratorsBindReturnedItemsToThemselves(): void
     {
         $storage = $this->createStub(VirtualFilesystemInterface::class);
-        $item = new FilesystemItem(true, 'example.jpg', storage: $storage);
+
+        $item = new FilesystemItem(
+            true,
+            'example.jpg',
+            mimeType: fn () => $this->fail('Unexpected MIME type lookup.'),
+            uuid: fn () => $this->fail('Unexpected UUID lookup.'),
+            storage: $storage,
+        );
 
         $storage
             ->method('get')
@@ -66,8 +73,8 @@ class VirtualFilesystemPermissionsTest extends TestCase
         $reference = $decorator->get('example.jpg')->getReference();
         $this->assertSame($decorator, $reference->filesystem);
         $this->assertSame('example.jpg', $reference->location);
-        $this->assertSame($decorator, $decorator->listContents('')->toArray()[0]->getStorage());
-        $this->assertSame($storage, $item->getStorage());
+        $this->assertSame($decorator, $decorator->listContents('')->first()->getReference()->filesystem);
+        $this->assertSame($storage, $item->getReference()->filesystem);
     }
 
     #[DataProvider('provideOperationsThatShouldBeDenied')]

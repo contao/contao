@@ -384,10 +384,6 @@ abstract class ContentElementTestCase extends TestCase
     {
         $storage = $this->createStub(VirtualFilesystem::class);
         $storage
-            ->method('getPrefix')
-            ->willReturn('files')
-        ;
-        $storage
             ->method('get')
             ->willReturnCallback(
                 static function (Uuid $uuid): FilesystemItem|null {

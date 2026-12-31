@@ -19,7 +19,6 @@ use Contao\CoreBundle\Routing\ScopeMatcher;
 use Contao\StringUtil;
 use Nyholm\Psr7\Uri;
 use Symfony\Bundle\SecurityBundle\Security;
-use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Request;
@@ -256,11 +255,9 @@ class FileDownloadHelper
      */
     private function generateResponse($stream, Request $request, FilesystemItem $file): Response
     {
-        $metadata = stream_get_meta_data($stream);
-
         // Reopen local files for range requests and sendfile. PHP cannot detect attached
         // filters, so readStream() must expose only equivalent files.
-        if ('STDIO' === $metadata['stream_type'] && 'plainfile' === $metadata['wrapper_type'] && Path::isAbsolute($localPath = $metadata['uri'])) {
+        if (null !== ($localPath = FilesystemUtil::getLocalPathFromStream($stream))) {
             $response = new BinaryFileResponse($localPath);
         } else {
             $response = new StreamedResponse(

@@ -686,7 +686,6 @@ services:
               contao.file.metadata_locale_provider: '@contao.file.metadata_locale_provider'
               contao.routing.page_finder: '@contao.routing.page_finder'
               contao.framework: '@contao.framework'
-              contao.filesystem.virtual.files: '@contao.filesystem.virtual.files'
               contao.insert_tag.parser: '@contao.insert_tag.parser'
               event_dispatcher: '@event_dispatcher'
               contao.string.html_decoder: '@contao.string.html_decoder'
@@ -798,6 +797,14 @@ services:
     contao.insert_tag.string_util_flag:
         class: Contao\CoreBundle\InsertTag\Flag\StringUtilFlag
 
+    contao.insert_tag.suggestions:
+        class: Contao\CoreBundle\InsertTag\InsertTagSuggestions
+        public: true
+        arguments:
+            - '@contao.insert_tag.parser'
+            - '@translator'
+            - []
+
     contao.intl.countries:
         class: Contao\CoreBundle\Intl\Countries
         public: true
@@ -835,12 +842,21 @@ services:
             - '@contao.mailer.inner'
             - '@contao.mailer.available_transports'
             - '@request_stack'
+            - '@contao.framework'
+            - '@contao.mailer.inline_image_embedder'
 
     contao.mailer.available_transports:
         class: Contao\CoreBundle\Mailer\AvailableTransports
         public: true
         arguments:
             - '@?translator'
+
+    contao.mailer.inline_image_embedder:
+        class: Contao\CoreBundle\Mailer\InlineImageEmbedder
+        public: true
+        arguments:
+            - '@contao.framework'
+            - '%kernel.project_dir%'
 
     contao.menu.backend_builder:
         class: Contao\CoreBundle\Menu\BackendMenuBuilder
@@ -1884,6 +1900,7 @@ services:
     Contao\CoreBundle\Intl\Locales: '@contao.intl.locales'
     Contao\CoreBundle\Job\Jobs: '@contao.job.jobs'
     Contao\CoreBundle\Mailer\AvailableTransports: '@contao.mailer.available_transports'
+    Contao\CoreBundle\Mailer\InlineImageEmbedder: '@contao.mailer.inline_image_embedder'
     Contao\CoreBundle\OptIn\OptIn: '@contao.opt_in'
     Contao\CoreBundle\Pagination\PaginationFactoryInterface: '@contao.pagination.factory'
     Contao\CoreBundle\Picker\PickerBuilderInterface: '@contao.picker.builder'

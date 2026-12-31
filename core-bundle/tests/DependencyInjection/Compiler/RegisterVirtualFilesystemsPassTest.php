@@ -244,8 +244,8 @@ class RegisterVirtualFilesystemsPassTest extends TestCase
         $this->assertFalse($container->initialized('contao.filesystem.virtual.backups'));
         $this->assertInstanceOf(VirtualFilesystem::class, $files);
         $this->assertInstanceOf(VirtualFilesystem::class, $readonlyFiles);
-        $this->assertSame('uploads', $files->getPrefix());
-        $this->assertSame('uploads', $readonlyFiles->getPrefix());
+        $this->assertSame('uploads', $registry->getTags('files')['prefix']);
+        $this->assertSame('uploads', $registry->getTags('files#readonly')['prefix']);
         $this->assertSame('files', $registry->getIdentity($files));
         $this->assertSame('files', $registry->getIdentity($readonlyFiles));
         $this->assertFalse($files->isReadOnly());

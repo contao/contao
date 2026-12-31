@@ -55,6 +55,15 @@ export default class extends Controller {
     }
 
     navigate(event) {
+        // Let the HugeRTE autocompleter through
+        if (event.currentTarget.hasAttribute('aria-owns')) {
+            if ('Tab' === event.key) {
+                this.#editors.get(event.currentTarget).execCommand('mceAutocompleterClose');
+            }
+
+            return;
+        }
+
         const el = event.currentTarget;
 
         if ('Escape' === event.key) {
@@ -171,6 +180,7 @@ export default class extends Controller {
         this.#editors.delete(el);
         this.#initializations.delete(el);
         editor?.remove();
+        el.removeAttribute('aria-owns');
     }
 
     #setup(editor) {
@@ -258,7 +268,7 @@ export default class extends Controller {
 
     // Reset HugeRTE specific content (e.g. cloned or duplicated elements)
     #reset(el, content) {
-        for (const name of ['id', 'contenteditable', 'spellcheck']) {
+        for (const name of ['id', 'contenteditable', 'spellcheck', 'aria-owns', 'aria-activedescendant']) {
             el.removeAttribute(name);
         }
 

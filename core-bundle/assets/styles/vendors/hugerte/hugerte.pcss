@@ -6,3 +6,83 @@
 .tox-hugerte-inline {
     margin: 0;
 }
+
+.tox.tox-hugerte-aux .tox-autocompleter {
+    max-width: min(600px, calc(100vw - 20px));
+
+    .tox-collection--list {
+        max-width: min(600px, calc(100vw - 20px));
+        max-height: min(400px, 40dvh) !important;
+        padding: 0 4px;
+        color: var(--text);
+        background: var(--content-bg);
+        border: 1px solid var(--content-border);
+        border-radius: var(--border-radius);
+        box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+
+        @media (width < 768px) {
+            left: 10px !important;
+            right: auto !important;
+        }
+
+        .tox-collection__group {
+            margin: 0;
+            padding: 0;
+            border: 0;
+
+            &:first-child {
+                padding-top: 4px;
+            }
+
+            &:last-child {
+                padding-bottom: 4px;
+            }
+        }
+
+        .tox-collection__item {
+            min-height: 0;
+            margin: 0;
+            padding: 4px 8px;
+            font-size: 0.875rem;
+            line-height: 1;
+            color: inherit;
+            background: none;
+            border-radius: var(--border-radius);
+        }
+
+        .tox-collection__item--active {
+            background: var(--active-bg);
+        }
+
+        .tox-collection__group-heading {
+            padding-block: 8px 6px;
+            font-weight: 600;
+        }
+
+        .tox-collection__item-container {
+            min-width: 0;
+        }
+
+        .tox-collection__item-label,
+        .tox-collection__item-accessory {
+            height: auto;
+            font-size: inherit;
+            line-height: inherit;
+            word-break: normal;
+        }
+
+        .tox-collection__item-label {
+            flex: 1 1 auto;
+        }
+
+        .tox-collection__item-accessory {
+            flex: 0 999 auto;
+            padding-left: 24px;
+            overflow: hidden;
+            font: 300 0.7rem/1.25 SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            opacity: 0.7;
+        }
+    }
+}
