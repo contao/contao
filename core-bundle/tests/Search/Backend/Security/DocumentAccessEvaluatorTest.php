@@ -15,6 +15,7 @@ namespace Contao\CoreBundle\Tests\Search\Backend\Security;
 use Contao\CoreBundle\Search\Backend\Document;
 use Contao\CoreBundle\Search\Backend\Provider\ProviderInterface;
 use Contao\CoreBundle\Search\Backend\Security\DocumentAccessEvaluator;
+use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\User\BackendUser;
 use Contao\CoreBundle\Security\User\BackendUserFactory;
 use PHPUnit\Framework\TestCase;
@@ -35,7 +36,7 @@ class DocumentAccessEvaluatorTest extends TestCase
                 'username' => '__contao_backend_search_group_42',
                 'name' => '__contao_backend_search_group_42',
                 'admin' => false,
-                'inherit' => BackendUserFactory::INHERIT_GROUP,
+                'inherit' => ContaoCorePermissions::USER_INHERIT_GROUP,
                 'groups' => [42],
             ])
             ->willReturn($user)

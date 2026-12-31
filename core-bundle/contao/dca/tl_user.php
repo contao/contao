@@ -14,7 +14,7 @@ use Contao\BackendUser;
 use Contao\Config;
 use Contao\CoreBundle\DataContainer\RecordLabel;
 use Contao\CoreBundle\Exception\AccessDeniedException;
-use Contao\CoreBundle\Security\User\BackendUserFactory;
+use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Util\LocaleUtil;
 use Contao\Database;
 use Contao\DataContainer;
@@ -227,10 +227,10 @@ $GLOBALS['TL_DCA']['tl_user'] = array
 		'inherit' => array
 		(
 			'inputType'               => 'radio',
-			'options'                 => array(BackendUserFactory::INHERIT_GROUP, BackendUserFactory::INHERIT_EXTEND, BackendUserFactory::INHERIT_CUSTOM),
+			'options'                 => array(ContaoCorePermissions::USER_INHERIT_GROUP, ContaoCorePermissions::USER_INHERIT_EXTEND, ContaoCorePermissions::USER_INHERIT_CUSTOM),
 			'reference'               => &$GLOBALS['TL_LANG']['tl_user'],
 			'eval'                    => array('helpwizard' => true, 'submitOnChange' => true),
-			'sql'                     => array('type' => 'string', 'length' => 12, 'default' => BackendUserFactory::INHERIT_GROUP)
+			'sql'                     => array('type' => 'string', 'length' => 12, 'default' => ContaoCorePermissions::USER_INHERIT_GROUP)
 		),
 		'modules' => array
 		(

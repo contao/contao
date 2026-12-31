@@ -15,6 +15,7 @@ namespace Contao\CoreBundle\Search\Backend\Security;
 use Contao\BackendUser;
 use Contao\CoreBundle\Search\Backend\Document;
 use Contao\CoreBundle\Search\Backend\Provider\ProviderInterface;
+use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\User\BackendUserFactory;
 
 class DocumentAccessEvaluator
@@ -35,7 +36,7 @@ class DocumentAccessEvaluator
             'username' => '__contao_backend_search_group_'.$groupId,
             'name' => '__contao_backend_search_group_'.$groupId,
             'admin' => false,
-            'inherit' => BackendUserFactory::INHERIT_GROUP,
+            'inherit' => ContaoCorePermissions::USER_INHERIT_GROUP,
             'groups' => [$groupId],
         ]);
 

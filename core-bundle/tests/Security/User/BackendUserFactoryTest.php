@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Security\User;
 
 use Contao\CoreBundle\Framework\ContaoFramework;
+use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\User\BackendUser;
 use Contao\CoreBundle\Security\User\BackendUserFactory;
 use Contao\CoreBundle\Security\User\FrontendUser;
@@ -75,7 +76,7 @@ class BackendUserFactoryTest extends TestCase
         );
 
         $user = $factory->create([
-            'inherit' => BackendUserFactory::INHERIT_GROUP,
+            'inherit' => ContaoCorePermissions::USER_INHERIT_GROUP,
             'modules' => [1, 2, 3],
             'themes' => [1, 2, 3],
             'elements' => [1, 2, 3],
@@ -213,7 +214,7 @@ class BackendUserFactoryTest extends TestCase
         );
 
         $user = $factory->create([
-            'inherit' => BackendUserFactory::INHERIT_GROUP,
+            'inherit' => ContaoCorePermissions::USER_INHERIT_GROUP,
             'pagemounts' => serialize([1, 2, 3]),
             'alexf' => ['tl_foo::bar'],
             'groups' => serialize([42]),
@@ -257,7 +258,7 @@ class BackendUserFactoryTest extends TestCase
         );
 
         $user = $factory->create([
-            'inherit' => BackendUserFactory::INHERIT_EXTEND,
+            'inherit' => ContaoCorePermissions::USER_INHERIT_EXTEND,
             'pagemounts' => serialize([1, 2, 3]),
             'alexf' => ['tl_foo::bar'],
             'groups' => serialize([42]),

@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Security\User;
 
 use Contao\CoreBundle\Framework\ContaoFramework;
+use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\StringUtil;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
@@ -25,12 +26,6 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  */
 class BackendUserFactory extends AbstractUserFactory
 {
-    public const string INHERIT_GROUP = 'group';
-
-    public const string INHERIT_EXTEND = 'extend';
-
-    public const string INHERIT_CUSTOM = 'custom';
-
     /**
      * @internal
      */
@@ -56,7 +51,7 @@ class BackendUserFactory extends AbstractUserFactory
         $permissions = $this->getPermissionFields();
 
         // Overwrite user permissions if only group permissions shall be inherited
-        if (($data['admin'] ?? null) || self::INHERIT_GROUP === ($data['inherit'] ?? null)) {
+        if (($data['admin'] ?? null) || ContaoCorePermissions::USER_INHERIT_GROUP === ($data['inherit'] ?? null)) {
             foreach ($permissions as $field) {
                 $data[$field] = [];
             }
@@ -66,7 +61,7 @@ class BackendUserFactory extends AbstractUserFactory
 
         // Merge permissions
         if ([] !== $data['groups']) {
-            $inherit = \in_array($data['inherit'], [self::INHERIT_GROUP, self::INHERIT_EXTEND], true) ? $permissions : ['alexf'];
+            $inherit = \in_array($data['inherit'], [ContaoCorePermissions::USER_INHERIT_GROUP, ContaoCorePermissions::USER_INHERIT_EXTEND], true) ? $permissions : ['alexf'];
             $time = $this->clock->now()->getTimestamp();
 
             $groups = $this->connection->fetchAllAssociative(
