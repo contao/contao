@@ -34,7 +34,7 @@ class SortableListTest extends AbstractContaoMonorepoE2ETestCase
 
         $backend->visit('/contao?do=form');
         $this->assertSame($expected, \array_slice($this->titles($backend), 0, 4));
-        $this->assertCount(30, $this->titles($backend));
+        $this->assertCount(5, $this->titles($backend));
     }
 
     public static function dragProvider(): iterable
@@ -49,12 +49,12 @@ class SortableListTest extends AbstractContaoMonorepoE2ETestCase
         $backend = $this->openList();
         $backend->visit('/contao?do=form&lp=2');
 
-        $this->assertSame(['Form 31', 'Form 32', 'Form 33', 'Form 34', 'Form 35'], $this->titles($backend));
+        $this->assertSame(['Form 06', 'Form 07', 'Form 08'], $this->titles($backend));
 
-        $this->drag($backend, 3, 0);
+        $this->drag($backend, 2, 0);
 
         $backend->visit('/contao?do=form');
-        $this->assertSame(['Form 34', 'Form 31', 'Form 32', 'Form 33', 'Form 35'], $this->titles($backend));
+        $this->assertSame(['Form 08', 'Form 06', 'Form 07'], $this->titles($backend));
     }
 
     public function testKeyboardSortingRetainsFocusAndPersists(): void
@@ -93,17 +93,17 @@ class SortableListTest extends AbstractContaoMonorepoE2ETestCase
     public function testHidesTheDragHandlesWhileSearching(): void
     {
         $backend = $this->openList();
-        $this->assertSame(30, $this->countHandles($backend));
+        $this->assertSame(5, $this->countHandles($backend));
 
-        $this->search($backend, 'Form 1');
+        $this->search($backend, 'Form 03');
 
-        $backend->page()->waitForFunction("document.querySelectorAll('.tl_listing tbody tr').length === 10");
+        $backend->page()->waitForFunction("document.querySelectorAll('.tl_listing tbody tr').length === 1");
         $this->assertSame(0, $this->countHandles($backend));
 
         $this->search($backend, '');
 
-        $backend->page()->waitForFunction("document.querySelectorAll('.tl_listing tbody tr').length === 30");
-        $this->assertSame(30, $this->countHandles($backend));
+        $backend->page()->waitForFunction("document.querySelectorAll('.tl_listing tbody tr').length === 5");
+        $this->assertSame(5, $this->countHandles($backend));
     }
 
     public function testHidesTheDragHandlesWithoutPermission(): void
@@ -135,12 +135,12 @@ class SortableListTest extends AbstractContaoMonorepoE2ETestCase
         $backend = $this->openList();
         $backend->visit('/contao?do=form&lp=2');
 
-        $record = $backend->page()->locator('.tl_listing tbody tr:has-text("Form 35")');
+        $record = $backend->page()->locator('.tl_listing tbody tr:has-text("Form 08")');
 
         $backend->submitRecordOperation($record, 'Duplicate');
         $backend->submitForm('Save and close');
 
-        $this->assertSame(['Form 31', 'Form 32', 'Form 33', 'Form 34', 'Form 35', 'Form 35'], $this->titles($backend));
+        $this->assertSame(['Form 06', 'Form 07', 'Form 08', 'Form 08'], $this->titles($backend));
         $this->assertStringContainsString('(copy)', $backend->page()->locator('.tl_listing tbody tr')->last()->innerText());
     }
 
@@ -170,6 +170,15 @@ class SortableListTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertSame(0, $this->countHandles($backend));
     }
 
+    public function testKeepsCustomGroupHeaders(): void
+    {
+        $backend = $this->openList();
+        $backend->visit('/contao?do=calendar');
+
+        $this->assertMatchesRegularExpression('/Category B.*Beta.*Category A.*Alpha/s', $backend->page()->locator('.tl_listing')->innerText());
+        $this->assertSame(0, $this->countHandles($backend));
+    }
+
     public function testHidesTheDragHandlesIfThereAreMultipleSortingFields(): void
     {
         $backend = $this->openList();
@@ -184,7 +193,7 @@ class SortableListTest extends AbstractContaoMonorepoE2ETestCase
         $backend = $this->openList();
         $backend->visit('/contao?do=form&act=select');
 
-        $this->assertCount(30, $this->titles($backend));
+        $this->assertCount(5, $this->titles($backend));
         $this->assertSame(0, $this->countHandles($backend));
     }
 
@@ -192,7 +201,10 @@ class SortableListTest extends AbstractContaoMonorepoE2ETestCase
     {
         $directory = self::projectDirectory().'/tests/E2E/Fixtures/SortableList';
 
-        return self::createBackendConfig()
+        $recipe = self::createBackendConfig()->recipe->withConfigFile($directory.'/config.yaml');
+
+        return ManagedEditionConfig::create($recipe, self::projectDirectory())
+            ->withDcaFile($directory.'/tl_calendar.php')
             ->withDcaFile($directory.'/tl_form.php')
             ->withDcaFile($directory.'/tl_member.php')
             ->withDcaFile($directory.'/tl_member_group.php')

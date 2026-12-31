@@ -4991,7 +4991,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			}
 		}
 
-		$blnHasSorting = $orderBy === array('sorting') && !($GLOBALS['TL_DCA'][$this->strTable]['config']['notSortable'] ?? null) && !$db->fieldExists('pid', $this->strTable);
+		$blnHasSorting = $orderBy === array('sorting') && !($GLOBALS['TL_DCA'][$this->strTable]['config']['notSortable'] ?? null) && !isset($GLOBALS['TL_DCA'][$this->strTable]['list']['label']['group_callback']) && !$db->fieldExists('pid', $this->strTable);
 		$blnIsSortable = $blnHasSorting && empty($this->procedure) && Input::get('act') != 'select' && !$this->strPickerFieldType;
 
 		$objRowStmt = $db->prepare($query);
