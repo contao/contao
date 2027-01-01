@@ -81,7 +81,17 @@ class SymlinkedLocalFilesProvider extends AbstractPublicUriProvider implements P
         $pathChunks = explode('/', $adapterPath);
         array_pop($pathChunks);
 
+        $path = '';
+
         // TODO: Can we find a more performant way of doing this?
-        return array_any($pathChunks, static fn ($pathChunk) => $adapter->directoryExists($pathChunk) && $adapter->fileExists($pathChunk.'/'.Dbafs::FILE_MARKER_PUBLIC));
+        foreach ($pathChunks as $pathChunk) {
+            $path = ltrim($path.'/'.$pathChunk, '/');
+
+            if ($adapter->directoryExists($path) && $adapter->fileExists($path.'/'.Dbafs::FILE_MARKER_PUBLIC)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
