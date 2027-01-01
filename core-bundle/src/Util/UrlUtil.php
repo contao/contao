@@ -47,7 +47,7 @@ class UrlUtil
                     $url = $url->withQuery($base->getQuery());
                 }
             } elseif (!str_starts_with($path, '/')) {
-                $path = Path::makeAbsolute($path, preg_replace('([^/]+$)', '', $basePath) ?: '/');
+                $path = self::resolvePath($path, $basePath);
             }
         }
 
@@ -117,9 +117,21 @@ class UrlUtil
                 $query = $base->getQuery();
             }
         } elseif (!str_starts_with($relative->getPath(), '/')) {
-            $path = Path::makeAbsolute($relative->getPath(), preg_replace('([^/]+$)', '', $base->getPath()) ?: '/');
+            $path = self::resolvePath($relative->getPath(), $base->getPath());
         }
 
         return (string) $base->withPath($path)->withQuery($query)->withFragment($relative->getFragment());
+    }
+
+    private static function resolvePath(string $path, string $basePath): string
+    {
+        $resolved = Path::makeAbsolute($path, preg_replace('([^/]+$)', '', $basePath) ?: '/');
+
+        // Path::makeAbsolute() strips the trailing slash, which is significant in a URL
+        if (preg_match('((^|/)\.{0,2}$)', $path) && !str_ends_with($resolved, '/')) {
+            $resolved .= '/';
+        }
+
+        return $resolved;
     }
 }
