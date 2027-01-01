@@ -15,6 +15,9 @@ namespace Contao\CoreBundle\Tests\Contao;
 use Contao\Config;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\Dbafs;
+use Contao\DcaExtractor;
+use Contao\DcaLoader;
+use Contao\Files;
 use Contao\FilesModel;
 use Contao\FormUpload;
 use Contao\Model\Registry;
@@ -42,11 +45,13 @@ class FormUploadTest extends TestCase
         $tempDir = $this->getTempDir();
         $this->uploadFolder = $tempDir.'/outside';
 
-        (new Filesystem())->mkdir([$this->uploadFolder, $tempDir.'/contao/languages/en', $tempDir.'/contao/dca']);
-        file_put_contents($this->uploadFolder.'/test.txt', 'original');
+        $filesystem = new Filesystem();
+        $filesystem->mkdir([$this->uploadFolder, $tempDir.'/contao/languages/en', $tempDir.'/contao/dca']);
+        $filesystem->dumpFile($this->uploadFolder.'/test.txt', 'original');
 
         $container = $this->getContainerWithContaoConfiguration($tempDir);
         $container->setParameter('contao.resources_paths', [$tempDir.'/contao']);
+
         $schemaManager = $this->createStub(AbstractSchemaManager::class);
         $schemaManager
             ->method('introspectSchema')
@@ -69,6 +74,7 @@ class FormUploadTest extends TestCase
         $GLOBALS['TL_LANG']['UNITS'] = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB', 'EiB', 'ZiB', 'YiB'];
         $GLOBALS['TL_LANG']['MSC']['decimalSeparator'] = '.';
         $GLOBALS['TL_LANG']['MSC']['thousandsSeparator'] = ',';
+        $GLOBALS['TL_DCA']['tl_files'] = [];
         $GLOBALS['TL_MODELS']['tl_files'] = FilesModel::class;
 
         $folder = new FilesModel();
@@ -83,10 +89,11 @@ class FormUploadTest extends TestCase
 
     protected function tearDown(): void
     {
-        unset($_FILES, $GLOBALS['TL_LANG'], $GLOBALS['TL_MODELS']);
+        $_FILES = [];
+        unset($GLOBALS['TL_LANG'], $GLOBALS['TL_DCA'], $GLOBALS['TL_MIME'], $GLOBALS['TL_MODELS']);
 
         Registry::getInstance()->reset();
-        $this->resetStaticProperties([System::class, Dbafs::class, Config::class]);
+        $this->resetStaticProperties([System::class, Dbafs::class, Config::class, DcaExtractor::class, DcaLoader::class, Registry::class, Files::class]);
 
         parent::tearDown();
     }
@@ -94,7 +101,7 @@ class FormUploadTest extends TestCase
     public function testDoesNotOverwriteExistingFilesBeforeTheFormIsValid(): void
     {
         $tmpFile = $this->getTempDir().'/php-upload';
-        file_put_contents($tmpFile, 'new');
+        (new Filesystem())->dumpFile($tmpFile, 'new');
 
         $_FILES['upload'] = [
             'name' => 'test.txt',
@@ -127,7 +134,7 @@ class FormUploadTest extends TestCase
     public function testStoresTheFileDuringValidationByDefault(): void
     {
         $tmpFile = $this->getTempDir().'/php-upload';
-        file_put_contents($tmpFile, 'new');
+        (new Filesystem())->dumpFile($tmpFile, 'new');
 
         $_FILES['upload'] = [
             'name' => 'test.txt',
@@ -154,7 +161,7 @@ class FormUploadTest extends TestCase
     public function testAddsASuffixWhenStoringWithDoNotOverwrite(): void
     {
         $tmpFile = $this->getTempDir().'/php-upload';
-        file_put_contents($tmpFile, 'new');
+        (new Filesystem())->dumpFile($tmpFile, 'new');
 
         $_FILES['upload'] = [
             'name' => 'test.txt',
