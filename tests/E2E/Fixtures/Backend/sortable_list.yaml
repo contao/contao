@@ -1,0 +1,93 @@
+tl_form:
+    form_01:
+        tstamp: 1704067200
+        title: Form 01
+        alias: form-01
+        sorting: 128
+    form_02:
+        tstamp: 1704067200
+        title: Form 02
+        alias: form-02
+        sorting: 129
+    form_03:
+        tstamp: 1704067200
+        title: Form 03
+        alias: form-03
+        sorting: 130
+    form_04:
+        tstamp: 1704067200
+        title: Form 04
+        alias: form-04
+        sorting: 512
+    form_05:
+        tstamp: 1704067200
+        title: Form 05
+        alias: form-05
+        sorting: 640
+    form_06:
+        tstamp: 1704067200
+        title: Form 06
+        alias: form-06
+        sorting: 768
+    form_07:
+        tstamp: 1704067200
+        title: Form 07
+        alias: form-07
+        sorting: 896
+    form_08:
+        tstamp: 1704067200
+        title: Form 08
+        alias: form-08
+        sorting: 1024
+
+tl_calendar:
+    calendar_alpha:
+        tstamp: 1704067200
+        title: Alpha
+        sorting: 256
+    calendar_beta:
+        tstamp: 1704067200
+        title: Beta
+        sorting: 128
+
+tl_member:
+    member_01:
+        tstamp: 1704067200
+        firstname: Member
+        lastname: '01'
+        sorting: 128
+    member_02:
+        tstamp: 1704067200
+        firstname: Member
+        lastname: '02'
+        sorting: 256
+    member_03:
+        tstamp: 1704067200
+        firstname: Member
+        lastname: '03'
+        sorting: 384
+
+tl_user_group:
+    group_forms_read:
+        tstamp: 1704067200
+        name: Forms | Read
+        modules:
+            - form
+        forms:
+            - '@form_01'
+            - '@form_02'
+            - '@form_03'
+        disable: 0
+
+tl_user:
+    forms_reader:
+        tstamp: 1704067200
+        username: f.reader
+        name: Forms Reader
+        email: f.reader@example.com
+        language: en
+        password: backend
+        groups: ['@group_forms_read']
+        inherit: extend
+        disable: 0
+        dateAdded: 1704067200

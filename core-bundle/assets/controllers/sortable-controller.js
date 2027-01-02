@@ -266,6 +266,11 @@ export default class extends Controller {
     }
 
     #onMove(event) {
+        // The rules below only apply to nested lists
+        if (!this.hasGroupValue) {
+            return true;
+        }
+
         // Prevent dragging into the subtree
         if (event.dragged.contains(event.to)) {
             return false;

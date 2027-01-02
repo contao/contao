@@ -1,0 +1,3 @@
+contao:
+    localconfig:
+        resultsPerPage: 5

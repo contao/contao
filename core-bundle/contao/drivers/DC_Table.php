@@ -1068,7 +1068,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 		System::getContainer()->get('contao.data_container.clipboard_manager')->clearIfNotKeep($this->strTable);
 
 		// Check for circular references
-		if (\in_array($this->set['pid'], $cr))
+		if (\in_array($this->set['pid'] ?? null, $cr))
 		{
 			throw new UnprocessableEntityHttpException('Attempt to relate record ' . $this->intId . ' of table "' . $this->strTable . '" to its child record ' . $intPid . ' (circular reference).');
 		}
@@ -1812,6 +1812,14 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 		// If there is only sorting
 		elseif ($db->fieldExists('sorting', $this->strTable))
 		{
+			// Move the record within the list
+			if ($mode == 'cut' && is_numeric($pid))
+			{
+				$this->set['sorting'] = $this->getNewListSorting((int) $pid, $insertMode);
+
+				return;
+			}
+
 			// ID is set (insert after the current record)
 			if ($this->intId)
 			{
@@ -1835,7 +1843,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 						->execute($curSorting);
 
 					// Select sorting value of the next record
-					if ($objNextSorting->numRows)
+					if ($objNextSorting->sorting !== null)
 					{
 						$nxtSorting = $objNextSorting->sorting;
 
@@ -1883,6 +1891,77 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			$objNextSorting = $db->execute("SELECT MAX(sorting) AS sorting FROM " . $this->strTable);
 			$this->set['sorting'] = (int) $objNextSorting->sorting + 128;
 		}
+	}
+
+	private function getNewListSorting(int $pid, int $insertMode): int
+	{
+		$db = Database::getInstance();
+		$sorting = array_column($db->execute("SELECT id, sorting FROM " . $this->strTable . " ORDER BY sorting, id")->fetchAllAssoc(), 'sorting', 'id');
+		$ids = array_keys($sorting);
+
+		// Consider the pagination menu when inserting at the top (see #7895)
+		if ($insertMode === self::PASTE_INTO)
+		{
+			$session = System::getContainer()->get('request_stack')->getSession()->getBag('contao_backend')->all();
+			$offset = (int) ($session['filter'][$this->strTable]['limit'] ?? 0);
+
+			if ($offset > 0)
+			{
+				$visible = empty($this->root) ? $ids : array_values(array_intersect($ids, $this->root));
+
+				if (isset($visible[$offset - 1]))
+				{
+					$insertMode = self::PASTE_AFTER;
+					$pid = $visible[$offset - 1];
+				}
+			}
+		}
+
+		$position = match ($insertMode)
+		{
+			self::PASTE_INTO => 0,
+			self::PASTE_AFTER => \in_array($pid, $ids) ? array_search($pid, $ids) + 1 : \count($ids),
+			default => \count($ids),
+		};
+
+		// Ignore the record itself when looking for the new neighbors
+		$current = array_search((int) $this->intId, $ids);
+
+		if ($current !== false)
+		{
+			array_splice($ids, $current, 1);
+
+			if ($current < $position)
+			{
+				--$position;
+			}
+		}
+
+		$previousId = $ids[$position - 1] ?? 0;
+		$nextId = $ids[$position] ?? 0;
+
+		$previous = (int) ($sorting[$previousId] ?? 0);
+		$next = (int) ($sorting[$nextId] ?? $previous + 256);
+
+		// Resort if there is no gap between the neighbors
+		if ($next - $previous < 2 || $next > 4294967295)
+		{
+			$count = 0;
+
+			foreach (array_keys($sorting) as $id)
+			{
+				$sorting[$id] = ++$count * 128;
+
+				$db
+					->prepare("UPDATE " . $this->strTable . " SET sorting=? WHERE id=?")
+					->execute($sorting[$id], $id);
+			}
+
+			$previous = $sorting[$previousId] ?? 0;
+			$next = $sorting[$nextId] ?? $previous + 256;
+		}
+
+		return $previous + intdiv($next - $previous, 2);
 	}
 
 	/**
@@ -4912,6 +4991,9 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			}
 		}
 
+		$blnHasSorting = $orderBy === array('sorting') && !($GLOBALS['TL_DCA'][$this->strTable]['config']['notSortable'] ?? null) && !isset($GLOBALS['TL_DCA'][$this->strTable]['list']['label']['group_callback']) && !$db->fieldExists('pid', $this->strTable);
+		$blnIsSortable = $blnHasSorting && empty($this->procedure) && Input::get('act') != 'select' && !$this->strPickerFieldType;
+
 		$objRowStmt = $db->prepare($query);
 
 		if ($this->limit)
@@ -4972,7 +5054,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 			$this->lazyLoadOperationsRows = \count($result);
 
 			// Automatically add the "order by" field as last column if we do not have group headers
-			if (($GLOBALS['TL_DCA'][$this->strTable]['list']['label']['showColumns'] ?? null) && false !== ($GLOBALS['TL_DCA'][$this->strTable]['list']['label']['showFirstOrderBy'] ?? null))
+			if (!$blnHasSorting && ($GLOBALS['TL_DCA'][$this->strTable]['list']['label']['showColumns'] ?? null) && false !== ($GLOBALS['TL_DCA'][$this->strTable]['list']['label']['showFirstOrderBy'] ?? null))
 			{
 				$blnFound = false;
 
@@ -5041,7 +5123,14 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 					'id' => $row['id'],
 					'is_draft' => (string) ($row['tstamp'] ?? null) === '0',
 					'operations' => $recordOperations,
+					'allow_dragging' => $blnIsSortable && $security->isGranted(ContaoCorePermissions::DC_PREFIX . $this->strTable, new UpdateAction($this->strTable, $row)),
 				);
+
+				if ($record['allow_dragging'])
+				{
+					$labelCut = $GLOBALS['TL_LANG'][$this->strTable]['cut'] ?? $GLOBALS['TL_LANG']['DCA']['cut'] ?? '';
+					$record['drag_handle_label'] = \sprintf(\is_array($labelCut) ? $labelCut[1] : $labelCut, $row['id']);
+				}
 
 				if ($this->strPickerFieldType)
 				{
@@ -5051,7 +5140,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 				$label = $this->generateRecordLabel($row, $this->strTable);
 
 				// Add the group header
-				if (($GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['mode'] ?? null) > 0 && !($GLOBALS['TL_DCA'][$this->strTable]['list']['label']['showColumns'] ?? null) && !($GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['disableGrouping'] ?? null))
+				if (!$blnHasSorting && ($GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['mode'] ?? null) > 0 && !($GLOBALS['TL_DCA'][$this->strTable]['list']['label']['showColumns'] ?? null) && !($GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['disableGrouping'] ?? null))
 				{
 					$current = $row[$firstOrderBy];
 					$orderBy = $GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['fields'] ?? array('id');
@@ -5118,6 +5207,7 @@ class DC_Table extends DataContainer implements ListableDataContainerInterface, 
 		$parameters['global_operations'] = $operations;
 		$parameters['records'] = $records;
 		$parameters['order_by'] = $firstOrderBy;
+		$parameters['is_sortable'] = array() !== array_filter(array_column($records, 'allow_dragging'));
 		$parameters['show_columns'] = $GLOBALS['TL_DCA'][$this->strTable]['list']['label']['showColumns'] ?? false;
 		$parameters['table_name'] = $this->strTable;
 		$parameters['primary_only'] = $this->shouldRenderPrimaryOperationsOnly();
