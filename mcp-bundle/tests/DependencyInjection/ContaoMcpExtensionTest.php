@@ -18,7 +18,6 @@ use ApiPlatform\OpenApi\Factory\OpenApiFactoryInterface;
 use Contao\ApiBundle\Http\ApiRequestFactory;
 use Contao\CoreBundle\File\UploadSizeProvider;
 use Contao\CoreBundle\Framework\ContaoFramework;
-use Contao\CoreBundle\Routing\ContentUrlGenerator;
 use Contao\CoreBundle\Search\Backend\BackendSearch;
 use Contao\CoreBundle\Twig\Inspector\Inspector;
 use Contao\CoreBundle\Twig\Loader\ContaoFilesystemLoader;
@@ -37,6 +36,7 @@ use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 use Symfony\Component\Yaml\Yaml;
 use Twig\Environment;
@@ -233,7 +233,7 @@ final class ContaoMcpExtensionTest extends TestCase
             'contao.twig.inspector' => Inspector::class,
             'contao.twig.studio.environment_information' => EnvironmentInformation::class,
             'contao.framework' => ContaoFramework::class,
-            'contao.routing.content_url_generator' => ContentUrlGenerator::class,
+            'router' => UrlGeneratorInterface::class,
             'security.helper' => Security::class,
         ] as $id => $class) {
             $container->register($id, $class)->setSynthetic(true)->setPublic(true);

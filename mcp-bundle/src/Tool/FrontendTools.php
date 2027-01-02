@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace Contao\McpBundle\Tool;
 
 use Contao\CoreBundle\Framework\ContaoFramework;
-use Contao\CoreBundle\Routing\ContentUrlGenerator;
+use Contao\CoreBundle\Routing\Page\PageRoute;
 use Contao\CoreBundle\Security\Authentication\FrontendPreviewAuthenticator;
 use Contao\PageModel;
 use Mcp\Capability\Attribute\McpTool;
@@ -21,6 +21,7 @@ use Mcp\Capability\Attribute\Schema;
 use Mcp\Exception\ToolCallException;
 use Mcp\Schema\ToolAnnotations;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Cmf\Component\Routing\RouteObjectInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\Session;
@@ -39,7 +40,7 @@ final class FrontendTools
         private readonly HttpKernelInterface $httpKernel,
         private readonly RequestStack $requestStack,
         private readonly ContaoFramework $framework,
-        private readonly ContentUrlGenerator $urlGenerator,
+        private readonly UrlGeneratorInterface $urlGenerator,
         private readonly Security $security,
     ) {
     }
@@ -64,7 +65,11 @@ final class FrontendTools
         }
 
         try {
-            $url = $this->urlGenerator->generate($pageModel, [], UrlGeneratorInterface::ABSOLUTE_URL);
+            $url = $this->urlGenerator->generate(
+                PageRoute::PAGE_BASED_ROUTE_NAME,
+                [RouteObjectInterface::CONTENT_OBJECT => $pageModel],
+                UrlGeneratorInterface::ABSOLUTE_URL,
+            );
         } catch (ExceptionInterface $exception) {
             throw new ToolCallException(\sprintf('Could not create a frontend preview URL for page ID %d.', $page), previous: $exception);
         }
@@ -87,11 +92,13 @@ final class FrontendTools
 
         $contentType = $response->headers->get('Content-Type');
 
-        if (null !== $contentType && !str_contains($contentType, 'text/html')) {
+        $isHtml = null === $contentType || str_contains($contentType, 'text/html');
+
+        if ($response->isSuccessful() && !$isHtml) {
             throw new ToolCallException(\sprintf('The frontend returned unsupported content type "%s".', $contentType));
         }
 
-        $content = $response->getContent() ?: '';
+        $content = $isHtml ? ($response->getContent() ?: '') : '';
         $isTruncated = \strlen($content) > self::MAX_CONTENT_LENGTH;
 
         return [

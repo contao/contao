@@ -12,12 +12,15 @@ declare(strict_types=1);
 
 namespace Contao\McpBundle\Tests\Tool;
 
-use Contao\CoreBundle\Routing\ContentUrlGenerator;
+use Contao\CoreBundle\Routing\Page\PageRoute;
 use Contao\McpBundle\Tool\FrontendTools;
 use Contao\PageModel;
 use Contao\TestCase\ContaoTestCase;
 use Mcp\Exception\ToolCallException;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Cmf\Component\Routing\RouteObjectInterface;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
@@ -43,11 +46,11 @@ final class FrontendToolsTest extends ContaoTestCase
             PageModel::class => $this->createConfiguredAdapterStub(['findWithDetails' => $pageModel]),
         ]);
 
-        $urlGenerator = $this->createMock(ContentUrlGenerator::class);
+        $urlGenerator = $this->createMock(UrlGeneratorInterface::class);
         $urlGenerator
             ->expects($this->once())
             ->method('generate')
-            ->with($pageModel, [], UrlGeneratorInterface::ABSOLUTE_URL)
+            ->with(PageRoute::PAGE_BASED_ROUTE_NAME, [RouteObjectInterface::CONTENT_OBJECT => $pageModel], UrlGeneratorInterface::ABSOLUTE_URL)
             ->willReturn('https://example.org/example.html')
         ;
 
@@ -74,6 +77,34 @@ final class FrontendToolsTest extends ContaoTestCase
         $this->assertFalse($request->hasSession());
     }
 
+    public function testReportsTheRedirectWithoutFollowingIt(): void
+    {
+        $result = $this->inspectResponse(new RedirectResponse('https://other.example/', 301), 'redirect');
+
+        $this->assertSame(301, $result['status']);
+        $this->assertSame('https://other.example/', $result['location']);
+    }
+
+    #[TestWith([302])]
+    #[TestWith([401])]
+    #[TestWith([403])]
+    #[TestWith([500])]
+    public function testReportsStatusWithoutReturningTheJsonBody(int $status): void
+    {
+        $result = $this->inspectResponse(new Response('{}', $status, ['Content-Type' => 'application/json']));
+
+        $this->assertSame($status, $result['status']);
+        $this->assertSame('', $result['html']);
+    }
+
+    public function testRejectsSuccessfulJsonResponses(): void
+    {
+        $this->expectException(ToolCallException::class);
+        $this->expectExceptionMessage('unsupported content type');
+
+        $this->inspectResponse(new Response('{}', 200, ['Content-Type' => 'application/json']));
+    }
+
     public function testRejectsUnknownPages(): void
     {
         $this->expectException(ToolCallException::class);
@@ -89,7 +120,28 @@ final class FrontendToolsTest extends ContaoTestCase
             $this->createContaoFrameworkStub([
                 PageModel::class => $this->createConfiguredAdapterStub(['findWithDetails' => null]),
             ]),
-            $this->createStub(ContentUrlGenerator::class),
+            $this->createStub(UrlGeneratorInterface::class),
+            $this->createSecurityStub(),
+        )->inspect(42);
+    }
+
+    private function inspectResponse(Response $response, string $type = 'regular'): array
+    {
+        $stack = new RequestStack();
+        $stack->push(Request::create('https://example.org/contao/mcp'));
+
+        $pageModel = $this->createClassWithPropertiesStub(PageModel::class);
+        $pageModel->type = $type;
+
+        $framework = $this->createContaoFrameworkStub([
+            PageModel::class => $this->createConfiguredAdapterStub(['findWithDetails' => $pageModel]),
+        ]);
+
+        return new FrontendTools(
+            $this->createConfiguredStub(HttpKernelInterface::class, ['handle' => $response]),
+            $stack,
+            $framework,
+            $this->createConfiguredStub(UrlGeneratorInterface::class, ['generate' => 'https://example.org/example.html']),
             $this->createSecurityStub(),
         )->inspect(42);
     }
