@@ -8,12 +8,9 @@
  * @license LGPL-3.0-or-later
  */
 
-use Contao\ArrayUtil;
-use Contao\Backend;
 use Contao\Controller;
 use Contao\DataContainer;
 use Contao\DC_Table;
-use Contao\StringUtil;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 
 $GLOBALS['TL_DCA']['tl_layout'] = array
@@ -355,40 +352,3 @@ $GLOBALS['TL_DCA']['tl_layout'] = array
 		)
 	)
 );
-
-/**
- * Provide miscellaneous methods that are used by the data configuration array.
- *
- * @internal
- */
-class tl_layout extends Backend
-{
-	/**
-	 * Auto-select layout.css if responsive.css is selected (see #8222)
-	 *
-	 * @param mixed $value
-	 *
-	 * @return string
-	 */
-	public function checkFramework($value)
-	{
-		if (empty($value))
-		{
-			return '';
-		}
-
-		$array = StringUtil::deserialize($value);
-
-		if (empty($array) || !is_array($array))
-		{
-			return $value;
-		}
-
-		if (($i = array_search('responsive.css', $array)) !== false && !in_array('layout.css', $array))
-		{
-			ArrayUtil::arrayInsert($array, $i, 'layout.css');
-		}
-
-		return serialize($array);
-	}
-}

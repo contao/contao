@@ -8,11 +8,8 @@
  * @license LGPL-3.0-or-later
  */
 
-use Contao\Backend;
 use Contao\DataContainer;
 use Contao\DC_Table;
-use Contao\News;
-use Contao\PageModel;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 
 $GLOBALS['TL_DCA']['tl_news_archive'] = array
@@ -122,30 +119,3 @@ $GLOBALS['TL_DCA']['tl_news_archive'] = array
 		)
 	)
 );
-
-/**
- * Provide miscellaneous methods that are used by the data configuration array.
- *
- * @property News $News
- *
- * @internal
- */
-class tl_news_archive extends Backend
-{
-	/**
-	 * @param DataContainer $dc
-	 *
-	 * @return array
-	 */
-	public function addSitemapCacheInvalidationTag($dc, array $tags)
-	{
-		$pageModel = PageModel::findWithDetails($dc->activeRecord->jumpTo);
-
-		if ($pageModel === null)
-		{
-			return $tags;
-		}
-
-		return array_merge($tags, array('contao.sitemap.' . $pageModel->rootId));
-	}
-}
