@@ -30,6 +30,7 @@ use Contao\CoreBundle\DependencyInjection\Compiler\MakeServicesPublicPass;
 use Contao\CoreBundle\DependencyInjection\Compiler\PickerProviderPass;
 use Contao\CoreBundle\DependencyInjection\Compiler\RegisterFragmentsPass;
 use Contao\CoreBundle\DependencyInjection\Compiler\RegisterHookListenersPass;
+use Contao\CoreBundle\DependencyInjection\Compiler\RegisterModelsPass;
 use Contao\CoreBundle\DependencyInjection\Compiler\RegisterPagesPass;
 use Contao\CoreBundle\DependencyInjection\Compiler\RegisterTwigExtensionsPass;
 use Contao\CoreBundle\DependencyInjection\Compiler\RegisterVirtualFilesystemsPass;
@@ -98,6 +99,7 @@ class ContaoCoreBundleTest extends TestCase
             AddInsertTagsPass::class,
             AccessDecisionStrategyPass::class,
             RegisterTwigExtensionsPass::class,
+            RegisterModelsPass::class,
         ];
 
         $security = $this->createMock(SecurityExtension::class);

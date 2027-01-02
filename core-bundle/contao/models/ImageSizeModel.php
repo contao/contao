@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\DependencyInjection\Attribute\AsModel;
 use Contao\Model\Collection;
 
 /**
@@ -99,6 +100,7 @@ use Contao\Model\Collection;
  * @method static integer countByDecoding($val, array $opt=array())
  * @method static integer countByImageQuality($val, array $opt=array())
  */
+#[AsModel('tl_image_size')]
 class ImageSizeModel extends Model
 {
 	/**

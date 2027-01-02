@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\DependencyInjection\Attribute\AsModel;
 use Contao\CoreBundle\File\Metadata;
 use Contao\Model\Collection;
 use Contao\Model\Registry;
@@ -90,6 +91,7 @@ use Symfony\Component\Filesystem\Path;
  * @method static integer countByTextTrackType($val, array $opt=array())
  * @method static integer countByMeta($val, array $opt=array())
  */
+#[AsModel('tl_files')]
 class FilesModel extends Model
 {
 	/**

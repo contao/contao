@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\DependencyInjection\Attribute\AsModel;
 use Contao\Model\Collection;
 use Contao\Model\Registry;
 
@@ -164,6 +165,7 @@ use Contao\Model\Registry;
  * @method static integer countByBackupCodes($val, array $opt=array())
  * @method static integer countByTrustedTokenVersion($val, array $opt=array())
  */
+#[AsModel('tl_member')]
 class MemberModel extends Model
 {
 	/**

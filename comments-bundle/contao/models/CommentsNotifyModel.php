@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\DependencyInjection\Attribute\AsModel;
 use Contao\Model\Collection;
 
 /**
@@ -64,6 +65,7 @@ use Contao\Model\Collection;
  * @method static integer countByActive($val, array $opt=array())
  * @method static integer countByTokenRemove($val, array $opt=array())
  */
+#[AsModel('tl_comments_notify')]
 class CommentsNotifyModel extends Model
 {
 	/**

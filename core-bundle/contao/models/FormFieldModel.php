@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\DependencyInjection\Attribute\AsModel;
 use Contao\Model\Collection;
 
 /**
@@ -175,6 +176,7 @@ use Contao\Model\Collection;
  * @method static integer countBySingleSRC($val, array $opt=array())
  * @method static integer countByInvisible($val, array $opt=array())
  */
+#[AsModel('tl_form_field')]
 class FormFieldModel extends Model
 {
 	/**

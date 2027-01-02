@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\DependencyInjection\Attribute\AsModel;
 use Contao\Model\Collection;
 use Contao\Model\Registry;
 
@@ -65,6 +66,7 @@ use Contao\Model\Registry;
  * @method static integer countByEmailSubject($val, array $opt=array())
  * @method static integer countByEmailText($val, array $opt=array())
  */
+#[AsModel('tl_opt_in')]
 class OptInModel extends Model
 {
 	/**
