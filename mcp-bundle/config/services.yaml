@@ -44,6 +44,16 @@ services:
     contao_mcp.tool.composer_tools:
         class: Contao\McpBundle\Tool\ComposerTools
 
+    contao_mcp.tool.frontend_tools:
+        class: Contao\McpBundle\Tool\FrontendTools
+        autoconfigure: true
+        arguments:
+            - '@http_kernel'
+            - '@request_stack'
+            - '@contao.framework'
+            - '@router'
+            - '@security.helper'
+
     contao_mcp.tool.twig_environment_tools:
         class: Contao\McpBundle\Tool\TwigEnvironmentTools
         arguments:

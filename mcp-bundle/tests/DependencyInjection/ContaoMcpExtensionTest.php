@@ -17,6 +17,7 @@ use ApiPlatform\Metadata\Resource\Factory\ResourceNameCollectionFactoryInterface
 use ApiPlatform\OpenApi\Factory\OpenApiFactoryInterface;
 use Contao\ApiBundle\Http\ApiRequestFactory;
 use Contao\CoreBundle\File\UploadSizeProvider;
+use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Search\Backend\BackendSearch;
 use Contao\CoreBundle\Twig\Inspector\Inspector;
 use Contao\CoreBundle\Twig\Loader\ContaoFilesystemLoader;
@@ -35,6 +36,7 @@ use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 use Symfony\Component\Yaml\Yaml;
 use Twig\Environment;
@@ -79,6 +81,7 @@ final class ContaoMcpExtensionTest extends TestCase
                 'contao_api_describe',
                 'contao_api_execute',
                 'composer_package_version',
+                'contao_frontend_inspect',
                 'contao_twig_environment_discover',
                 'contao_twig_environment_inspect',
                 'contao_template_list_themes',
@@ -212,7 +215,7 @@ final class ContaoMcpExtensionTest extends TestCase
         }
 
         $this->assertContains('contao_backend_search', $tools);
-        $this->assertCount(20, $tools);
+        $this->assertCount(21, $tools);
     }
 
     public function testRegistersTheMcpEndpointAsOAuthProtectedResource(): void
@@ -270,6 +273,8 @@ final class ContaoMcpExtensionTest extends TestCase
             'contao.twig.filesystem_loader' => ContaoFilesystemLoader::class,
             'contao.twig.inspector' => Inspector::class,
             'contao.twig.studio.environment_information' => EnvironmentInformation::class,
+            'contao.framework' => ContaoFramework::class,
+            'router' => UrlGeneratorInterface::class,
             'security.helper' => Security::class,
         ] as $id => $class) {
             $container->register($id, $class)->setSynthetic(true)->setPublic(true);
