@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Functional;
 
 use Contao\CoreBundle\File\LocalizedValue;
+use Contao\CoreBundle\Filesystem\CompositeMetadataValidator;
 use Contao\CoreBundle\Filesystem\Dbafs\Dbafs;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\HashGenerator;
@@ -22,6 +23,7 @@ use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataMapperInterface;
 use Contao\CoreBundle\Filesystem\Dbafs\StoreDbafsMetadataEvent;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemRegistry;
 use Contao\System;
 use Contao\TestCase\FunctionalTestCase;
 use Doctrine\DBAL\Connection;
@@ -159,9 +161,15 @@ class MetadataMapperTest extends FunctionalTestCase
         $photos = $this->createDbafs('tl_photos');
         $photos->addMetadataMapper(new PhotoMapper());
 
-        $manager = new DbafsManager($this->dispatcher);
-        $manager->register(self::getContainer()->get('contao.filesystem.dbafs.files'), 'files');
-        $manager->register($photos, 'files/photos');
+        $registry = $this->createStub(VirtualFilesystemRegistry::class);
+        $registry
+            ->method('getIdentity')
+            ->willReturn('files')
+        ;
+
+        $manager = new DbafsManager($this->dispatcher, $registry, new CompositeMetadataValidator());
+        $manager->register(self::getContainer()->get('contao.filesystem.dbafs.files'), 'files', self::getContainer()->get('contao.filesystem.virtual.files'));
+        $manager->register($photos, 'files/photos', $this->createStub(VirtualFilesystemInterface::class));
 
         $path = 'files/photos/a.jpg';
         $location = new Location(48.137154, 11.576124);

@@ -16,6 +16,7 @@ use Contao\CoreBundle\DataContainer\DataContainerOperationsBuilder;
 use Contao\CoreBundle\DataContainer\RecordLabel;
 use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Exception\ResponseException;
+use Contao\CoreBundle\Filesystem\InvalidMetadataException;
 use Contao\CoreBundle\Picker\DcaPickerProviderInterface;
 use Contao\CoreBundle\Picker\PickerInterface;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
@@ -23,6 +24,7 @@ use Contao\CoreBundle\Security\DataContainer\CreateAction;
 use Contao\CoreBundle\Security\DataContainer\DeleteAction;
 use Contao\CoreBundle\Security\DataContainer\ReadAction;
 use Contao\CoreBundle\Security\DataContainer\UpdateAction;
+use Contao\CoreBundle\String\HtmlAttributes;
 use Doctrine\DBAL\ArrayParameterType;
 
 /**
@@ -444,7 +446,13 @@ abstract class DataContainer extends Backend
 		// Add the help wizard
 		if ($arrData['eval']['helpwizard'] ?? null)
 		{
-			$xlabel .= ' <a href="' . StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend_help', array('table' => $this->strTable, 'field' => $this->strField))) . '" onclick="Backend.openModalIframe({\'title\':\'' . StringUtil::specialchars(str_replace(array('\\', "'"), array('\\\\', "\\'"), $arrData['label'][0] ?? '')) . '\',\'url\':this.href});return false">' . Image::getHtml('help.svg', $GLOBALS['TL_LANG']['MSC']['helpWizard']) . '</a>';
+			$helpAttributes = (new HtmlAttributes())
+				->set('href', System::getContainer()->get('router')->generate('contao_backend_help', array('table' => $this->strTable, 'field' => $this->strField)))
+				->set('data-controller', 'contao--modal-selector')
+				->set('data-action', 'contao--modal-selector#open:prevent')
+				->set('data-contao--modal-selector-title-value', $arrData['label'][0] ?? '');
+
+			$xlabel .= ' <a' . $helpAttributes . '>' . Image::getHtml('help.svg', $GLOBALS['TL_LANG']['MSC']['helpWizard']) . '</a>';
 		}
 
 		// Add a custom xlabel
@@ -568,7 +576,15 @@ abstract class DataContainer extends Backend
 				catch (\Exception $e)
 				{
 					$this->noReload = true;
-					$objWidget->addError($e->getMessage());
+
+					if ($e instanceof InvalidMetadataException && $objWidget instanceof MetaWizard)
+					{
+						$objWidget->addMetadataErrors($e->getViolations());
+					}
+					else
+					{
+						$objWidget->addError($e->getMessage());
+					}
 				}
 			}
 		}
@@ -580,44 +596,14 @@ abstract class DataContainer extends Backend
 		if ($arrAttributes['datepicker'] ?? null)
 		{
 			$rgxp = $arrAttributes['rgxp'] ?? 'date';
-			$format = Date::formatToJs(Config::get($rgxp . 'Format'));
 
-			switch ($rgxp)
-			{
-				case 'datim':
-					$time = ",\n        timePicker: true";
-					break;
-
-				case 'time':
-					$time = ",\n        pickOnly: \"time\"";
-					break;
-
-				default:
-					$time = '';
-					break;
-			}
-
-			$strOnSelect = '';
-
-			// Trigger the auto-submit function (see #8603)
-			if ($arrAttributes['submitOnChange'] ?? null)
-			{
-				$strOnSelect = ",\n        onSelect: function() { Backend.autoSubmit(\"" . $this->strTable . "\"); }";
-			}
-
-			$wizard .= ' ' . Image::getHtml('assets/datepicker/images/icon.svg', $GLOBALS['TL_LANG']['MSC']['datepicker'], 'id="toggle_' . $objWidget->id . '" style="cursor:pointer" data-contao--tooltips-target="tooltip"') . '
-  <script>
-    new Picker.Date($("ctrl_' . $objWidget->id . '"), {
-      draggable: false,
-      toggle: $("toggle_' . $objWidget->id . '"),
-      format: "' . $format . '",
-      positionOffset: {x:-211,y:-209}' . $time . ',
-      pickerClass: "datepicker_bootstrap",
-      useFadeInOut: !Browser.ie' . $strOnSelect . ',
-      startDay: ' . $GLOBALS['TL_LANG']['MSC']['weekOffset'] . ',
-      titleFormat: "' . $GLOBALS['TL_LANG']['MSC']['titleFormat'] . '"
-    });
-  </script>';
+			$wizard .= ' ' . System::getContainer()->get('twig')->render('@Contao/backend/widget/wizard/date_picker.html.twig', array(
+				'id' => $objWidget->id,
+				'table' => $this->strTable,
+				'field' => $this->strField,
+				'type' => $rgxp,
+				'format' => Date::getFormatFromRgxp($rgxp) ?? Config::get($rgxp . 'Format'),
+			));
 		}
 
 		// Color picker
@@ -718,6 +704,7 @@ abstract class DataContainer extends Backend
 			$objTemplate->aceType = Backend::getAceType($type);
 			$objTemplate->enableHugeRte = $GLOBALS['TL_CONFIG']['useRTE'] ?? false;
 			$objTemplate->hugeRteLanguage = Backend::getHugeRteLanguage();
+			$objTemplate->insertTagSuggestions = System::getContainer()->get('contao.insert_tag.suggestions')->getAll();
 
 			$updateMode = $objTemplate->parse();
 
@@ -1117,16 +1104,16 @@ abstract class DataContainer extends Backend
 						break;
 
 					case 'search':
-						$panel = $this->searchMenu();
+						$panel = $this->isApiMode() ? '' : $this->searchMenu();
 						break;
 
 					case 'sort':
-						$panel = $this->sortMenu();
+						$panel = $this->isApiMode() ? '' : $this->sortMenu();
 						break;
 
 					case 'filter':
 						// Multiple filter sub-panels can be defined to split the fields across panels
-						$panel = $this->filterMenu(++$intFilterPanel);
+						$panel = $this->isApiMode() ? '' : $this->filterMenu(++$intFilterPanel);
 						break;
 
 					default:
@@ -1588,6 +1575,11 @@ abstract class DataContainer extends Backend
 	public function isApiMode(): bool
 	{
 		return $this->apiMode;
+	}
+
+	public function isTreeRecordLimitReached(): bool
+	{
+		return $this->treeRecordLimitReached;
 	}
 
 	protected function canRenderTreeRecord(): bool

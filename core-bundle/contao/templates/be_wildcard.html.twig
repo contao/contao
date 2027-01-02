@@ -6,8 +6,16 @@
     <div class="tl_gray">
         <span class="upper">{{ wildcard }}</span>
         {% if link|default %}
+            {% set link_attributes = attrs()
+                .set('href', href)
+                .addClass('tl_gray')
+                .set('data-controller', 'contao--modal-selector')
+                .set('data-action', 'contao--modal-selector#open:prevent')
+                .set('data-contao--modal-selector-title-value', link)
+                .set('data-contao--modal-selector-query-value', 'popup=1&nb=1')
+            %}
             <br>
-            {{ link }} (<a href="{{ href ~ '&rt=' ~ contao.request_token }}" onclick="Backend.openModalIframe({ title: '{{ link|e('js') }}', url:this.href + '&amp;popup=1&amp;nb=1' });return false" class="tl_gray">ID: {{ id }}</a>)
+            {{ link }} (<a{{ link_attributes }}>ID: {{ id }}</a>)
         {% endif %}
     </div>
 {% endif %}

@@ -8,6 +8,7 @@ import TextareaAutogrow from 'stimulus-textarea-autogrow';
 import './scripts/mootao.js';
 import './scripts/core.js';
 import './scripts/limit-height.js';
+import './scripts/hugerte-insert-tags.js';
 
 import './styles/backend.pcss';
 
@@ -50,7 +51,7 @@ document.documentElement.addEventListener('turbo:before-prefetch', (e) => {
         // is part of the Symfony toolbar
         (e.target.search && new URLSearchParams(e.target.search).has('rt')) ||
         e.target.classList.contains('header_back') ||
-        e.target.matches('[onclick^="Backend.openModalIframe("]') ||
+        e.target.matches('[data-controller~="contao--modal-selector"], [onclick^="Backend.openModalIframe("]') ||
         e.target.closest('.sf-toolbar') !== null
     ) {
         e.preventDefault();

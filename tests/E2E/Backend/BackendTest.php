@@ -159,7 +159,8 @@ class BackendTest extends AbstractContaoMonorepoE2ETestCase
         $backend->checkAndWaitForAjax('addImage');
         $backend->waitFor('#ctrl_singleSRC');
         $backend->fillRichText('text', 'Lorem ipsum dolor sit amet.');
-        $backend->selectFile('singleSRC', self::DUMMY_IMAGE, $image->toRfc4122());
+
+        $this->selectImage($backend, $image);
 
         $backend->submitForm(
             'Save and close',
@@ -168,5 +169,22 @@ class BackendTest extends AbstractContaoMonorepoE2ETestCase
                 'headline[unit]' => 'h1',
             ],
         );
+    }
+
+    private function selectImage(BackendBrowser $backend, Uuid $image): void
+    {
+        $backend->page()->locator('#ft_singleSRC')->click();
+
+        $frame = $backend->page()->frameLocator('.modal iframe');
+        $folder = $frame->locator('li[data-id="files/images"] a.foldable');
+
+        if (!str_contains((string) $folder->getAttribute('class'), 'foldable--open')) {
+            $folder->click();
+        }
+
+        $frame->locator(\sprintf('input[value="%s"]', self::DUMMY_IMAGE))->check();
+
+        $backend->page()->locator('.modal .btn.primary')->click();
+        $backend->waitFor(\sprintf('#ctrl_singleSRC[value="%s"]', $image->toRfc4122()));
     }
 }

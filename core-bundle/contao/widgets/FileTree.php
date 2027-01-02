@@ -242,8 +242,8 @@ class FileTree extends Widget
 
 						while ($objSubfiles->next())
 						{
-							// Skip subfolders
-							if ($objSubfiles->type == 'folder')
+							// Skip subfolders and files that do not exist
+							if ($objSubfiles->type == 'folder' || !file_exists($projectDir . '/' . $objSubfiles->path))
 							{
 								continue;
 							}
@@ -306,7 +306,7 @@ class FileTree extends Widget
 		// Convert the binary UUIDs
 		$strSet = implode(',', array_map('\Contao\StringUtil::binToUuid', $arrSet));
 
-		$return = '<input type="hidden" name="' . $this->strName . '" id="ctrl_' . $this->strId . '" value="' . $strSet . '"' . ($this->onchange ? ' onchange="' . $this->onchange . '"' : '') . ' data-contao--input-map-target="input">
+		$return = '<input type="hidden" name="' . $this->strName . '" id="ctrl_' . $this->strId . '" value="' . $strSet . '"' . ($this->onchange ? ' onchange="' . $this->onchange . '"' : '') . $this->getAttribute('data-action') . ' data-contao--input-map-target="input">
   <div class="selector_container">' . (($this->isSortable && \count($arrValues) > 1) ? '
     <p class="sort_hint">' . $GLOBALS['TL_LANG']['MSC']['dragItemsHint'] . '</p>' : '') . '
     <ul id="sort_' . $this->strId . '" class="' . trim(($this->isSortable ? 'sortable ' : '') . ($this->isGallery ? 'sgallery' : '')) . '"' . ($this->isSortable ? ' data-controller="contao--sortable" data-action="contao--sortable:update->contao--input-map#update"' : '') . '>';

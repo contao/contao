@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\DependencyInjection\Attribute\AsModel;
 use Contao\Model\Collection;
 
 /**
@@ -56,6 +57,7 @@ use Contao\Model\Collection;
  * @method static integer countBySender($val, array $opt=array())
  * @method static integer countBySenderName($val, array $opt=array())
  */
+#[AsModel('tl_newsletter_channel')]
 class NewsletterChannelModel extends Model
 {
 	/**

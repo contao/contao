@@ -17,7 +17,7 @@ use Contao\CoreBundle\InsertTag\InsertTagResult;
 use Contao\CoreBundle\InsertTag\ResolvedInsertTag;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
-#[AsInsertTag('trans')]
+#[AsInsertTag('trans', suggestions: ['{{trans::*}}'], group: 'language')]
 class TranslationInsertTag implements InsertTagResolverNestedResolvedInterface
 {
     public function __construct(private readonly TranslatorInterface $translator)

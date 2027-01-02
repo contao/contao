@@ -16,18 +16,19 @@ use Contao\Config;
 use Contao\Controller;
 use Contao\CoreBundle\DataContainer\RecordLabel;
 use Contao\CoreBundle\EventListener\Widget\HttpUrlListener;
+use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\CoreBundle\Util\UrlUtil;
 use Contao\Database;
 use Contao\DataContainer;
 use Contao\Date;
 use Contao\DC_Table;
-use Contao\Email;
 use Contao\Environment;
 use Contao\Idna;
 use Contao\Input;
 use Contao\StringUtil;
 use Contao\System;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
+use Symfony\Component\Mime\Email;
 
 $GLOBALS['TL_DCA']['tl_comments'] = array
 (
@@ -237,12 +238,13 @@ class tl_comments extends Backend
 				// Prepare the URL
 				$strUrl = UrlUtil::makeAbsolute(UrlUtil::makeAbsolutePath($objNotify->url), $baseUrl);
 
-				$objEmail = new Email();
-				$objEmail->from = $GLOBALS['TL_ADMIN_EMAIL'] ?? null;
-				$objEmail->fromName = $GLOBALS['TL_ADMIN_NAME'] ?? null;
-				$objEmail->subject = sprintf($GLOBALS['TL_LANG']['MSC']['com_notifyReplySubject'], Idna::decode(Environment::get('host')));
-				$objEmail->text = sprintf($GLOBALS['TL_LANG']['MSC']['com_notifyReplyMessage'], $objNotify->name, $strUrl . '#c' . $dc->id, $strUrl . '?token=' . $objNotify->tokenRemove);
-				$objEmail->sendTo($objNotify->email);
+				$objEmail = new Email()
+					->to($objNotify->email)
+					->subject(sprintf($GLOBALS['TL_LANG']['MSC']['com_notifyReplySubject'], Idna::decode(Environment::get('host'))))
+					->text(sprintf($GLOBALS['TL_LANG']['MSC']['com_notifyReplyMessage'], $objNotify->name, $strUrl . '#c' . $dc->id, $strUrl . '?token=' . $objNotify->tokenRemove))
+				;
+
+				System::getContainer()->get('mailer')->send($objEmail);
 			}
 		}
 
@@ -277,7 +279,11 @@ class tl_comments extends Backend
 	{
 		$router = System::getContainer()->get('router');
 		$title = StringUtil::specialchars($GLOBALS['TL_LANG']['tl_comments'][$arrRow['source']] . ' ' . $arrRow['parent']);
-		$onClick = ' onclick="Backend.openModalIframe({ title: \'&nbsp;\', url: this.href + \'&amp;popup=1&amp;nb=1\' }); return false;"';
+		$attributes = (new HtmlAttributes())
+			->set('data-controller', 'contao--modal-selector')
+			->set('data-action', 'contao--modal-selector#open:prevent')
+			->set('data-contao--modal-selector-title-value', $GLOBALS['TL_LANG']['tl_comments'][$arrRow['source']] . ' ' . $arrRow['parent'])
+			->set('data-contao--modal-selector-query-value', 'popup=1&nb=1');
 
 		switch ($arrRow['source'])
 		{
@@ -288,7 +294,7 @@ class tl_comments extends Backend
 
 				if ($objParent->numRows)
 				{
-					$title .= ' – <a href="' . StringUtil::specialcharsUrl($router->generate('contao_backend', array('do' => 'article', 'table' => 'tl_content', 'id' => $objParent->id))) . '"' . $onClick . '>' . StringUtil::specialchars($objParent->title) . '</a>';
+					$title .= ' – <a href="' . StringUtil::specialcharsUrl($router->generate('contao_backend', array('do' => 'article', 'table' => 'tl_content', 'id' => $objParent->id))) . '"' . $attributes . '>' . StringUtil::specialchars($objParent->title) . '</a>';
 				}
 				break;
 
@@ -299,7 +305,7 @@ class tl_comments extends Backend
 
 				if ($objParent->numRows)
 				{
-					$title .= ' – <a href="' . StringUtil::specialcharsUrl($router->generate('contao_backend', array('do' => 'page', 'act' => 'edit', 'id' => $objParent->id))) . '"' . $onClick . '>' . StringUtil::specialchars($objParent->title) . '</a>';
+					$title .= ' – <a href="' . StringUtil::specialcharsUrl($router->generate('contao_backend', array('do' => 'page', 'act' => 'edit', 'id' => $objParent->id))) . '"' . $attributes . '>' . StringUtil::specialchars($objParent->title) . '</a>';
 				}
 				break;
 
@@ -310,7 +316,7 @@ class tl_comments extends Backend
 
 				if ($objParent->numRows)
 				{
-					$title .= ' – <a href="' . StringUtil::specialcharsUrl($router->generate('contao_backend', array('do' => 'news', 'table' => 'tl_news', 'act' => 'edit', 'id' => $objParent->id))) . '"' . $onClick . '>' . StringUtil::specialchars($objParent->headline) . '</a>';
+					$title .= ' – <a href="' . StringUtil::specialcharsUrl($router->generate('contao_backend', array('do' => 'news', 'table' => 'tl_news', 'act' => 'edit', 'id' => $objParent->id))) . '"' . $attributes . '>' . StringUtil::specialchars($objParent->headline) . '</a>';
 				}
 				break;
 
@@ -321,7 +327,7 @@ class tl_comments extends Backend
 
 				if ($objParent->numRows)
 				{
-					$title .= ' – <a href="' . StringUtil::specialcharsUrl($router->generate('contao_backend', array('do' => 'faq', 'table' => 'tl_faq', 'act' => 'edit', 'id' => $objParent->id))) . '"' . $onClick . '>' . StringUtil::specialchars($objParent->question) . '</a>';
+					$title .= ' – <a href="' . StringUtil::specialcharsUrl($router->generate('contao_backend', array('do' => 'faq', 'table' => 'tl_faq', 'act' => 'edit', 'id' => $objParent->id))) . '"' . $attributes . '>' . StringUtil::specialchars($objParent->question) . '</a>';
 				}
 				break;
 
@@ -332,7 +338,7 @@ class tl_comments extends Backend
 
 				if ($objParent->numRows)
 				{
-					$title .= ' – <a href="' . StringUtil::specialcharsUrl($router->generate('contao_backend', array('do' => 'calendar', 'table' => 'tl_calendar_events', 'act' => 'edit', 'id' => $objParent->id))) . '"' . $onClick . '>' . StringUtil::specialchars($objParent->title) . '</a>';
+					$title .= ' – <a href="' . StringUtil::specialcharsUrl($router->generate('contao_backend', array('do' => 'calendar', 'table' => 'tl_calendar_events', 'act' => 'edit', 'id' => $objParent->id))) . '"' . $attributes . '>' . StringUtil::specialchars($objParent->title) . '</a>';
 				}
 				break;
 

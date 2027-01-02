@@ -26,7 +26,9 @@
                     <td class="tl_file_list tl_right_nowrap">
                         <a
                             href="{{ conflict.editUrl|raw }}"
-                            onclick="Backend.openModalIframe({title:'{{ 'tl_page.edit'|trans([conflict.page.id]) }}', url:this.href});return false"
+                            data-controller="contao--modal-selector"
+                            data-action="contao--modal-selector#open:prevent"
+                            data-contao--modal-selector-title-value="{{ 'tl_page.edit'|trans([conflict.page.id]) }}"
                             title="{{ 'tl_page.edit'|trans([conflict.page.id]) }}"
                             class="edit"
                         >{{ backend_icon('edit', attributes: attrs().set('width', 16).set('height', 16)) }}</a>

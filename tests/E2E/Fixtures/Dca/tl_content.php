@@ -148,3 +148,58 @@ PaletteManipulator::create()
     ->addField('list_wizard_basic', 'list_legend', PaletteManipulator::POSITION_APPEND)
     ->applyToPalette('list', 'tl_content')
 ;
+
+$GLOBALS['TL_DCA']['tl_content']['fields']['date_picker_time'] = [
+    'label' => ['Date picker time', ''],
+    'inputType' => 'text',
+    'eval' => ['rgxp' => 'time', 'datepicker' => true, 'tl_class' => 'clr wizard'],
+];
+
+$GLOBALS['TL_CONFIG']['customFormat'] = 'd.m.Y';
+
+$GLOBALS['TL_DCA']['tl_content']['fields']['date_picker_custom'] = [
+    'label' => ['Date picker custom', ''],
+    'inputType' => 'text',
+    'eval' => ['rgxp' => 'custom', 'datepicker' => true, 'tl_class' => 'clr wizard'],
+];
+
+PaletteManipulator::create()
+    ->addField(['date_picker_time', 'date_picker_custom'], 'list_legend', PaletteManipulator::POSITION_APPEND)
+    ->applyToPalette('list', 'tl_content')
+;
+
+$GLOBALS['TL_DCA']['tl_content']['fields']['auto_submit_radio'] = [
+    'label' => ['Auto submit radio', ''],
+    'inputType' => 'radio',
+    'options' => ['a', 'b'],
+    'eval' => ['submitOnChange' => true, 'tl_class' => 'clr'],
+];
+
+$GLOBALS['TL_DCA']['tl_content']['fields']['auto_submit_checkboxes'] = [
+    'label' => ['Auto submit checkboxes', ''],
+    'inputType' => 'checkbox',
+    'options' => ['a', 'b'],
+    'eval' => ['multiple' => true, 'submitOnChange' => true, 'tl_class' => 'clr'],
+];
+
+$GLOBALS['TL_DCA']['tl_content']['fields']['auto_submit_date'] = [
+    'label' => ['Auto submit date', ''],
+    'inputType' => 'text',
+    'eval' => ['rgxp' => 'date', 'datepicker' => true, 'submitOnChange' => true, 'tl_class' => 'clr wizard'],
+];
+
+PaletteManipulator::create()
+    ->addField(['auto_submit_radio', 'auto_submit_checkboxes', 'auto_submit_date'], 'list_legend', PaletteManipulator::POSITION_APPEND)
+    ->applyToPalette('list', 'tl_content')
+;
+
+$GLOBALS['TL_DCA']['tl_content']['fields']['picker_pages'] = [
+    'label' => ['Picker "pages" & more', ''],
+    'inputType' => 'pageTree',
+    'eval' => ['multiple' => true, 'fieldType' => 'checkbox', 'isSortable' => true, 'tl_class' => 'clr'],
+];
+
+PaletteManipulator::create()
+    ->addField('picker_pages', 'list_legend', PaletteManipulator::POSITION_APPEND)
+    ->applyToPalette('list', 'tl_content')
+;

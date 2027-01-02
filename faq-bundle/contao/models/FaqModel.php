@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\DependencyInjection\Attribute\AsModel;
 use Contao\Model\Collection;
 use Contao\Model\MetadataTrait;
 
@@ -129,6 +130,7 @@ use Contao\Model\MetadataTrait;
  * @method static integer countByNoComments($val, $opt=array())
  * @method static integer countByPublished($val, $opt=array())
  */
+#[AsModel('tl_faq')]
 class FaqModel extends Model
 {
 	use MetadataTrait;

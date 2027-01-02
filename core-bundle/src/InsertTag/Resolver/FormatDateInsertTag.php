@@ -64,7 +64,7 @@ class FormatDateInsertTag
     ) {
     }
 
-    #[AsInsertTag('format_date')]
+    #[AsInsertTag('format_date', suggestions: ['{{format_date::*::*}}'], group: 'date')]
     public function replaceFormatDate(ResolvedInsertTag $insertTag): InsertTagResult
     {
         $timeParam = $insertTag->getParameters()->get(0);
@@ -81,7 +81,7 @@ class FormatDateInsertTag
         );
     }
 
-    #[AsInsertTag('convert_date')]
+    #[AsInsertTag('convert_date', suggestions: ['{{convert_date::*::*::*}}'], group: 'date')]
     public function replaceConvertDate(ResolvedInsertTag $insertTag): InsertTagResult
     {
         $params = $insertTag->getParameters();

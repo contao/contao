@@ -8,6 +8,13 @@ type = XLIFF
 source_lang = en
 resource_name = v6_1-default
 
+[o:contao:p:faq-bundle:r:v6_1-insert_tags]
+file_filter = translations/contao_insert_tags.<lang>.yaml
+source_file = translations/contao_insert_tags.en.yaml
+type = YAML_GENERIC
+source_lang = en
+resource_name = v6_1-insert_tags
+
 [o:contao:p:faq-bundle:r:v6_1-modules]
 file_filter = contao/languages/<lang>/modules.xlf
 source_file = contao/languages/en/modules.xlf

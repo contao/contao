@@ -16,6 +16,7 @@ use Contao\Controller;
 use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Exception\ResponseException;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
+use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\Database;
 use Contao\DataContainer;
 use Contao\Date;
@@ -184,7 +185,7 @@ $GLOBALS['TL_DCA']['tl_content'] = array
 			'search'                  => true,
 			'inputType'               => 'inputUnit',
 			'options'                 => array('h1', 'h2', 'h3', 'h4', 'h5', 'h6'),
-			'eval'                    => array('maxlength' => 200, 'basicEntities' => true, 'tl_class' => 'w50 clr'),
+			'eval'                    => array('maxlength' => 200, 'basicEntities' => true, 'insertTagSuggestions' => true, 'tl_class' => 'w50 clr'),
 			'sql'                     => array('type' => 'string', 'length' => 255, 'default' => 'a:2:{s:5:"value";s:0:"";s:4:"unit";s:2:"h2";}')
 		),
 		'sectionHeadline' => array
@@ -240,14 +241,14 @@ $GLOBALS['TL_DCA']['tl_content'] = array
 		(
 			'search'                  => true,
 			'inputType'               => 'text',
-			'eval'                    => array('maxlength' => 255, 'tl_class' => 'w50'),
+			'eval'                    => array('maxlength' => 255, 'insertTagSuggestions' => true, 'tl_class' => 'w50'),
 			'sql'                     => array('type' => 'text', 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_TEXT, 'notnull' => false)
 		),
 		'imageTitle' => array
 		(
 			'search'                  => true,
 			'inputType'               => 'text',
-			'eval'                    => array('maxlength' => 255, 'tl_class' => 'w50'),
+			'eval'                    => array('maxlength' => 255, 'insertTagSuggestions' => true, 'tl_class' => 'w50'),
 			'sql'                     => array('type' => 'text', 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_TEXT, 'notnull' => false)
 		),
 		'size' => array
@@ -275,7 +276,7 @@ $GLOBALS['TL_DCA']['tl_content'] = array
 		(
 			'search'                  => true,
 			'inputType'               => 'text',
-			'eval'                    => array('maxlength' => 255, 'allowHtml' => true, 'tl_class' => 'w50'),
+			'eval'                    => array('maxlength' => 255, 'allowHtml' => true, 'insertTagSuggestions' => true, 'tl_class' => 'w50'),
 			'sql'                     => array('type' => 'text', 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_TEXT, 'notnull' => false)
 		),
 		'floating' => array
@@ -330,7 +331,7 @@ $GLOBALS['TL_DCA']['tl_content'] = array
 		(
 			'search'                  => true,
 			'inputType'               => 'text',
-			'eval'                    => array('maxlength' => 255, 'tl_class' => 'w50'),
+			'eval'                    => array('maxlength' => 255, 'insertTagSuggestions' => true, 'tl_class' => 'w50'),
 			'sql'                     => array('type' => 'string', 'length' => 255, 'default' => '')
 		),
 		'thead' => array
@@ -1153,7 +1154,13 @@ class tl_content extends Backend
 		$title = sprintf($GLOBALS['TL_LANG']['tl_content']['editalias'], $dc->value);
 		$href = System::getContainer()->get('router')->generate('contao_backend', array('do' => 'form', 'table' => 'tl_form_field', 'id' => $dc->value, 'popup' => '1', 'nb' => '1'));
 
-		return ' <a href="' . StringUtil::specialcharsUrl($href) . '" onclick="Backend.openModalIframe({\'title\':\'' . StringUtil::specialchars(str_replace(array('\\', "'"), array('\\\\', "\\'"), $title)) . '\',\'url\':this.href});return false">' . Image::getHtml('edit.svg', $title) . '</a>';
+		$attributes = (new HtmlAttributes())
+			->set('href', $href)
+			->set('data-controller', 'contao--modal-selector')
+			->set('data-action', 'contao--modal-selector#open:prevent')
+			->set('data-contao--modal-selector-title-value', $title);
+
+		return ' <a' . $attributes . '>' . Image::getHtml('edit.svg', $title) . '</a>';
 	}
 
 	/**
@@ -1210,7 +1217,13 @@ class tl_content extends Backend
 		$title = sprintf($GLOBALS['TL_LANG']['tl_content']['editalias'], $module['id']);
 		$href = System::getContainer()->get('router')->generate('contao_backend', array('do' => 'themes', 'table' => 'tl_module', 'act' => 'edit', 'id' => $module['id'], 'popup' => '1', 'nb' => '1'));
 
-		return ' <a href="' . StringUtil::specialcharsUrl($href) . '" onclick="Backend.openModalIframe({\'title\':\'' . StringUtil::specialchars(str_replace(array('\\', "'"), array('\\\\', "\\'"), $title)) . '\',\'url\':this.href});return false">' . Image::getHtml('edit.svg', $title) . '</a>';
+		$attributes = (new HtmlAttributes())
+			->set('href', $href)
+			->set('data-controller', 'contao--modal-selector')
+			->set('data-action', 'contao--modal-selector#open:prevent')
+			->set('data-contao--modal-selector-title-value', $title);
+
+		return ' <a' . $attributes . '>' . Image::getHtml('edit.svg', $title) . '</a>';
 	}
 
 	/**

@@ -21,16 +21,4 @@ export default class extends Controller {
     close() {
         this.element.remove();
     }
-
-    suspend() {
-        if (this.element.open) {
-            this.element.close();
-        }
-    }
-
-    resume() {
-        if (!this.element.open) {
-            this.element.showModal();
-        }
-    }
 }

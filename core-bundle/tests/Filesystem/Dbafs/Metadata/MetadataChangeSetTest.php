@@ -10,17 +10,17 @@ declare(strict_types=1);
  * @license LGPL-3.0-or-later
  */
 
-namespace Contao\CoreBundle\Tests\Filesystem;
+namespace Contao\CoreBundle\Tests\Filesystem\Dbafs\Metadata;
 
 use Contao\CoreBundle\File\LocalizedValue;
 use Contao\CoreBundle\File\TextTrack;
 use Contao\CoreBundle\File\TextTrackType;
 use Contao\CoreBundle\Filesystem\Dbafs\Metadata\Localized;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataChange;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataChangeSet;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataChangeType;
 use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataField;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
-use Contao\CoreBundle\Filesystem\MetadataChange;
-use Contao\CoreBundle\Filesystem\MetadataChangeSet;
-use Contao\CoreBundle\Filesystem\MetadataChangeType;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\Image\ImportantPart;
 

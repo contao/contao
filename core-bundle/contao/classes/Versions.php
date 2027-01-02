@@ -681,6 +681,12 @@ class Versions extends Controller
   <option value="' . $objVersion->version . '"' . ($objVersion->active ? ' selected="selected"' : '') . '>' . $GLOBALS['TL_LANG']['MSC']['version'] . ' ' . $objVersion->version . ' (' . Date::parse(Config::get('datimFormat'), $objVersion->tstamp) . ') ' . $objVersion->username . '</option>';
 		}
 
+		$diffAttributes = (new HtmlAttributes())
+			->set('href', Backend::addToUrl('versions=1&popup=1'))
+			->set('data-controller', 'contao--modal-selector')
+			->set('data-action', 'contao--modal-selector#open:prevent')
+			->set('data-contao--modal-selector-title-value', \sprintf($GLOBALS['TL_LANG']['MSC']['recordOfTable'], $this->intPid, $this->strTable));
+
 		return '
 <div class="tl_version_panel">
 
@@ -691,7 +697,7 @@ class Versions extends Controller
 <select name="version" class="tl_select">' . $versions . '
 </select>
 <button type="submit" name="showVersion" id="showVersion" class="tl_submit">' . $GLOBALS['TL_LANG']['MSC']['restore'] . '</button>
-<a href="' . StringUtil::ampersand(Backend::addToUrl('versions=1&popup=1')) . '" onclick="Backend.openModalIframe({\'title\':\'' . StringUtil::specialchars(str_replace(array('\\', "'"), array('\\\\', "\\'"), \sprintf($GLOBALS['TL_LANG']['MSC']['recordOfTable'], $this->intPid, $this->strTable))) . '\',\'url\':this.href});return false">' . Image::getHtml('diff.svg', $GLOBALS['TL_LANG']['MSC']['showDifferences']) . '</a>
+<a' . $diffAttributes . '>' . Image::getHtml('diff.svg', $GLOBALS['TL_LANG']['MSC']['showDifferences']) . '</a>
 </div>
 </form>
 
@@ -825,7 +831,11 @@ class Versions extends Controller
 					'label' => $translator->trans('MSC.showDifferences', array(), 'contao_default'),
 					'href' => $v['to'] > 1 ? $v['editUrl'] . '&from=' . $v['from'] . '&to=' . $v['to'] . '&versions=1' ?? null : null,
 					'icon' => $v['to'] > 1 ? 'diff.svg' : 'diff--disabled.svg',
-					'attributes' => (new HtmlAttributes())->set('onclick', "Backend.openModalIframe({title:'" . $translator->trans('MSC.recordOfTable', array($v['pid'], $v['fromTable']), 'contao_default') . "',url:`\${this.href}&popup=1`});return false"),
+					'attributes' => (new HtmlAttributes())
+						->set('data-controller', 'contao--modal-selector')
+						->set('data-action', 'contao--modal-selector#open:prevent')
+						->set('data-contao--modal-selector-title-value', $translator->trans('MSC.recordOfTable', array($v['pid'], $v['fromTable']), 'contao_default'))
+						->set('data-contao--modal-selector-query-value', 'popup=1'),
 				));
 			}
 

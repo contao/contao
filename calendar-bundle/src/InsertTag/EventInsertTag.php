@@ -30,10 +30,10 @@ use Twig\Environment;
 /**
  * @internal
  */
-#[AsInsertTag('event')]
-#[AsInsertTag('event_open')]
-#[AsInsertTag('event_url')]
-#[AsInsertTag('event_title')]
+#[AsInsertTag('event', suggestions: ['{{event::*}}'], group: 'event')]
+#[AsInsertTag('event_open', suggestions: ['{{event_open::*}}{{link_close}}'], group: 'event')]
+#[AsInsertTag('event_url', suggestions: ['{{event_url::*}}'], group: 'event')]
+#[AsInsertTag('event_title', suggestions: ['{{event_title::*}}'], group: 'event')]
 #[AsInsertTag('event_teaser')]
 class EventInsertTag implements InsertTagResolverNestedResolvedInterface
 {

@@ -1,4 +1,5 @@
 import * as Icon from "../modules/icon";
+import * as Modal from "../modules/modal";
 
 /**
  * Provide methods to handle Ajax requests.
@@ -432,11 +433,13 @@ window.AjaxRequest =
 			if (item.getStyle('display') == 'none') {
 				item.setStyle('display', null);
 				$(el).addClass('foldable--open');
+				$(el).setAttribute('title', Contao.lang.collapse);
 
 				new Request.Contao().post({'action':'toggleCheckboxGroup', 'id':id, 'state':1, 'REQUEST_TOKEN':Contao.request_token});
 			} else {
 				item.setStyle('display', 'none');
 				$(el).removeClass('foldable--open');
+				$(el).setAttribute('title', Contao.lang.expand);
 
 				new Request.Contao().post({'action':'toggleCheckboxGroup', 'id':id, 'state':0, 'REQUEST_TOKEN':Contao.request_token});
 			}
@@ -539,17 +542,7 @@ window.Backend =
 	openModalWindow: function(width, title, content) {
 		console.warn('Backend.openModalWindow() is deprecated. Please use the Stimulus controller instead.');
 
-		new SimpleModal({
-			'width': width,
-			'hideFooter': true,
-			'draggable': false,
-			'overlayClick': false,
-			'onShow': function() { document.body.setStyle('overflow', 'hidden'); },
-			'onHide': function() { document.body.setStyle('overflow', 'auto'); }
-		}).show({
-			'title': title,
-			'contents': content
-		});
+		Modal.open({ title, content, width });
 	},
 
 	/**
@@ -561,19 +554,10 @@ window.Backend =
 		console.warn('Backend.openModalImage() is deprecated. Please use the Stimulus controller instead.');
 
 		var opt = options || {},
-			maxWidth = (window.getSize().x - 20).toInt();
-		if (!opt.width || opt.width > maxWidth) opt.width = Math.min(maxWidth, 900);
-		var M = new SimpleModal({
-			'width': opt.width,
-			'hideFooter': true,
-			'draggable': false,
-			'onShow': function() { document.body.setStyle('overflow', 'hidden'); },
-			'onHide': function() { document.body.setStyle('overflow', 'auto'); }
-		});
-		M.show({
-			'title': opt.title?.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;'),
-			'contents': '<img src="' + String(opt.url).replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '" alt="">'
-		});
+			image = new Image();
+		image.src = opt.url;
+		image.alt = '';
+		Modal.open({ title: opt.title, content: image.outerHTML, width: opt.width, dismissible: true });
 	},
 
 	/**
@@ -584,24 +568,8 @@ window.Backend =
 	openModalIframe: function(options) {
 		console.warn('Backend.openModalIframe() is deprecated. Please use the Stimulus controller instead.');
 
-		var opt = options || {},
-			maxWidth = (window.getSize().x - 20).toInt(),
-			maxHeight = (window.getSize().y - 137).toInt();
-		if (!opt.width || opt.width > maxWidth) opt.width = Math.min(maxWidth, 900);
-		if (!opt.height || opt.height > maxHeight) opt.height = maxHeight;
-		var M = new SimpleModal({
-			'width': opt.width,
-			'hideFooter': true,
-			'draggable': false,
-			'overlayClick': false,
-			'onShow': function() { document.body.setStyle('overflow', 'hidden'); },
-			'onHide': function() { document.body.setStyle('overflow', 'auto'); }
-		});
-		M.show({
-			'title': opt.title?.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;'),
-			'contents': '<iframe src="' + String(opt.url).replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '" width="100%" height="' + String(opt.height).replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '" frameborder="0"></iframe>',
-			'model': 'modal'
-		});
+		var opt = options || {};
+		Modal.open({ title: opt.title, url: opt.url, width: opt.width });
 	},
 
 	/**
@@ -612,69 +580,8 @@ window.Backend =
 	openModalSelector: function(options) {
 		console.warn('Backend.openModalSelector() is deprecated. Please use the Stimulus controller instead.');
 
-		var opt = options || {},
-			maxWidth = (window.getSize().x - 20).toInt(),
-			maxHeight = (window.getSize().y - 192).toInt();
-		if (!opt.id) opt.id = 'tl_select';
-		if (!opt.width || opt.width > maxWidth) opt.width = Math.min(maxWidth, 900);
-		if (!opt.height || opt.height > maxHeight) opt.height = maxHeight;
-		var M = new SimpleModal({
-			'width': opt.width,
-			'draggable': false,
-			'overlayClick': false,
-			'onShow': function() {
-				document.body.setStyle('overflow', 'hidden');
-				document.dispatchEvent(new CustomEvent('contao--simple-modal:show'));
-			},
-			'onHide': function() {
-				document.body.setStyle('overflow', 'auto');
-				document.dispatchEvent(new CustomEvent('contao--simple-modal:hide'));
-			}
-		});
-		M.addButton(Contao.lang.cancel, 'btn', function() {
-			if (this.buttons[0].hasClass('btn-disabled')) {
-				return;
-			}
-			this.hide();
-		});
-		M.addButton(Contao.lang.apply, 'btn primary', function() {
-			if (this.buttons[1].hasClass('btn-disabled')) {
-				return;
-			}
-			var frm = window.frames['simple-modal-iframe'],
-				val = [], ul, inp, i, pickerValue, sIndex;
-			if (frm === undefined) {
-				alert('Could not find the SimpleModal frame');
-				return;
-			}
-			ul = frm.document.getElementById(opt.id);
-			// Load the previous values (#1816)
-			if (pickerValue = ul.get('data-picker-value')) {
-				val = JSON.parse(pickerValue);
-			}
-			inp = ul.getElementsByTagName('input');
-			for (i=0; i<inp.length; i++) {
-				if (inp[i].id.match(/^(check_all_|reset_)/)) {
-					continue;
-				}
-				// Add currently selected value, otherwise remove (#1816)
-				sIndex = val.indexOf(inp[i].get('value'));
-				if (inp[i].checked) {
-					if (sIndex == -1) {
-						val.push(inp[i].get('value'));
-					}
-				} else if (sIndex != -1) {
-					val.splice(sIndex, 1);
-				}
-			}
-			opt.callback(ul.get('data-table'), val);
-			this.hide();
-		});
-		M.show({
-			'title': opt.title?.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;'),
-			'contents': '<iframe src="' + String(opt.url).replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '" name="simple-modal-iframe" width="100%" height="' + String(opt.height).replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '" frameborder="0"></iframe>',
-			'model': 'modal'
-		});
+		var opt = options || {};
+		Modal.open({ title: opt.title, url: opt.url, width: opt.width, list: opt.id || 'tl_select', callback: opt.callback });
 	},
 
 	/**
@@ -689,8 +596,8 @@ window.Backend =
 	openModalBrowser: function(field_name, url, type, win, source) {
 		console.warn('Backend.openModalBrowser() is deprecated. Please use the Stimulus controller instead.');
 
-		Backend.openModalSelector({
-			'id': 'tl_listing',
+		Modal.open({
+			'list': 'tl_listing',
 			'title': win.document.getElement('div.mce-title').get('text'),
 			'url': Contao.routes.backend_picker + '?context=' + (type == 'file' ? 'link' : 'file') + '&extras[fieldType]=radio&extras[filesOnly]=true&extras[source]=' + encodeURIComponent(source) + '&value=' + encodeURIComponent(url) + '&popup=1',
 			'callback': function(table, value) {

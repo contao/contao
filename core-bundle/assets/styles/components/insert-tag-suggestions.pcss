@@ -1,0 +1,48 @@
+.insert-tag-suggestions {
+    inset: auto;
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-block;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(600px, calc(100vw - 20px));
+    max-height: min(400px, 40dvh);
+    margin: 2px 0;
+    padding: 4px;
+    overflow: auto;
+    color: var(--text);
+    background: var(--content-bg);
+    border: 1px solid var(--content-border);
+    border-radius: var(--border-radius);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+
+    [role="group"]::before {
+        content: attr(aria-label);
+        display: block;
+        padding: 8px 8px 6px;
+        font-weight: 600;
+    }
+
+    [role="option"] {
+        display: flex;
+        justify-content: space-between;
+        gap: 24px;
+        padding: 4px 8px;
+        border-radius: var(--border-radius);
+        cursor: pointer;
+
+        &:hover,
+        &[aria-selected="true"] {
+            background: var(--active-bg);
+        }
+    }
+
+    .suggestion-snippet {
+        flex-shrink: 999;
+        min-width: 0;
+        overflow: hidden;
+        font-size: 0.7rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        opacity: 0.7;
+    }
+}
