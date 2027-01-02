@@ -192,3 +192,14 @@ PaletteManipulator::create()
     ->addField(['auto_submit_radio', 'auto_submit_checkboxes', 'auto_submit_date'], 'list_legend', PaletteManipulator::POSITION_APPEND)
     ->applyToPalette('list', 'tl_content')
 ;
+
+$GLOBALS['TL_DCA']['tl_content']['fields']['picker_pages'] = [
+    'label' => ['Picker "pages" & more', ''],
+    'inputType' => 'pageTree',
+    'eval' => ['multiple' => true, 'fieldType' => 'checkbox', 'isSortable' => true, 'tl_class' => 'clr'],
+];
+
+PaletteManipulator::create()
+    ->addField('picker_pages', 'list_legend', PaletteManipulator::POSITION_APPEND)
+    ->applyToPalette('list', 'tl_content')
+;
