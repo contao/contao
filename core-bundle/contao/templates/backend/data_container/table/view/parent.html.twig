@@ -10,6 +10,10 @@
     .set('data-contao--limit-height-expand-all-title-value', 'DCA.expandNodes.1'|trans, limit_height)
     .set('data-contao--limit-height-collapse-all-value', 'DCA.collapseNodes.0'|trans, limit_height)
     .set('data-contao--limit-height-collapse-all-title-value', 'DCA.collapseNodes.1'|trans, limit_height)
+    .add('data-controller', 'contao--element-type-picker', type_picker is defined)
+    .set('data-action', 'submit->contao--element-type-picker#open contao--element-type-picker:open->contao--scroll-offset#discard', type_picker is defined)
+    .set('data-contao--element-type-picker-storage-key-value', type_picker.storage_key|default, type_picker is defined)
+    .set('data-contao--element-type-picker-url-value', type_picker.url|default, type_picker is defined)
 %}
 
 {% block listing %}
@@ -126,9 +130,32 @@
                         </li>
                     {% endfor %}
                 </ul>
-            {% else %}
+            {% elseif append_href is not defined %}
                 <p class="tl_empty_parent_view">{{ (panel_active ? 'MSC.noResultWithFilter' : 'MSC.noResult')|trans }}</p>
+            {% endif %}
+
+            {% if append_href is defined %}
+                {% set append_attributes = attrs()
+                    .addClass('append-record')
+                    .set('type', 'submit')
+                    .set('data-action', 'contao--scroll-offset#store')
+                    .mergeWith(append_attributes|default)
+                %}
+                <form action="{{ append_href }}" method="post">
+                    <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
+                    <button{{ append_attributes }}>
+                        {{ 'tl_content.new.1'|trans({}, 'contao_tl_content') }}
+                        {{ backend_icon('new.svg') }}
+                    </button>
+                </form>
             {% endif %}
         {% endblock %}
     {% endembed %}
+
+    {% if type_picker is defined %}
+        <form method="post" data-contao--element-type-picker-target="form">
+            <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
+            {{ include('@Contao/backend/element_type_picker/_dialog.html.twig', {frame_id: 'element-types'}) }}
+        </form>
+    {% endif %}
 {% endblock %}

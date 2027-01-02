@@ -836,6 +836,24 @@
       <trans-unit id="tl_content.tableLabel">
         <source>Content element</source>
       </trans-unit>
+      <trans-unit id="tl_content.typePickerTitle">
+        <source>Choose an element type</source>
+      </trans-unit>
+      <trans-unit id="tl_content.typePickerSearch">
+        <source>Search element types</source>
+      </trans-unit>
+      <trans-unit id="tl_content.typePickerFavorites">
+        <source>Favorites</source>
+      </trans-unit>
+      <trans-unit id="tl_content.typePickerFavorite">
+        <source>Favorite: %s</source>
+      </trans-unit>
+      <trans-unit id="tl_content.typePickerChange">
+        <source>Change the element type</source>
+      </trans-unit>
+      <trans-unit id="tl_content.typePickerNoResult">
+        <source>No element types found.</source>
+      </trans-unit>
     </body>
   </file>
 </xliff>

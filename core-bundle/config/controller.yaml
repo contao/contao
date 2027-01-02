@@ -45,6 +45,10 @@ services:
             package: contao/core-bundle
             version: 5.7
 
+    Contao\CoreBundle\Controller\Backend\ElementTypesController:
+        arguments:
+            - '@contao.data_container.element_types'
+
     Contao\CoreBundle\Controller\Backend\InsertTagSuggestionsController:
         arguments:
             - '@contao.insert_tag.suggestions'

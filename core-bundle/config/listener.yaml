@@ -185,6 +185,16 @@ services:
         arguments:
             - '@contao.framework'
 
+    contao.listener.data_container.element_type_picker:
+        class: Contao\CoreBundle\EventListener\DataContainer\ElementTypePickerListener
+        arguments:
+            - '@contao.listener.data_container.content_element_type'
+            - '@contao.data_container.element_types'
+            - '@security.helper'
+            - '@request_stack'
+            - '@router'
+            - '@twig'
+
     contao.listener.data_container.enum_options:
         class: Contao\CoreBundle\EventListener\DataContainer\EnumOptionsListener
         arguments:

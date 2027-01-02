@@ -1,0 +1,70 @@
+{% trans_default_domain 'contao_tl_content' %}
+{% set submit = 'element-types' == frame_id %}
+
+<turbo-frame id="{{ frame_id }}">
+    {% block favorites %}
+        <section class="favorites" aria-label="{{ 'tl_content.typePickerFavorites'|trans }}">
+            <h3>{{ 'tl_content.typePickerFavorites'|trans }}</h3>
+            <ul role="list" data-contao--element-type-picker-target="favorites"></ul>
+        </section>
+    {% endblock %}
+
+    {% block groups %}
+        {% for group, types in groups %}
+            {% set group_label = "CTE.#{group}"|trans({}, 'contao_default') %}
+            {% set group_label = group_label starts with 'CTE.' ? group : group_label %}
+            <section aria-label="{{ group_label }}">
+                <h3>{{ group_label }}</h3>
+                <ul role="list">
+                    {% for type in types %}
+                        {% set label = "CTE.#{type.type}.0"|trans({}, 'contao_default') %}
+                        {% set label = label starts with 'CTE.' ? type.type : label %}
+                        {% set description = "CTE.#{type.type}.1"|trans({}, 'contao_default') %}
+                        <li>
+                            {% block type %}
+                                {% set type_attributes = attrs()
+                                    .addClass('type')
+                                    .set('type', submit ? 'submit' : 'button')
+                                    .set('name', 'type', submit)
+                                    .set('value', type.type)
+                                    .set('data-contao--element-type-picker-target', 'type')
+                                    .set('data-action', 'contao--scroll-offset#store contao--element-type-picker#choose mouseenter->contao--element-type-picker#showPreview focus->contao--element-type-picker#showPreview')
+                                    .mergeWith(type_attributes|default)
+                                %}
+                                <button{{ type_attributes }}>
+                                    {{ backend_icon(type.icon) }}
+                                    <span>
+                                        {{ label }}
+                                        {% if description and not (description starts with 'CTE.') %}
+                                            <small>{{ description }}</small>
+                                        {% endif %}
+                                    </span>
+                                </button>
+                            {% endblock %}
+
+                            {% block favorite %}
+                                {% set favorite_attributes = attrs()
+                                    .addClass('favorite')
+                                    .set('type', 'button')
+                                    .set('value', type.type)
+                                    .set('aria-label', 'tl_content.typePickerFavorite'|trans([label]))
+                                    .set('aria-pressed', 'false')
+                                    .set('data-contao--element-type-picker-target', 'favorite')
+                                    .set('data-action', 'contao--element-type-picker#toggleFavorite')
+                                    .mergeWith(favorite_attributes|default)
+                                %}
+                                <button{{ favorite_attributes }}>
+                                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg>
+                                </button>
+                            {% endblock %}
+
+                            {% if type.preview %}
+                                <template>{{ backend_icon(type.preview) }}</template>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% endfor %}
+    {% endblock %}
+</turbo-frame>

@@ -1,0 +1,39 @@
+{% trans_default_domain 'contao_tl_content' %}
+
+{% block element_type_picker_field %}
+    {% set field_attributes = attrs()
+        .addClass('element-type')
+        .set('hidden')
+        .set('data-controller', 'contao--element-type-picker')
+        .set('data-contao--element-type-picker-storage-key-value', type_picker.storage_key)
+        .set('data-contao--element-type-picker-select-value', select_id)
+        .mergeWith(field_attributes|default)
+    %}
+    {% set label = "CTE.#{current.type}.0"|trans({}, 'contao_default') %}
+    {% set label = label starts with 'CTE.' ? current.type : label %}
+    {% set description = "CTE.#{current.type}.1"|trans({}, 'contao_default') %}
+    <div{{ field_attributes }}>
+        {% block button %}
+            {% set button_attributes = attrs()
+                .set('type', 'button')
+                .set('aria-haspopup', 'dialog')
+                .set('aria-label', "#{'tl_content.typePickerChange'|trans} (#{label})")
+                .set('data-action', 'contao--element-type-picker#openField')
+                .mergeWith(button_attributes|default)
+            %}
+            <button{{ button_attributes }}>
+                {% block current %}
+                    {{ backend_icon(current.icon) }}
+                    <span>
+                        <strong>{{ label }}</strong>
+                        {% if description and not (description starts with 'CTE.') %}
+                            <small>{{ description }}</small>
+                        {% endif %}
+                    </span>
+                {% endblock %}
+            </button>
+        {% endblock %}
+
+        {{ include('@Contao/backend/element_type_picker/_dialog.html.twig', {frame_id: "#{select_id}-types"}) }}
+    </div>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% trans_default_domain 'contao_tl_content' %}
+
+{% block element_type_picker_dialog %}
+    {% set dialog_attributes = attrs()
+        .addClass('element-types')
+        .set('aria-label', 'tl_content.typePickerTitle'|trans)
+        .set('data-contao--element-type-picker-target', 'dialog')
+        .set('data-action', 'resize@window->contao--element-type-picker#place mousedown->contao--element-type-picker#dismiss')
+        .mergeWith(dialog_attributes|default)
+    %}
+    <dialog{{ dialog_attributes }}>
+        {% block inner %}
+            <div class="wrapper">
+                {% block header %}
+                    {% set input_attributes = attrs()
+                        .addClass('tl_text')
+                        .set('type', 'search')
+                        .set('placeholder', 'tl_content.typePickerSearch'|trans)
+                        .set('aria-label', 'tl_content.typePickerSearch'|trans)
+                        .set('autocomplete', 'off')
+                        .set('spellcheck', 'false')
+                        .set('data-contao--element-type-picker-target', 'input')
+                        .set('data-action', 'input->contao--element-type-picker#filter keydown.enter->contao--element-type-picker#moveFocus:prevent keydown.down->contao--element-type-picker#moveFocus:prevent')
+                        .mergeWith(input_attributes|default)
+                    %}
+                    <div class="header">
+                        <input{{ input_attributes }}>
+                        <button type="button" class="close" data-action="contao--element-type-picker#close">
+                            {{- backend_icon('close.svg', 'MSC.close'|trans({}, 'contao_default')) -}}
+                        </button>
+                    </div>
+                {% endblock %}
+
+                {% block types %}
+                    {% set frame_attributes = attrs()
+                        .set('id', frame_id)
+                        .set('src', type_picker.url)
+                        .set('loading', 'lazy')
+                        .set('data-contao--element-type-picker-target', 'frame')
+                        .mergeWith(frame_attributes|default)
+                    %}
+                    <div class="types" data-action="keydown.down->contao--element-type-picker#moveFocus:prevent keydown.up->contao--element-type-picker#moveFocus:prevent">
+                        <turbo-frame{{ frame_attributes }}></turbo-frame>
+                        <div class="message" role="status">
+                            <p class="loading">{{ 'MSC.loadingData'|trans({}, 'contao_default') }}</p>
+                            <p class="empty">{{ 'tl_content.typePickerNoResult'|trans }}</p>
+                        </div>
+                    </div>
+                {% endblock %}
+            </div>
+
+            {% block preview %}
+                <div class="preview" aria-hidden="true" hidden data-contao--element-type-picker-target="preview"></div>
+            {% endblock %}
+        {% endblock %}
+    </dialog>
+{% endblock %}
