@@ -70,6 +70,9 @@ class UrlUtilTest extends TestCase
         yield ['./foo', 'https://example.com/dir/page', '/dir/foo'];
         yield ['../foo', 'https://example.com/dir/page', '/foo'];
         yield ['foo', 'https://example.com/dir/', '/dir/foo'];
+        yield ['foo/', 'https://example.com/dir/', '/dir/foo/'];
+        yield ['./', 'https://example.com/dir/page', '/dir/'];
+        yield ['../', 'https://example.com/a/b/c', '/a/'];
         yield ['foo', new Uri('https://example.com/dir/page'), '/dir/foo'];
         yield ['', 'https://example.com/dir/page?old=1#old', '/dir/page?old=1'];
         yield ['#new', 'https://example.com//dir/page?old=1', '/.//dir/page?old=1#new'];
@@ -147,6 +150,11 @@ class UrlUtilTest extends TestCase
         yield ['foo', 'https://example.com/path/file/', 'https://example.com/path/file/foo'];
         yield ['../foo', 'https://example.com/', 'https://example.com/foo'];
         yield ['../foo', 'https://example.com', 'https://example.com/foo'];
+        yield ['foo/', 'https://example.com/path/', 'https://example.com/path/foo/'];
+        yield ['foo/?bar', 'https://example.com/path/', 'https://example.com/path/foo/?bar'];
+        yield ['.', 'https://example.com/path/file', 'https://example.com/path/'];
+        yield ['../', 'https://example.com/a/b/c', 'https://example.com/a/'];
+        yield ['../..', 'https://example.com/a/b/c', 'https://example.com/'];
         yield ['foo', '//example.com/path/file', '//example.com/path/foo'];
         yield ['foo', '/c413/public/', '/c413/public/foo'];
         yield ['../foo', '/c413/public/', '/c413/foo'];
