@@ -11,7 +11,7 @@
 namespace Contao;
 
 use Contao\CoreBundle\Framework\ContaoFramework;
-use Contao\CoreBundle\String\HtmlAttributes;
+use Twig\Markup;
 
 class RootPageDependentSelect extends SelectMenu
 {
@@ -34,21 +34,22 @@ class RootPageDependentSelect extends SelectMenu
 			$this->arrOptions[0]['label'] = \sprintf($this->blankOptionLabel, $rootPage->title, $rootPage->dns);
 			$this->strLabel = $rootPage->title;
 
-			$fields[] = \sprintf(
-				'<div class="tl_select_wrapper" data-controller="contao--choices"><select name="%s[%s]" id="ctrl_%s" class="tl_select%s"%s>%s</select></div>%s',
-				$this->strName,
-				$rootPage->id,
-				\sprintf('%s-%s', $this->strId, $rootPage->id),
-				$this->strClass ? ' ' . $this->strClass : '',
-				(new HtmlAttributes($this->getAttributes()))->add('data-action', 'focus->contao--scroll-offset#store'),
-				implode('', $this->getOptions($rootPage)),
-				$wizard[$rootPage->id] ?? ''
+			$fields[] = array(
+				'root_page' => $rootPage->id,
+				'options' => $this->getOptions($rootPage),
+				'attributes' => $this->getAttributes(),
+				'wizard' => $wizard[$rootPage->id] ?? '',
 			);
 		}
 
 		$this->strLabel = $originalLabel;
 
-		return implode('', $fields);
+		return System::getContainer()->get('twig')->render('@Contao/backend/widget/root_page_dependent_select.html.twig', array(
+			'id' => $this->strId,
+			'class' => $this->strClass,
+			'name' => $this->strName,
+			'fields' => $fields,
+		));
 	}
 
 	protected function isSelected($arrOption): string
@@ -69,53 +70,31 @@ class RootPageDependentSelect extends SelectMenu
 		{
 			if (isset($option['value']))
 			{
-				$option['index'] = $rootPage->id;
-
-				if ($this->isSelected($option))
-				{
-					$option['label'] = \sprintf(
-						'%s <span class="label-info">[%s]</span>',
-						$option['label'],
-						StringUtil::specialchars($rootPage->title),
-					);
-				}
-
-				$options[] = \sprintf(
-					'<option value="%s"%s>%s</option>',
-					self::specialcharsValue($option['value']),
-					$this->isSelected($option),
-					System::getContainer()->get('contao.html_sanitizer')->sanitizeFor('option', $option['label']),
-				);
+				$options[] = $this->prepareOption($option, $rootPage);
 			}
 			else
 			{
-				$optgroups = array();
-
-				foreach ($option as $optgroup)
-				{
-					$optgroup['index'] = $rootPage->id;
-
-					if ($this->isSelected($optgroup))
-					{
-						$optgroup['label'] = \sprintf(
-							'%s <span class="label-info">[%s]</span>',
-							$optgroup['label'],
-							StringUtil::specialchars($rootPage->title),
-						);
-					}
-
-					$optgroups[] = \sprintf(
-						'<option value="%s"%s>%s</option>',
-						self::specialcharsValue($optgroup['value']),
-						$this->isSelected($optgroup),
-						System::getContainer()->get('contao.html_sanitizer')->sanitizeFor('option', $optgroup['label']),
-					);
-				}
-
-				$options[] = \sprintf('<optgroup label="%s">%s</optgroup>', StringUtil::specialchars($key), implode('', $optgroups));
+				$options[] = array('label' => $key, 'options' => array_map(fn ($optgroup) => $this->prepareOption($optgroup, $rootPage), $option));
 			}
 		}
 
 		return $options;
+	}
+
+	private function prepareOption(array $option, PageModel $rootPage): array
+	{
+		$option['index'] = $rootPage->id;
+		$selected = (bool) $this->isSelected($option);
+
+		if ($selected)
+		{
+			$option['label'] = \sprintf('%s <span class="label-info">[%s]</span>', $option['label'], StringUtil::specialchars($rootPage->title));
+		}
+
+		return array(
+			'value' => self::decodedValue($option['value']),
+			'label' => new Markup(System::getContainer()->get('contao.html_sanitizer')->sanitizeFor('option', $option['label']), 'UTF-8'),
+			'selected' => $selected,
+		);
 	}
 }

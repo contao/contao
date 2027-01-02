@@ -1,0 +1,21 @@
+{% set input_attributes = attrs(attributes)
+    .set('type', 'text')
+    .set('name', "#{name}[value]")
+    .set('id', "ctrl_#{id}")
+    .addClass('tl_text_interval')
+    .addClass(class|default)
+    .set('value', value)
+    .add('data-action', 'focus->contao--scroll-offset#store')
+%}
+<input{{ input_attributes }}>
+
+{% set select_attributes = attrs()
+    .set('name', "#{name}[unit]")
+    .addClass('tl_select_interval')
+    .set('data-action', 'focus->contao--scroll-offset#store')
+    .set('disabled', disabled)
+%}
+<select{{ select_attributes }}>
+    {{ include('@Contao/backend/widget/_options.html.twig') }}
+</select>
+{{ wizard|raw }}

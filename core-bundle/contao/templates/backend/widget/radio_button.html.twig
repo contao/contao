@@ -1,0 +1,43 @@
+{% trans_default_domain 'contao_default' %}
+
+{% set fieldset_attributes = attrs()
+    .set('id', "ctrl_#{id}")
+    .addClass('tl_radio_container')
+    .addClass(class|default)
+%}
+<fieldset{{ fieldset_attributes }}>
+    {% block legend %}
+        <legend>
+            {%- if mandatory -%}
+                <span class="invisible">{{ 'MSC.mandatory'|trans }} </span>{{ label|raw }}<span class="mandatory">*</span>
+            {%- else -%}
+                {{ label|raw }}
+            {%- endif -%}
+            {{ xlabel|raw -}}
+        </legend>
+    {% endblock %}
+    {% block options %}
+        {% for option in options %}
+            {% set input_attributes = attrs(option.attributes)
+                .set('type', 'radio')
+                .set('name', name)
+                .set('id', option.id)
+                .addClass('tl_radio')
+                .set('value', option.value)
+                .set('checked', option.checked)
+                .add('data-action', 'focus->contao--scroll-offset#store')
+            %}
+            <span>
+                {% block field %}
+                    <input{{ input_attributes }}>
+                {% endblock %}
+                {% block label %}
+                    <label for="{{ option.id }}">{{ option.label|raw }}</label>
+                {% endblock %}
+            </span>
+        {% else %}
+            <p class="tl_noopt">{{ 'MSC.noResult'|trans }}</p>
+        {% endfor %}
+    {% endblock %}
+</fieldset>
+{{ wizard|raw }}

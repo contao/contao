@@ -1,0 +1,94 @@
+{% trans_default_domain 'contao_default' %}
+
+<div data-controller="contao--input-map" data-contao--input-map-attribute-value="data-id">
+    {% set input_attributes = attrs(attributes|default)
+        .set('type', 'hidden')
+        .set('name', name)
+        .set('id', "ctrl_#{id}")
+        .set('value', value)
+        .setIfExists('onchange', onchange|default)
+        .set('data-contao--input-map-target', 'input')
+    %}
+    <input{{ input_attributes }}>
+    <div class="selector_container">
+        {% if sortable and values|length > 1 %}
+            <p class="sort_hint">{{ 'MSC.dragItemsHint'|trans }}</p>
+        {% endif %}
+
+        {% set sortable_attributes = attrs()
+            .set('id', "sort_#{id}")
+            .set('data-controller', 'contao--sortable')
+            .set('data-action', 'contao--sortable:update->contao--input-map#update')
+        %}
+
+        {% block values %}
+            {% if columns|default %}
+                <table class="tl_listing showColumns{{ sortable ? ' sortable' }}">
+                    <thead>
+                        <tr>
+                            {% for column in columns %}
+                                <th class="tl_folder_tlist col_{{ column.name }}">{{ column.label|raw }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody{{ sortable_attributes }}>
+                        {% for key, row in values %}
+                            <tr data-contao--input-map-target="source" data-id="{{ key }}">
+                                {% for cell in row %}
+                                    <td class="tl_file_list col_{{ columns[loop.index0].field }}">{{ (cell ?: '-')|raw }}</td>
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                {% set list_attributes = attrs()
+                    .set('id', "sort_#{id}")
+                    .addClass('sortable', sortable)
+                    .addClass('sgallery', is_gallery|default(false))
+                    .mergeWith(sortable_attributes, sortable)
+                %}
+                <ul{{ list_attributes }}>
+                    {%- for key, label in values -%}
+                        <li data-contao--input-map-target="source" data-id="{{ key }}">{{ label|raw }}</li>
+                    {%- endfor -%}
+                </ul>
+            {% endif %}
+        {% endblock %}
+
+        {% block button %}
+            {% if picker_url %}
+                <p><a href="{{ picker_url }}" class="tl_submit" id="{{ button_id }}">{{ 'MSC.changeSelection'|trans }}</a></p>
+                <script>
+                    $("{{ button_id }}").addEvent("click", function(e) {
+                        e.preventDefault();
+                        Backend.openModalSelector({
+                            "id": "tl_listing",
+                            "title": "{{ title|e('js') }}",
+                            "url": this.href + encodeURIComponent(document.getElementById("ctrl_{{ id }}").value),
+                            "callback": function(table, value) {
+                                AjaxRequest.displayBox(Contao.lang.loading + ' …');
+                                new Request.Contao({
+                                    evalScripts: false,
+                                    onSuccess: function(txt, json) {
+                                        var parent = $("ctrl_{{ id }}").getParent("div");
+                                        parent.set("html", json.content);
+                                        if (json.javascript) {
+                                            new Element("script", {text: json.javascript}).inject(parent.getElement(".selector_container"));
+                                        }
+                                        var evt = document.createEvent("HTMLEvents");
+                                        evt.initEvent("change", true, true);
+                                        $("ctrl_{{ id }}").dispatchEvent(evt);
+                                        AjaxRequest.hideBox();
+                                    }
+                                }).post({"action": "{{ reload_action }}", "name": "{{ name }}", "value": value.join("\t"), "REQUEST_TOKEN": "{{ contao.request_token }}"});
+                            }
+                        });
+                    });
+                </script>
+            {% else %}
+                <p><button class="tl_submit" disabled>{{ 'MSC.changeSelection'|trans }}</button></p>
+            {% endif %}
+        {% endblock %}
+    </div>
+</div>

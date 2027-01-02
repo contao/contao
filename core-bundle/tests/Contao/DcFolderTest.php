@@ -21,6 +21,7 @@ use Contao\CoreBundle\Filesystem\FilesMetadataValidator;
 use Contao\CoreBundle\Filesystem\InvalidMetadataException;
 use Contao\CoreBundle\Filesystem\Reference\PathReference;
 use Contao\CoreBundle\Intl\Locales;
+use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\Database;
 use Contao\Database\Result;
@@ -31,12 +32,17 @@ use Contao\Image\ImportantPart;
 use Contao\Input;
 use Contao\MetaWizard;
 use Contao\System;
+use Symfony\Bridge\Twig\Extension\TranslationExtension;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Translation\IdentityTranslator;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\Validation;
+use Twig\Environment;
+use Twig\Loader\FilesystemLoader;
+use Twig\Runtime\EscaperRuntime;
+use Twig\TwigFunction;
 
 class DcFolderTest extends TestCase
 {
@@ -135,6 +141,17 @@ class DcFolderTest extends TestCase
         ;
 
         $container->set('contao.intl.locales', $locales);
+
+        $loader = new FilesystemLoader();
+        $loader->addPath(__DIR__.'/../../contao/templates', 'Contao');
+
+        $twig = new Environment($loader);
+        $twig->addExtension(new TranslationExtension($translator));
+        $twig->addFunction(new TwigFunction('attrs', static fn (HtmlAttributes|string|null $attributes = null): HtmlAttributes => new HtmlAttributes($attributes), ['is_safe' => ['html']]));
+        $twig->addFunction(new TwigFunction('backend_icon', static fn (): string => ''));
+        $twig->getRuntime(EscaperRuntime::class)->addSafeClass(HtmlAttributes::class, ['html']);
+
+        $container->set('twig', $twig);
 
         System::setContainer($container);
         Controller::loadDataContainer('tl_files');

@@ -1,0 +1,30 @@
+{% set table_attributes = attrs()
+    .set('id', "ctrl_#{name}")
+    .addClass('tl_radio_table')
+    .addClass(class|default)
+%}
+<table{{ table_attributes }}>
+    {% for row in options|batch(cols, false) %}
+        {% set row_index = loop.index0 %}
+        <tr>
+            {% for option in row %}
+                <td>
+                    {%- if option %}
+                        {% set option_id = "#{name}_#{row_index}_#{row_index * cols + loop.index0}" %}
+                        {% set input_attributes = attrs(option.attributes)
+                            .set('type', 'radio')
+                            .set('name', name)
+                            .set('id', option_id)
+                            .addClass('tl_radio')
+                            .set('value', option.value)
+                            .set('checked', option.checked)
+                            .add('data-action', 'focus->contao--scroll-offset#store')
+                        %}
+                        <input{{ input_attributes }}>
+                        <label for="{{ option_id }}">{{ backend_icon("#{option.value}.svg", option.label, attrs().set('data-contao--tooltips-target', 'tooltip')) }}</label>
+                    {% endif -%}
+                </td>
+            {% endfor %}
+        </tr>
+    {% endfor %}
+</table>

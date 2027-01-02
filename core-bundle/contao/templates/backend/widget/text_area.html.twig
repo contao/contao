@@ -1,0 +1,13 @@
+{% set textarea_attributes = attrs(attributes)
+    .set('name', name)
+    .set('id', "ctrl_#{id}")
+    .addClass('tl_textarea')
+    .addClass(class|default)
+    .set('rows', rows)
+    .set('cols', cols)
+    .add('data-controller', 'contao--textarea-autogrow', autogrow)
+    .add('data-action', 'focus->contao--scroll-offset#store')
+    .set('data-contao--scroll-offset-target', 'autoFocus')
+%}
+<textarea{{ textarea_attributes }}>{{ value }}</textarea>
+{{ wizard|raw }}

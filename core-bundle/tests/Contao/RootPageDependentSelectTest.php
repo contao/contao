@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Contao;
 
 use Contao\Config;
+use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\Model\Collection;
 use Contao\PageModel;
@@ -22,6 +23,10 @@ use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use Twig\Environment;
+use Twig\Loader\FilesystemLoader;
+use Twig\Runtime\EscaperRuntime;
+use Twig\TwigFunction;
 
 class RootPageDependentSelectTest extends TestCase
 {
@@ -64,6 +69,7 @@ class RootPageDependentSelectTest extends TestCase
         $container->set('contao.framework', $this->createContaoFrameworkStub([PageModel::class => $pageAdapter]));
         $container->set('translator', $translator);
         $container->set('request_stack', $requestStack);
+        $container->set('twig', $this->getTwigEnvironment());
 
         System::setContainer($container);
 
@@ -88,7 +94,7 @@ class RootPageDependentSelectTest extends TestCase
                     id="ctrl_rootPageDependentModules-1"
                     class="tl_select"
                     data-action="focus-&gt;contao--scroll-offset#store">
-                    <option value="">Choose module for &#34;Root Page 1&#34;</option>
+                    <option value>Choose module for &#34;Root Page 1&#34;</option>
                     <option value="10">Module-10</option>
                     <option value="20">Module-20</option>
                     <option value="30">Module-30</option>
@@ -100,7 +106,7 @@ class RootPageDependentSelectTest extends TestCase
                     id="ctrl_rootPageDependentModules-2"
                     class="tl_select"
                     data-action="focus-&gt;contao--scroll-offset#store">
-                    <option value="">Choose module for &#34;Root Page 2&#34;</option>
+                    <option value>Choose module for &#34;Root Page 2&#34;</option>
                     <option value="10">Module-10</option>
                     <option value="20">Module-20</option>
                     <option value="30">Module-30</option>
@@ -112,7 +118,7 @@ class RootPageDependentSelectTest extends TestCase
                     id="ctrl_rootPageDependentModules-3"
                     class="tl_select"
                     data-action="focus-&gt;contao--scroll-offset#store">
-                    <option value="">Choose module for &#34;Root Page 3&#34;</option>
+                    <option value>Choose module for &#34;Root Page 3&#34;</option>
                     <option value="10">Module-10</option>
                     <option value="20">Module-20</option>
                     <option value="30">Module-30</option>
@@ -120,9 +126,7 @@ class RootPageDependentSelectTest extends TestCase
             </div>
             OUTPUT;
 
-        $minifiedExpectedOutput = preg_replace(['/\s\s|\n/', '/\s</'], ['', '<'], $expectedOutput);
-
-        $this->assertSame($minifiedExpectedOutput, $widget->generate());
+        $this->assertSame($this->normalizeHtml($expectedOutput), $this->normalizeHtml($widget->generate()));
     }
 
     public function testRendersMultipleSelectsWithContentElements(): void
@@ -155,6 +159,7 @@ class RootPageDependentSelectTest extends TestCase
         $container->set('contao.framework', $this->createContaoFrameworkStub([PageModel::class => $pageAdapter]));
         $container->set('translator', $translator);
         $container->set('request_stack', $requestStack);
+        $container->set('twig', $this->getTwigEnvironment());
 
         System::setContainer($container);
 
@@ -186,7 +191,7 @@ class RootPageDependentSelectTest extends TestCase
                     id="ctrl_rootPageDependentModules-1"
                     class="tl_select"
                     data-action="focus-&gt;contao--scroll-offset#store">
-                    <option value="">Choose module for &#34;Root Page 1&#34;</option>
+                    <option value>Choose module for &#34;Root Page 1&#34;</option>
                     <optgroup label="MSC.mw_elements">
                         <option value="content-10">Element-10</option>
                         <option value="content-20">Element-20</option>
@@ -205,7 +210,7 @@ class RootPageDependentSelectTest extends TestCase
                     id="ctrl_rootPageDependentModules-2"
                     class="tl_select"
                     data-action="focus-&gt;contao--scroll-offset#store">
-                    <option value="">Choose module for &#34;Root Page 2&#34;</option>
+                    <option value>Choose module for &#34;Root Page 2&#34;</option>
                     <optgroup label="MSC.mw_elements">
                         <option value="content-10">Element-10</option>
                         <option value="content-20">Element-20</option>
@@ -224,7 +229,7 @@ class RootPageDependentSelectTest extends TestCase
                     id="ctrl_rootPageDependentModules-3"
                     class="tl_select"
                     data-action="focus-&gt;contao--scroll-offset#store">
-                    <option value="">Choose module for &#34;Root Page 3&#34;</option>
+                    <option value>Choose module for &#34;Root Page 3&#34;</option>
                     <optgroup label="MSC.mw_elements">
                         <option value="content-10">Element-10</option>
                         <option value="content-20">Element-20</option>
@@ -239,9 +244,24 @@ class RootPageDependentSelectTest extends TestCase
             </div>
             OUTPUT;
 
-        $minifiedExpectedOutput = preg_replace(['/\s\s|\n/', '/\s</'], ['', '<'], $expectedOutput);
+        $this->assertSame($this->normalizeHtml($expectedOutput), $this->normalizeHtml($widget->generate()));
+    }
 
-        $this->assertSame($minifiedExpectedOutput, $widget->generate());
+    private function normalizeHtml(string $html): string
+    {
+        return trim(preg_replace(['/\s+/', '/\s*(<|>)\s*/'], [' ', '$1'], $html));
+    }
+
+    private function getTwigEnvironment(): Environment
+    {
+        $loader = new FilesystemLoader();
+        $loader->addPath(__DIR__.'/../../contao/templates', 'Contao');
+
+        $environment = new Environment($loader);
+        $environment->addFunction(new TwigFunction('attrs', static fn (HtmlAttributes|string|null $attributes = null): HtmlAttributes => new HtmlAttributes($attributes), ['is_safe' => ['html']]));
+        $environment->getRuntime(EscaperRuntime::class)->addSafeClass(HtmlAttributes::class, ['html']);
+
+        return $environment;
     }
 
     private function mockPageModel(array $properties): PageModel&Stub

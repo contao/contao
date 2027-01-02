@@ -74,109 +74,41 @@ class Picker extends Widget
 		$arrValues = $this->generateValues();
 		$arrSet = array_keys($arrValues);
 
-		$return = '<input type="hidden" name="' . $this->strName . '" id="ctrl_' . $this->strId . '" value="' . implode(',', $arrSet) . '"' . ($this->onchange ? ' onchange="' . $this->onchange . '"' : '') . $this->getAttribute('data-action') . ' data-contao--input-map-target="input">' . '
-  <div class="selector_container">' . (($this->isSortable && \count($arrValues) > 1) ? '
-    <p class="sort_hint">' . $GLOBALS['TL_LANG']['MSC']['dragItemsHint'] . '</p>' : '');
+		$arrColumns = array();
 
 		if (($GLOBALS['TL_DCA'][$strRelatedTable]['list']['label']['showColumns'] ?? null) && !empty($arrValues))
 		{
 			System::loadLanguageFile($strRelatedTable);
 
-			$showFields = $GLOBALS['TL_DCA'][$strRelatedTable]['list']['label']['fields'];
-
-			$return .= '
-<table class="tl_listing showColumns' . ($this->isSortable ? ' sortable' : '') . '">
-<thead>
-  <tr>';
-
-			foreach ($showFields as $f)
+			foreach ($GLOBALS['TL_DCA'][$strRelatedTable]['list']['label']['fields'] as $field)
 			{
-				if (str_contains($f, ':'))
-				{
-					list($f) = explode(':', $f, 2);
-				}
+				$name = explode(':', $field, 2)[0];
+				$label = $GLOBALS['TL_DCA'][$strRelatedTable]['fields'][$name]['label'] ?? '';
 
-				$return .= '
-    <th class="tl_folder_tlist col_' . $f . '">' . (\is_array($GLOBALS['TL_DCA'][$strRelatedTable]['fields'][$f]['label'] ?? null) ? $GLOBALS['TL_DCA'][$strRelatedTable]['fields'][$f]['label'][0] : $GLOBALS['TL_DCA'][$strRelatedTable]['fields'][$f]['label'] ?? '') . '</th>';
+				$arrColumns[] = array(
+					'name' => $name,
+					'field' => $field,
+					'label' => \is_array($label) ? $label[0] : $label,
+				);
 			}
-
-			$return .= '
-  </tr>
-</thead>
-<tbody id="sort_' . $this->strId . '" data-controller="contao--sortable" data-action="contao--sortable:update->contao--input-map#update">';
-
-			foreach ($arrValues as $k => $row)
-			{
-				$return .= '
-  <tr data-contao--input-map-target="source" data-id="' . $k . '">';
-
-				foreach ($row as $j=>$arg)
-				{
-					$field = $GLOBALS['TL_DCA'][$strRelatedTable]['list']['label']['fields'][$j];
-
-					$return .= '
-    <td class="tl_file_list col_' . $field . '">' . ($arg ?: '-') . '</td>';
-				}
-
-				$return .= '
-  </tr>';
-			}
-
-			$return .= '
-</tbody>
-</table>';
-		}
-		else
-		{
-			$return .= '
-    <ul id="sort_' . $this->strId . '"' . ($this->isSortable ? ' class="sortable" data-controller="contao--sortable" data-action="contao--sortable:update->contao--input-map#update"' : '') . '>';
-
-			foreach ($arrValues as $k=>$v)
-			{
-				$return .= '<li data-contao--input-map-target="source" data-id="' . $k . '">' . $v . '</li>';
-			}
-
-			$return .= '</ul>';
 		}
 
-		if (!System::getContainer()->get('contao.picker.builder')->supportsContext($strContext))
-		{
-			$return .= '
-	<p><button class="tl_submit" disabled>' . $GLOBALS['TL_LANG']['MSC']['changeSelection'] . '</button></p>';
-		}
-		else
-		{
-			$extras = $this->getPickerUrlExtras($arrValues);
+		$pickerBuilder = System::getContainer()->get('contao.picker.builder');
 
-			$return .= '
-    <p><a href="' . StringUtil::ampersand(System::getContainer()->get('contao.picker.builder')->getUrl($strContext, $extras)) . '" class="tl_submit" id="picker_' . $this->strName . '">' . $GLOBALS['TL_LANG']['MSC']['changeSelection'] . '</a></p>
-    <script>
-      $("picker_' . $this->strName . '").addEvent("click", function(e) {
-        e.preventDefault();
-        Backend.openModalSelector({
-          "id": "tl_listing",
-          "title": ' . json_encode($GLOBALS['TL_DCA'][$this->strTable]['fields'][$this->strField]['label'][0] ?? '') . ',
-          "url": this.href + encodeURIComponent(document.getElementById("ctrl_' . $this->strId . '").value),
-          "callback": function(table, value) {
-            AjaxRequest.displayBox(Contao.lang.loading + \' …\');
-            new Request.Contao({
-              evalScripts: false,
-              onSuccess: function(txt, json) {
-                $("ctrl_' . $this->strId . '").getParent("div").set("html", json.content);
-                json.javascript && Browser.exec(json.javascript);
-                var evt = document.createEvent("HTMLEvents");
-                evt.initEvent("change", true, true);
-                $("ctrl_' . $this->strId . '").dispatchEvent(evt);
-                AjaxRequest.hideBox();
-              }
-            }).post({"action":"reloadPicker", "name":"' . $this->strName . '", "value":value.join("\t"), "REQUEST_TOKEN":"' . System::getContainer()->get('contao.csrf.token_manager')->getDefaultTokenValue() . '"});
-          }
-        });
-      });
-    </script>';
-		}
-
-		return '<div data-controller="contao--input-map" data-contao--input-map-attribute-value="data-id">' . $return . '</div></div>';
+		return System::getContainer()->get('twig')->render('@Contao/backend/widget/picker.html.twig', array(
+			'id' => $this->strId,
+			'name' => $this->strName,
+			'value' => implode(',', $arrSet),
+			'values' => $arrValues,
+			'columns' => $arrColumns,
+			'onchange' => $this->onchange,
+			'attributes' => $this->getAttribute('data-action'),
+			'sortable' => $this->isSortable,
+			'title' => $GLOBALS['TL_DCA'][$this->strTable]['fields'][$this->strField]['label'][0] ?? '',
+			'picker_url' => $pickerBuilder->supportsContext($strContext) ? $pickerBuilder->getUrl($strContext, $this->getPickerUrlExtras($arrValues)) : null,
+			'button_id' => 'picker_' . $this->strName,
+			'reload_action' => 'reloadPicker',
+		));
 	}
 
 	protected function generateValues(): array

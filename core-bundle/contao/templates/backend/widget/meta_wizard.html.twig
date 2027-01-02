@@ -1,0 +1,42 @@
+{% trans_default_domain 'contao_default' %}
+
+{% if items %}
+    <ul id="ctrl_{{ id }}" class="tl_metawizard dcapicker">
+        {% for language, item in items %}
+            <li data-language="{{ language }}" data-controller="contao--metawizard">
+                <span class="lang">
+                    {{- item.label }} <button type="button" data-action="contao--metawizard#delete:prevent">{{ backend_icon('delete.svg', 'MSC.delete'|trans) }}</button>
+                </span>
+                {% for field in item.fields %}
+                    {% block field %}
+                        {% set label_attributes = attrs()
+                            .set('for', "ctrl_#{field.id}")
+                            .addClass('error', field.has_error)
+                        %}
+                        <label{{ label_attributes }}>{{ field.label }}</label>
+
+                        {% set is_textarea = field.type == 'textarea' %}
+                        {% set input_attributes = attrs(field.attributes)
+                            .set('type', 'text', not is_textarea)
+                            .set('name', "#{id}[#{language}][#{field.name}]")
+                            .set('id', "ctrl_#{field.id}")
+                            .addClass(is_textarea ? 'tl_textarea' : 'tl_text')
+                            .set('value', field.value, not is_textarea)
+                            .add('data-controller', 'contao--textarea-autogrow', is_textarea)
+                            .set('data-contao--metawizard-target', 'input')
+                        %}
+                        {% if is_textarea %}
+                            <textarea{{ input_attributes }}>{{ field.value }}</textarea>
+                        {% else %}
+                            <input{{ input_attributes }}>
+                        {% endif %}
+                        {{ field.wizard|raw }}
+                        <br>
+                    {% endblock %}
+                {% endfor %}
+            </li>
+        {% endfor %}
+    </ul>
+{% else %}
+    <p class="tl_info">{{ 'MSC.metaNoLanguages'|trans }}</p>
+{% endif %}

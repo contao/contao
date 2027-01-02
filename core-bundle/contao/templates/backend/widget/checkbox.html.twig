@@ -1,0 +1,55 @@
+{% trans_default_domain 'contao_default' %}
+
+{% set tag = multiple ? 'fieldset' : 'div' %}
+{% set container_attributes = attrs()
+    .set('id', "ctrl_#{id}")
+    .addClass(multiple ? 'tl_checkbox_container' : 'tl_checkbox_single_container')
+    .addClass(class|default)
+    .set('data-controller', 'contao--check-all contao--toggle-checkbox-group', multiple)
+    .set('data-contao--toggle-checkbox-group-open-class', 'foldable--open', multiple)
+%}
+<{{ tag }}{{ container_attributes }}>
+    {% if multiple %}
+        {% block legend %}
+            <legend>
+                {%- if mandatory -%}
+                    <span class="invisible">{{ 'MSC.mandatory'|trans }} </span>{{ label }}<span class="mandatory">*</span>
+                {%- else -%}
+                    {{ label }}
+                {%- endif -%}
+                {{ xlabel|raw -}}
+            </legend>
+        {% endblock %}
+    {% endif %}
+
+    <input type="hidden" name="{{ name }}" value="">
+
+    {% if check_all %}
+        {% block check_all %}
+            {% set check_all_attributes = attrs(attributes|default)
+                .set('type', 'checkbox')
+                .set('id', "check_all_#{id}")
+                .addClass('tl_checkbox')
+                .add('data-action', 'focus->contao--scroll-offset#store contao--check-all#toggleAll')
+                .setIfExists('onclick', onclick)
+            %}
+            <span>
+                <input{{ check_all_attributes }}>
+                <label for="check_all_{{ id }}" class="check-all"><em>{{ 'MSC.selectAll'|trans }}</em></label>
+            </span>
+        {% endblock %}
+    {% endif %}
+
+    {% block options %}
+        {% for option in options %}
+            {% if option.options is defined %}
+                {{ include('@Contao/backend/widget/_checkbox_group.html.twig', {group: option}) }}
+            {% else %}
+                {{ include('@Contao/backend/widget/_checkbox.html.twig') }}
+            {% endif %}
+        {% else %}
+            <p class="tl_noopt">{{ 'MSC.noResult'|trans }}</p>
+        {% endfor %}
+    {% endblock %}
+</{{ tag }}>
+{{ wizard|raw }}

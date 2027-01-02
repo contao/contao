@@ -1,0 +1,32 @@
+{% trans_default_domain 'contao_default' %}
+
+{% if option.html is defined %}
+    {{ option.html|raw }}
+{% else %}
+    {% set input_attributes = attrs(option.attributes)
+        .set('type', 'checkbox')
+        .set('name', multiple ? "#{name}[]" : name)
+        .set('id', option.id)
+        .addClass('tl_checkbox')
+        .set('value', option.value)
+        .set('checked', option.checked)
+        .add('data-action', 'focus->contao--scroll-offset#store')
+        .add('data-action', 'contao--check-all#toggleInput', multiple)
+        .set('data-contao--check-all-target', 'input', multiple)
+    %}
+    <span>
+        {% block field %}
+            <input{{ input_attributes }}>
+        {% endblock %}
+        {% block label %}
+            <label for="{{ option.id }}">
+                {%- if mandatory and not multiple -%}
+                    <span class="invisible">{{ 'MSC.mandatory'|trans }} </span>{{ option.label|raw }}<span class="mandatory">*</span>
+                {%- else -%}
+                    {{ option.label|raw }}
+                {%- endif -%}
+            </label>
+            {%- if not multiple %}{{ xlabel|raw }}{% endif -%}
+        {% endblock %}
+    </span>
+{% endif %}

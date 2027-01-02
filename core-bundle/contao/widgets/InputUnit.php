@@ -10,8 +10,6 @@
 
 namespace Contao;
 
-use Contao\CoreBundle\String\HtmlAttributes;
-
 /**
  * Provide methods to handle text fields with unit drop down menu.
  *
@@ -136,11 +134,10 @@ class InputUnit extends Widget
 
 		foreach ($this->arrOptions as $arrUnit)
 		{
-			$arrUnits[] = \sprintf(
-				'<option value="%s"%s>%s</option>',
-				self::specialcharsValue($arrUnit['value']),
-				$this->isSelected($arrUnit),
-				StringUtil::specialchars($arrUnit['label']),
+			$arrUnits[] = array(
+				'value' => self::decodedValue($arrUnit['value']),
+				'label' => $arrUnit['label'],
+				'selected' => (bool) $this->isSelected($arrUnit),
 			);
 		}
 
@@ -149,17 +146,15 @@ class InputUnit extends Widget
 			$this->varValue = array('value'=>$this->varValue);
 		}
 
-		return \sprintf(
-			'<input type="text" name="%s[value]" id="ctrl_%s" class="tl_text_unit%s" value="%s"%s data-contao--scroll-offset-target="autoFocus"> <select name="%s[unit]" class="tl_select_unit" data-action="focus->contao--scroll-offset#store"%s>%s</select>%s',
-			$this->strName,
-			$this->strId,
-			$this->strClass ? ' ' . $this->strClass : '',
-			self::specialcharsValue($this->varValue['value'] ?? ''),
-			(new HtmlAttributes($this->getAttributes()))->add('data-action', 'focus->contao--scroll-offset#store'),
-			$this->strName,
-			$this->getAttribute('disabled'),
-			implode('', $arrUnits),
-			$this->wizard
-		);
+		return System::getContainer()->get('twig')->render('@Contao/backend/widget/input_unit.html.twig', array(
+			'id' => $this->strId,
+			'class' => $this->strClass,
+			'name' => $this->strName,
+			'value' => self::decodedValue($this->varValue['value'] ?? ''),
+			'options' => $arrUnits,
+			'attributes' => $this->getAttributes(),
+			'disabled' => (bool) $this->getAttribute('disabled'),
+			'wizard' => $this->wizard,
+		));
 	}
 }

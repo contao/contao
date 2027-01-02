@@ -8,6 +8,11 @@ The `Input` class will no longer work in Contao 7. Use the request object instea
 
 The `Hybrid`, `ContentElement` and `Module` classes will be removed in Contao 7. Use a fragment controller instead.
 
+## CheckBox::generateCheckbox()
+
+The `CheckBox::generateCheckbox()` method will no longer work in Contao 7. Override the
+`@Contao/backend/widget/_checkbox.html.twig` template instead.
+
 ## Service annotations
 
 All of Contao’s service annotations will be removed in Contao 7. Use PHP attributes instead, e.g. `#[AsCallback(…)]`

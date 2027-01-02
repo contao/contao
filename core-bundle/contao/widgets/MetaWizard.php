@@ -251,12 +251,6 @@ class MetaWizard extends Widget
 			}
 		}
 
-		// No languages defined in the root pages
-		if (empty($this->varValue) || !\is_array($this->varValue))
-		{
-			return '<p class="tl_info">' . $GLOBALS['TL_LANG']['MSC']['metaNoLanguages'] . '</p>';
-		}
-
 		// Add the existing entries
 		$languages = System::getContainer()->get('contao.intl.locales')->getDisplayNames(array_map('strval', array_keys($this->varValue)));
 		$items = array();
@@ -264,39 +258,38 @@ class MetaWizard extends Widget
 		// Add the input fields
 		foreach ($this->varValue as $lang=>$meta)
 		{
-			$item = '<li data-language="' . $lang . '" data-controller="contao--metawizard"><span class="lang">' . StringUtil::specialchars($languages[$lang] ?? $lang) . ' <button type="button" data-action="contao--metawizard#delete:prevent">' . Image::getHtml('delete.svg', $GLOBALS['TL_LANG']['MSC']['delete']) . '</button></span>';
+			$fields = array();
 
 			// Take the fields from the DCA (see #4327)
 			foreach ($this->metaFields as $field=>$fieldConfig)
 			{
-				$item .= '<label' . (isset($this->arrFieldErrors[$lang][$field]) ? ' class="error"' : '') . ' for="ctrl_' . $this->strId . '_' . $field . '_' . $count . '">' . $GLOBALS['TL_LANG']['MSC']['aw_' . $field] . '</label>';
-
 				if (($meta[$field] ?? null) && ($fieldConfig['basicEntities'] ?? false))
 				{
 					$meta[$field] = StringUtil::convertBasicEntities($meta[$field], $fieldConfig['allowHtml'] ?? $this->allowHtml);
 				}
 
-				if (isset($fieldConfig['type']) && 'textarea' === $fieldConfig['type'])
-				{
-					$item .= '<textarea name="' . $this->strId . '[' . $lang . '][' . $field . ']" id="ctrl_' . $this->strId . '_' . $field . '_' . $count . '" class="tl_textarea"' . (!empty($fieldConfig['attributes']) ? ' ' . $fieldConfig['attributes'] : '') . ' data-controller="contao--textarea-autogrow" data-contao--metawizard-target="input">' . self::specialcharsValue($meta[$field] ?? '') . '</textarea>';
-				}
-				else
-				{
-					$item .= '<input type="text" name="' . $this->strId . '[' . $lang . '][' . $field . ']" id="ctrl_' . $this->strId . '_' . $field . '_' . $count . '" class="tl_text" value="' . self::specialcharsValue($meta[$field] ?? '') . '"' . (!empty($fieldConfig['attributes']) ? ' ' . $fieldConfig['attributes'] : '') . '  data-contao--metawizard-target="input">';
-				}
+				$id = $this->strId . '_' . $field . '_' . $count;
+				$wizard = '';
 
 				// DCA picker
 				if (isset($fieldConfig['dcaPicker']) && (\is_array($fieldConfig['dcaPicker']) || $fieldConfig['dcaPicker'] === true))
 				{
-					$item .= Backend::getDcaPickerWizard($fieldConfig['dcaPicker'], $this->strTable, $this->strField, $this->strId . '_' . $field . '_' . $count);
+					$wizard = Backend::getDcaPickerWizard($fieldConfig['dcaPicker'], $this->strTable, $this->strField, $id);
 				}
 
-				$item .= '<br>';
+				$fields[] = array(
+					'id' => $id,
+					'name' => $field,
+					'type' => $fieldConfig['type'] ?? 'text',
+					'label' => $GLOBALS['TL_LANG']['MSC']['aw_' . $field],
+					'value' => self::decodedValue($meta[$field] ?? ''),
+					'has_error' => isset($this->arrFieldErrors[$lang][$field]),
+					'attributes' => $fieldConfig['attributes'] ?? '',
+					'wizard' => $wizard,
+				);
 			}
 
-			$item .= '</li>';
-
-			$items[$lang] = $item;
+			$items[$lang] = array('label' => $languages[$lang] ?? $lang, 'fields' => $fields);
 
 			++$count;
 		}
@@ -318,7 +311,10 @@ class MetaWizard extends Widget
 			return ($languages[$a] ?? $a) <=> ($languages[$b] ?? $b);
 		});
 
-		return '<ul id="ctrl_' . $this->strId . '" class="tl_metawizard dcapicker">' . implode('', $items) . '</ul>';
+		return System::getContainer()->get('twig')->render('@Contao/backend/widget/meta_wizard.html.twig', array(
+			'id' => $this->strId,
+			'items' => $items,
+		));
 	}
 
 	protected function getPost($strKey): mixed

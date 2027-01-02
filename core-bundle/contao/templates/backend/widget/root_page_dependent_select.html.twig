@@ -1,0 +1,15 @@
+{% for field in fields %}
+    {% set select_attributes = attrs(field.attributes)
+        .set('name', "#{name}[#{field.root_page}]")
+        .set('id', "ctrl_#{id}-#{field.root_page}")
+        .addClass('tl_select')
+        .addClass(class|default)
+        .add('data-action', 'focus->contao--scroll-offset#store')
+    %}
+    <div class="tl_select_wrapper" data-controller="contao--choices">
+        <select{{ select_attributes }}>
+            {{ include('@Contao/backend/widget/_options.html.twig', {options: field.options}) }}
+        </select>
+    </div>
+    {{ field.wizard|raw }}
+{% endfor %}

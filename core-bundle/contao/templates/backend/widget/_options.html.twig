@@ -1,0 +1,13 @@
+{% for option in options %}
+    {% if option.options is defined %}
+        <optgroup{{ attrs().set('label', option.label) }}>
+            {{ include('@Contao/backend/widget/_options.html.twig', {options: option.options}, with_context: false) }}
+        </optgroup>
+    {% else %}
+        {% set option_attributes = attrs()
+            .set('value', option.value)
+            .set('selected', option.selected)
+        %}
+        <option{{ option_attributes }}>{{ option.label }}</option>
+    {% endif %}
+{% endfor %}

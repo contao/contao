@@ -10,8 +10,6 @@
 
 namespace Contao;
 
-use Contao\CoreBundle\String\HtmlAttributes;
-
 /**
  * Provide methods to handle check boxes.
  *
@@ -134,7 +132,7 @@ class CheckBox extends Widget
 		}
 
 		$blnFirst = true;
-		$blnCheckAll = true;
+		$blnLegacy = (new \ReflectionMethod($this, 'generateCheckbox'))->class !== self::class;
 		$arrAllOptions = $this->arrOptions;
 
 		// Add unknown options, so they are not lost when saving the record (see #920)
@@ -146,20 +144,21 @@ class CheckBox extends Widget
 			}
 		}
 
+		if ($blnLegacy)
+		{
+			trigger_deprecation('contao/core-bundle', '6.1', 'Overriding "%s::generateCheckbox()" is deprecated and will no longer work in Contao 7. Override the "@Contao/backend/widget/_checkbox.html.twig" template instead.', self::class);
+		}
+
 		foreach ($arrAllOptions as $i=>$arrOption)
 		{
 			// Single dimension array
 			if (is_numeric($i))
 			{
-				$arrOptions[] = $this->generateCheckbox($arrOption, $i);
+				$arrOptions[] = $blnLegacy ? array('html' => $this->generateCheckbox($arrOption, $i)) : $this->prepareOption($arrOption, $i);
 				continue;
 			}
 
 			$id = 'cbc_' . $this->strId . '_' . StringUtil::standardize($i);
-
-			$class = 'foldable';
-			$display = 'none';
-			$title = $GLOBALS['TL_LANG']['MSC']['expandNode'];
 
 			$blnIsOpen = ($state[$id] ?? null) || ($this->collapseUncheckedGroups && $blnFirst && empty($this->varValue));
 
@@ -175,58 +174,40 @@ class CheckBox extends Widget
 				}
 			}
 
-			if ($blnIsOpen)
-			{
-				$class = 'foldable foldable--open';
-				$display = 'block';
-				$title = $GLOBALS['TL_LANG']['MSC']['collapseNode'];
-			}
-
-			$arrOptions[] = '<div class="checkbox_toggler' . ($blnFirst ? '_first' : '') . '"><a href="' . StringUtil::ampersand(Backend::addToUrl('cbc=' . $id)) . '" title="' . StringUtil::specialchars($title) . '" class="' . $class . '" aria-label="' . StringUtil::specialchars(strip_tags($i)) . '" data-contao--toggle-checkbox-group-target="toggle" data-action="contao--scroll-offset#store contao--toggle-checkbox-group#toggle:prevent">' . Image::getHtml('chevron-right.svg') . '</a>' . $i . '</div><fieldset id="' . $id . '" class="tl_checkbox_container checkbox_options" style="display:' . $display . '" data-controller="contao--check-all" data-contao--toggle-checkbox-group-target="group"><input type="checkbox" id="check_all_' . $id . '" class="tl_checkbox" data-action="contao--check-all#toggleAll"> <label for="check_all_' . $id . '" class="check-all"><em>' . $GLOBALS['TL_LANG']['MSC']['selectAll'] . '</em></label>';
+			$arrGroupOptions = array();
 
 			// Multidimensional array
 			foreach ($arrOption as $k=>$v)
 			{
-				$arrOptions[] = $this->generateCheckbox($v, StringUtil::standardize($i) . '_' . $k);
+				$arrGroupOptions[] = $blnLegacy ? array('html' => $this->generateCheckbox($v, StringUtil::standardize($i) . '_' . $k)) : $this->prepareOption($v, StringUtil::standardize($i) . '_' . $k);
 			}
 
-			$arrOptions[] = '</fieldset>';
-			$blnFirst = false;
-			$blnCheckAll = false;
-		}
-
-		// Add a "no entries found" message if there are no options
-		if (empty($arrOptions))
-		{
-			$arrOptions[]= '<p class="tl_noopt">' . $GLOBALS['TL_LANG']['MSC']['noResult'] . '</p>';
-			$blnCheckAll = false;
-		}
-
-		if ($this->multiple)
-		{
-			return \sprintf(
-				'<fieldset id="ctrl_%s" class="tl_checkbox_container%s" data-controller="contao--check-all contao--toggle-checkbox-group" data-contao--toggle-checkbox-group-open-class="foldable--open"><legend>%s%s%s%s</legend><input type="hidden" name="%s" value="">%s%s</fieldset>%s',
-				$this->strId,
-				$this->strClass ? ' ' . StringUtil::specialchars($this->strClass) : '',
-				$this->mandatory ? '<span class="invisible">' . $GLOBALS['TL_LANG']['MSC']['mandatory'] . ' </span>' : '',
-				StringUtil::specialchars($this->strLabel),
-				$this->mandatory ? '<span class="mandatory">*</span>' : '',
-				$this->xlabel,
-				$this->strName,
-				$blnCheckAll ? '<span><input type="checkbox" id="check_all_' . $this->strId . '" class="tl_checkbox"' . (new HtmlAttributes($this->getAttribute('data-action')))->add('data-action', 'focus->contao--scroll-offset#store contao--check-all#toggleAll') . ($this->onclick ? ' onclick="' . $this->onclick . '"' : '') . '> <label for="check_all_' . $this->strId . '" class="check-all"><em>' . $GLOBALS['TL_LANG']['MSC']['selectAll'] . '</em></label></span>' : '',
-				implode(' ', $arrOptions),
-				$this->wizard
+			$arrOptions[] = array(
+				'id' => $id,
+				'label' => $i,
+				'href' => Backend::addToUrl('cbc=' . $id),
+				'first' => $blnFirst,
+				'open' => $blnIsOpen,
+				'options' => $arrGroupOptions,
 			);
+
+			$blnFirst = false;
 		}
 
-		return \sprintf(
-			'<div id="ctrl_%s" class="tl_checkbox_single_container%s"><input type="hidden" name="%s" value="">%s</div>%s',
-			$this->strId,
-			$this->strClass ? ' ' . $this->strClass : '',
-			$this->strName,
-			implode(' ', $arrOptions),
-			$this->wizard
-		);
+		return System::getContainer()->get('twig')->render('@Contao/backend/widget/checkbox.html.twig', array(
+			'id' => $this->strId,
+			'class' => $this->strClass,
+			'mandatory' => $this->mandatory,
+			'multiple' => $this->multiple,
+			'label' => $this->strLabel,
+			'xlabel' => $this->xlabel,
+			'name' => $this->strName,
+			'options' => $arrOptions,
+			'check_all' => $this->multiple && $arrOptions && $blnFirst,
+			'onclick' => $this->onclick,
+			'attributes' => $this->getAttribute('data-action'),
+			'wizard' => $this->wizard,
+		));
 	}
 
 	/**
@@ -236,22 +217,31 @@ class CheckBox extends Widget
 	 * @param integer $i
 	 *
 	 * @return string
+	 *
+	 * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7;
+	 *             override the "@Contao/backend/widget/_checkbox.html.twig" template instead.
 	 */
 	protected function generateCheckbox($arrOption, $i)
 	{
-		return \sprintf(
-			'<span><input type="checkbox" name="%s" id="opt_%s" class="tl_checkbox" value="%s"%s%s%s> <label for="opt_%s">%s%s%s</label>%s</span>',
-			$this->strName . ($this->multiple ? '[]' : ''),
-			$this->strId . '_' . $i,
-			$this->multiple ? self::specialcharsValue($arrOption['value']) : 1,
-			$this->isChecked($arrOption),
-			(new HtmlAttributes($this->getAttributes()))->add('data-action', 'focus->contao--scroll-offset#store')->add('data-action', 'contao--check-all#toggleInput', $this->multiple),
-			$this->multiple ? ' data-contao--check-all-target="input"' : '',
-			$this->strId . '_' . $i,
-			$this->mandatory && !$this->multiple ? '<span class="invisible">' . $GLOBALS['TL_LANG']['MSC']['mandatory'] . ' </span>' : '',
-			System::getContainer()->get('contao.html_sanitizer')->sanitizeFor('label', $arrOption['label'] ?? ''),
-			$this->mandatory && !$this->multiple ? '<span class="mandatory">*</span>' : '',
-			!$this->multiple ? $this->xlabel : ''
+		trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Override the "@Contao/backend/widget/_checkbox.html.twig" template instead.', __METHOD__);
+
+		return System::getContainer()->get('twig')->render('@Contao/backend/widget/_checkbox.html.twig', array(
+			'option' => $this->prepareOption($arrOption, $i),
+			'name' => $this->strName,
+			'multiple' => $this->multiple,
+			'mandatory' => $this->mandatory,
+			'xlabel' => $this->xlabel,
+		));
+	}
+
+	private function prepareOption($arrOption, $i): array
+	{
+		return array(
+			'id' => 'opt_' . $this->strId . '_' . $i,
+			'value' => $this->multiple ? self::decodedValue($arrOption['value']) : 1,
+			'label' => System::getContainer()->get('contao.html_sanitizer')->sanitizeFor('label', $arrOption['label'] ?? ''),
+			'checked' => (bool) $this->isChecked($arrOption),
+			'attributes' => $this->getAttributes(),
 		);
 	}
 }
