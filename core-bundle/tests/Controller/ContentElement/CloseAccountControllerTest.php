@@ -257,6 +257,7 @@ class CloseAccountControllerTest extends ContentElementTestCase
         $memberModel = $this->createMock(MemberModel::class);
         $memberModel->assignDir = true;
         $memberModel->homeDir = Uuid::fromString('f81d4fae-7dec-11d0-a765-00a0c91e6bf6')->toBinary();
+
         $memberModel
             ->expects($this->once())
             ->method('delete')
