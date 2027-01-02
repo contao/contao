@@ -72,7 +72,7 @@ export class Navigation {
     #merge(a, b) {
         return [...new Set([...Object.keys(a), ...Object.keys(b)])].reduce((result, key) => ({
             ...result,
-            [key]: "object" === typeof (a[key]) ? Object.assign({}, a[key], b[key]) : !b[key] ? a[key] : b[key],
+            [key]: "object" === typeof (a[key]) ? Object.assign({}, a[key], b[key]) : b[key] ?? a[key],
         }), {});
     }
 
