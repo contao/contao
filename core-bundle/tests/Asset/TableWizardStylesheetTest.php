@@ -16,22 +16,20 @@ use PHPUnit\Framework\TestCase;
 
 class TableWizardStylesheetTest extends TestCase
 {
-    public function testTableWizardDoesNotClipFocusOutlines(): void
+    public function testTableWizardKeepsScrollingAndLeavesRoomForFocusOutline(): void
     {
         $css = file_get_contents(__DIR__.'/../../assets/styles/components/wizard.pcss');
 
         $this->assertIsString($css);
-        $this->assertMatchesRegularExpression('/#tl_tablewizard\s*\{[^}]*\}/', $css);
 
         preg_match('/#tl_tablewizard\s*\{([^}]*)\}/', $css, $matches);
 
-        $this->assertStringContainsString('overflow: visible', $matches[1]);
+        $this->assertArrayHasKey(1, $matches);
 
-        // No other table wizard rule may reintroduce a clipping overflow that would cut off the cell focus outline
-        preg_match_all('/[#.]tl_tablewizard[^{]*\{([^}]*)\}/', $css, $rules);
+        // Keep the scroll container for wide tables...
+        $this->assertMatchesRegularExpression('/overflow\s*:\s*auto/', $matches[1]);
 
-        foreach ($rules[1] as $declarations) {
-            $this->assertDoesNotMatchRegularExpression('/overflow\s*:\s*(hidden|auto|scroll|clip)/', $declarations);
-        }
+        // ...and add inner padding so the focus outline of the leftmost cell is not clipped
+        $this->assertMatchesRegularExpression('/padding-left\s*:\s*[1-9]/', $matches[1]);
     }
 }
