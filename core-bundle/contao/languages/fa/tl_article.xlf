@@ -177,35 +177,39 @@
         <source>Share on X (formerly Twitter)</source>
         <target>اشتراک‌گذاری در X (توئیتر سابق)</target>
       </trans-unit>
-      <trans-unit id="tl_article.new.0">
-        <source>New</source>
-        <target>جدید</target>
-      </trans-unit>
       <trans-unit id="tl_article.new.1">
         <source>Create a new article</source>
         <target>ایجاد مقاله جدید</target>
       </trans-unit>
-      <trans-unit id="tl_article.show">
+      <trans-unit id="tl_article.show.1">
         <source>Show the details of article ID %s</source>
         <target>نمایش جزئیات مقاله شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_article.edit">
+      <trans-unit id="tl_article.versions.1">
+        <source>Show the versions of article ID %s</source>
+        <target>نمایش نسخه‌های مقاله با شناسه‌ی %s</target>
+      </trans-unit>
+      <trans-unit id="tl_article.edit.1">
         <source>Edit article ID %s</source>
         <target>ویرایش مقاله شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_article.children">
+      <trans-unit id="tl_article.children.0">
+        <source>Content elements</source>
+        <target>المان‌های محتوایی</target>
+      </trans-unit>
+      <trans-unit id="tl_article.children.1">
         <source>Edit the content elements of article ID %s</source>
         <target>ویرایش المان‌های  محتوای نوشته شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_article.copy">
-        <source>Duplicate article ID %s</source>
-        <target>تکثیر مقاله شناسه %s</target>
+      <trans-unit id="tl_article.copy.1">
+        <source>Copy article ID %s</source>
+        <target>کپی مقاله با شناسه‌ی %s</target>
       </trans-unit>
-      <trans-unit id="tl_article.cut">
+      <trans-unit id="tl_article.cut.1">
         <source>Move article ID %s</source>
         <target>جابجایی مقاله شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_article.delete">
+      <trans-unit id="tl_article.delete.1">
         <source>Delete article ID %s</source>
         <target>حذف مقاله شناسه %s</target>
       </trans-unit>
@@ -221,13 +225,45 @@
         <source>Publish article ID %s</source>
         <target>اننشار مقاله شناسه %s</target>
       </trans-unit>
+      <trans-unit id="tl_article.toggle.3">
+        <source>Unpublish</source>
+        <target>لغو انتشار</target>
+      </trans-unit>
+      <trans-unit id="tl_article.toggle.4">
+        <source>Publish</source>
+        <target>انتشار</target>
+      </trans-unit>
+      <trans-unit id="tl_article.pasteafter.0">
+        <source>Paste after article</source>
+        <target>جاگذاری بعد از مقاله</target>
+      </trans-unit>
       <trans-unit id="tl_article.pasteafter.1">
         <source>Paste after article ID %s</source>
         <target>افزودن بعد از مقاله شناسه %s</target>
       </trans-unit>
+      <trans-unit id="tl_article.pasteinto.0">
+        <source>Paste into page</source>
+        <target>جاگذاری در برگه</target>
+      </trans-unit>
       <trans-unit id="tl_article.pasteinto.1">
         <source>Paste into page ID %s</source>
         <target>افزودن در برگه شناسه %s</target>
+      </trans-unit>
+      <trans-unit id="tl_article.pastenewafter.1">
+        <source>Add a new article after article ID %s</source>
+        <target>افزودن مقاله جدید پس از مقاله با شناسه‌ی %s</target>
+      </trans-unit>
+      <trans-unit id="tl_article.pastenewinto.0">
+        <source>New at the top</source>
+        <target>جدید در بالا</target>
+      </trans-unit>
+      <trans-unit id="tl_article.pastenewinto.1">
+        <source>Add a new article in page ID %s</source>
+        <target>افزودن مقاله‌ی جدید در برگه با شناسه‌ی %s</target>
+      </trans-unit>
+      <trans-unit id="tl_article.tableLabel">
+        <source>Article</source>
+        <target>نوشته</target>
       </trans-unit>
     </body>
   </file>

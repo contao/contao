@@ -13,11 +13,13 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Security\Voter;
 
 use Contao\BackendUser;
+use Contao\CoreBundle\DataContainer\DcaHierarchy;
+use Contao\CoreBundle\Doctrine\DBAL\ParentTraversalOptions;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\Voter\BackendAccessVoter;
 use Contao\CoreBundle\Tests\TestCase;
-use Contao\Database;
 use Contao\PageModel;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
@@ -30,7 +32,7 @@ class BackendAccessVoterTest extends TestCase
     {
         parent::setUp();
 
-        $this->voter = new BackendAccessVoter($this->mockContaoFramework());
+        $this->voter = new BackendAccessVoter($this->createContaoFrameworkStub(), $this->createStub(DcaHierarchy::class));
     }
 
     protected function tearDown(): void
@@ -42,21 +44,21 @@ class BackendAccessVoterTest extends TestCase
 
     public function testAbstainsIfTheAttributeIsContaoUser(): void
     {
-        $token = $this->createMock(TokenInterface::class);
+        $token = $this->createStub(TokenInterface::class);
 
         $this->assertSame(VoterInterface::ACCESS_ABSTAIN, $this->voter->vote($token, 'foo', ['contao_foo']));
     }
 
     public function testAbstainsIfTheContaoUserAttributeHasNoProperty(): void
     {
-        $token = $this->createMock(TokenInterface::class);
+        $token = $this->createStub(TokenInterface::class);
 
         $this->assertSame(VoterInterface::ACCESS_ABSTAIN, $this->voter->vote($token, 'foo', ['contao_user']));
     }
 
     public function testAbstainsIfTheAttributeIsNotAString(): void
     {
-        $token = $this->createMock(TokenInterface::class);
+        $token = $this->createStub(TokenInterface::class);
         $attributes = [new Expression('!is_granted("ROLE_MEMBER")')];
 
         $this->assertSame(VoterInterface::ACCESS_ABSTAIN, $this->voter->vote($token, 'foo', $attributes));
@@ -64,7 +66,7 @@ class BackendAccessVoterTest extends TestCase
 
     public function testAbstainsIfThereIsNoContaoUserAttribute(): void
     {
-        $token = $this->createMock(TokenInterface::class);
+        $token = $this->createStub(TokenInterface::class);
         $attributes = ['foo', 'bar', 'contao.', 'contao_user_name'];
 
         $this->assertSame(VoterInterface::ACCESS_ABSTAIN, $this->voter->vote($token, 'foo', $attributes));
@@ -88,7 +90,7 @@ class BackendAccessVoterTest extends TestCase
         $token
             ->expects($this->once())
             ->method('getUser')
-            ->willReturn($this->mockClassWithProperties(BackendUser::class, ['fields' => ['text', 'select']]))
+            ->willReturn($this->createClassWithPropertiesStub(BackendUser::class, ['fields' => ['text', 'select']]))
         ;
 
         $this->assertSame(VoterInterface::ACCESS_GRANTED, $this->voter->vote($token, null, ['contao_user.fields']));
@@ -100,7 +102,7 @@ class BackendAccessVoterTest extends TestCase
         $token
             ->expects($this->once())
             ->method('getUser')
-            ->willReturn($this->mockClassWithProperties(BackendUser::class, ['fields' => []]))
+            ->willReturn($this->createClassWithPropertiesStub(BackendUser::class, ['fields' => []]))
         ;
 
         $this->assertSame(VoterInterface::ACCESS_DENIED, $this->voter->vote($token, null, ['contao_user.fields']));
@@ -112,18 +114,16 @@ class BackendAccessVoterTest extends TestCase
         $token
             ->expects($this->once())
             ->method('getUser')
-            ->willReturn($this->createMock(BackendUser::class))
+            ->willReturn($this->createStub(BackendUser::class))
         ;
 
         $this->assertSame(VoterInterface::ACCESS_DENIED, $this->voter->vote($token, new \stdClass(), ['contao_user.alexf']));
     }
 
-    /**
-     * @dataProvider userDataProvider
-     */
+    #[DataProvider('userDataProvider')]
     public function testGrantsAccessIfTheUserDataIntersects(array $userData, string $attribute, int|string|null $subject): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, $userData);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, $userData);
 
         $token = $this->createMock(TokenInterface::class);
         $token
@@ -135,9 +135,7 @@ class BackendAccessVoterTest extends TestCase
         $this->assertSame(VoterInterface::ACCESS_GRANTED, $this->voter->vote($token, $subject, [$attribute]));
     }
 
-    /**
-     * @dataProvider userDataProvider
-     */
+    #[DataProvider('userDataProvider')]
     public function testDeniesAccessIfTheUserDataDoesNotIntersect(array $userData, string $attribute, int|string|null $subject): void
     {
         $userData = array_fill_keys(array_keys($userData), []);
@@ -147,16 +145,16 @@ class BackendAccessVoterTest extends TestCase
         $token
             ->expects($this->once())
             ->method('getUser')
-            ->willReturn($this->mockClassWithProperties(BackendUser::class, $userData))
+            ->willReturn($this->createClassWithPropertiesStub(BackendUser::class, $userData))
         ;
 
-        $database = $this->createMock(Database::class);
-        $database
-            ->method('getChildRecords')
+        $hierarchy = $this->createStub(DcaHierarchy::class);
+        $hierarchy
+            ->method('getChildIds')
             ->willReturn([])
         ;
 
-        $voter = new BackendAccessVoter($this->mockContaoFramework([], [Database::class => $database]));
+        $voter = new BackendAccessVoter($this->createContaoFrameworkStub(), $hierarchy);
 
         $this->assertSame(VoterInterface::ACCESS_DENIED, $voter->vote($token, $subject, [$attribute]));
     }
@@ -208,7 +206,7 @@ class BackendAccessVoterTest extends TestCase
 
     public function testGrantsAccessToSubfolders(): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['filemounts' => ['/foo/bar']]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['filemounts' => ['/foo/bar']]);
 
         $token = $this->createMock(TokenInterface::class);
         $token
@@ -223,9 +221,9 @@ class BackendAccessVoterTest extends TestCase
         );
     }
 
-    public function testGrantsAccessToChildPages(): void
+    public function testGrantsAccessToSubfolder(): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 42, 'pagemounts' => [1, 2, 3]]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['filemounts' => ['/foo/bar']]);
 
         $token = $this->createMock(TokenInterface::class);
         $token
@@ -234,21 +232,121 @@ class BackendAccessVoterTest extends TestCase
             ->willReturn($user)
         ;
 
-        $database = $this->createMock(Database::class);
-        $database
+        $this->assertSame(
+            VoterInterface::ACCESS_GRANTED,
+            $this->voter->vote($token, '/foo/bar/baz', [ContaoCorePermissions::USER_CAN_ACCESS_SUBPATH]),
+        );
+    }
+
+    public function testDeniesAccessToMountedFolder(): void
+    {
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['filemounts' => ['/foo/bar']]);
+
+        $token = $this->createMock(TokenInterface::class);
+        $token
             ->expects($this->once())
-            ->method('getChildRecords')
+            ->method('getUser')
+            ->willReturn($user)
+        ;
+
+        $this->assertSame(
+            VoterInterface::ACCESS_DENIED,
+            $this->voter->vote($token, '/foo/bar', [ContaoCorePermissions::USER_CAN_ACCESS_SUBPATH]),
+        );
+    }
+
+    public function testDeniesAccessForEmptyFilemount(): void
+    {
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['filemounts' => ['', null]]);
+
+        $token = $this->createMock(TokenInterface::class);
+        $token
+            ->expects($this->exactly(2))
+            ->method('getUser')
+            ->willReturn($user)
+        ;
+
+        $this->assertSame(
+            VoterInterface::ACCESS_DENIED,
+            $this->voter->vote($token, '/foo/bar', [ContaoCorePermissions::USER_CAN_ACCESS_PATH]),
+        );
+
+        $this->assertSame(
+            VoterInterface::ACCESS_DENIED,
+            $this->voter->vote($token, '/foo/bar', [ContaoCorePermissions::USER_CAN_ACCESS_SUBPATH]),
+        );
+    }
+
+    public function testGrantsAccessToNonCanonicalizedSubfolderPath(): void
+    {
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['filemounts' => ['/foo/bar']]);
+
+        $token = $this->createMock(TokenInterface::class);
+        $token
+            ->expects($this->exactly(2))
+            ->method('getUser')
+            ->willReturn($user)
+        ;
+
+        $this->assertSame(
+            VoterInterface::ACCESS_GRANTED,
+            $this->voter->vote($token, '/foo/bar/sub/../baz', [ContaoCorePermissions::USER_CAN_ACCESS_PATH]),
+        );
+
+        $this->assertSame(
+            VoterInterface::ACCESS_GRANTED,
+            $this->voter->vote($token, '/foo/bar/./baz', [ContaoCorePermissions::USER_CAN_ACCESS_SUBPATH]),
+        );
+    }
+
+    public function testDeniesAccessToPathOutsideFilemountWithTraversal(): void
+    {
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['filemounts' => ['/foo/bar']]);
+
+        $token = $this->createMock(TokenInterface::class);
+        $token
+            ->expects($this->exactly(2))
+            ->method('getUser')
+            ->willReturn($user)
+        ;
+
+        $this->assertSame(
+            VoterInterface::ACCESS_DENIED,
+            $this->voter->vote($token, '/foo/bar/../baz', [ContaoCorePermissions::USER_CAN_ACCESS_PATH]),
+        );
+
+        $this->assertSame(
+            VoterInterface::ACCESS_DENIED,
+            $this->voter->vote($token, '/foo/bar/../baz', [ContaoCorePermissions::USER_CAN_ACCESS_SUBPATH]),
+        );
+    }
+
+    public function testGrantsAccessToChildPages(): void
+    {
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['id' => 1, 'pagemounts' => [1, 2, 3]]);
+
+        $token = $this->createMock(TokenInterface::class);
+        $token
+            ->expects($this->once())
+            ->method('getUser')
+            ->willReturn($user)
+        ;
+
+        $hierarchy = $this->createMock(DcaHierarchy::class);
+        $hierarchy
+            ->expects($this->once())
+            ->method('getChildIds')
             ->willReturn([4, 5, 6])
         ;
 
-        $voter = new BackendAccessVoter($this->mockContaoFramework([], [Database::class => $database]));
+        $voter = new BackendAccessVoter($this->createContaoFrameworkStub(), $hierarchy);
 
         $this->assertSame(VoterInterface::ACCESS_GRANTED, $voter->vote($token, 5, [ContaoCorePermissions::USER_CAN_ACCESS_PAGE]));
     }
 
     public function testDeniesAccessIfUserCannotEditFieldsOfTable(): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 42, 'alexf' => ['tl_bar::foo']]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['alexf' => ['tl_bar::foo']]);
 
         $token = $this->createMock(TokenInterface::class);
         $token
@@ -262,7 +360,7 @@ class BackendAccessVoterTest extends TestCase
 
     public function testDeniesAccessToEditFieldsOfTableIfSubjectIsNotAString(): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 42, 'alexf' => ['tl_foobar::foo']]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['alexf' => ['tl_foobar::foo']]);
 
         $token = $this->createMock(TokenInterface::class);
         $token
@@ -276,7 +374,7 @@ class BackendAccessVoterTest extends TestCase
 
     public function testGrantsAccessToEditFieldsOfTableIfUserIsAdmin(): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 42, 'alexf' => [], 'isAdmin' => true]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['alexf' => [], 'isAdmin' => true]);
 
         $token = $this->createMock(TokenInterface::class);
         $token
@@ -290,7 +388,7 @@ class BackendAccessVoterTest extends TestCase
 
     public function testGrantsAccessToEditFieldsOfTable(): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 42, 'alexf' => ['tl_foobar::foo']]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['alexf' => ['tl_foobar::foo']]);
 
         $token = $this->createMock(TokenInterface::class);
         $token
@@ -304,7 +402,7 @@ class BackendAccessVoterTest extends TestCase
 
     public function testGrantsAccessToEditFieldsOfTableInAttribute(): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 42, 'alexf' => ['tl_foobar::foo']]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['alexf' => ['tl_foobar::foo']]);
 
         $token = $this->createMock(TokenInterface::class);
         $token
@@ -318,7 +416,7 @@ class BackendAccessVoterTest extends TestCase
 
     public function testGrantsAccessToPageIfUserIsAdmin(): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 42, 'isAdmin' => true]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['isAdmin' => true]);
 
         $token = $this->createMock(TokenInterface::class);
         $token
@@ -338,7 +436,7 @@ class BackendAccessVoterTest extends TestCase
 
     public function testGrantsAccessToPageFromArray(): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 1, 'groups' => [1]]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['id' => 1, 'groups' => [1]]);
 
         $token = $this->createMock(TokenInterface::class);
         $token
@@ -357,9 +455,42 @@ class BackendAccessVoterTest extends TestCase
         $this->assertSame(VoterInterface::ACCESS_GRANTED, $this->voter->vote($token, $page, [ContaoCorePermissions::USER_CAN_EDIT_PAGE]));
     }
 
+    public function testGetsInheritedPagePermissionsUsingTheHierarchy(): void
+    {
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['id' => 1, 'groups' => [1]]);
+
+        $token = $this->createMock(TokenInterface::class);
+        $token
+            ->expects($this->exactly(2))
+            ->method('getUser')
+            ->willReturn($user)
+        ;
+
+        $hierarchy = $this->createMock(DcaHierarchy::class);
+        $hierarchy
+            ->expects($this->once())
+            ->method('getParentRows')
+            ->with(
+                2,
+                'tl_page',
+                $this->callback(static fn (ParentTraversalOptions $options): bool => ['includeChmod', 'chmod', 'cuser', 'cgroup'] === $options->columns()),
+            )
+            ->willReturn([
+                ['id' => 2, 'pid' => 1, 'includeChmod' => false, 'chmod' => '', 'cuser' => 0, 'cgroup' => 0],
+                ['id' => 1, 'pid' => 0, 'includeChmod' => true, 'chmod' => ['g1'], 'cuser' => 0, 'cgroup' => 1],
+            ])
+        ;
+
+        $voter = new BackendAccessVoter($this->createContaoFrameworkStub(), $hierarchy);
+        $page = ['id' => 3, 'pid' => 2, 'includeChmod' => false];
+
+        $this->assertSame(VoterInterface::ACCESS_GRANTED, $voter->vote($token, $page, [ContaoCorePermissions::USER_CAN_EDIT_PAGE]));
+        $this->assertSame(VoterInterface::ACCESS_GRANTED, $voter->vote($token, $page, [ContaoCorePermissions::USER_CAN_EDIT_PAGE]));
+    }
+
     public function testGrantsAccessToPageFromModel(): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 1, 'groups' => [1]]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['id' => 1, 'groups' => [1]]);
 
         $token = $this->createMock(TokenInterface::class);
         $token
@@ -385,7 +516,7 @@ class BackendAccessVoterTest extends TestCase
 
     public function testGrantsAccessToPageFromId(): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 1, 'groups' => [1]]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['id' => 1, 'groups' => [1]]);
 
         $token = $this->createMock(TokenInterface::class);
         $token
@@ -406,7 +537,7 @@ class BackendAccessVoterTest extends TestCase
             ])
         ;
 
-        $pageAdapter = $this->mockAdapter(['findById']);
+        $pageAdapter = $this->createAdapterMock(['findById']);
         $pageAdapter
             ->expects($this->once())
             ->method('findById')
@@ -414,15 +545,15 @@ class BackendAccessVoterTest extends TestCase
             ->willReturn($page)
         ;
 
-        $framework = $this->mockContaoFramework([PageModel::class => $pageAdapter]);
-        $voter = new BackendAccessVoter($framework);
+        $framework = $this->createContaoFrameworkStub([PageModel::class => $pageAdapter]);
+        $voter = new BackendAccessVoter($framework, $this->createStub(DcaHierarchy::class));
 
         $this->assertSame(VoterInterface::ACCESS_GRANTED, $voter->vote($token, 1, [ContaoCorePermissions::USER_CAN_EDIT_PAGE]));
     }
 
     public function testGrantsAccessToPageFromIdInAttribute(): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 1, 'groups' => [1]]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['id' => 1, 'groups' => [1]]);
 
         $token = $this->createMock(TokenInterface::class);
         $token
@@ -443,7 +574,7 @@ class BackendAccessVoterTest extends TestCase
             ])
         ;
 
-        $pageAdapter = $this->mockAdapter(['findById']);
+        $pageAdapter = $this->createAdapterMock(['findById']);
         $pageAdapter
             ->expects($this->once())
             ->method('findById')
@@ -451,15 +582,15 @@ class BackendAccessVoterTest extends TestCase
             ->willReturn($page)
         ;
 
-        $framework = $this->mockContaoFramework([PageModel::class => $pageAdapter]);
-        $voter = new BackendAccessVoter($framework);
+        $framework = $this->createContaoFrameworkStub([PageModel::class => $pageAdapter]);
+        $voter = new BackendAccessVoter($framework, $this->createStub(DcaHierarchy::class));
 
         $this->assertSame(VoterInterface::ACCESS_GRANTED, $voter->vote($token, null, [ContaoCorePermissions::USER_CAN_EDIT_PAGE.'.1']));
     }
 
     public function testDeniesAccessToPageIfIdCannotBeFound(): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 1, 'groups' => [1]]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['id' => 1, 'groups' => [1]]);
 
         $token = $this->createMock(TokenInterface::class);
         $token
@@ -468,7 +599,7 @@ class BackendAccessVoterTest extends TestCase
             ->willReturn($user)
         ;
 
-        $pageAdapter = $this->mockAdapter(['findById']);
+        $pageAdapter = $this->createAdapterMock(['findById']);
         $pageAdapter
             ->expects($this->once())
             ->method('findById')
@@ -476,18 +607,16 @@ class BackendAccessVoterTest extends TestCase
             ->willReturn(null)
         ;
 
-        $framework = $this->mockContaoFramework([PageModel::class => $pageAdapter]);
-        $voter = new BackendAccessVoter($framework);
+        $framework = $this->createContaoFrameworkStub([PageModel::class => $pageAdapter]);
+        $voter = new BackendAccessVoter($framework, $this->createStub(DcaHierarchy::class));
 
         $this->assertSame(VoterInterface::ACCESS_DENIED, $voter->vote($token, 1, [ContaoCorePermissions::USER_CAN_EDIT_PAGE]));
     }
 
-    /**
-     * @dataProvider getPageAndArticlePermissions
-     */
+    #[DataProvider('getPageAndArticlePermissions')]
     public function testPageAndArticlePermissions(string $attribute, array $chmod, int $cuser, int $cgroup, int $expected): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 1, 'groups' => [1]]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['id' => 1, 'groups' => [1]]);
 
         $token = $this->createMock(TokenInterface::class);
         $token
@@ -661,12 +790,10 @@ class BackendAccessVoterTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider getBackendModulePermissions
-     */
+    #[DataProvider('getBackendModulePermissions')]
     public function testBackendModulePermissions(array $allowedModules, string $requestedModule, array $config, int $expected): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['id' => 1, 'modules' => $allowedModules]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['id' => 1, 'modules' => $allowedModules]);
 
         $token = $this->createMock(TokenInterface::class);
         $token

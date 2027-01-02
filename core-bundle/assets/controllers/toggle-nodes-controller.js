@@ -4,171 +4,163 @@ export default class extends Controller {
     static values = {
         mode: {
             type: Number,
-            default: 5
+            default: 5,
         },
         toggleAction: String,
         loadAction: String,
         requestToken: String,
-        refererId: String,
         expand: String,
         collapse: String,
         expandAll: String,
         expandAllTitle: String,
         collapseAll: String,
         collapseAllTitle: String,
-    }
+    };
 
     static targets = ['operation', 'node', 'toggle', 'child', 'rootChild'];
 
-    operationTargetConnected () {
+    operationTargetConnected() {
         this.updateOperation();
     }
 
-    childTargetConnected () {
+    childTargetConnected() {
         this.updateOperation();
     }
 
-    toggle (event) {
-        event.preventDefault();
-
+    toggle(event) {
         const el = event.currentTarget;
         this.toggleToggler(el, event.params.id, event.params.level, event.params.folder);
     }
 
-    toggleToggler (el, id, level, folder) {
-        const item = document.id(id);
+    toggleToggler(el, id, level, folder) {
+        const item = document.getElementById(id);
 
-        if (item && item.style.display === 'none') {
+        if (!item?.childElementCount) {
+            // Empty lists have not been loaded yet
+            this.fetchChild(el, id, level, folder);
+        } else if (item.style.display === 'none') {
             this.showChild(item);
             this.expandToggler(el);
             this.updateState(el, id, 1);
-        } else if (item) {
+        } else {
             this.hideChild(item);
             this.collapseToggler(el);
             this.updateState(el, id, 0);
-        } else {
-            this.fetchChild(el, id, level, folder);
         }
 
         this.updateOperation();
     }
 
-    expandToggler (el) {
+    expandToggler(el) {
         el.classList.add('foldable--open');
-        el.title = this.collapseValue;
+
+        if (el.hasAttribute('title')) {
+            el.title = this.collapseValue;
+        }
+
+        for (const image of el.querySelectorAll('img')) {
+            image.alt = this.collapseValue;
+        }
     }
 
-    collapseToggler (el) {
+    collapseToggler(el) {
         el.classList.remove('foldable--open');
-        el.title = this.expandValue;
+
+        if (el.hasAttribute('title')) {
+            el.title = this.expandValue;
+        }
+
+        for (const image of el.querySelectorAll('img')) {
+            image.alt = this.expandValue;
+        }
     }
 
-    loadToggler (el, enabled) {
+    loadToggler(el, enabled) {
         el.classList[enabled ? 'add' : 'remove']('foldable--loading');
     }
 
-    showChild (item) {
+    showChild(item) {
         item.style.display = '';
     }
 
-    hideChild (item) {
+    hideChild(item) {
         item.style.display = 'none';
     }
 
-    async fetchChild (el, id, level, folder) {
+    async fetchChild(el, id, level, folder) {
+        const list = document.getElementById(id);
+
+        if (!list) {
+            return;
+        }
+
         this.loadToggler(el, true);
 
-        const url = new URL(location.href);
-        const search = url.searchParams;
-        search.set('ref', this.refererIdValue);
-        url.search = search.toString();
-
-        const response = await fetch(url, {
+        const response = await fetch(new URL(location.href), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
-                'X-Requested-With': 'XMLHttpRequest'
+                'X-Requested-With': 'XMLHttpRequest',
             },
             body: new URLSearchParams({
-                'action': this.loadActionValue,
-                'id': id,
-                'level': level,
-                'folder': folder,
-                'state': 1,
-                'REQUEST_TOKEN': this.requestTokenValue
-            })
+                action: this.loadActionValue,
+                id: id,
+                level: level,
+                folder: folder,
+                state: 1,
+                REQUEST_TOKEN: this.requestTokenValue,
+            }),
         });
 
         if (response.ok) {
-            const txt = await response.text();
-
-            const li = document.createElement('li');
-            li.id = id;
-            li.classList.add('parent');
-            li.style.display = 'inline';
-            li.setAttribute(`data-${this.identifier}-target`, level === 0 ? 'child rootChild' : 'child');
-
-            const ul = document.createElement('ul');
-            ul.classList.add('level_' + level);
-            ul.innerHTML = txt;
-            li.append(ul);
-
-            if (this.modeValue === 5) {
-                el.closest('li').after(li);
-            } else {
-                let isFolder = false,
-                    parent = el.closest('li'),
-                    next;
-
-                while (typeOf(parent) === 'element' && parent.tagName === 'LI' && (next = parent.nextElementSibling)) {
-                    parent = next;
-                    if (parent.classList.contains('tl_folder')) {
-                        isFolder = true;
-                        break;
-                    }
-                }
-
-                if (isFolder) {
-                    parent.before(li);
-                } else {
-                    parent.after(li);
-                }
-            }
+            list.innerHTML = await response.text();
+            this.showChild(list);
 
             window.dispatchEvent(new CustomEvent('structure'));
             this.expandToggler(el);
 
             // HOOK (see #6752)
-            window.fireEvent('ajax_change');
+            document.dispatchEvent(new CustomEvent('ajax_change', { bubbles: true }));
         }
 
         this.loadToggler(el, false);
     }
 
-    async toggleAll (event) {
-        event.preventDefault();
-
+    async toggleAll(event) {
         const href = event.currentTarget.href;
 
         if (this.hasExpandedRoot() ^ (event ? event.altKey : false)) {
             this.updateAllState(href, 0);
-            this.toggleTargets.forEach((el) => this.collapseToggler(el));
-            this.childTargets.forEach((item) => item.style.display = 'none');
+
+            for (const el of this.toggleTargets) {
+                this.collapseToggler(el);
+            }
+
+            for (const item of this.childTargets) {
+                item.style.display = 'none';
+            }
         } else {
-            this.childTargets.forEach((el) => el.remove());
-            this.toggleTargets.forEach((el) => this.loadToggler(el, true));
+            for (const el of this.childTargets) {
+                el.innerHTML = '';
+            }
+
+            for (const el of this.toggleTargets) {
+                this.loadToggler(el, true);
+            }
 
             await this.updateAllState(href, 1);
             const promises = [];
 
-            this.toggleTargets.forEach((el) => {
-                promises.push(this.fetchChild(
-                    el,
-                    el.getAttribute(`data-${this.identifier}-id-param`),
-                    0,
-                    el.getAttribute(`data-${this.identifier}-folder-param`)
-                ));
-            });
+            for (const el of this.toggleTargets) {
+                promises.push(
+                    this.fetchChild(
+                        el,
+                        el.getAttribute(`data-${this.identifier}-id-param`),
+                        0,
+                        el.getAttribute(`data-${this.identifier}-folder-param`),
+                    ),
+                );
+            }
 
             await Promise.all(promises);
         }
@@ -176,45 +168,47 @@ export default class extends Controller {
         this.updateOperation();
     }
 
-    keypress (event) {
+    keypress(event) {
         this.updateOperation(event);
     }
 
-    async updateState (el, id, state) {
+    async updateState(_el, id, state) {
         await fetch(location.href, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded',
-                'X-Requested-With': 'XMLHttpRequest'
+                'X-Requested-With': 'XMLHttpRequest',
             },
             body: new URLSearchParams({
-                'action': this.toggleActionValue,
-                'id': id,
-                'state': state,
-                'REQUEST_TOKEN': this.requestTokenValue
-            })
+                action: this.toggleActionValue,
+                id: id,
+                state: state,
+                REQUEST_TOKEN: this.requestTokenValue,
+            }),
         });
     }
 
-    async updateAllState (href, state) {
+    async updateAllState(href, state) {
         await fetch(`${href}&state=${state}`);
     }
 
-    updateOperation (event) {
+    updateOperation(event) {
         if (!this.hasOperationTarget) {
             return;
         }
 
-        if (this.hasExpandedRoot() ^ (event ? event.altKey : false)) {
-            this.operationTarget.innerText = this.collapseAllValue;
-            this.operationTarget.title = this.collapseAllTitleValue;
-        } else {
-            this.operationTarget.innerText = this.expandAllValue;
-            this.operationTarget.title = this.expandAllTitleValue;
+        for (const operationTarget of this.operationTargets) {
+            if (this.hasExpandedRoot() ^ (event ? event.altKey : false)) {
+                operationTarget.textContent = this.collapseAllValue;
+                operationTarget.title = this.collapseAllTitleValue;
+            } else {
+                operationTarget.textContent = this.expandAllValue;
+                operationTarget.title = this.expandAllTitleValue;
+            }
         }
     }
 
-    hasExpandedRoot () {
-        return !!this.rootChildTargets.find((el) => el.style.display !== 'none')
+    hasExpandedRoot() {
+        return this.rootChildTargets.some((el) => el.style.display !== 'none');
     }
 }

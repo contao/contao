@@ -17,7 +17,7 @@ use Contao\CoreBundle\Util\CachingTraversable;
 /**
  * @implements \IteratorAggregate<int, FilesystemItem>
  */
-class FilesystemItemIterator implements \IteratorAggregate
+class FilesystemItemIterator implements \IteratorAggregate, \Countable
 {
     private const MEDIA_TYPE_SORT_ORDER = [
         // Video
@@ -63,7 +63,7 @@ class FilesystemItemIterator implements \IteratorAggregate
     }
 
     /**
-     * @param callable(FilesystemItem):bool $filter
+     * @param callable(FilesystemItem): bool $filter
      */
     public function filter(callable $filter): self
     {
@@ -101,7 +101,7 @@ class FilesystemItemIterator implements \IteratorAggregate
                 SortMode::pathNaturalDescending => static fn (FilesystemItem $a, FilesystemItem $b): int => -strnatcasecmp($a->getPath(), $b->getPath()),
                 SortMode::lastModifiedAscending => static fn (FilesystemItem $a, FilesystemItem $b): int => $a->getLastModified() <=> $b->getLastModified(),
                 SortMode::lastModifiedDescending => static fn (FilesystemItem $a, FilesystemItem $b): int => $b->getLastModified() <=> $a->getLastModified(),
-                SortMode::mediaTypePriority => static fn (FilesystemItem $a, FilesystemItem $b): int => self::sortByMediaTypePriority($a, $b),
+                SortMode::mediaTypePriority => self::sortByMediaTypePriority(...),
             },
         );
 
@@ -109,7 +109,7 @@ class FilesystemItemIterator implements \IteratorAggregate
     }
 
     /**
-     * @param callable(FilesystemItem):bool $condition
+     * @param callable(FilesystemItem): bool $condition
      */
     public function any(callable $condition): bool
     {
@@ -123,7 +123,7 @@ class FilesystemItemIterator implements \IteratorAggregate
     }
 
     /**
-     * @param callable(FilesystemItem):bool $condition
+     * @param callable(FilesystemItem): bool $condition
      */
     public function all(callable $condition): bool
     {
@@ -164,6 +164,11 @@ class FilesystemItemIterator implements \IteratorAggregate
         }
 
         return null;
+    }
+
+    public function count(): int
+    {
+        return \count($this->toArray());
     }
 
     /**

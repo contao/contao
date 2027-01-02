@@ -14,6 +14,7 @@ namespace Contao\ManagerBundle\Tests\EventListener;
 
 use Contao\CoreBundle\Csrf\ContaoCsrfTokenManager;
 use Contao\CoreBundle\Event\MenuEvent;
+use Contao\CoreBundle\Menu\BackendMenuBuilder;
 use Contao\ManagerBundle\EventListener\BackendMenuListener;
 use Contao\ManagerBundle\HttpKernel\JwtManager;
 use Contao\TestCase\ContaoTestCase;
@@ -22,7 +23,6 @@ use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\RouterInterface;
-use Symfony\Contracts\Translation\TranslatorInterface;
 
 class BackendMenuListenerTest extends ContaoTestCase
 {
@@ -35,11 +35,10 @@ class BackendMenuListenerTest extends ContaoTestCase
         ;
 
         $security = $this->getSecurity(false);
-        $router = $this->createMock(RouterInterface::class);
+        $router = $this->createStub(RouterInterface::class);
         $requestStack = new RequestStack();
-        $translator = $this->getTranslator();
 
-        $listener = new BackendMenuListener($security, $router, $requestStack, $translator, false, null, null, $this->createMock(ContaoCsrfTokenManager::class));
+        $listener = new BackendMenuListener($security, $router, $requestStack, false, null, null, $this->createStub(ContaoCsrfTokenManager::class));
         $listener($event);
     }
 
@@ -47,18 +46,13 @@ class BackendMenuListenerTest extends ContaoTestCase
     {
         $request = new Request();
         $request->server->set('QUERY_STRING', 'do=page');
-        $request->attributes->set('_contao_referer_id', 'foo');
 
-        $requestStack = new RequestStack();
-        $requestStack->push($request);
-
-        $translator = $this->getTranslator();
+        $requestStack = new RequestStack([$request]);
 
         $params = [
             'do' => 'debug',
             'key' => 'enable',
             'referer' => base64_encode('do=page'),
-            'ref' => 'foo',
             'rt' => 'request-token-value',
         ];
 
@@ -67,7 +61,7 @@ class BackendMenuListenerTest extends ContaoTestCase
             ->expects($this->once())
             ->method('generate')
             ->with('contao_backend', $params)
-            ->willReturn('/contao?do=debug&key=enable&referer='.base64_encode('do=page').'&ref=foo')
+            ->willReturn('/contao?do=debug&key=enable&referer='.base64_encode('do=page'))
         ;
 
         $factory = new MenuFactory();
@@ -77,7 +71,7 @@ class BackendMenuListenerTest extends ContaoTestCase
         $menu->addChild($factory->createItem('burger'));
 
         $event = new MenuEvent($factory, $menu);
-        $jwtManager = $this->createMock(JwtManager::class);
+        $jwtManager = $this->createStub(JwtManager::class);
         $security = $this->getSecurity();
 
         $tokenManager = $this->createMock(ContaoCsrfTokenManager::class);
@@ -87,7 +81,7 @@ class BackendMenuListenerTest extends ContaoTestCase
             ->willReturn('request-token-value')
         ;
 
-        $listener = new BackendMenuListener($security, $router, $requestStack, $translator, false, null, $jwtManager, $tokenManager);
+        $listener = new BackendMenuListener($security, $router, $requestStack, false, null, $jwtManager, $tokenManager);
         $listener($event);
 
         $children = $event->getTree()->getChildren();
@@ -98,32 +92,30 @@ class BackendMenuListenerTest extends ContaoTestCase
         $debug = $children['debug'];
 
         $this->assertSame('debug_mode', $debug->getLabel());
-        $this->assertSame('/contao?do=debug&key=enable&referer=ZG89cGFnZQ==&ref=foo', $debug->getUri());
-        $this->assertSame(['class' => 'icon-debug', 'title' => 'debug_mode'], $debug->getLinkAttributes());
-        $this->assertSame(['translation_domain' => 'ContaoManagerBundle'], $debug->getExtras());
+        $this->assertSame('/contao?do=debug&key=enable&referer=ZG89cGFnZQ==', $debug->getUri());
+        $this->assertSame(['data-turbo-prefetch' => 'false'], $debug->getLinkAttributes());
+        $this->assertSame([BackendMenuBuilder::EXTRA_ICON => 'debug.svg', BackendMenuBuilder::EXTRA_IS_HIGHLIGHTED => false, 'translation_domain' => 'ContaoManagerBundle'], $debug->getExtras());
     }
 
     public function testAddsTheHoverClassIfTheDebugModeIsEnabled(): void
     {
-        $requestStack = new RequestStack();
-        $requestStack->push(new Request());
-
-        $translator = $this->getTranslator();
-        $router = $this->createMock(RouterInterface::class);
+        $requestStack = new RequestStack([new Request()]);
+        $router = $this->createStub(RouterInterface::class);
 
         $factory = new MenuFactory();
         $menu = $factory->createItem('headerMenu');
 
         $event = new MenuEvent($factory, $menu);
-        $jwtManager = $this->createMock(JwtManager::class);
+        $jwtManager = $this->createStub(JwtManager::class);
         $security = $this->getSecurity();
 
-        $listener = new BackendMenuListener($security, $router, $requestStack, $translator, true, null, $jwtManager, $this->createMock(ContaoCsrfTokenManager::class));
+        $listener = new BackendMenuListener($security, $router, $requestStack, true, null, $jwtManager, $this->createStub(ContaoCsrfTokenManager::class));
         $listener($event);
 
         $children = $event->getTree()->getChildren();
 
-        $this->assertSame(['class' => 'icon-debug hover', 'title' => 'debug_mode'], $children['debug']->getLinkAttributes());
+        $this->assertSame(['data-turbo-prefetch' => 'false'], $children['debug']->getLinkAttributes());
+        $this->assertSame([BackendMenuBuilder::EXTRA_ICON => 'debug.svg', BackendMenuBuilder::EXTRA_IS_HIGHLIGHTED => true, 'translation_domain' => 'ContaoManagerBundle'], $children['debug']->getExtras());
     }
 
     public function testDoesNotAddTheDebugButtonIfTheJwtManagerIsNotSet(): void
@@ -135,11 +127,10 @@ class BackendMenuListenerTest extends ContaoTestCase
         ;
 
         $security = $this->getSecurity();
-        $router = $this->createMock(RouterInterface::class);
+        $router = $this->createStub(RouterInterface::class);
         $requestStack = new RequestStack();
-        $translator = $this->getTranslator();
 
-        $listener = new BackendMenuListener($security, $router, $requestStack, $translator, false, null, null, $this->createMock(ContaoCsrfTokenManager::class));
+        $listener = new BackendMenuListener($security, $router, $requestStack, false, null, null, $this->createStub(ContaoCsrfTokenManager::class));
         $listener($event);
     }
 
@@ -149,21 +140,19 @@ class BackendMenuListenerTest extends ContaoTestCase
         $event
             ->expects($this->once())
             ->method('getTree')
-            ->willReturn((new MenuFactory())->createItem('mainMenu'))
+            ->willReturn(new MenuFactory()->createItem('mainMenu'))
         ;
-
         $event
             ->expects($this->never())
             ->method('getFactory')
         ;
 
         $security = $this->getSecurity();
-        $router = $this->createMock(RouterInterface::class);
+        $router = $this->createStub(RouterInterface::class);
         $requestStack = new RequestStack();
-        $translator = $this->getTranslator();
-        $jwtManager = $this->createMock(JwtManager::class);
+        $jwtManager = $this->createStub(JwtManager::class);
 
-        $listener = new BackendMenuListener($security, $router, $requestStack, $translator, false, null, $jwtManager, $this->createMock(ContaoCsrfTokenManager::class));
+        $listener = new BackendMenuListener($security, $router, $requestStack, false, null, $jwtManager, $this->createStub(ContaoCsrfTokenManager::class));
         $listener($event);
     }
 
@@ -173,16 +162,15 @@ class BackendMenuListenerTest extends ContaoTestCase
         $event
             ->expects($this->once())
             ->method('getTree')
-            ->willReturn((new MenuFactory())->createItem('headerMenu'))
+            ->willReturn(new MenuFactory()->createItem('headerMenu'))
         ;
 
         $security = $this->getSecurity();
-        $router = $this->createMock(RouterInterface::class);
+        $router = $this->createStub(RouterInterface::class);
         $requestStack = new RequestStack();
-        $translator = $this->getTranslator();
-        $jwtManager = $this->createMock(JwtManager::class);
+        $jwtManager = $this->createStub(JwtManager::class);
 
-        $listener = new BackendMenuListener($security, $router, $requestStack, $translator, false, null, $jwtManager, $this->createMock(ContaoCsrfTokenManager::class));
+        $listener = new BackendMenuListener($security, $router, $requestStack, false, null, $jwtManager, $this->createStub(ContaoCsrfTokenManager::class));
 
         $this->expectException('RuntimeException');
         $this->expectExceptionMessage('The request stack did not contain a request');
@@ -200,8 +188,7 @@ class BackendMenuListenerTest extends ContaoTestCase
 
         $event = new MenuEvent($factory, $menu);
         $security = $this->getSecurity();
-        $router = $this->createMock(RouterInterface::class);
-        $translator = $this->getTranslator();
+        $router = $this->createStub(RouterInterface::class);
         $managerPath = 'contao-manager.phar.php';
 
         $request = $this->createMock(Request::class);
@@ -212,10 +199,9 @@ class BackendMenuListenerTest extends ContaoTestCase
             ->willReturnArgument(0)
         ;
 
-        $requestStack = new RequestStack();
-        $requestStack->push($request);
+        $requestStack = new RequestStack([$request]);
 
-        $listener = new BackendMenuListener($security, $router, $requestStack, $translator, false, $managerPath, null, $this->createMock(ContaoCsrfTokenManager::class));
+        $listener = new BackendMenuListener($security, $router, $requestStack, false, $managerPath, null, $this->createStub(ContaoCsrfTokenManager::class));
         $listener($event);
 
         $children = $event->getTree()->getChild('system')->getChildren();
@@ -227,8 +213,8 @@ class BackendMenuListenerTest extends ContaoTestCase
 
         $this->assertSame('Contao Manager', $manager->getLabel());
         $this->assertSame('/contao-manager.phar.php', $manager->getUri());
-        $this->assertSame(['class' => 'navigation contao_manager', 'title' => 'contao_manager_title'], $manager->getLinkAttributes());
-        $this->assertSame(['translation_domain' => false], $manager->getExtras());
+        $this->assertSame([], $manager->getLinkAttributes());
+        $this->assertSame(['title' => 'contao_manager_title', 'translation_domain' => 'ContaoManagerBundle'], $manager->getExtras());
     }
 
     public function testDoesNotAddTheManagerLinkIfTheManagerPathIsEmpty(): void
@@ -241,13 +227,11 @@ class BackendMenuListenerTest extends ContaoTestCase
 
         $event = new MenuEvent($factory, $menu);
         $security = $this->getSecurity();
-        $router = $this->createMock(RouterInterface::class);
-        $translator = $this->getTranslator();
+        $router = $this->createStub(RouterInterface::class);
 
-        $requestStack = new RequestStack();
-        $requestStack->push($this->createMock(Request::class));
+        $requestStack = new RequestStack([$this->createStub(Request::class)]);
 
-        $listener = new BackendMenuListener($security, $router, $requestStack, $translator, false, null, null, $this->createMock(ContaoCsrfTokenManager::class));
+        $listener = new BackendMenuListener($security, $router, $requestStack, false, null, null, $this->createStub(ContaoCsrfTokenManager::class));
         $listener($event);
 
         $this->assertCount(0, $event->getTree()->getChild('system')->getChildren());
@@ -263,12 +247,11 @@ class BackendMenuListenerTest extends ContaoTestCase
 
         $event = new MenuEvent($factory, $menu);
         $security = $this->getSecurity();
-        $router = $this->createMock(RouterInterface::class);
+        $router = $this->createStub(RouterInterface::class);
         $requestStack = new RequestStack();
-        $translator = $this->getTranslator();
         $managerPath = 'contao-manager.phar.php';
 
-        $listener = new BackendMenuListener($security, $router, $requestStack, $translator, false, $managerPath, null, $this->createMock(ContaoCsrfTokenManager::class));
+        $listener = new BackendMenuListener($security, $router, $requestStack, false, $managerPath, null, $this->createStub(ContaoCsrfTokenManager::class));
         $listener($event);
 
         $this->assertCount(0, $event->getTree()->getChild('system')->getChildren());
@@ -284,12 +267,11 @@ class BackendMenuListenerTest extends ContaoTestCase
 
         $event = new MenuEvent($factory, $menu);
         $security = $this->getSecurity();
-        $router = $this->createMock(RouterInterface::class);
+        $router = $this->createStub(RouterInterface::class);
         $requestStack = new RequestStack();
-        $translator = $this->getTranslator();
         $managerPath = 'contao-manager.phar.php';
 
-        $listener = new BackendMenuListener($security, $router, $requestStack, $translator, false, $managerPath, null, $this->createMock(ContaoCsrfTokenManager::class));
+        $listener = new BackendMenuListener($security, $router, $requestStack, false, $managerPath, null, $this->createStub(ContaoCsrfTokenManager::class));
         $listener($event);
 
         $this->assertNull($event->getTree()->getChild('system'));
@@ -306,16 +288,5 @@ class BackendMenuListenerTest extends ContaoTestCase
         ;
 
         return $security;
-    }
-
-    private function getTranslator(): TranslatorInterface
-    {
-        $translator = $this->createMock(TranslatorInterface::class);
-        $translator
-            ->method('trans')
-            ->willReturnCallback(static fn (string $id): string => $id)
-        ;
-
-        return $translator;
     }
 }

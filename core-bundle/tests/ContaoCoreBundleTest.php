@@ -30,11 +30,13 @@ use Contao\CoreBundle\DependencyInjection\Compiler\MakeServicesPublicPass;
 use Contao\CoreBundle\DependencyInjection\Compiler\PickerProviderPass;
 use Contao\CoreBundle\DependencyInjection\Compiler\RegisterFragmentsPass;
 use Contao\CoreBundle\DependencyInjection\Compiler\RegisterHookListenersPass;
+use Contao\CoreBundle\DependencyInjection\Compiler\RegisterModelsPass;
 use Contao\CoreBundle\DependencyInjection\Compiler\RegisterPagesPass;
+use Contao\CoreBundle\DependencyInjection\Compiler\RegisterTwigExtensionsPass;
+use Contao\CoreBundle\DependencyInjection\Compiler\RegisterVirtualFilesystemsPass;
 use Contao\CoreBundle\DependencyInjection\Compiler\RewireTwigPathsPass;
 use Contao\CoreBundle\DependencyInjection\Compiler\SearchIndexerPass;
 use Contao\CoreBundle\DependencyInjection\Compiler\TaggedMigrationsPass;
-use Contao\CoreBundle\DependencyInjection\Compiler\TranslationDataCollectorPass;
 use Contao\CoreBundle\DependencyInjection\Security\ContaoLoginFactory;
 use Contao\CoreBundle\Event\ContaoCoreEvents;
 use Contao\CoreBundle\Event\GenerateSymlinksEvent;
@@ -44,6 +46,7 @@ use Contao\CoreBundle\Event\PreviewUrlCreateEvent;
 use Contao\CoreBundle\Event\RobotsTxtEvent;
 use Contao\CoreBundle\Event\SitemapEvent;
 use Contao\CoreBundle\Event\SlugValidCharactersEvent;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\SecurityBundle\DependencyInjection\SecurityExtension;
 use Symfony\Cmf\Component\Routing\DependencyInjection\Compiler\RegisterRouteEnhancersPass;
@@ -51,9 +54,22 @@ use Symfony\Component\Cache\DependencyInjection\CachePoolPass;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\EventDispatcher\DependencyInjection\AddEventAliasesPass;
+use Symfony\Component\HttpFoundation\Request;
 
 class ContaoCoreBundleTest extends TestCase
 {
+    #[RunInSeparateProcess]
+    public function testAddsTheTurboStreamRequestFormatOnBoot(): void
+    {
+        $request = new Request();
+
+        $this->assertNull($request->getMimeType('turbo_stream'));
+
+        new ContaoCoreBundle()->boot();
+
+        $this->assertSame('text/vnd.turbo-stream.html', $request->getMimeType('turbo_stream'));
+    }
+
     public function testAddsTheCompilerPasses(): void
     {
         $passes = [
@@ -69,7 +85,6 @@ class ContaoCoreBundleTest extends TestCase
             RegisterFragmentsPass::class,
             SearchIndexerPass::class,
             DataContainerCallbackPass::class,
-            TranslationDataCollectorPass::class,
             RegisterHookListenersPass::class,
             CrawlerPass::class,
             AddCronJobsPass::class,
@@ -80,8 +95,11 @@ class ContaoCoreBundleTest extends TestCase
             IntlInstalledLocalesAndCountriesPass::class,
             LoggerChannelPass::class,
             ConfigureFilesystemPass::class,
+            RegisterVirtualFilesystemsPass::class,
             AddInsertTagsPass::class,
             AccessDecisionStrategyPass::class,
+            RegisterTwigExtensionsPass::class,
+            RegisterModelsPass::class,
         ];
 
         $security = $this->createMock(SecurityExtension::class);
@@ -117,7 +135,6 @@ class ContaoCoreBundleTest extends TestCase
                 },
             ))
         ;
-
         $container
             ->expects($this->once())
             ->method('getExtension')
@@ -135,8 +152,8 @@ class ContaoCoreBundleTest extends TestCase
         $container->setParameter('kernel.debug', false);
         $container->registerExtension(new SecurityExtension());
 
-        (new ContaoCoreBundle())->build($container);
-        (new FrameworkBundle())->build($container);
+        new ContaoCoreBundle()->build($container);
+        new FrameworkBundle()->build($container);
 
         $classes = array_map(static fn (CompilerPassInterface $pass): string => $pass::class, $container->getCompilerPassConfig()->getPasses());
 

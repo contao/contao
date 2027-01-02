@@ -1,3 +1,5 @@
+import * as Icon from "../modules/icon";
+
 /**
  * Provide methods to handle Ajax requests.
  *
@@ -16,7 +18,7 @@ window.AjaxRequest =
 	 */
 	toggleNavigation: function(el, id, url) {
 		if (window.console) {
-			console.warn('AjaxRequest.toggleNavigation() is deprecated. Please use the stimulus controller instead.');
+			console.warn('AjaxRequest.toggleNavigation() is deprecated. Please use the Stimulus controller instead.');
 		}
 
 		var item = $(id),
@@ -52,7 +54,7 @@ window.AjaxRequest =
 	 */
 	toggleStructure: function(el, id, level, mode) {
 		if (window.console) {
-			console.warn('AjaxRequest.toggleStructure() is deprecated. Please use the stimulus controller instead.');
+			console.warn('AjaxRequest.toggleStructure() is deprecated. Please use the Stimulus controller instead.');
 		}
 
 		var item = $(id);
@@ -118,11 +120,6 @@ window.AjaxRequest =
 					}
 				}
 
-				// Update the referer ID
-				li.getElements('a').each(function(el) {
-					el.href = el.href.replace(/&ref=[a-f0-9]+/, '&ref=' + Contao.referer_id);
-				});
-
 				$(el).addClass('foldable--open');
 				$(el).setAttribute('title', Contao.lang.collapse);
 
@@ -149,7 +146,7 @@ window.AjaxRequest =
 	 */
 	toggleFileManager: function(el, id, folder, level) {
 		if (window.console) {
-			console.warn('AjaxRequest.toggleFileManager() is deprecated. Please use the stimulus controller instead.');
+			console.warn('AjaxRequest.toggleFileManager() is deprecated. Please use the Stimulus controller instead.');
 		}
 
 		var item = $(id);
@@ -194,11 +191,6 @@ window.AjaxRequest =
 				}).inject(li, 'bottom');
 
 				li.inject($(el).getParent('li'), 'after');
-
-				// Update the referer ID
-				li.getElements('a').each(function(el) {
-					el.href = el.href.replace(/&ref=[a-f0-9]+/, '&ref=' + Contao.referer_id);
-				});
 
 				$(el).addClass('foldable--open');
 				$(el).setAttribute('title', Contao.lang.collapse);
@@ -253,11 +245,8 @@ window.AjaxRequest =
 			onSuccess: function(txt, json) {
 				var div = new Element('div', {
 					'id': id,
-					'class': 'subpal cf',
-					'html': txt,
-					'styles': {
-						'display': 'block'
-					}
+					'class': 'subpal widget-group',
+					'html': txt
 				}).inject($(el).getParent('div').getParent('div'), 'after');
 
 				// Execute scripts after the DOM has been updated
@@ -283,11 +272,6 @@ window.AjaxRequest =
 				el.value = 1;
 				el.checked = 'checked';
 
-				// Update the referer ID
-				div.getElements('a').each(function(el) {
-					el.href = el.href.replace(/&ref=[a-f0-9]+/, '&ref=' + Contao.referer_id);
-				});
-
 				updateVersionNumber(txt);
 
 				AjaxRequest.hideBox();
@@ -309,36 +293,36 @@ window.AjaxRequest =
 	/**
 	 * Toggle the state of a checkbox field
 	 *
-	 * @param {object}  el      The DOM element
-	 * @param {boolean} rowIcon Whether the row icon should be toggled as well
+	 * @param {object}  el       The DOM element
+	 * @param {boolean} rowIcon  Whether the row icon should be toggled as well
+	 * @param {boolean} iconOnly If only the icon should be toggled (without sending a request)
 	 *
 	 * @returns {boolean}
 	 */
-	toggleField: function(el, rowIcon) {
+	toggleField: function(el, rowIcon, iconOnly = false) {
 		var img = null,
 			images = $(el).getElements('img'),
 			published = (images[0].get('data-state') == 1),
-			div = el.getParent('div'),
-			next, pa;
+			div, next, pa, label;
 
-		if (rowIcon) {
+		if (rowIcon && !iconOnly) {
 			// Find the icon depending on the view (tree view, list view, parent view)
-			if (div.hasClass('tl_right')) {
+			if ((div = el.closest('.tl_right'))) {
 				img = div.getPrevious('div').getElements('img');
-			} else if (div.hasClass('tl_listing_container')) {
-				img = el.getParent('td').getPrevious('td').getFirst('div.list_icon');
-				if (img === null) { // comments
-					img = el.getParent('td').getPrevious('td').getElement('div.cte_type');
-				}
-				if (img === null) { // showColumns
-					img = el.getParent('tr').getFirst('td').getElement('div.list_icon_new');
-				}
-			} else if (next = div.getNext('div')) {
+			} else if ((div = el.closest('.tl_content_right')) && (next = div.getNext('div'))) {
 				if (next.hasClass('cte_type')) {
 					img = next;
 				}
 				if (img === null) { // newsletter recipients
 					img = next.getFirst('div.list_icon');
+				}
+			} else if (el.closest('.tl_listing_container') && el.getParent('tr')) {
+				img = el.getParent('td').getPrevious('td').getElement('div.list_icon');
+				if (img === null) { // comments
+					img = el.getParent('td').getPrevious('td').getElement('div.cte_type');
+				}
+				if (img === null) { // showColumns
+					img = el.getParent('tr').getFirst('td').getElement('div.list_icon_new');
 				}
 			}
 
@@ -347,7 +331,7 @@ window.AjaxRequest =
 				// Tree view
 				if (!(img instanceof HTMLElement) && img.forEach) {
 					img.forEach((img) => {
-						if (img.nodeName.toLowerCase() == 'img') {
+						if (img instanceof HTMLImageElement) {
 							if (!img.getParent('ul.tl_listing').hasClass('tl_tree_xtnd')) {
 								pa = img.getParent('a');
 
@@ -389,16 +373,39 @@ window.AjaxRequest =
 		images.forEach(function(image) {
 			const newSrc = !published ? image.get('data-icon') : image.get('data-icon-disabled');
 			image.src = (image.src.includes('/') && !newSrc.includes('/')) ? image.src.slice(0, image.src.lastIndexOf('/') + 1) + newSrc : newSrc;
+			image.alt = label = !published ? image.get('data-alt') : image.get('data-alt-disabled');
 			image.set('data-state', !published ? 1 : 0);
 		});
 
-		if (!published && $(el).get('data-title')) {
-			el.title = $(el).get('data-title');
-		} else if (published && $(el).get('data-title-disabled')) {
-			el.title = $(el).get('data-title-disabled');
+		if (el.title && !published && $(el).get('data-title')) {
+			el.title = label = $(el).get('data-title');
+		} else if (el.title && published && $(el).get('data-title-disabled')) {
+			el.title = label = $(el).get('data-title-disabled');
 		}
 
-		new Request.Contao({'url':el.href, 'followRedirects':false}).get();
+		if (!published && $(el).get('data-label')) {
+			label = $(el).get('data-label');
+		} else if (published && $(el).get('data-label-disabled')) {
+			label = $(el).get('data-label-disabled');
+		}
+
+		if (label) {
+			el.childNodes.forEach((child) => {
+				if (child instanceof Text && child.nodeValue.trim()) {
+					child.replaceWith(new Text(label));
+				}
+			});
+		}
+
+		if (!iconOnly) {
+			document.body.querySelectorAll(`a[href="${el.getAttribute('href')}"]`).forEach((clone) => {
+				if (el !== clone) {
+					AjaxRequest.toggleField(clone, rowIcon, true);
+				}
+			});
+
+			new Request.Contao({'url':el.href, 'followRedirects':false}).get();
+		}
 
 		// Return false to stop the click event on link
 		return false;
@@ -512,7 +519,7 @@ window.Backend =
 	 * The theme path
 	 * @member {string}
 	 */
-	themePath: Contao.script_url + 'system/themes/' + Contao.theme + '/',
+	themePath: Contao.script_url + 'bundles/contaocore/',
 
 	/**
 	 * Open a modal window
@@ -526,7 +533,6 @@ window.Backend =
 			'width': width,
 			'hideFooter': true,
 			'draggable': false,
-			'overlayOpacity': .7,
 			'overlayClick': false,
 			'onShow': function() { document.body.setStyle('overflow', 'hidden'); },
 			'onHide': function() { document.body.setStyle('overflow', 'auto'); }
@@ -549,7 +555,6 @@ window.Backend =
 			'width': opt.width,
 			'hideFooter': true,
 			'draggable': false,
-			'overlayOpacity': .7,
 			'onShow': function() { document.body.setStyle('overflow', 'hidden'); },
 			'onHide': function() { document.body.setStyle('overflow', 'auto'); }
 		});
@@ -574,7 +579,6 @@ window.Backend =
 			'width': opt.width,
 			'hideFooter': true,
 			'draggable': false,
-			'overlayOpacity': .7,
 			'overlayClick': false,
 			'onShow': function() { document.body.setStyle('overflow', 'hidden'); },
 			'onHide': function() { document.body.setStyle('overflow', 'auto'); }
@@ -601,10 +605,15 @@ window.Backend =
 		var M = new SimpleModal({
 			'width': opt.width,
 			'draggable': false,
-			'overlayOpacity': .7,
 			'overlayClick': false,
-			'onShow': function() { document.body.setStyle('overflow', 'hidden'); },
-			'onHide': function() { document.body.setStyle('overflow', 'auto'); }
+			'onShow': function() {
+				document.body.setStyle('overflow', 'hidden');
+				document.dispatchEvent(new CustomEvent('contao--simple-modal:show'));
+			},
+			'onHide': function() {
+				document.body.setStyle('overflow', 'auto');
+				document.dispatchEvent(new CustomEvent('contao--simple-modal:hide'));
+			}
 		});
 		M.addButton(Contao.lang.cancel, 'btn', function() {
 			if (this.buttons[0].hasClass('btn-disabled')) {
@@ -653,7 +662,7 @@ window.Backend =
 	},
 
 	/**
-	 * Open a TinyMCE file browser in a modal window
+	 * Open a HugeRTE file browser in a modal window
 	 *
 	 * @param {string} field_name The field name
 	 * @param {string} url        The URL
@@ -688,7 +697,8 @@ window.Backend =
 
 		var form = $(el) || el;
 		hidden.inject(form, 'bottom');
-		form.submit();
+		form.noValidate = true;
+		form.requestSubmit();
 	},
 
 	/**
@@ -697,6 +707,10 @@ window.Backend =
 	 * @param {int} offset The offset to scroll to
 	 */
 	vScrollTo: function(offset) {
+		if (window.console) {
+			console.warn('Backend.vScrollTo() is deprecated. Please use the Stimulus controller instead.');
+		}
+
 		window.addEvent('load', function() {
 			window.scrollTo(null, parseInt(offset));
 		});
@@ -709,6 +723,8 @@ window.Backend =
 	 * @param {string} [id] The ID of the target element
 	 */
 	toggleCheckboxes: function(el, id) {
+		console.warn('Backend.toggleCheckboxes() is deprecated. Please use the Stimulus controllers instead.');
+
 		var items = $$('input'),
 			status = $(el).checked ? 'checked' : '';
 
@@ -730,6 +746,8 @@ window.Backend =
 	 * @param {string} id The ID of the target element
 	 */
 	toggleCheckboxGroup: function(el, id) {
+		console.warn('Backend.toggleCheckboxGroup() is deprecated. Please use the Stimulus controllers instead.');
+
 		var cls = $(el).className,
 			status = $(el).checked ? 'checked' : '';
 
@@ -754,6 +772,8 @@ window.Backend =
 	 * @param {string} cls The CSS class name
 	 */
 	toggleCheckboxElements: function(el, cls) {
+		console.warn('Backend.toggleCheckboxElements() is deprecated. Please use the Stimulus controllers instead.');
+
 		var status = $(el).checked ? 'checked' : '';
 
 		$$('.' + cls).each(function(checkbox) {
@@ -774,6 +794,8 @@ window.Backend =
 	 * @author Martin Auswöger
 	 */
 	makeParentViewSortable: function(ul) {
+		console.warn('Backend.makeParentViewSortable() is deprecated. Please use the Stimulus controllers instead.');
+
 		var ds = new Scroller(document.getElement('body'), {
 			onChange: function(x, y) {
 				this.element.scrollTo(this.element.getScroll().x, y);
@@ -868,6 +890,8 @@ window.Backend =
 	 * @param {string} val The value field
 	 */
 	makeMultiSrcSortable: function(id, oid, val) {
+		console.warn('Backend.makeMultiSrcSortable() is deprecated. Please use the Stimulus controllers instead.');
+
 		var list = new Sortables($(id), {
 			constrain: true,
 			opacity: 0.6
@@ -887,12 +911,11 @@ window.Backend =
 			}
 			$(oid).value = els.join(',');
 		});
-		var icon = '<img src="' + Backend.themePath + 'icons/close.svg" width="16" height="16" alt="" class="color-scheme--light"><img src="' + Backend.themePath + 'icons/close--dark.svg" width="16" height="16" alt="" class="color-scheme--dark">';
 		$(id).getElements('.gimage').each(function(el) {
 			if (el.hasClass('removable')) {
 				new Element('button', {
 					type: 'button',
-					html: icon,
+					html: Icon.getTemplate('delete', {'aria-hidden': true}).getHTML(),
 					'class': 'tl_red'
 				}).addEvent('click', function() {
 					var li = el.getParent('li'),
@@ -904,7 +927,7 @@ window.Backend =
 			} else {
 				new Element('button', {
 					type: 'button',
-					html: icon,
+					html: Icon.getTemplate('delete', {'aria-hidden': true}).getHTML(),
 					disabled: true
 				}).inject(el, 'after');
 			}
@@ -919,6 +942,8 @@ window.Backend =
 	 * @param {object} options An optional options object
 	 */
 	enableFileTreeDragAndDrop: function(ul, options) {
+		console.warn('Backend.enableFileTreeDragAndDrop() is deprecated. Please use the Stimulus controllers instead.');
+
 		var ds = new Scroller(document.getElement('body'), {
 			onChange: function(x, y) {
 				this.element.scrollTo(this.element.getScroll().x, y);
@@ -943,7 +968,7 @@ window.Backend =
 				currentHover, currentHoverTime, expandLink;
 
 			clone.setPosition({
-				x: event.page.x - cloneBase.getOffsetParent().getPosition().x - clone.getSize().x,
+				x: cloneBase.getPosition(cloneBase.getOffsetParent()).x,
 				y: cloneBase.getPosition(cloneBase.getOffsetParent()).y
 			}).setStyle('display', 'none');
 
@@ -1059,6 +1084,8 @@ window.Backend =
 	 * @param {string} id The ID of the target element
 	 */
 	listWizard: function(id) {
+		console.warn('Backend.listWizard() is deprecated. Please use the Stimulus controller instead.');
+
 		var ul = $(id),
 			makeSortable = function(ul) {
 				new Sortables(ul, {
@@ -1132,6 +1159,8 @@ window.Backend =
 	 * @param {string} id The ID of the target element
 	 */
 	tableWizard: function(id) {
+		console.warn('Backend.tableWizard() is deprecated. Please use the Stimulus controller instead.');
+
 		var table = $(id),
 			thead = table.getElement('thead'),
 			tbody = table.getElement('tbody'),
@@ -1325,6 +1354,8 @@ window.Backend =
 	 * @param {float} [factor] The resize factor
 	 */
 	tableWizardResize: function(factor) {
+		console.warn('Backend.tableWizardResize() is deprecated. Please use the Stimulus controller instead.');
+
 		var size = window.localStorage.getItem('contao_table_wizard_cell_size');
 
 		if (factor !== undefined) {
@@ -1352,6 +1383,9 @@ window.Backend =
 	tableWizardSetWidth: function() {
 		var wrap = $('tl_tablewizard');
 		if (!wrap) return;
+
+		console.warn('Backend.tableWizardSetWidth() is deprecated. Please use the Stimulus controller instead.');
+
 		wrap.setStyle('width', Math.round(wrap.getParent('.tl_formbody_edit').getComputedSize().width * 0.96));
 	},
 
@@ -1361,6 +1395,8 @@ window.Backend =
 	 * @param {string} id The ID of the target element
 	 */
 	optionsWizard: function(id) {
+		console.warn('Backend.optionsWizard() is deprecated. Please use the Stimulus controller instead.');
+
 		var table = $(id),
 			tbody = table.getElement('tbody'),
 			makeSortable = function(tbody) {
@@ -1465,6 +1501,8 @@ window.Backend =
 	 * @param {string} id The ID of the target element
 	 */
 	keyValueWizard: function(id) {
+		console.warn('Backend.keyValueWizard() is deprecated. Please use the Stimulus controller instead.');
+
 		var table = $(id),
 			tbody = table.getElement('tbody'),
 			makeSortable = function(tbody) {
@@ -1562,6 +1600,8 @@ window.Backend =
 	 * @param {string} id The ID of the target element
 	 */
 	checkboxWizard: function(id) {
+		console.warn('Backend.checkboxWizard() is deprecated. Please use the Stimulus controller instead.');
+
 		var container = $(id).getElement('.sortable'),
 			makeSortable = function(container) {
 				new Sortables(container, {
@@ -1604,131 +1644,15 @@ window.Backend =
 	},
 
 	/**
-	 * Update the fields of the imageSize widget upon change
-	 */
-	enableImageSizeWidgets: function() {
-		$$('.tl_image_size').each(function(el) {
-			var select = el.getElement('select'),
-				widthInput = el.getChildren('input')[0],
-				heightInput = el.getChildren('input')[1],
-				update = function() {
-					if (select.get('value') === '' || select.get('value').indexOf('_') === 0 || select.get('value').toInt().toString() === select.get('value')) {
-						widthInput.readOnly = true;
-						heightInput.readOnly = true;
-						var dimensions = $(select.getSelected()[0]).get('text');
-						dimensions = dimensions.split('(').length > 1
-							? dimensions.split('(').getLast().split(')')[0].split('x')
-							: ['', ''];
-						widthInput.set('value', '').set('placeholder', dimensions[0] * 1 || '');
-						heightInput.set('value', '').set('placeholder', dimensions[1] * 1 || '');
-					} else {
-						widthInput.set('placeholder', '');
-						heightInput.set('placeholder', '');
-						widthInput.readOnly = false;
-						heightInput.readOnly = false;
-					}
-				}
-			;
-
-			update();
-			select.addEvent('change', update);
-			select.addEvent('keyup', update);
-		});
-	},
-
-	/**
-	 * Allow toggling checkboxes or radio buttons by clicking a row
-	 *
-	 * @author Kamil Kuzminski
-	 */
-	enableToggleSelect: function() {
-		var container = $('tl_listing'),
-			shiftToggle = function(el) {
-				thisIndex = checkboxes.indexOf(el);
-				startIndex = checkboxes.indexOf(start);
-				from = Math.min(thisIndex, startIndex);
-				to = Math.max(thisIndex, startIndex);
-				status = !!checkboxes[startIndex].checked;
-
-				for (from; from<=to; from++) {
-					checkboxes[from].checked = status;
-				}
-			},
-			clickEvent = function(e) {
-				var input = this.getElement('input[type="checkbox"],input[type="radio"]'),
-					limitToggler = $(e.target).getParent('.limit_toggler');
-
-				if (!input || input.get('disabled') || limitToggler !== null) {
-					return;
-				}
-
-				// Radio buttons
-				if (input.type == 'radio') {
-					if (!input.checked) {
-						input.checked = 'checked';
-					}
-
-					return;
-				}
-
-				// Checkboxes
-				if (e.shift && start) {
-					shiftToggle(input);
-				} else {
-					input.checked = input.checked ? '' : 'checked';
-
-					if (input.get('onclick') == 'Backend.toggleCheckboxes(this)') {
-						Backend.toggleCheckboxes(input); // see #6399
-					}
-				}
-
-				start = input;
-			},
-			checkboxes = [], start, thisIndex, startIndex, status, from, to;
-
-		if (container) {
-			checkboxes = container.getElements('input[type="checkbox"]');
-		}
-
-		// Row click
-		$$('.toggle_select').each(function(el) {
-			var boundEvent = el.retrieve('boundEvent');
-
-			if (boundEvent) {
-				el.removeEvent('click', boundEvent);
-			}
-
-			// Do not propagate the form field click events
-			el.getElements('label,input[type="checkbox"],input[type="radio"]').each(function(i) {
-				i.addEvent('click', function(e) {
-					e.stopPropagation();
-				});
-			});
-
-			boundEvent = clickEvent.bind(el);
-
-			el.addEvent('click', boundEvent);
-			el.store('boundEvent', boundEvent);
-		});
-
-		// Checkbox click
-		checkboxes.each(function(el) {
-			el.addEvent('click', function(e) {
-				if (e.shift && start) {
-					shiftToggle(this);
-				}
-
-				start = this;
-			});
-		});
-	},
-
-	/**
 	 * Allow to mark the important part of an image
 	 *
 	 * @param {object} el The DOM element
 	 */
 	editPreviewWizard: function(el) {
+		if (window.console) {
+			console.warn('Backend.editPreviewWizard() is deprecated. Please use the Stimulus controller instead.');
+		}
+
 		el = $(el);
 		var imageElement = el.getElement('img'),
 			inputElements = {},
@@ -1816,6 +1740,9 @@ window.Backend =
 				isDrawing = false;
 			},
 			init = function() {
+				if (el.editPreviewWizardInitialized) {
+					return;
+				}
 				el.getParent('.tl_tbox,.tl_box').getElements('input[name^="importantPart"]').each(function(input) {
 					['x', 'y', 'width', 'height'].each(function(key) {
 						if (input.get('name').substr(13, key.length) === key.capitalize()) {
@@ -1826,10 +1753,13 @@ window.Backend =
 				if (Object.getLength(inputElements) !== 4) {
 					return;
 				}
+				el.editPreviewWizardInitialized = true;
 				Object.each(inputElements, function(input) {
 					input.getParent().setStyle('display', 'none');
 				});
 				el.addClass('tl_edit_preview_enabled');
+				// Remove the element restored from the Turbo cache (see #10509)
+				el.getElements('.tl_edit_preview_important_part').destroy();
 				partElement = new Element('div', {
 					'class': 'tl_edit_preview_important_part'
 				}).inject(el);
@@ -1860,17 +1790,28 @@ window.Backend =
 	 * @param {object} options An optional options object
 	 */
 	enableFileTreeUpload: function(wrap, options) {
+		console.warn('Backend.enableFileTreeUpload() is deprecated. Please use the Stimulus controllers instead.');
+
 		wrap = $(wrap);
 
 		var fallbackUrl = options.url,
 			dzElement = new Element('div', {
 				'class': 'dropzone dropzone-filetree',
+				'data-turbo-temporary': '',
 				html: '<span class="dropzone-previews"></span>'
 			}).inject(wrap, 'top'),
 			currentHover, currentHoverTime, expandLink;
 
+		options.paramName = 'files';
 		options.previewsContainer = dzElement.getElement('.dropzone-previews');
 		options.clickable = false;
+
+		options.params = function() {
+			return {
+				FORM_SUBMIT: 'tl_upload',
+				action: 'fileupload'
+			};
+		};
 
 		var dz = new Dropzone(wrap, options);
 
@@ -1895,8 +1836,7 @@ window.Backend =
 				}
 
 				if (folder) {
-					var link = folder.getElement('img[src$="/icons/new.svg"]');
-					link = link && link.getParent('a');
+					var link = folder.getElement('a.upload');
 				}
 			}
 
@@ -1943,387 +1883,18 @@ window.Backend =
 			currentHover = undefined;
 			currentHoverTime = undefined;
 		});
-	},
-
-	/**
-	 * Crawl the website
-	 */
-	crawl: function() {
-		var timeout = 2000,
-			crawl = $('tl_crawl'),
-			progressBar = crawl.getElement('div.progress-bar'),
-			progressCount = crawl.getElement('p.progress-count'),
-			results = crawl.getElement('div.results'),
-			debugLog = crawl.getElement('p.debug-log');
-
-		function updateData(response) {
-			var total = response.total,
-				done = total - response.pending,
-				percentage = total > 0 ? parseInt(done / total * 100, 10) : 100,
-				result;
-
-			// Initialize the status bar at 10%
-			if (done < 1 && percentage < 1) {
-				done = 1;
-				percentage = 10;
-				total = 10;
-			}
-
-			progressBar.setStyle('width', percentage + '%');
-			progressBar.set('html', percentage + '%');
-			progressBar.setAttribute('aria-valuenow', percentage);
-			progressCount.set('html', done + ' / ' + total);
-
-			if (response.hasDebugLog) {
-				debugLog.setStyle('display', 'block');
-			}
-
-			if (response.hasDebugLog) {
-				debugLog.setStyle('display', 'block');
-			}
-
-			if (!response.finished) {
-				return;
-			}
-
-			progressBar.removeClass('running').addClass('finished');
-			results.removeClass('running').addClass('finished');
-
-			for (result in response.results) {
-				if (response.results.hasOwnProperty(result)) {
-					var summary = results.getElement('.result[data-subscriber="' + result + '"] p.summary'),
-						warning = results.getElement('.result[data-subscriber="' + result + '"] p.warning'),
-						log = results.getElement('.result[data-subscriber="' + result + '"] p.subscriber-log'),
-						subscriberResults = response.results[result],
-						subscriberSummary = subscriberResults.summary;
-
-					if (subscriberResults.warning) {
-						warning.set('html', subscriberResults.warning);
-					}
-
-					if (subscriberResults.hasLog) {
-						log.setStyle('display', 'block');
-					}
-
-					summary.addClass(subscriberResults.wasSuccessful ? 'success' : 'failure');
-					summary.set('html', subscriberSummary);
-				}
-			}
-		}
-
-		function execRequest(onlyStatusUpdate = false) {
-			new Request({
-				url: window.location.href,
-				headers: {
-					'Only-Status-Update': onlyStatusUpdate
-				},
-				onSuccess: function(responseText) {
-					var response = JSON.decode(responseText);
-
-					updateData(response);
-
-					if (!response.finished) {
-						setTimeout(execRequest, timeout);
-					}
-				}
-			}).send();
-		}
-
-		execRequest(true);
 	}
 };
 
-window.Theme =
-{
-	/**
-	 * Check for WebKit
-	 * @member {boolean}
- 	 */
-	isWebkit: (Browser.chrome || Browser.safari || navigator.userAgent.match(/(?:webkit|khtml)/i)),
-
-	/**
-	 * Stop the propagation of click events of certain elements
-	 */
-	stopClickPropagation: function() {
-		// Do not propagate the click events of the icons
-		$$('.picker_selector').each(function(ul) {
-			ul.getElements('a').each(function(el) {
-				el.addEvent('click', function(e) {
-					e.stopPropagation();
-				});
-			});
-		});
-
-		// Do not propagate the click events of the checkboxes
-		$$('.picker_selector,.click2edit').each(function(ul) {
-			ul.getElements('input[type="checkbox"]').each(function(el) {
-				el.addEvent('click', function(e) {
-					e.stopPropagation();
-				});
-			});
-		});
-	},
-
-	/**
-	 * Set up the [Ctrl] + click to edit functionality
-	 */
-	setupCtrlClick: function() {
-		$$('.click2edit').each(function(el) {
-
-			// Do not propagate the click events of the default buttons (see #5731)
-			el.getElements('a').each(function(a) {
-				a.addEvent('click', function(e) {
-					e.stopPropagation();
-				});
-			});
-
-			// Set up regular click events on touch devices
-			if (Browser.Features.Touch) {
-				el.addEvent('click', function() {
-					if (!el.getAttribute('data-visited')) {
-						el.setAttribute('data-visited', '1');
-					} else {
-						el.getElements('a').each(function(a) {
-							if (a.hasClass('edit')) {
-								document.location.href = a.href;
-							}
-						});
-						el.removeAttribute('data-visited');
-					}
-				});
-			} else {
-				el.addEvent('click', function(e) {
-					var key = Browser.Platform.mac ? e.event.metaKey : e.event.ctrlKey;
-					if (!key) return;
-
-					if (e.event.shiftKey) {
-						el.getElements('a').each(function(a) {
-							if (a.hasClass('children')) {
-								document.location.href = a.href;
-							}
-						});
-					} else {
-						el.getElements('a').each(function(a) {
-							if (a.hasClass('edit')) {
-								document.location.href = a.href;
-							}
-						});
-					}
-				});
-			}
-		});
-	},
-
-	/**
-	 * Set up the textarea resizing
-	 */
-	setupTextareaResizing: function() {
-		$$('.tl_textarea').each(function(el) {
-			if (Browser.ie6 || Browser.ie7 || Browser.ie8) return;
-			if (el.hasClass('noresize') || el.retrieve('autogrow')) return;
-
-			// Set up the dummy element
-			var dummy = new Element('div', {
-				html: 'X',
-				styles: {
-					'position':'absolute',
-					'top':0,
-					'left':'-999em',
-					'overflow-x':'hidden'
-				}
-			}).setStyles(
-				el.getStyles('font-size', 'font-family', 'width', 'line-height')
-			).inject(document.body);
-
-			// Also consider the box-sizing
-			if (el.getStyle('-moz-box-sizing') == 'border-box' || el.getStyle('-webkit-box-sizing') == 'border-box' || el.getStyle('box-sizing') == 'border-box') {
-				dummy.setStyles({
-					'padding': el.getStyle('padding'),
-					'border': el.getStyle('border-left')
-				});
-			}
-
-			// Single line height
-			var line = Math.max(dummy.clientHeight, 30);
-
-			// Respond to the "input" event
-			el.addEvent('input', function() {
-				dummy.set('html', this.get('value')
-					.replace(/</g, '&lt;')
-					.replace(/>/g, '&gt;')
-					.replace(/\n|\r\n/g, '<br>X'));
-				var height = Math.max(line, dummy.getSize().y);
-				if (this.clientHeight != height) this.tween('height', height);
-			}).set('tween', { 'duration':100 }).setStyle('height', line + 'px');
-
-			// Fire the event
-			el.fireEvent('input');
-			el.store('autogrow', true);
-		});
-	},
-
-	/**
-	 * Set up the menu toggle
-	 */
-	setupMenuToggle: function() {
-		var burger = $('burger');
-		if (!burger) return;
-
-		burger
-			.addEvent('click', function() {
-				document.body.toggleClass('show-navigation');
-				burger.setAttribute('aria-expanded', document.body.hasClass('show-navigation') ? 'true' : 'false')
-			})
-			.addEvent('keydown', function(e) {
-				if (e.event.keyCode == 27) {
-					document.body.removeClass('show-navigation');
-				}
-			})
-		;
-
-		if (window.matchMedia) {
-			var matchMedia = window.matchMedia('(max-width:991px)');
-			var setAriaControls = function() {
-				if (matchMedia.matches) {
-					burger.setAttribute('aria-controls', 'left')
-					burger.setAttribute('aria-expanded', document.body.hasClass('show-navigation') ? 'true' : 'false')
-				} else {
-					burger.removeAttribute('aria-controls');
-					burger.removeAttribute('aria-expanded');
-				}
-			};
-			matchMedia.addEventListener('change', setAriaControls);
-			setAriaControls();
-		}
-	},
-
-	/**
-	 * Set up the profile toggle
-	 */
-	setupProfileToggle: function() {
-		var tmenu = $('tmenu');
-		if (!tmenu) return;
-
-		var li = tmenu.getElement('.submenu'),
-			button = li.getFirst('span').getFirst('button'),
-			menu = li.getFirst('ul');
-		if (!li || !button || !menu) return;
-
-		button.setAttribute('aria-controls', 'tmenu__profile');
-		button.setAttribute('aria-expanded', 'false');
-
-		menu.id = 'tmenu__profile';
-
-		button.addEvent('click', function(e) {
-			if (li.hasClass('active')) {
-				li.removeClass('active');
-				button.setAttribute('aria-expanded', 'false');
-			} else {
-				li.addClass('active');
-				button.setAttribute('aria-expanded', 'true');
-			}
-			e.stopPropagation();
-		});
-
-		$(document.body).addEvent('click', function() {
-			if (li.hasClass('active')) {
-				li.removeClass('active');
-			}
-		});
-	},
-
-	/**
-	 * Set up the split button toggle
-	 */
-	setupSplitButtonToggle: function() {
-		var toggle = $('sbtog');
-		if (!toggle) return;
-
-		var ul = toggle.getParent('.split-button').getElement('ul'),
-			tab, timer;
-
-		toggle.addEvent('click', function(e) {
-			tab = false;
-			ul.toggleClass('invisible');
-			toggle.toggleClass('active');
-			e.stopPropagation();
-		});
-
-		$(document.body).addEvent('click', function() {
-			tab = false;
-			ul.addClass('invisible');
-			toggle.removeClass('active');
-		});
-
-		$(document.body).addEvent('keydown', function(e) {
-			tab = (e.event.keyCode == 9);
-		});
-
-		[toggle].append(ul.getElements('button')).each(function(el) {
-			el.addEvent('focus', function() {
-				if (!tab) return;
-				ul.removeClass('invisible');
-				toggle.addClass('active');
-				clearTimeout(timer);
-			});
-
-			el.addEvent('blur', function() {
-				if (!tab) return;
-				timer = setTimeout(function() {
-					ul.addClass('invisible');
-					toggle.removeClass('active');
-				}, 100);
-			});
-		});
-
-		toggle.set('tabindex', '-1');
-	}
-};
+// Set the classes on the root element, which Turbo does not replace
+document.documentElement.classList.add('js');
 
 // Initialize the back end script
 window.addEvent('domready', function() {
-	$(document.body).addClass('js');
-
-	// Mark touch devices (see #5563)
-	if (Browser.Features.Touch) {
-		$(document.body).addClass('touch');
-	}
-
 	Backend.tableWizardSetWidth();
-	Backend.enableImageSizeWidgets();
-	Backend.enableToggleSelect();
-
-	// Chosen
-	if (Elements.chosen != undefined) {
-		$$('select.tl_chosen').chosen();
-	}
-
-	Theme.stopClickPropagation();
-	Theme.setupCtrlClick();
-	Theme.setupTextareaResizing();
-	Theme.setupMenuToggle();
-	Theme.setupProfileToggle();
-	Theme.setupSplitButtonToggle();
 });
 
 // Resize the table wizard
 window.addEvent('resize', function() {
 	Backend.tableWizardSetWidth();
-});
-
-// Re-apply certain changes upon ajax_change
-window.addEvent('ajax_change', function() {
-	Backend.enableImageSizeWidgets();
-	Backend.enableToggleSelect();
-
-	// Chosen
-	if (Elements.chosen != undefined) {
-		$$('select.tl_chosen').filter(function(el) {
-			return el.getStyle('display') != 'none';
-		}).chosen();
-	}
-
-	Theme.stopClickPropagation();
-	Theme.setupCtrlClick();
-	Theme.setupTextareaResizing();
 });

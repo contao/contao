@@ -26,6 +26,7 @@ class CheckImplicitAdminSaveListenerTest extends TestCase
     public function testDoesNotLoadTheCurrentRecordWithoutImplicitAdminValues(): void
     {
         $authorizationChecker = $this->createStub(AuthorizationCheckerInterface::class);
+
         $dataContainer = $this->mockClassWithProperties(DataContainer::class, ['field' => 'themes']);
         $dataContainer
             ->expects($this->never())

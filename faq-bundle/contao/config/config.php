@@ -8,8 +8,6 @@
  * @license LGPL-3.0-or-later
  */
 
-use Contao\FaqCategoryModel;
-use Contao\FaqModel;
 use Contao\ModuleFaqList;
 use Contao\ModuleFaqPage;
 use Contao\ModuleFaqReader;
@@ -38,8 +36,3 @@ if (System::getContainer()->get('contao.routing.scope_matcher')->isBackendReques
 
 // Add permissions
 $GLOBALS['TL_PERMISSIONS'][] = 'faqs';
-$GLOBALS['TL_PERMISSIONS'][] = 'faqp';
-
-// Models
-$GLOBALS['TL_MODELS']['tl_faq_category'] = FaqCategoryModel::class;
-$GLOBALS['TL_MODELS']['tl_faq'] = FaqModel::class;

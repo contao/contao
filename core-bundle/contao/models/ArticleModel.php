@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\DependencyInjection\Attribute\AsModel;
 use Contao\Model\Collection;
 
 /**
@@ -59,28 +60,28 @@ use Contao\Model\Collection;
  * @method static ArticleModel|null findOneByStart($val, array $opt=array())
  * @method static ArticleModel|null findOneByStop($val, array $opt=array())
  *
- * @method static Collection<ArticleModel>|ArticleModel[]|null findByPid($val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findBySorting($val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findByTstamp($val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findByTitle($val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findByAlias($val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findByAuthor($val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findByInColumn($val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findByShowTeaser($val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findByTeaserCssID($val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findByTeaser($val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findByPrintable($val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findByCustomTpl($val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findByProtected($val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findByGroups($val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findByCssID($val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findBySpace($val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findByPublished($val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findByStart($val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findByStop($val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findMultipleByIds($var, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findBy($col, $val, array $opt=array())
- * @method static Collection<ArticleModel>|ArticleModel[]|null findAll(array $opt=array())
+ * @method static Collection<ArticleModel>|null findByPid($val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findBySorting($val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findByTstamp($val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findByTitle($val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findByAlias($val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findByAuthor($val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findByInColumn($val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findByShowTeaser($val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findByTeaserCssID($val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findByTeaser($val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findByPrintable($val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findByCustomTpl($val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findByProtected($val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findByGroups($val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findByCssID($val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findBySpace($val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findByPublished($val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findByStart($val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findByStop($val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findMultipleByIds($var, array $opt=array())
+ * @method static Collection<ArticleModel>|null findBy($col, $val, array $opt=array())
+ * @method static Collection<ArticleModel>|null findAll(array $opt=array())
  *
  * @method static integer countById($id, array $opt=array())
  * @method static integer countByPid($val, array $opt=array())
@@ -103,6 +104,7 @@ use Contao\Model\Collection;
  * @method static integer countByStart($val, array $opt=array())
  * @method static integer countByStop($val, array $opt=array())
  */
+#[AsModel('tl_article')]
 class ArticleModel extends Model
 {
 	/**
@@ -194,7 +196,7 @@ class ArticleModel extends Model
 	 * @param string  $strColumn  The column name
 	 * @param array   $arrOptions An optional options array
 	 *
-	 * @return Collection<ArticleModel>|ArticleModel[]|null A collection of models or null if there are no articles in the given column
+	 * @return Collection<ArticleModel>|null A collection of models or null if there are no articles in the given column
 	 */
 	public static function findPublishedByPidAndColumn($intPid, $strColumn, array $arrOptions=array())
 	{
@@ -222,7 +224,7 @@ class ArticleModel extends Model
 	 * @param integer $intPid     The page ID
 	 * @param array   $arrOptions An optional options array
 	 *
-	 * @return Collection<ArticleModel>|ArticleModel[]|null A collection of models or null if there are no articles in the given column
+	 * @return Collection<ArticleModel>|null A collection of models or null if there are no articles in the given column
 	 */
 	public static function findPublishedWithTeaserByPid($intPid, array $arrOptions=array())
 	{
@@ -250,7 +252,7 @@ class ArticleModel extends Model
 	 * @param string  $strColumn  The column name
 	 * @param array   $arrOptions An optional options array
 	 *
-	 * @return Collection<ArticleModel>|ArticleModel[]|null A collection of models or null if there are no articles in the given column
+	 * @return Collection<ArticleModel>|null A collection of models or null if there are no articles in the given column
 	 */
 	public static function findPublishedWithTeaserByPidAndColumn($intPid, $strColumn, array $arrOptions=array())
 	{

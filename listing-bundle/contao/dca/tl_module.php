@@ -12,6 +12,7 @@ use Contao\Backend;
 use Contao\Controller;
 use Contao\Database;
 use Contao\System;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 
 // Add palettes to tl_module
 $GLOBALS['TL_DCA']['tl_module']['palettes']['listing'] = '{title_legend},name,headline,type;{config_legend},list_table,list_fields,list_where,list_search,list_sort,perPage,list_info,list_info_where;{template_legend:hide},list_layout,list_info_layout;{protected_legend:hide},protected;{expert_legend:hide},cssID';
@@ -21,50 +22,50 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['list_table'] = array
 (
 	'inputType'               => 'select',
 	'options_callback'        => array('tl_module_listing', 'getAllTables'),
-	'eval'                    => array('chosen'=>true, 'tl_class'=>'w50'),
-	'sql'                     => "varchar(64) COLLATE ascii_bin NOT NULL default ''"
+	'eval'                    => array('chosen' => true, 'tl_class' => 'w50'),
+	'sql'                     => array('type' => 'string', 'length' => 64, 'default' => '', 'platformOptions' => array('collation' => 'ascii_bin'))
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['list_fields'] = array
 (
 	'inputType'               => 'text',
-	'eval'                    => array('mandatory'=>true, 'decodeEntities'=>true, 'maxlength'=>255, 'tl_class'=>'w50'),
-	'sql'                     => "tinytext NULL"
+	'eval'                    => array('mandatory' => true, 'maxlength' => 255, 'tl_class' => 'w50'),
+	'sql'                     => array('type' => 'text', 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_TINYTEXT, 'notnull' => false)
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['list_where'] = array
 (
 	'inputType'               => 'text',
-	'eval'                    => array('preserveTags'=>true, 'maxlength'=>255, 'tl_class'=>'w50'),
-	'sql'                     => "tinytext NULL"
+	'eval'                    => array('preserveTags' => true, 'maxlength' => 255, 'tl_class' => 'w50'),
+	'sql'                     => array('type' => 'text', 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_TINYTEXT, 'notnull' => false)
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['list_search'] = array
 (
 	'inputType'               => 'text',
-	'eval'                    => array('decodeEntities'=>true, 'maxlength'=>255, 'tl_class'=>'w50'),
-	'sql'                     => "tinytext NULL"
+	'eval'                    => array('maxlength' => 255, 'tl_class' => 'w50'),
+	'sql'                     => array('type' => 'text', 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_TINYTEXT, 'notnull' => false)
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['list_sort'] = array
 (
 	'inputType'               => 'text',
-	'eval'                    => array('decodeEntities'=>true, 'maxlength'=>255, 'tl_class'=>'w50'),
-	'sql'                     => "tinytext NULL"
+	'eval'                    => array('maxlength' => 255, 'tl_class' => 'w50'),
+	'sql'                     => array('type' => 'text', 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_TINYTEXT, 'notnull' => false)
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['list_info'] = array
 (
 	'inputType'               => 'text',
-	'eval'                    => array('decodeEntities'=>true, 'tl_class'=>'w50'),
-	'sql'                     => "text NULL"
+	'eval'                    => array('tl_class' => 'w50'),
+	'sql'                     => array('type' => 'text', 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_TEXT, 'notnull' => false)
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['list_info_where'] = array
 (
 	'inputType'               => 'text',
-	'eval'                    => array('preserveTags'=>true, 'maxlength'=>255, 'tl_class'=>'w50'),
-	'sql'                     => "tinytext NULL"
+	'eval'                    => array('preserveTags' => true, 'maxlength' => 255, 'tl_class' => 'w50'),
+	'sql'                     => array('type' => 'text', 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_TINYTEXT, 'notnull' => false)
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['list_layout'] = array
@@ -73,8 +74,8 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['list_layout'] = array
 	'options_callback' => static function () {
 		return Controller::getTemplateGroup('list_');
 	},
-	'eval'                    => array('includeBlankOption'=>true, 'chosen'=>true, 'tl_class'=>'w50'),
-	'sql'                     => "varchar(64) COLLATE ascii_bin NOT NULL default ''"
+	'eval'                    => array('includeBlankOption' => true, 'chosen' => true, 'tl_class' => 'w50'),
+	'sql'                     => array('type' => 'string', 'length' => 64, 'default' => '', 'platformOptions' => array('collation' => 'ascii_bin'))
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['list_info_layout'] = array
@@ -83,8 +84,8 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['list_info_layout'] = array
 	'options_callback' => static function () {
 		return Controller::getTemplateGroup('info_');
 	},
-	'eval'                    => array('includeBlankOption'=>true, 'chosen'=>true, 'tl_class'=>'w50'),
-	'sql'                     => "varchar(64) COLLATE ascii_bin NOT NULL default ''"
+	'eval'                    => array('includeBlankOption' => true, 'chosen' => true, 'tl_class' => 'w50'),
+	'sql'                     => array('type' => 'string', 'length' => 64, 'default' => '', 'platformOptions' => array('collation' => 'ascii_bin'))
 );
 
 /**

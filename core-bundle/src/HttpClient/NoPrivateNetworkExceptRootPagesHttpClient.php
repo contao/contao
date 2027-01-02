@@ -85,11 +85,13 @@ final class NoPrivateNetworkExceptRootPagesHttpClient implements HttpClientInter
 
         if (!isset(self::normalizeHeaders($givenOptions['headers'] ?? [])['accept'])) {
             unset($options['normalized_headers']['accept']);
+
             $options['headers'] = array_merge([], ...array_values($options['normalized_headers']));
         }
 
         $redirectHeaders = parse_url($url['authority']);
         $redirectHeaders['scheme'] = $url['scheme'];
+
         $host = $redirectHeaders['host'];
         $url = implode('', $url);
         $dnsCache = $this->dnsCache;
@@ -104,6 +106,7 @@ final class NoPrivateNetworkExceptRootPagesHttpClient implements HttpClientInter
 
             if (!empty($info['primary_ip']) && $info['primary_ip']."\0".$info['url'] !== $lastPrimaryIpUrl) {
                 $this->ipCheck($info['primary_ip'], null, $info['url']);
+
                 $lastPrimaryIpUrl = $info['primary_ip']."\0".$info['url'];
             }
 
@@ -116,6 +119,7 @@ final class NoPrivateNetworkExceptRootPagesHttpClient implements HttpClientInter
 
         // $url already contains the query: it must not be added again to redirect targets
         unset($options['query']);
+
         $options['max_redirects'] = 0;
         $redirectHeaders['with_auth'] = $redirectHeaders['no_auth'] = $options['headers'];
         $bodyOffset = \is_resource($options['body']) && stream_get_meta_data($options['body'])['seekable'] ? ftell($options['body']) : false;
@@ -160,6 +164,7 @@ final class NoPrivateNetworkExceptRootPagesHttpClient implements HttpClientInter
                     if (isset($options['normalized_headers']['content-length']) || isset($options['normalized_headers']['content-type']) || isset($options['normalized_headers']['transfer-encoding'])) {
                         $filterContentHeaders = static fn ($h) => 0 !== stripos($h, 'Content-Length:') && 0 !== stripos($h, 'Content-Type:') && 0 !== stripos($h, 'Transfer-Encoding:');
                         $options['headers'] = array_filter($options['headers'], $filterContentHeaders);
+
                         $redirectHeaders['no_auth'] = array_filter($redirectHeaders['no_auth'], $filterContentHeaders);
                         $redirectHeaders['with_auth'] = array_filter($redirectHeaders['with_auth'], $filterContentHeaders);
                     }
@@ -177,10 +182,14 @@ final class NoPrivateNetworkExceptRootPagesHttpClient implements HttpClientInter
                 $context->setInfo('redirect_count', ++$redirectCount);
 
                 // The decorated client must not add its default credentials either
-                $context->replaceRequest($method, $url, $sameOrigin ? $options : [
-                    'headers' => $options['headers'] + ['Authorization' => [], 'Cookie' => []],
-                    'extra' => ['skip_default_credentials' => true] + ($options['extra'] ?? []),
-                ] + $noAuthOptions + $options);
+                $context->replaceRequest(
+                    $method,
+                    $url,
+                    $sameOrigin ? $options : [
+                        'headers' => $options['headers'] + ['Authorization' => [], 'Cookie' => []],
+                        'extra' => ['skip_default_credentials' => true] + ($options['extra'] ?? []),
+                    ] + $noAuthOptions + $options,
+                );
 
                 if ($redirectCount >= $maxRedirects) {
                     $context->passthru();
@@ -233,7 +242,7 @@ final class NoPrivateNetworkExceptRootPagesHttpClient implements HttpClientInter
             return $options['resolve'][$host] = $dnsCache[$host];
         }
 
-        if ((FILTER_FLAG_IPV4 & $ipFlags) && $ip = gethostbynamel($host)) {
+        if ($ip = gethostbynamel($host)) {
             return $options['resolve'][$host] = $dnsCache[$host] = $ip[0];
         }
 

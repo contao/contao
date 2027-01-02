@@ -19,18 +19,18 @@ use Contao\CoreBundle\Security\User\ImplicitAdminUsers;
 use Contao\CoreBundle\Security\Voter\DataContainer\UserImplicitAdminVoter;
 use Contao\CoreBundle\Tests\TestCase;
 use Doctrine\DBAL\DriverManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\AccessDecisionManagerInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
 
 class UserImplicitAdminVoterTest extends TestCase
 {
-    /**
-     * @dataProvider provideImplicitAdminValues
-     */
+    #[DataProvider('provideImplicitAdminValues')]
     public function testDeniesNewImplicitAdminValues(string $table, string $field, string $value): void
     {
         $token = $this->createStub(TokenInterface::class);
+
         $accessDecisionManager = $this->createMock(AccessDecisionManagerInterface::class);
         $accessDecisionManager
             ->expects($this->once())
@@ -48,6 +48,7 @@ class UserImplicitAdminVoterTest extends TestCase
     public function testDeniesImplicitAdminValuesOnCreate(): void
     {
         $token = $this->createStub(TokenInterface::class);
+
         $accessDecisionManager = $this->createMock(AccessDecisionManagerInterface::class);
         $accessDecisionManager
             ->expects($this->once())
@@ -65,6 +66,7 @@ class UserImplicitAdminVoterTest extends TestCase
     public function testAbstainsForAdmins(): void
     {
         $token = $this->createStub(TokenInterface::class);
+
         $accessDecisionManager = $this->createMock(AccessDecisionManagerInterface::class);
         $accessDecisionManager
             ->expects($this->once())
@@ -92,6 +94,7 @@ class UserImplicitAdminVoterTest extends TestCase
             ['modules' => serialize(['tpl_editor']), 'themes' => serialize([])],
             ['modules' => serialize(['tpl_editor', 'foo'])],
         );
+
         $voter = new UserImplicitAdminVoter($accessDecisionManager, $this->createImplicitAdminUsers());
 
         $this->assertSame(VoterInterface::ACCESS_ABSTAIN, $voter->vote($this->createStub(TokenInterface::class), $subject, [ContaoCorePermissions::DC_PREFIX.'tl_user']));

@@ -18,6 +18,7 @@ use Contao\CoreBundle\Image\Studio\ImageResult;
 use Contao\CoreBundle\Image\Studio\LightboxResult;
 use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\CoreBundle\Tests\Controller\ContentElement\ContentElementTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class FigureComponentTemplateTest extends ContentElementTestCase
 {
@@ -28,7 +29,6 @@ class FigureComponentTemplateTest extends ContentElementTestCase
             ->method('getImg')
             ->willReturn(['src' => 'files/image.jpg'])
         ;
-
         $image
             ->method('getSources')
             ->willReturn([['srcset' => 'files/image.webp']])
@@ -77,12 +77,10 @@ class FigureComponentTemplateTest extends ContentElementTestCase
         $this->assertSame($this->normalizeWhiteSpaces($expected), $this->normalizeWhiteSpaces($html));
     }
 
-    /**
-     * @dataProvider provideLinkTitles
-     */
+    #[DataProvider('provideLinkTitles')]
     public function testOutputsTheLinkTitle(array $linkAttributes, bool $withLightbox, string $expectedLink): void
     {
-        $image = $this->createMock(ImageResult::class);
+        $image = $this->createStub(ImageResult::class);
         $image
             ->method('getImg')
             ->willReturn(['src' => 'files/image.jpg'])
@@ -91,12 +89,11 @@ class FigureComponentTemplateTest extends ContentElementTestCase
         $lightbox = null;
 
         if ($withLightbox) {
-            $lightbox = $this->createMock(LightboxResult::class);
+            $lightbox = $this->createStub(LightboxResult::class);
             $lightbox
                 ->method('getLinkHref')
                 ->willReturn('files/image.jpg')
             ;
-
             $lightbox
                 ->method('getGroupIdentifier')
                 ->willReturn('gal1')

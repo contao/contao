@@ -10,8 +10,15 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\Controller\ContentElement\TeaserController;
+
+trigger_deprecation('contao/core-bundle', '5.6', 'Using the "%s" class is deprecated and will no longer work in Contao 7. Use the "%s" class instead.', ContentTeaser::class, TeaserController::class);
+
 /**
  * Front end content element "teaser".
+ *
+ * @deprecated Deprecated since Contao 5.6, to be removed in Contao 7;
+ *             use Contao\CoreBundle\Controller\ContentElement\TeaserController instead.
  */
 class ContentTeaser extends ContentElement
 {
@@ -72,7 +79,9 @@ class ContentTeaser extends ContentElement
 		$this->Template->href = $urlGenerator->generate($objArticle);
 		$this->Template->text = $objArticle->teaser;
 		$this->Template->headline = $objArticle->title;
-		$this->Template->readMore = StringUtil::specialchars(\sprintf($GLOBALS['TL_LANG']['MSC']['readMore'], $objArticle->title));
+
+		// Backwards compatibility
 		$this->Template->more = $GLOBALS['TL_LANG']['MSC']['more'];
+		$this->Template->readMore = \sprintf($GLOBALS['TL_LANG']['MSC']['readMore'], $objArticle->title);
 	}
 }

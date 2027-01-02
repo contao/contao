@@ -8,7 +8,6 @@
  * @license LGPL-3.0-or-later
  */
 
-use Contao\ArticleModel;
 use Contao\Automator;
 use Contao\CheckBox;
 use Contao\CheckBoxWizard;
@@ -18,24 +17,22 @@ use Contao\ContentAccordionStart;
 use Contao\ContentAccordionStop;
 use Contao\ContentAlias;
 use Contao\ContentArticle;
-use Contao\ContentModel;
+use Contao\ContentForm;
 use Contao\ContentModule;
 use Contao\ContentSliderStart;
 use Contao\ContentSliderStop;
-use Contao\CoreBundle\Controller\BackendCsvImportController;
+use Contao\CoreBundle\Controller\Backend\CsvImportController;
 use Contao\Crawl;
-use Contao\FilesModel;
+use Contao\CudTable;
 use Contao\FileTree;
-use Contao\Form;
+use Contao\FormAltcha;
 use Contao\FormCaptcha;
 use Contao\FormCheckbox;
 use Contao\FormExplanation;
-use Contao\FormFieldModel;
 use Contao\FormFieldsetStart;
 use Contao\FormFieldsetStop;
 use Contao\FormHidden;
 use Contao\FormHtml;
-use Contao\FormModel;
 use Contao\FormPassword;
 use Contao\FormRadio;
 use Contao\FormRange;
@@ -45,15 +42,9 @@ use Contao\FormText;
 use Contao\FormTextarea;
 use Contao\FormUpload;
 use Contao\ImageSize;
-use Contao\ImageSizeItemModel;
-use Contao\ImageSizeModel;
 use Contao\InputUnit;
 use Contao\KeyValueWizard;
-use Contao\LayoutModel;
 use Contao\ListWizard;
-use Contao\MemberGroupModel;
-use Contao\MemberModel;
-use Contao\Messages;
 use Contao\MetaWizard;
 use Contao\ModuleArticleList;
 use Contao\ModuleArticlenav;
@@ -62,11 +53,11 @@ use Contao\ModuleBreadcrumb;
 use Contao\ModuleChangePassword;
 use Contao\ModuleCloseAccount;
 use Contao\ModuleCustomnav;
+use Contao\ModuleForm;
 use Contao\ModuleHtml;
 use Contao\ModuleLogin;
 use Contao\ModuleLostPassword;
 use Contao\ModuleMaintenance;
-use Contao\ModuleModel;
 use Contao\ModuleNavigation;
 use Contao\ModulePersonalData;
 use Contao\ModuleQuicklink;
@@ -78,14 +69,12 @@ use Contao\ModuleSearch;
 use Contao\ModuleSitemap;
 use Contao\ModuleTwoFactor;
 use Contao\ModuleWizard;
-use Contao\OptInModel;
 use Contao\OptionWizard;
 use Contao\PageError401;
 use Contao\PageError403;
 use Contao\PageError404;
 use Contao\PageForward;
 use Contao\PageLogout;
-use Contao\PageModel;
 use Contao\PageRedirect;
 use Contao\PageRegular;
 use Contao\PageTree;
@@ -94,22 +83,18 @@ use Contao\Picker;
 use Contao\PurgeData;
 use Contao\RadioButton;
 use Contao\RadioTable;
+use Contao\RebuildBackendSearchIndex;
 use Contao\RootPageDependentSelect;
+use Contao\RowWizard;
 use Contao\SectionWizard;
 use Contao\SelectMenu;
 use Contao\SerpPreview;
-use Contao\StringUtil;
-use Contao\System;
 use Contao\TableWizard;
 use Contao\TextArea;
 use Contao\TextField;
 use Contao\Theme;
-use Contao\ThemeModel;
 use Contao\TimePeriod;
-use Contao\TrblField;
 use Contao\Upload;
-use Contao\UserGroupModel;
-use Contao\UserModel;
 
 // Back end modules
 $GLOBALS['BE_MOD'] = array
@@ -125,8 +110,8 @@ $GLOBALS['BE_MOD'] = array
 		(
 			'tables'      => array('tl_article', 'tl_content'),
 			'ptables'     => array('tl_page'),
-			'table'       => array(BackendCsvImportController::class, 'importTableWizardAction'),
-			'list'        => array(BackendCsvImportController::class, 'importListWizardAction')
+			'table'       => array(CsvImportController::class, 'importTableWizardAction'),
+			'list'        => array(CsvImportController::class, 'importListWizardAction')
 		),
 		'files' => array
 		(
@@ -135,7 +120,7 @@ $GLOBALS['BE_MOD'] = array
 		'form' => array
 		(
 			'tables'      => array('tl_form', 'tl_form_field'),
-			'option'      => array(BackendCsvImportController::class, 'importOptionWizardAction')
+			'option'      => array(CsvImportController::class, 'importOptionWizardAction')
 		)
 	),
 
@@ -144,15 +129,9 @@ $GLOBALS['BE_MOD'] = array
 	(
 		'themes' => array
 		(
-			'tables'      => array('tl_theme', 'tl_module', 'tl_layout', 'tl_image_size', 'tl_image_size_item'),
+			'tables'      => array('tl_theme', 'tl_module', 'tl_layout', 'tl_image_size', 'tl_image_size_item', 'tl_content'),
 			'importTheme' => array(Theme::class, 'importTheme'),
 			'exportTheme' => array(Theme::class, 'exportTheme'),
-		),
-		'tpl_editor' => array
-		(
-			'tables'      => array('tl_templates'),
-			'new_tpl'     => array('tl_templates', 'addNewTemplate'),
-			'compare'     => array('tl_templates', 'compareTemplate')
 		)
 	),
 
@@ -223,6 +202,12 @@ $GLOBALS['BE_MOD'] = array
 		(
 			'tables'                  => array('tl_undo'),
 			'disablePermissionChecks' => true
+		),
+		'jobs' => array
+		(
+			'tables'                  => array('tl_job'),
+			'disablePermissionChecks' => true,
+			'hideInNavigation' 		  => true,
 		)
 	)
 );
@@ -251,7 +236,7 @@ $GLOBALS['FE_MOD'] = array
 	),
 	'application' => array
 	(
-		'form'           => Form::class,
+		'form'           => ModuleForm::class,
 		'search'         => ModuleSearch::class
 	),
 	'miscellaneous' => array
@@ -270,12 +255,13 @@ $GLOBALS['TL_CTE'] = array
 	'links' => array(),
 	'files' => array(),
 	'media' => array(),
+	'user' => array(),
 	'miscellaneous' => array(),
 	'includes' => array
 	(
 		'article'         => ContentArticle::class,
 		'alias'           => ContentAlias::class,
-		'form'            => Form::class,
+		'form'            => ContentForm::class,
 		'module'          => ContentModule::class,
 	),
 	'legacy' => array
@@ -300,8 +286,8 @@ $GLOBALS['BE_FFL'] = array
 	'radio'                   => RadioButton::class,
 	'radioTable'              => RadioTable::class,
 	'inputUnit'               => InputUnit::class,
-	'trbl'                    => TrblField::class,
 	'chmod'                   => ChmodTable::class,
+	'cud'                     => CudTable::class,
 	'picker'                  => Picker::class,
 	'pageTree'                => PageTree::class,
 	'fileTree'                => FileTree::class,
@@ -316,7 +302,8 @@ $GLOBALS['BE_FFL'] = array
 	'metaWizard'              => MetaWizard::class,
 	'sectionWizard'           => SectionWizard::class,
 	'serpPreview'             => SerpPreview::class,
-	'rootPageDependentSelect' => RootPageDependentSelect::class
+	'rootPageDependentSelect' => RootPageDependentSelect::class,
+	'rowWizard'               => RowWizard::class
 );
 
 // Front end form fields
@@ -336,6 +323,7 @@ $GLOBALS['TL_FFL'] = array
 	'range'         => FormRange::class,
 	'hidden'        => FormHidden::class,
 	'captcha'       => FormCaptcha::class,
+	'altcha'        => FormAltcha::class,
 	'submit'        => FormSubmit::class,
 );
 
@@ -355,7 +343,8 @@ $GLOBALS['TL_PTY'] = array
 $GLOBALS['TL_MAINTENANCE'] = array
 (
 	Crawl::class,
-	PurgeData::class
+	RebuildBackendSearchIndex::class,
+	PurgeData::class,
 );
 
 // Purge jobs
@@ -394,12 +383,12 @@ $GLOBALS['TL_PURGE'] = array
 		'images' => array
 		(
 			'callback' => array(Automator::class, 'purgeImageCache'),
-			'affected' => array(StringUtil::stripRootDir(System::getContainer()->getParameter('contao.image.target_dir')))
+			'affected' => array('%contao.image.target_dir%')
 		),
 		'previews' => array
 		(
 			'callback' => array(Automator::class, 'purgePreviewCache'),
-			'affected' => array(StringUtil::stripRootDir(System::getContainer()->getParameter('contao.image.preview.target_dir')))
+			'affected' => array('%contao.image.preview.target_dir%')
 		),
 		'scripts' => array
 		(
@@ -429,15 +418,6 @@ $GLOBALS['TL_PURGE'] = array
 	)
 );
 
-// Hooks
-$GLOBALS['TL_HOOKS'] = array
-(
-	'getSystemMessages' => array
-	(
-		array(Messages::class, 'languageFallback')
-	)
-);
-
 // Wrapper elements
 $GLOBALS['TL_WRAPPERS'] = array
 (
@@ -458,26 +438,6 @@ $GLOBALS['TL_WRAPPERS'] = array
 		'accordionSingle'
 	),
 	'separator' => array()
-);
-
-// Models
-$GLOBALS['TL_MODELS'] = array(
-	'tl_article' => ArticleModel::class,
-	'tl_content' => ContentModel::class,
-	'tl_files' => FilesModel::class,
-	'tl_form_field' => FormFieldModel::class,
-	'tl_form' => FormModel::class,
-	'tl_image_size_item' => ImageSizeItemModel::class,
-	'tl_image_size' => ImageSizeModel::class,
-	'tl_layout' => LayoutModel::class,
-	'tl_member_group' => MemberGroupModel::class,
-	'tl_member' => MemberModel::class,
-	'tl_module' => ModuleModel::class,
-	'tl_opt_in' => OptInModel::class,
-	'tl_page' => PageModel::class,
-	'tl_theme' => ThemeModel::class,
-	'tl_user_group' => UserGroupModel::class,
-	'tl_user' => UserModel::class
 );
 
 // Other global arrays

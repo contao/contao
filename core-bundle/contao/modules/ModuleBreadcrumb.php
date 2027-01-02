@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\Routing\ResponseContext\HtmlHeadBag\HtmlHeadBag;
 use Contao\CoreBundle\Util\UrlUtil;
 use Symfony\Component\Routing\Exception\ExceptionInterface;
 
@@ -40,7 +41,7 @@ class ModuleBreadcrumb extends Module
 			$objTemplate->title = $this->headline;
 			$objTemplate->id = $this->id;
 			$objTemplate->link = $this->name;
-			$objTemplate->href = StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id)));
+			$objTemplate->href = System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id));
 
 			return $objTemplate->parse();
 		}
@@ -53,7 +54,7 @@ class ModuleBreadcrumb extends Module
 	 */
 	protected function compile()
 	{
-		global $objPage;
+		$objPage = System::getContainer()->get('contao.routing.page_finder')->getCurrentPage();
 
 		$type = null;
 		$pageId = $objPage->id;
@@ -65,7 +66,9 @@ class ModuleBreadcrumb extends Module
 		$request = $container->get('request_stack')->getCurrentRequest();
 
 		// Get all pages up to the root page
-		$objPages = PageModel::findParentsById($objPage->pid);
+		$parents = array_reverse($objPage->trail);
+		array_shift($parents); // Remove current page
+		$objPages = PageModel::findMultipleByIds($parents);
 
 		if ($objPages !== null)
 		{
@@ -87,7 +90,7 @@ class ModuleBreadcrumb extends Module
 				'isRoot'   => true,
 				'isActive' => false,
 				'href'     => (($objFirstPage !== null) ? $this->generateContentUrl($objFirstPage) : UrlUtil::makeAbsolutePath($request?->getBasePath() . '/')),
-				'title'    => StringUtil::specialchars($objPages->pageTitle ?: $objPages->title, true),
+				'title'    => StringUtil::stripInsertTags($objPages->pageTitle ?: $objPages->title),
 				'link'     => $objPages->title,
 				'data'     => (($objFirstPage !== null) ? $objFirstPage->row() : array()),
 			);
@@ -142,7 +145,7 @@ class ModuleBreadcrumb extends Module
 					'isRoot'   => false,
 					'isActive' => false,
 					'href'     => $href,
-					'title'    => StringUtil::specialchars($pages[$i]->pageTitle ?: $pages[$i]->title, true),
+					'title'    => StringUtil::stripInsertTags($pages[$i]->pageTitle ?: $pages[$i]->title),
 					'link'     => $pages[$i]->title,
 					'data'     => $pages[$i]->row(),
 				);
@@ -157,7 +160,7 @@ class ModuleBreadcrumb extends Module
 				'isRoot'   => false,
 				'isActive' => false,
 				'href'     => $this->generateContentUrl($pages[0]),
-				'title'    => StringUtil::specialchars($pages[0]->pageTitle ?: $pages[0]->title, true),
+				'title'    => StringUtil::stripInsertTags($pages[0]->pageTitle ?: $pages[0]->title),
 				'link'     => $pages[0]->title,
 				'data'     => $pages[0]->row(),
 			);
@@ -171,7 +174,7 @@ class ModuleBreadcrumb extends Module
 					'isRoot'   => false,
 					'isActive' => true,
 					'href'     => $this->generateContentUrl($objArticle),
-					'title'    => StringUtil::specialchars($objArticle->title, true),
+					'title'    => StringUtil::stripInsertTags($objArticle->title),
 					'link'     => $objArticle->title,
 					'data'     => $objArticle->row(),
 				);
@@ -181,14 +184,25 @@ class ModuleBreadcrumb extends Module
 		// Active page
 		else
 		{
+			$pageName = null;
+			$pageTitle = null;
+			$responseContext = System::getContainer()->get('contao.routing.response_context_accessor')->getResponseContext();
+
+			if ($responseContext?->has(HtmlHeadBag::class))
+			{
+				$htmlHeadBag = $responseContext->get(HtmlHeadBag::class);
+				$pageName = $htmlHeadBag->getName();
+				$pageTitle = $htmlHeadBag->getTitle();
+			}
+
 			$items[] = array
 			(
 				'isRoot'   => false,
 				'isActive' => true,
 				// Use the current request without query string for the current page (see #3450)
 				'href'     => UrlUtil::makeAbsolutePath($request ?? '', query: ''),
-				'title'    => StringUtil::specialchars($pages[0]->pageTitle ?: $pages[0]->title),
-				'link'     => $pages[0]->title,
+				'title'    => $pageTitle ?: $pages[0]->pageTitle ?: $pageName ?: $pages[0]->title,
+				'link'     => $pageName ?: $pages[0]->title,
 				'data'     => $pages[0]->row(),
 			);
 		}
@@ -209,7 +223,7 @@ class ModuleBreadcrumb extends Module
 			);
 
 			$position = 0;
-			$htmlDecoder = $container->get('contao.string.html_decoder');
+			$insertTagParser = $container->get('contao.insert_tag.parser');
 
 			foreach ($items as $item)
 			{
@@ -224,7 +238,7 @@ class ModuleBreadcrumb extends Module
 					'position' => ++$position,
 					'item' => array(
 						'@id' => $item['href'],
-						'name' => $htmlDecoder->inputEncodedToPlainText($item['link'])
+						'name' => $insertTagParser->replaceInline($item['link'])
 					)
 				);
 			}

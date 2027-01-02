@@ -58,7 +58,7 @@ class PageCandidates extends AbstractCandidates
 
         $candidates[] = '/';
 
-        $queryBuilder->orWhere("type='root' AND (dns=:httpHost OR dns='')");
+        $queryBuilder->orWhere("type = 'root' AND (dns = :httpHost OR dns = '')");
         $queryBuilder->setParameter('httpHost', $httpHost);
 
         return true;
@@ -122,6 +122,7 @@ class PageCandidates extends AbstractCandidates
         }
 
         $this->initialized = true;
+
         $this->urlPrefixes = $this->pageRegistry->getUrlPrefixes();
         $this->urlSuffixes = $this->pageRegistry->getUrlSuffixes();
     }

@@ -31,13 +31,6 @@ class FrontendUser extends User
 	protected $strTable = 'tl_member';
 
 	/**
-	 * Name of the current cookie
-	 * @var string
-	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 6.
-	 */
-	protected $strCookie = 'FE_USER_AUTH';
-
-	/**
 	 * Group login page
 	 * @var string
 	 */
@@ -56,23 +49,17 @@ class FrontendUser extends User
 	protected $roles = array('ROLE_MEMBER');
 
 	/**
-	 * Initialize the object
-	 */
-	protected function __construct()
-	{
-		parent::__construct();
-
-		$this->strIp = Environment::get('ip');
-		$this->strHash = Input::cookie($this->strCookie);
-	}
-
-	/**
 	 * Instantiate a new user object
 	 *
 	 * @return static|User The object instance
+	 *
+	 * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7;
+	 *             get the user from the Symfony security services instead.
 	 */
 	public static function getInstance()
 	{
+		trigger_deprecation('contao/core-bundle', '6.1', 'Calling "%s()" is deprecated and will no longer work in Contao 7. Get the user from the Symfony security services instead.', __METHOD__);
+
 		if (static::$objInstance !== null)
 		{
 			return static::$objInstance;
@@ -185,8 +172,6 @@ class FrontendUser extends User
 			}
 		}
 
-		$GLOBALS['TL_USERNAME'] = $this->username;
-
 		// Make sure that groups is an array
 		if (!\is_array($this->groups))
 		{
@@ -217,5 +202,15 @@ class FrontendUser extends User
 	public function getRoles(): array
 	{
 		return $this->roles;
+	}
+
+	public function getDisplayName(): string
+	{
+		return trim("$this->firstname $this->lastname");
+	}
+
+	public function getPasskeyUserHandle(): string
+	{
+		return 'frontend.' . $this->id;
 	}
 }

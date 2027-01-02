@@ -19,6 +19,7 @@ use Contao\CoreBundle\Tests\TestCase;
 use Contao\PageModel;
 use Doctrine\DBAL\Connection;
 use Nyholm\Psr7\Uri;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpClient\ScopingHttpClient;
@@ -31,19 +32,19 @@ class FactoryTest extends TestCase
 {
     public function testHandlesSubscribersCorrectly(): void
     {
-        $subscriber1 = $this->createMock(EscargotSubscriberInterface::class);
+        $subscriber1 = $this->createStub(EscargotSubscriberInterface::class);
         $subscriber1
             ->method('getName')
             ->willReturn('subscriber-1')
         ;
 
-        $subscriber2 = $this->createMock(EscargotSubscriberInterface::class);
+        $subscriber2 = $this->createStub(EscargotSubscriberInterface::class);
         $subscriber2
             ->method('getName')
             ->willReturn('subscriber-2')
         ;
 
-        $factory = new Factory($this->createMock(Connection::class), $this->mockContaoFramework(), $this->createMock(ContentUrlGenerator::class), new RequestStack());
+        $factory = new Factory($this->createStub(Connection::class), $this->createContaoFrameworkStub(), $this->createStub(ContentUrlGenerator::class), new RequestStack());
         $factory->addSubscriber($subscriber1);
         $factory->addSubscriber($subscriber2);
 
@@ -56,24 +57,23 @@ class FactoryTest extends TestCase
 
     public function testBuildsUriCollectionsCorrectly(): void
     {
-        $rootPage = $this->createMock(PageModel::class);
+        $rootPage = $this->createStub(PageModel::class);
 
-        $pageModelAdapter = $this->mockAdapter(['findPublishedRootPages']);
+        $pageModelAdapter = $this->createAdapterStub(['findPublishedRootPages']);
         $pageModelAdapter
             ->method('findPublishedRootPages')
             ->willReturn([$rootPage])
         ;
 
-        $urlGenerator = $this->createMock(ContentUrlGenerator::class);
+        $urlGenerator = $this->createStub(ContentUrlGenerator::class);
         $urlGenerator
             ->method('generate')
-            ->with($rootPage, [], UrlGeneratorInterface::ABSOLUTE_URL)
-            ->willReturn('https://contao.org')
+            ->willReturnMap([[$rootPage, [], UrlGeneratorInterface::ABSOLUTE_URL, 'https://contao.org']])
         ;
 
         $factory = new Factory(
-            $this->createMock(Connection::class),
-            $this->mockContaoFramework([PageModel::class => $pageModelAdapter]),
+            $this->createStub(Connection::class),
+            $this->createContaoFrameworkStub([PageModel::class => $pageModelAdapter]),
             $urlGenerator,
             new RequestStack(),
             ['https://example.com'],
@@ -92,7 +92,7 @@ class FactoryTest extends TestCase
 
     public function testCreatesEscargotCorrectlyWithNewJobId(): void
     {
-        $subscriber1 = $this->createMock(EscargotSubscriberInterface::class);
+        $subscriber1 = $this->createStub(EscargotSubscriberInterface::class);
         $subscriber1
             ->method('getName')
             ->willReturn('subscriber-1')
@@ -101,7 +101,7 @@ class FactoryTest extends TestCase
         $mockClient = new MockHttpClient();
         $clientFactory = static fn (array $defaultOptions) => $mockClient;
 
-        $factory = new Factory($this->createMock(Connection::class), $this->mockContaoFramework(), $this->createMock(ContentUrlGenerator::class), new RequestStack(), [], [], $clientFactory);
+        $factory = new Factory($this->createStub(Connection::class), $this->createContaoFrameworkStub(), $this->createStub(ContentUrlGenerator::class), new RequestStack(), [], [], $clientFactory);
         $factory->addSubscriber($subscriber1);
 
         $uriCollection = new BaseUriCollection([new Uri('https://contao.org')]);
@@ -112,13 +112,12 @@ class FactoryTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('You have to specify at least one valid subscriber name. Valid subscribers are: subscriber-1');
 
-        $escargot = $factory->create($uriCollection, new InMemoryQueue(), ['subscriber-8']);
-        $this->assertSame(Factory::USER_AGENT, $escargot->getUserAgent());
+        $factory->create($uriCollection, new InMemoryQueue(), ['subscriber-8']);
     }
 
     public function testCreatesEscargotCorrectlyWithExistingJobId(): void
     {
-        $subscriber1 = $this->createMock(EscargotSubscriberInterface::class);
+        $subscriber1 = $this->createStub(EscargotSubscriberInterface::class);
         $subscriber1
             ->method('getName')
             ->willReturn('subscriber-1')
@@ -127,7 +126,7 @@ class FactoryTest extends TestCase
         $mockClient = new MockHttpClient();
         $clientFactory = static fn (array $defaultOptions) => $mockClient;
 
-        $factory = new Factory($this->createMock(Connection::class), $this->mockContaoFramework(), $this->createMock(ContentUrlGenerator::class), new RequestStack(), [], [], $clientFactory);
+        $factory = new Factory($this->createStub(Connection::class), $this->createContaoFrameworkStub(), $this->createStub(ContentUrlGenerator::class), new RequestStack(), [], [], $clientFactory);
         $factory->addSubscriber($subscriber1);
 
         $queue = new InMemoryQueue();
@@ -140,8 +139,7 @@ class FactoryTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('You have to specify at least one valid subscriber name. Valid subscribers are: subscriber-1');
 
-        $escargot = $factory->createFromJobId($jobId, $queue, ['subscriber-8']);
-        $this->assertSame(Factory::USER_AGENT, $escargot->getUserAgent());
+        $factory->createFromJobId($jobId, $queue, ['subscriber-8']);
     }
 
     public function testScopesConfidentialHeadersAutomatically(): void
@@ -176,30 +174,30 @@ class FactoryTest extends TestCase
         $mockClient = new MockHttpClient($expectedRequests);
         $clientFactory = static fn (array $defaultOptions) => $mockClient;
 
-        $rootPage1 = $this->mockClassWithProperties(PageModel::class, ['dns' => 'contao.org']);
-        $rootPage2 = $this->mockClassWithProperties(PageModel::class, ['dns' => 'contao.de']);
+        $rootPage1 = $this->createClassWithPropertiesStub(PageModel::class, ['dns' => 'contao.org']);
+        $rootPage2 = $this->createClassWithPropertiesStub(PageModel::class, ['dns' => 'contao.de']);
 
-        $urlGenerator = $this->createMock(ContentUrlGenerator::class);
+        $urlGenerator = $this->createStub(ContentUrlGenerator::class);
         $urlGenerator
             ->method('generate')
             ->willReturnCallback(static fn (PageModel $rootPage) => 'https://'.$rootPage->dns)
         ;
 
-        $pageModelAdapter = $this->mockAdapter(['findPublishedRootPages']);
+        $pageModelAdapter = $this->createAdapterStub(['findPublishedRootPages']);
         $pageModelAdapter
             ->method('findPublishedRootPages')
             ->willReturn([$rootPage1, $rootPage2])
         ;
 
-        $subscriber1 = $this->createMock(EscargotSubscriberInterface::class);
+        $subscriber1 = $this->createStub(EscargotSubscriberInterface::class);
         $subscriber1
             ->method('getName')
             ->willReturn('subscriber-1')
         ;
 
         $factory = new Factory(
-            $this->createMock(Connection::class),
-            $this->mockContaoFramework([PageModel::class => $pageModelAdapter]),
+            $this->createStub(Connection::class),
+            $this->createContaoFrameworkStub([PageModel::class => $pageModelAdapter]),
             $urlGenerator,
             new RequestStack(),
             ['https://www.foreign-domain.com'],
@@ -228,13 +226,13 @@ class FactoryTest extends TestCase
         $mockClient = new MockHttpClient();
         $clientFactory = static fn (): MockHttpClient => $mockClient;
 
-        $subscriber1 = $this->createMock(EscargotSubscriberInterface::class);
+        $subscriber1 = $this->createStub(EscargotSubscriberInterface::class);
         $subscriber1
             ->method('getName')
             ->willReturn('subscriber-1')
         ;
 
-        $factory = new Factory($this->createMock(Connection::class), $this->mockContaoFramework(), $this->createMock(ContentUrlGenerator::class), new RequestStack(), [], $options, $clientFactory);
+        $factory = new Factory($this->createStub(Connection::class), $this->createContaoFrameworkStub(), $this->createStub(ContentUrlGenerator::class), new RequestStack(), [], $options, $clientFactory);
         $factory->addSubscriber($subscriber1);
 
         $uriCollection = new BaseUriCollection([new Uri('https://contao.org')]);
@@ -243,9 +241,7 @@ class FactoryTest extends TestCase
         $this->assertSame($mockClient, $escargot->getClient());
     }
 
-    /**
-     * @dataProvider provideConfidentialOptions
-     */
+    #[DataProvider('provideConfidentialOptions')]
     public function testStripsConfidentialOptionsFromExternalDomainOptions(array $confidentialOptions): void
     {
         $options = null;
@@ -256,16 +252,16 @@ class FactoryTest extends TestCase
             return new MockHttpClient();
         };
 
-        $subscriber1 = $this->createMock(EscargotSubscriberInterface::class);
+        $subscriber1 = $this->createStub(EscargotSubscriberInterface::class);
         $subscriber1
             ->method('getName')
             ->willReturn('subscriber-1')
         ;
 
         $factory = new Factory(
-            $this->createMock(Connection::class),
-            $this->mockContaoFramework([PageModel::class => $this->mockAdapter(['findPublishedRootPages'])]),
-            $this->createMock(ContentUrlGenerator::class),
+            $this->createStub(Connection::class),
+            $this->createContaoFrameworkStub([PageModel::class => $this->createAdapterStub(['findPublishedRootPages'])]),
+            $this->createStub(ContentUrlGenerator::class),
             new RequestStack(),
             [],
             $confidentialOptions,

@@ -10,11 +10,14 @@
 
 namespace Contao;
 
-use Contao\CommentsBundle\Util\BbCode;
 use Contao\CoreBundle\EventListener\Widget\HttpUrlListener;
 use Contao\CoreBundle\Exception\PageNotFoundException;
+use Contao\CoreBundle\Exception\PageOutOfRangeException;
+use Contao\CoreBundle\Pagination\LegacyTemplatePaginationProxy;
+use Contao\CoreBundle\Pagination\PaginationConfig;
 use Contao\CoreBundle\Util\UrlUtil;
 use Nyholm\Psr7\Uri;
+use Symfony\Component\Mime\Email as EmailMessage;
 
 /**
  * Class Comments
@@ -32,8 +35,6 @@ class Comments extends Frontend
 	 */
 	public function addCommentsToTemplate(FrontendTemplate $objTemplate, \stdClass $objConfig, $strSource, $intParent, $varNotifies)
 	{
-		global $objPage;
-
 		$limit = 0;
 		$offset = 0;
 		$total = 0;
@@ -59,22 +60,23 @@ class Comments extends Frontend
 			}
 
 			// Get the current page
-			$id = 'page_c' . $key . $intParent; // see #4141
-			$page = (int) (Input::get($id) ?? 1);
+			$param = 'page_c' . $key . $intParent; // see #4141
 
-			// Do not index or cache the page if the page number is outside the range
-			if ($page < 1 || $page > max(ceil($total/$objConfig->perPage), 1))
+			try
 			{
-				throw new PageNotFoundException('Page not found: ' . Environment::get('uri'));
+				$pagination = System::getContainer()->get('contao.pagination.factory')->create(new PaginationConfig($param, $total, $objConfig->perPage));
+			}
+			catch (PageOutOfRangeException $e)
+			{
+				throw new PageNotFoundException('Page not found: ' . Environment::get('uri'), previous: $e);
 			}
 
 			// Set limit and offset
-			$limit = $objConfig->perPage;
-			$offset = ($page - 1) * $objConfig->perPage;
+			$limit = $pagination->getPerPage();
+			$offset = $pagination->getOffset();
 
 			// Initialize the pagination menu
-			$objPagination = new Pagination($total, $objConfig->perPage, Config::get('maxPaginationLinks'), $id);
-			$objTemplate->pagination = $objPagination->generate("\n  ");
+			$objTemplate->pagination = new LegacyTemplatePaginationProxy(System::getContainer()->get('twig'), $pagination);
 		}
 
 		$objTemplate->allowComments = true;
@@ -94,6 +96,7 @@ class Comments extends Frontend
 		{
 			$tags = array();
 			$objPartial = new FrontendTemplate($objConfig->template ?: 'com_default');
+			$objPage = System::getContainer()->get('contao.routing.page_finder')->getCurrentPage();
 
 			while ($objComments->next())
 			{
@@ -105,19 +108,23 @@ class Comments extends Frontend
 
 				$objPartial->datim = Date::parse($objPage->datimFormat, $objComments->date);
 				$objPartial->date = Date::parse($objPage->dateFormat, $objComments->date);
-				$objPartial->by = $GLOBALS['TL_LANG']['MSC']['com_by'];
 				$objPartial->id = 'c' . $objComments->id;
 				$objPartial->timestamp = $objComments->date;
 				$objPartial->datetime = date('Y-m-d\TH:i:sP', $objComments->date);
 				$objPartial->addReply = false;
 
+				// Backwards compatibility
+				$objPartial->by = $GLOBALS['TL_LANG']['MSC']['com_by'];
+
 				// Reply
 				if ($objComments->addReply && $objComments->reply && ($objAuthor = UserModel::findById($objComments->author)))
 				{
 					$objPartial->addReply = true;
-					$objPartial->rby = $GLOBALS['TL_LANG']['MSC']['com_reply'];
-					$objPartial->reply = System::getContainer()->get('contao.insert_tag.parser')->replace($objComments->reply);
+					$objPartial->reply = $objComments->reply;
 					$objPartial->author = $objAuthor;
+
+					// Backwards compatibility
+					$objPartial->rby = $GLOBALS['TL_LANG']['MSC']['com_reply'];
 				}
 
 				$arrComments[] = $objPartial->parse();
@@ -133,12 +140,14 @@ class Comments extends Frontend
 		}
 
 		$objTemplate->comments = $arrComments;
+		$objTemplate->commentsTotal = $limit ? $gtotal : $total;
+
+		// Backwards compatibility
 		$objTemplate->hlcText = $GLOBALS['TL_LANG']['MSC']['comments'];
 		$objTemplate->addComment = $GLOBALS['TL_LANG']['MSC']['addComment'];
 		$objTemplate->name = $GLOBALS['TL_LANG']['MSC']['com_name'];
 		$objTemplate->email = $GLOBALS['TL_LANG']['MSC']['com_email'];
 		$objTemplate->website = $GLOBALS['TL_LANG']['MSC']['com_website'];
-		$objTemplate->commentsTotal = $limit ? $gtotal : $total;
 
 		// Add a form to create new comments
 		$this->renderCommentForm($objTemplate, $objConfig, $strSource, $intParent, $varNotifies);
@@ -155,10 +164,14 @@ class Comments extends Frontend
 	 */
 	protected function renderCommentForm(FrontendTemplate $objTemplate, \stdClass $objConfig, $strSource, $intParent, $varNotifies)
 	{
+		$security = System::getContainer()->get('security.helper');
+
 		// Access control
-		if ($objConfig->requireLogin && !System::getContainer()->get('contao.security.token_checker')->hasFrontendUser())
+		if ($objConfig->requireLogin && !$security->isGranted('ROLE_MEMBER'))
 		{
 			$objTemplate->requireLogin = true;
+
+			// Backwards compatibility
 			$objTemplate->login = $GLOBALS['TL_LANG']['MSC']['com_login'];
 
 			return;
@@ -172,7 +185,7 @@ class Comments extends Frontend
 			return;
 		}
 
-		$user = FrontendUser::getInstance();
+		$user = $security->getUser();
 
 		// Form fields
 		$arrFields = array
@@ -181,7 +194,7 @@ class Comments extends Frontend
 			(
 				'name'      => 'name',
 				'label'     => $GLOBALS['TL_LANG']['MSC']['com_name'],
-				'value'     => trim($user->firstname . ' ' . $user->lastname),
+				'value'     => $user instanceof FrontendUser ? trim($user->firstname . ' ' . $user->lastname) : '',
 				'inputType' => 'text',
 				'eval'      => array('mandatory'=>true, 'maxlength'=>64)
 			),
@@ -189,16 +202,16 @@ class Comments extends Frontend
 			(
 				'name'      => 'email',
 				'label'     => $GLOBALS['TL_LANG']['MSC']['com_email'],
-				'value'     => $user->email,
+				'value'     => $user instanceof FrontendUser ? $user->email : '',
 				'inputType' => 'text',
-				'eval'      => array('rgxp'=>'email', 'mandatory'=>true, 'maxlength'=>255, 'decodeEntities'=>true)
+				'eval'      => array('rgxp'=>'email', 'mandatory'=>true, 'maxlength'=>255)
 			),
 			'website' => array
 			(
 				'name'      => 'website',
 				'label'     => $GLOBALS['TL_LANG']['MSC']['com_website'],
 				'inputType' => 'text',
-				'eval'      => array('rgxp'=>HttpUrlListener::RGXP_NAME, 'maxlength'=>128, 'decodeEntities'=>true)
+				'eval'      => array('rgxp'=>HttpUrlListener::RGXP_NAME, 'maxlength'=>128)
 			)
 		);
 
@@ -270,9 +283,11 @@ class Comments extends Frontend
 		}
 
 		$objTemplate->fields = $arrWidgets;
-		$objTemplate->submit = $GLOBALS['TL_LANG']['MSC']['com_submit'];
 		$objTemplate->formId = $strFormId;
 		$objTemplate->hasError = $doNotSubmit;
+
+		// Backwards compatibility
+		$objTemplate->submit = $GLOBALS['TL_LANG']['MSC']['com_submit'];
 
 		$session = System::getContainer()->get('request_stack')->getSession();
 
@@ -299,27 +314,12 @@ class Comments extends Frontend
 			}
 
 			// Do not parse any tags in the comment
-			$strComment = StringUtil::specialchars(trim($arrWidgets['comment']->value));
+			$strComment = trim($arrWidgets['comment']->value);
 
 			// Remove multiple line feeds
 			$strComment = preg_replace('@\n\n+@', "\n\n", $strComment);
 
-			// Parse BBCode
-			if ($objConfig->bbcode)
-			{
-				$strComment = $this->parseBbCode($strComment);
-			}
-
-			// Prevent cross-site request forgeries
-			$strComment = preg_replace('/(href|src|on[a-z]+)="[^"]*(contao\/main\.php|typolight\/main\.php|javascript|vbscri?pt|script|alert|document|cookie|window)[^"]*"+/i', '$1="#"', $strComment);
-
-			$intMember = 0;
-
-			if (System::getContainer()->get('contao.security.token_checker')->hasFrontendUser())
-			{
-				$intMember = FrontendUser::getInstance()->id;
-			}
-
+			$intMember = $user instanceof FrontendUser ? $user->id : 0;
 			$time = time();
 
 			// Prepare the record
@@ -332,7 +332,7 @@ class Comments extends Frontend
 				'email'     => $arrWidgets['email']->value,
 				'website'   => $strWebsite,
 				'member'    => $intMember,
-				'comment'   => $this->convertLineFeeds($strComment),
+				'comment'   => $strComment,
 				'ip'        => Environment::get('ip'),
 				'date'      => $time,
 				'published' => ($objConfig->moderate ? '' : 1)
@@ -358,17 +358,12 @@ class Comments extends Frontend
 			}
 
 			// Prepare the notification mail
-			$objEmail = new Email();
-			$objEmail->from = $GLOBALS['TL_ADMIN_EMAIL'] ?? null;
-			$objEmail->fromName = $GLOBALS['TL_ADMIN_NAME'] ?? null;
-			$objEmail->subject = \sprintf($GLOBALS['TL_LANG']['MSC']['com_subject'], Idna::decode(Environment::get('host')));
-
-			// Convert the comment to plain text
-			$strComment = strip_tags($strComment);
-			$strComment = StringUtil::decodeEntities($strComment);
+			$objEmail = new EmailMessage()
+				->subject(\sprintf($GLOBALS['TL_LANG']['MSC']['com_subject'], Idna::decode(Environment::get('host'))))
+			;
 
 			// Add the comment details
-			$objEmail->text = \sprintf(
+			$strText = \sprintf(
 				$GLOBALS['TL_LANG']['MSC']['com_message'],
 				$arrSet['name'] . ' (' . $arrSet['email'] . ')',
 				$strComment,
@@ -379,17 +374,19 @@ class Comments extends Frontend
 			// Add a moderation hint to the e-mail (see #7478)
 			if ($objConfig->moderate)
 			{
-				$objEmail->text .= "\n" . $GLOBALS['TL_LANG']['MSC']['com_moderated'] . "\n";
+				$strText .= "\n" . $GLOBALS['TL_LANG']['MSC']['com_moderated'] . "\n";
 			}
 
+			$objEmail->text($strText);
+
 			// Do not send notifications twice
-			if (\is_array($varNotifies))
+			$arrNotifies = array_values(array_filter(array_unique((array) $varNotifies)));
+
+			if ($arrNotifies)
 			{
-				$objEmail->sendTo(array_unique($varNotifies));
-			}
-			elseif ($varNotifies)
-			{
-				$objEmail->sendTo($varNotifies); // see #5443
+				$objEmail->to(...$arrNotifies);
+
+				System::getContainer()->get('mailer')->send($objEmail);
 			}
 
 			// Pending for approval
@@ -407,71 +404,6 @@ class Comments extends Frontend
 	}
 
 	/**
-	 * Replace bbcode and return the HTML string
-	 *
-	 * @param string $strComment
-	 *
-	 * @return string
-	 */
-	public function parseBbCode($strComment)
-	{
-		return (new BbCode())->toHtml($strComment);
-	}
-
-	/**
-	 * Convert line feeds to <br /> tags
-	 *
-	 * @param string $strComment
-	 *
-	 * @return string
-	 */
-	public function convertLineFeeds($strComment)
-	{
-		$strComment = preg_replace('/\r?\n/', '<br>', $strComment);
-
-		// Use paragraphs to generate new lines
-		if (strncmp('<p>', $strComment, 3) !== 0)
-		{
-			$strComment = '<p>' . $strComment . '</p>';
-		}
-
-		$arrReplace = array
-		(
-			'@<br>\s?<br>\s?@' => "</p>\n<p>", // Convert two linebreaks into a new paragraph
-			'@\s?<br></p>@'    => '</p>',      // Remove BR tags before closing P tags
-			'@<p><div@'        => '<div',      // Do not nest DIVs inside paragraphs
-			'@</div></p>@'     => '</div>'     // Do not nest DIVs inside paragraphs
-		);
-
-		return preg_replace(array_keys($arrReplace), array_values($arrReplace), $strComment);
-	}
-
-	/**
-	 * Purge subscriptions that have not been activated within 24 hours
-	 *
-	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 6;
-	 *             use CommentsNotifyModel::findExpiredSubscriptions() instead.
-	 */
-	public function purgeSubscriptions()
-	{
-		trigger_deprecation('contao/comments-bundle', '5.0', 'Calling "%s()" has been deprecated and will no longer work in Contao 6. Use "CommentsNotifyModel::findExpiredSubscriptions()" instead.', __METHOD__);
-
-		$objNotify = CommentsNotifyModel::findExpiredSubscriptions();
-
-		if ($objNotify === null)
-		{
-			return;
-		}
-
-		while ($objNotify->next())
-		{
-			$objNotify->delete();
-		}
-
-		System::getContainer()->get('monolog.logger.contao.cron')->info('Purged the unactivated comment subscriptions');
-	}
-
-	/**
 	 * Add the subscription and send the activation mail (double opt-in)
 	 *
 	 * @param CommentsModel $objComment
@@ -480,7 +412,7 @@ class Comments extends Frontend
 	{
 		$objNotify = CommentsNotifyModel::findBySourceParentAndEmail($objComment->source, $objComment->parent, $objComment->email);
 
-		// The subscription exists already
+		// The subscription already exists
 		if ($objNotify !== null)
 		{
 			return;
@@ -578,7 +510,7 @@ class Comments extends Frontend
 	 */
 	public static function notifyCommentsSubscribers(CommentsModel $objComment)
 	{
-		// Notified already
+		// Already notified
 		if ($objComment->notified)
 		{
 			return;
@@ -610,12 +542,13 @@ class Comments extends Frontend
 				// Prepare the URL
 				$strUrl = UrlUtil::makeAbsolute(UrlUtil::makeAbsolutePath($objNotify->url), $baseUrl);
 
-				$objEmail = new Email();
-				$objEmail->from = $GLOBALS['TL_ADMIN_EMAIL'] ?? null;
-				$objEmail->fromName = $GLOBALS['TL_ADMIN_NAME'] ?? null;
-				$objEmail->subject = \sprintf($GLOBALS['TL_LANG']['MSC']['com_notifySubject'], Idna::decode(Environment::get('host')));
-				$objEmail->text = \sprintf($GLOBALS['TL_LANG']['MSC']['com_notifyMessage'], $objNotify->name, $strUrl . '#c' . $objComment->id, $strUrl . '?token=' . $objNotify->tokenRemove);
-				$objEmail->sendTo($objNotify->email);
+				$objEmail = new EmailMessage()
+					->to($objNotify->email)
+					->subject(\sprintf($GLOBALS['TL_LANG']['MSC']['com_notifySubject'], Idna::decode(Environment::get('host'))))
+					->text(\sprintf($GLOBALS['TL_LANG']['MSC']['com_notifyMessage'], $objNotify->name, $strUrl . '#c' . $objComment->id, $strUrl . '?token=' . $objNotify->tokenRemove))
+				;
+
+				System::getContainer()->get('mailer')->send($objEmail);
 			}
 		}
 

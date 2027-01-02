@@ -14,6 +14,7 @@ namespace Contao\CoreBundle\Routing;
 
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestMatcherInterface;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Event\KernelEvent;
 
 class ScopeMatcher
@@ -23,7 +24,10 @@ class ScopeMatcher
      */
     public function __construct(
         private readonly RequestMatcherInterface $backendMatcher,
+        private readonly RequestMatcherInterface $backendApiMatcher,
         private readonly RequestMatcherInterface $frontendMatcher,
+        private readonly RequestMatcherInterface $frontendApiMatcher,
+        private readonly RequestStack $requestStack,
     ) {
     }
 
@@ -42,18 +46,76 @@ class ScopeMatcher
         return $event->isMainRequest() && $this->isFrontendRequest($event->getRequest());
     }
 
-    public function isContaoRequest(Request $request): bool
+    public function isContaoRequest(Request|null $request = null): bool
     {
+        $request ??= $this->requestStack->getCurrentRequest();
+
         return $this->isBackendRequest($request) || $this->isFrontendRequest($request);
     }
 
-    public function isBackendRequest(Request $request): bool
+    public function isBackendRequest(Request|null $request = null): bool
     {
+        $request ??= $this->requestStack->getCurrentRequest();
+
+        if (!$request) {
+            return false;
+        }
+
+        return $this->backendMatcher->matches($request) || $this->backendApiMatcher->matches($request);
+    }
+
+    public function isBackendUiRequest(Request|null $request = null): bool
+    {
+        $request ??= $this->requestStack->getCurrentRequest();
+
+        if (!$request) {
+            return false;
+        }
+
         return $this->backendMatcher->matches($request);
     }
 
-    public function isFrontendRequest(Request $request): bool
+    public function isBackendApiRequest(Request|null $request = null): bool
     {
+        $request ??= $this->requestStack->getCurrentRequest();
+
+        if (!$request) {
+            return false;
+        }
+
+        return $this->backendApiMatcher->matches($request);
+    }
+
+    public function isFrontendRequest(Request|null $request = null): bool
+    {
+        $request ??= $this->requestStack->getCurrentRequest();
+
+        if (!$request) {
+            return false;
+        }
+
+        return $this->frontendMatcher->matches($request) || $this->frontendApiMatcher->matches($request);
+    }
+
+    public function isFrontendUiRequest(Request|null $request = null): bool
+    {
+        $request ??= $this->requestStack->getCurrentRequest();
+
+        if (!$request) {
+            return false;
+        }
+
         return $this->frontendMatcher->matches($request);
+    }
+
+    public function isFrontendApiRequest(Request|null $request = null): bool
+    {
+        $request ??= $this->requestStack->getCurrentRequest();
+
+        if (!$request) {
+            return false;
+        }
+
+        return $this->frontendApiMatcher->matches($request);
     }
 }

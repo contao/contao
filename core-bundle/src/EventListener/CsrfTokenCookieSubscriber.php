@@ -88,9 +88,9 @@ class CsrfTokenCookieSubscriber implements EventSubscriberInterface
             // (defaults to 32)
             KernelEvents::REQUEST => ['onKernelRequest', 36],
             // The priority must be higher than the one of the make-response-private listener
-            // (defaults to -1012) and lower than the one of the session listener (defaults
-            // to -1000)
-            KernelEvents::RESPONSE => ['onKernelResponse', -1006],
+            // (defaults to -2048) and lower than the one of the session listener (defaults
+            // to -1000) and lower than the one of the profiler listener (defaults to -1024)
+            KernelEvents::RESPONSE => ['onKernelResponse', -2000],
             ConsoleEvents::COMMAND => ['onCommand', 36],
         ];
     }
@@ -115,10 +115,8 @@ class CsrfTokenCookieSubscriber implements EventSubscriberInterface
         );
 
         // Check if any of the remaining request cookies is not a CSRF cookie
-        foreach ($requestCookies as $key => $value) {
-            if (!$this->isCsrfCookie($key, $value)) {
-                return true;
-            }
+        if (array_any($requestCookies, fn ($value, $key) => !$this->isCsrfCookie($key, $value))) {
+            return true;
         }
 
         // Check if there are any unexpired cookies remaining in the response

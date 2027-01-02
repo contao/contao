@@ -14,8 +14,10 @@ use Contao\CoreBundle\Doctrine\DBAL\Types\BinaryStringType;
 use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Exception\NotFoundException;
 use Contao\CoreBundle\Exception\ResponseException;
+use Contao\CoreBundle\Pagination\PaginationConfig;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\DataContainer\UpdateAction;
+use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\CoreBundle\Util\UrlUtil;
 use Doctrine\DBAL\Types\BinaryType;
 use Doctrine\DBAL\Types\BlobType;
@@ -73,7 +75,7 @@ class Versions extends Controller
 
 		if (!isset($GLOBALS['TL_DCA'][$strTable]))
 		{
-			throw new \InvalidArgumentException(\sprintf('"%s" is not a valid table', StringUtil::specialchars($strTable)));
+			throw new \InvalidArgumentException(\sprintf('"%s" is not a valid table', $strTable));
 		}
 
 		$this->strTable = $strTable;
@@ -223,8 +225,16 @@ class Versions extends Controller
 			$strDescription = $data['subject'];
 		}
 
+		$length = System::getContainer()
+			->get('database_connection')
+			->createSchemaManager()
+			->introspectTableByUnquotedName('tl_version')
+			->getColumn('description')
+			->getLength()
+		;
+
 		$db = Database::getInstance();
-		$strDescription = mb_substr($strDescription, 0, System::getContainer()->get('database_connection')->createSchemaManager()->listTableColumns('tl_version')['description']->getLength());
+		$strDescription = mb_substr($strDescription, 0, $length);
 
 		$intId = $db
 			->prepare("INSERT INTO tl_version (pid, tstamp, version, fromTable, username, userid, description, editUrl, active, data) VALUES (?, ?, IFNULL((SELECT MAX(version) FROM (SELECT version FROM tl_version WHERE pid=? AND fromTable=?) v), 0) + 1, ?, ?, ?, ?, ?, 1, ?)")
@@ -337,7 +347,8 @@ class Versions extends Controller
 			throw new NotFoundException('Cannot load record "' . $this->strTable . '.id=' . $this->intPid . '".');
 		}
 
-		$newData = array_filter($data, static fn ($value, $field) => !\array_key_exists($field, $currentRecord) || $currentRecord[$field] !== $value, ARRAY_FILTER_USE_BOTH);
+		$newData = System::getContainer()->get('contao.data_container.virtual_fields_handler')->expandFields($data, $this->strTable);
+		$newData = array_filter($newData, static fn ($value, $field) => !\array_key_exists($field, $currentRecord) || $currentRecord[$field] !== $value, ARRAY_FILTER_USE_BOTH);
 		$security = System::getContainer()->get('security.helper');
 
 		foreach (array_keys($newData) as $field)
@@ -487,6 +498,11 @@ class Versions extends Controller
 				$objDcaExtractor = DcaExtractor::getInstance($this->strTable);
 				$arrFields = $objDcaExtractor->getFields();
 
+				// Expand virtual fields
+				$virtualFieldsHandler = System::getContainer()->get('contao.data_container.virtual_fields_handler');
+				$to = $virtualFieldsHandler->expandFields($to, $this->strTable);
+				$from = $virtualFieldsHandler->expandFields($from, $this->strTable);
+
 				// Find the changed fields and highlight the changes
 				foreach (array_keys(array_merge($to, $from)) as $k)
 				{
@@ -580,13 +596,6 @@ class Versions extends Controller
 							$from[$k] = Date::parse(Config::get('datimFormat'), $from[$k] ?: '');
 						}
 
-						// Decode entities if the "decodeEntities" flag is not set (see #360)
-						if (empty($GLOBALS['TL_DCA'][$this->strTable]['fields'][$k]['eval']['decodeEntities']))
-						{
-							$to[$k] = StringUtil::decodeEntities($to[$k]);
-							$from[$k] = StringUtil::decodeEntities($from[$k]);
-						}
-
 						// Convert strings into arrays
 						if (!\is_array($to[$k]))
 						{
@@ -637,11 +646,13 @@ class Versions extends Controller
 		$objTemplate->versions = $arrVersions;
 		$objTemplate->to = $intTo;
 		$objTemplate->from = $intFrom;
-		$objTemplate->showLabel = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['showDifferences']);
-		$objTemplate->theme = Backend::getTheme();
-		$objTemplate->language = $GLOBALS['TL_LANGUAGE'];
-		$objTemplate->title = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['showDifferences']);
+		$objTemplate->host = Backend::getDecodedHostname();
 		$objTemplate->charset = System::getContainer()->getParameter('kernel.charset');
+
+		// Backwards compatibility
+		$objTemplate->showLabel = $GLOBALS['TL_LANG']['MSC']['showDifferences'];
+		$objTemplate->language = $GLOBALS['TL_LANGUAGE'];
+		$objTemplate->title = $GLOBALS['TL_LANG']['MSC']['showDifferences'];
 
 		throw new ResponseException($objTemplate->getResponse());
 	}
@@ -680,7 +691,7 @@ class Versions extends Controller
 <select name="version" class="tl_select">' . $versions . '
 </select>
 <button type="submit" name="showVersion" id="showVersion" class="tl_submit">' . $GLOBALS['TL_LANG']['MSC']['restore'] . '</button>
-<a href="' . Backend::addToUrl('versions=1&amp;popup=1') . '" title="' . StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['showDifferences']) . '" onclick="Backend.openModalIframe({\'title\':\'' . StringUtil::specialchars(str_replace(array('\\', "'"), array('\\\\', "\\'"), \sprintf($GLOBALS['TL_LANG']['MSC']['recordOfTable'], $this->intPid, $this->strTable)), false, true) . '\',\'url\':this.href});return false">' . Image::getHtml('diff.svg') . '</a>
+<a href="' . StringUtil::ampersand(Backend::addToUrl('versions=1&popup=1')) . '" onclick="Backend.openModalIframe({\'title\':\'' . StringUtil::specialchars(str_replace(array('\\', "'"), array('\\\\', "\\'"), \sprintf($GLOBALS['TL_LANG']['MSC']['recordOfTable'], $this->intPid, $this->strTable))) . '\',\'url\':this.href});return false">' . Image::getHtml('diff.svg', $GLOBALS['TL_LANG']['MSC']['showDifferences']) . '</a>
 </div>
 </form>
 
@@ -696,36 +707,48 @@ class Versions extends Controller
 	public static function addToTemplate(BackendTemplate $objTemplate)
 	{
 		$arrVersions = array();
+		$params = array();
 
-		$objUser = BackendUser::getInstance();
-		$params = $objUser->isAdmin ? array() : array($objUser->id);
+		$security = System::getContainer()->get('security.helper');
+		$isAdmin = $security->isGranted('ROLE_ADMIN');
+
+		if (!$isAdmin)
+		{
+			$user = $security->getUser();
+			$params[] = $user instanceof BackendUser ? $user->id : 0;
+		}
 
 		$objDatabase = Database::getInstance();
 
 		// Get the total number of versions
-		$objTotal = $objDatabase->prepare("SELECT COUNT(*) AS count FROM tl_version WHERE editUrl IS NOT NULL" . (!$objUser->isAdmin ? " AND userid=?" : ""))
+		$objTotal = $objDatabase->prepare("SELECT COUNT(*) AS count FROM tl_version WHERE editUrl IS NOT NULL" . (!$isAdmin ? " AND userid=?" : ""))
 								->execute(...$params);
 
-		$intLast   = ceil($objTotal->count / 15);
-		$intPage   = max(1, min(Input::get('vp') ?? 1, $intLast));
-		$intOffset = ($intPage - 1) * 15;
+		$pagination = System::getContainer()->get('contao.pagination.factory')->create(
+			(new PaginationConfig('vp', $objTotal->count, 15))
+				->withIgnoreOutOfBounds()
+				->withPageRange(7)
+		);
+
+		$intOffset = $pagination->getOffset();
 
 		// Create the pagination menu
-		$objPagination = new Pagination($objTotal->count, 15, 7, 'vp', new BackendTemplate('be_pagination'));
-		$objTemplate->pagination = $objPagination->generate();
+		$objTemplate->pagination = System::getContainer()->get('twig')->render('@Contao/backend/component/_pagination.html.twig', array('pagination' => $pagination));
 
 		// Get the versions
-		$objVersions = $objDatabase->prepare("SELECT pid, tstamp, version, fromTable, username, userid, description, editUrl, active FROM tl_version WHERE editUrl IS NOT NULL" . (!$objUser->isAdmin ? " AND userid=?" : "") . " ORDER BY tstamp DESC, pid, version DESC")
+		$objVersions = $objDatabase->prepare("SELECT pid, tstamp, version, fromTable, username, userid, description, editUrl, active FROM tl_version WHERE editUrl IS NOT NULL" . (!$isAdmin ? " AND userid=?" : "") . " ORDER BY tstamp DESC, pid, version DESC")
 								   ->limit(15, $intOffset)
 								   ->execute(...$params);
 
 		$security = System::getContainer()->get('security.helper');
 		$request = System::getContainer()->get('request_stack')->getCurrentRequest();
+		$urlGenerator = System::getContainer()->get('router');
+		$translator = System::getContainer()->get('translator');
 
 		while ($objVersions->next())
 		{
 			// Hide profile changes if the user does not have access to the "user" module (see #1309)
-			if (!$objUser->isAdmin && $objVersions->fromTable == 'tl_user' && !$security->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_MODULE, 'user'))
+			if ($objVersions->fromTable == 'tl_user' && !$security->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_MODULE, 'user'))
 			{
 				continue;
 			}
@@ -747,7 +770,7 @@ class Versions extends Controller
 					$arrRow['editUrl'] = preg_replace('/id=[^&]+/', 'id=' . $filesModel->path, $arrRow['editUrl']);
 				}
 
-				$arrRow['editUrl'] = $request->getBasePath() . '/' . preg_replace(array('/&(amp;)?popup=1/', '/&(amp;)?rt=[^&]+/'), array('', '&amp;rt=' . htmlspecialchars(System::getContainer()->get('contao.csrf.token_manager')->getDefaultTokenValue(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5)), StringUtil::ampersand(ltrim($arrRow['editUrl'], '/')));
+				$arrRow['editUrl'] = $request->getBasePath() . '/' . preg_replace(array('/&(amp;)?popup=1/', '/&(amp;)?rt=[^&]+/'), array('', '&rt=' . htmlspecialchars(System::getContainer()->get('contao.csrf.token_manager')->getDefaultTokenValue(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5)), ltrim($arrRow['editUrl'], '/'));
 			}
 
 			$arrVersions[] = $arrRow;
@@ -769,13 +792,44 @@ class Versions extends Controller
 			{
 				// Probably a disabled module
 				unset($arrVersions[$k]);
+				continue;
 			}
 
 			// Skip deleted files (see #8480)
 			if (($v['fromTable'] ?? null) == 'tl_files' && ($arrVersions[$k]['deleted'] ?? null))
 			{
 				unset($arrVersions[$k]);
+				continue;
 			}
+
+			$operations = System::getContainer()->get('contao.data_container.operations_builder')->initialize('tl_version');
+
+			if ($arrVersions[$k]['deleted'] ?? null)
+			{
+				$operations->append(array(
+					'label' => $translator->trans('MSC.restore', array(), 'contao_default'),
+					'href' => $urlGenerator->generate('contao_backend', array('do' => 'undo')),
+					'icon' => 'undo.svg',
+					'attribtues' => new HtmlAttributes('data-contao--deeplink-target="primary"'),
+				));
+			}
+			else
+			{
+				$operations->append(array(
+					'label' => $translator->trans('MSC.editElement', array(), 'contao_default'),
+					'href' => $v['editUrl'] ?? null,
+					'icon' => ($v['editUrl'] ?? null) ? 'edit.svg' : 'edit--disabled.svg',
+				));
+
+				$operations->append(array(
+					'label' => $translator->trans('MSC.showDifferences', array(), 'contao_default'),
+					'href' => $v['to'] > 1 ? $v['editUrl'] . '&from=' . $v['from'] . '&to=' . $v['to'] . '&versions=1' ?? null : null,
+					'icon' => $v['to'] > 1 ? 'diff.svg' : 'diff--disabled.svg',
+					'attributes' => (new HtmlAttributes())->set('onclick', "Backend.openModalIframe({title:'" . $translator->trans('MSC.recordOfTable', array($v['pid'], $v['fromTable']), 'contao_default') . "',url:`\${this.href}&popup=1`});return false"),
+				));
+			}
+
+			$arrVersions[$k]['operations'] = $operations;
 		}
 
 		$objTemplate->versions = $arrVersions;
@@ -798,13 +852,15 @@ class Versions extends Controller
 
 		parse_str($request->server->get('QUERY_STRING'), $pairs);
 
-		unset($pairs['rt'], $pairs['ref'], $pairs['revise']);
+		unset($pairs['rt'], $pairs['revise']);
 
 		// Adjust the URL of the "personal data" module (see #7987)
 		if (isset($pairs['do']) && $pairs['do'] == 'login')
 		{
+			$user = System::getContainer()->get('security.helper')->getUser();
+
 			$pairs['do'] = 'user';
-			$pairs['id'] = BackendUser::getInstance()->id;
+			$pairs['id'] = $user instanceof BackendUser ? $user->id : 0;
 		}
 
 		if (isset($pairs['act']))
@@ -869,7 +925,7 @@ class Versions extends Controller
 	}
 
 	/**
-	 * Implode a multi-dimensional array recursively
+	 * Implode a multidimensional array recursively
 	 *
 	 * @param mixed   $var
 	 * @param boolean $binary

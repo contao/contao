@@ -58,7 +58,7 @@ class PictureFactory implements PictureFactoryInterface
         private readonly bool $bypassCache,
         private readonly array $imagineOptions,
     ) {
-        $this->preserveMetadataFields = (new ResizeOptions())->getPreserveCopyrightMetadata();
+        $this->preserveMetadataFields = new ResizeOptions()->getPreserveCopyrightMetadata();
     }
 
     public function setDefaultDensities(string $densities): static
@@ -101,7 +101,7 @@ class PictureFactory implements PictureFactoryInterface
             && !isset($this->predefinedSizes[$size[2]])
             && 1 === substr_count($size[2], '_')
         ) {
-            trigger_deprecation('contao/core-bundle', '5.0', 'Using the legacy resize mode "%s" has been deprecated and will no longer work in Contao 6.', $size[2]);
+            trigger_deprecation('contao/core-bundle', '5.0', 'Using the legacy resize mode "%s" is deprecated and will no longer work in Contao 7.', $size[2]);
 
             $image->setImportantPart($this->imageFactory->getImportantPartFromLegacyMode($image, $size[2]));
             $size[2] = ResizeConfiguration::MODE_CROP;
@@ -205,14 +205,8 @@ class PictureFactory implements PictureFactoryInterface
 
                         foreach (explode(';', $formatsString) as $format) {
                             [$source, $targets] = explode(':', $format, 2);
-                            $targets = explode(',', $targets);
 
-                            if (!isset($formats[$source])) {
-                                $formats[$source] = $targets;
-                                continue;
-                            }
-
-                            $formats[$source] = array_unique([...$formats[$source], ...$targets]);
+                            $formats[$source] = array_unique([...($formats[$source] ?? []), ...explode(',', $targets)]);
 
                             usort(
                                 $formats[$source],
@@ -231,6 +225,14 @@ class PictureFactory implements PictureFactoryInterface
 
                     if ($imageSizes->lazyLoading) {
                         $attributes['loading'] = 'lazy';
+                    }
+
+                    if ($imageSizes->fetchPriority) {
+                        $attributes['fetchpriority'] = $imageSizes->fetchPriority;
+                    }
+
+                    if ($imageSizes->decoding) {
+                        $attributes['decoding'] = $imageSizes->decoding;
                     }
                 }
 
@@ -261,6 +263,7 @@ class PictureFactory implements PictureFactoryInterface
 
                 $config->setSize($this->createConfigItem($imageSizes));
                 $config->setFormats($imageSizes['formats'] ?? []);
+
                 $options->setSkipIfDimensionsMatch($imageSizes['skipIfDimensionsMatch'] ?? false);
 
                 $options->setPreserveCopyrightMetadata([
@@ -281,6 +284,14 @@ class PictureFactory implements PictureFactoryInterface
 
                 if (!empty($imageSizes['lazyLoading'])) {
                     $attributes['loading'] = 'lazy';
+                }
+
+                if (!empty($imageSizes['fetchPriority'])) {
+                    $attributes['fetchpriority'] = (string) $imageSizes['fetchPriority'];
+                }
+
+                if (!empty($imageSizes['decoding'])) {
+                    $attributes['decoding'] = (string) $imageSizes['decoding'];
                 }
 
                 if (\count($imageSizes['items']) > 0) {

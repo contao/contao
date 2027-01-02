@@ -7,11 +7,11 @@
       </trans-unit>
       <trans-unit id="MOD.article.0">
         <source>Articles</source>
-        <target>Yazılar</target>
+        <target>Makaleler</target>
       </trans-unit>
       <trans-unit id="MOD.article.1">
         <source>Manage articles and content elements</source>
-        <target>Yazı ve içerik bileşenlerini yönetin</target>
+        <target>Makale ve içerik bileşenlerini yönetin</target>
       </trans-unit>
       <trans-unit id="MOD.form.0">
         <source>Forms</source>
@@ -40,6 +40,14 @@
       <trans-unit id="MOD.page.1">
         <source>Set up the pages of your website(s)</source>
         <target>Sitelerinizin sayfalarını kurun</target>
+      </trans-unit>
+      <trans-unit id="MOD.template_studio.0">
+        <source>Template Studio</source>
+        <target>Kalıp stüdyosu</target>
+      </trans-unit>
+      <trans-unit id="MOD.template_studio.1">
+        <source>Add or edit Twig templates</source>
+        <target>Twig kalıpları ekleyin ya da düzenleyin</target>
       </trans-unit>
       <trans-unit id="MOD.tpl_editor.0">
         <source>Templates</source>
@@ -153,6 +161,14 @@
         <source>Restore deleted records</source>
         <target>Silinmiş kayıtları geri yükleyin</target>
       </trans-unit>
+      <trans-unit id="MOD.jobs.0">
+        <source>Jobs</source>
+        <target>Görevler</target>
+      </trans-unit>
+      <trans-unit id="MOD.jobs.1">
+        <source>Overview of the system jobs</source>
+        <target>Sistem görevleri özeti</target>
+      </trans-unit>
       <trans-unit id="MOD.login.0">
         <source>User profile</source>
         <target>Kullanıcı profili</target>
@@ -192,6 +208,10 @@
       <trans-unit id="MOD.tl_module">
         <source>Front end modules</source>
         <target>Ön yüz modülleri</target>
+      </trans-unit>
+      <trans-unit id="MOD.elements">
+        <source>Content elements</source>
+        <target>İçerik bileşenleri</target>
       </trans-unit>
       <trans-unit id="MOD.modules">
         <source>Front end modules</source>
@@ -267,11 +287,11 @@
       </trans-unit>
       <trans-unit id="FMD.articlenav.0">
         <source>Article navigation</source>
-        <target>Yazı gezinmesi</target>
+        <target>Makale gezinmesi</target>
       </trans-unit>
       <trans-unit id="FMD.articlenav.1">
         <source>Generates a pagination menu to navigate articles</source>
-        <target>Yazılarda gezinmek için bir sayfalama menüsü oluşturur</target>
+        <target>Makalelerde gezinmek için bir sayfalandırma menüsü oluşturur</target>
       </trans-unit>
       <trans-unit id="FMD.sitemap.0">
         <source>HTML sitemap</source>
@@ -292,6 +312,14 @@
       <trans-unit id="FMD.login.1">
         <source>Generates a login form</source>
         <target>Bir oturum açma formu oluşturur</target>
+      </trans-unit>
+      <trans-unit id="FMD.logout.0">
+        <source>Automatic logout</source>
+        <target>Otomatik oturum kapatma</target>
+      </trans-unit>
+      <trans-unit id="FMD.logout.1">
+        <source>Automatically logs out a member</source>
+        <target>Bir üyenin oturumunu otomatik olarak kapatır</target>
       </trans-unit>
       <trans-unit id="FMD.personalData.0">
         <source>Personal data</source>
@@ -355,11 +383,11 @@
       </trans-unit>
       <trans-unit id="FMD.articlelist.0">
         <source>Article list</source>
-        <target>Yazı listesi</target>
+        <target>Makale listesi</target>
       </trans-unit>
       <trans-unit id="FMD.articlelist.1">
         <source>Generates a list of articles of a column</source>
-        <target>Bir sutunun yazı listesini oluşturur</target>
+        <target>Bir sutunun makale listesini oluşturur</target>
       </trans-unit>
       <trans-unit id="FMD.miscellaneous">
         <source>Miscellaneous</source>

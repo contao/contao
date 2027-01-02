@@ -21,13 +21,14 @@ use Symfony\Component\Filesystem\Path;
  */
 class CombinedFileDumper implements DumperInterface
 {
-    private string $header = "<?php\n"; // add a line-break to prevent the "unexpected $end" error
+    private FileCombiner $combiner;
 
     public function __construct(
         private readonly Filesystem $filesystem,
-        private readonly LoaderInterface $loader,
+        LoaderInterface $loader,
         private readonly string $cacheDir,
     ) {
+        $this->combiner = new FileCombiner($loader);
     }
 
     /**
@@ -35,22 +36,14 @@ class CombinedFileDumper implements DumperInterface
      */
     public function setHeader(string $header): void
     {
-        if (!str_starts_with($header, '<?php')) {
-            throw new \InvalidArgumentException('The file header must start with an opening PHP tag.');
-        }
-
-        $this->header = $header;
+        $this->combiner = $this->combiner->withHeader($header);
     }
 
     public function dump(array|string $files, string $cacheFile, array $options = []): void
     {
-        $buffer = $this->header;
-        $type = $options['type'] ?? null;
+        $cachePath = Path::join($this->cacheDir, $cacheFile);
+        $content = $this->combiner->combine($files, $cachePath, $options['type'] ?? null);
 
-        foreach ((array) $files as $file) {
-            $buffer .= $this->loader->load($file, $type);
-        }
-
-        $this->filesystem->dumpFile(Path::join($this->cacheDir, $cacheFile), $buffer);
+        $this->filesystem->dumpFile($cachePath, $content);
     }
 }

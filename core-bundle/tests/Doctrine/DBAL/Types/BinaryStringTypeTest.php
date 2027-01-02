@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Doctrine\DBAL\Types;
 
 use Contao\CoreBundle\Doctrine\DBAL\Types\BinaryStringType;
-use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Types\Type;
 use PHPUnit\Framework\TestCase;
 
@@ -39,17 +39,15 @@ class BinaryStringTypeTest extends TestCase
         $fieldDefinition = ['fixed' => true];
 
         $platform = $this
-            ->getMockBuilder(AbstractPlatform::class)
+            ->getMockBuilder(MySQLPlatform::class)
             ->onlyMethods(['getBinaryTypeDeclarationSQL', 'getBlobTypeDeclarationSQL'])
-            ->getMockForAbstractClass()
+            ->getMock()
         ;
-
         $platform
             ->expects($this->once())
             ->method('getBinaryTypeDeclarationSQL')
             ->willReturn('BINARY(255)')
         ;
-
         $platform
             ->expects($this->never())
             ->method('getBlobTypeDeclarationSQL')
@@ -63,16 +61,14 @@ class BinaryStringTypeTest extends TestCase
         $fieldDefinition = ['fixed' => false];
 
         $platform = $this
-            ->getMockBuilder(AbstractPlatform::class)
+            ->getMockBuilder(MySQLPlatform::class)
             ->onlyMethods(['getBinaryTypeDeclarationSQL', 'getBlobTypeDeclarationSQL'])
-            ->getMockForAbstractClass()
+            ->getMock()
         ;
-
         $platform
             ->expects($this->never())
             ->method('getBinaryTypeDeclarationSQL')
         ;
-
         $platform
             ->expects($this->once())
             ->method('getBlobTypeDeclarationSQL')
@@ -84,11 +80,6 @@ class BinaryStringTypeTest extends TestCase
 
     public function testReturnsTheCorrectName(): void
     {
-        $this->assertSame(BinaryStringType::NAME, $this->type->getName());
-    }
-
-    public function testRequiresAnSqlCommentHintForTheCustomType(): void
-    {
-        $this->assertTrue($this->type->requiresSQLCommentHint($this->getMockForAbstractClass(AbstractPlatform::class)));
+        $this->assertSame(BinaryStringType::NAME, Type::getTypeRegistry()->lookupName($this->type));
     }
 }

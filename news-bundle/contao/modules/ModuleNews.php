@@ -91,7 +91,7 @@ abstract class ModuleNews extends Module
 		$objArchive = NewsArchiveModel::findById($objArticle->pid);
 		$objTemplate->archive = $objArchive;
 		$objTemplate->count = $intCount; // see #5708
-		$objTemplate->text = '';
+		$objTemplate->text = Template::once(static fn (): string => '');
 		$objTemplate->hasTeaser = false;
 		$objTemplate->hasReader = true;
 		$objTemplate->author = null; // see #6827
@@ -114,8 +114,8 @@ abstract class ModuleNews extends Module
 		// Display the "read more" button for external/article links
 		if ($objArticle->source != 'default')
 		{
-			$objTemplate->text = true;
-			$objTemplate->hasText = null !== $url;
+			$objTemplate->text = Template::once(static fn (): bool => true);
+			$objTemplate->hasText = Template::once(static fn (): bool => null !== $url);
 			$objTemplate->hasReader = false;
 		}
 
@@ -124,7 +124,7 @@ abstract class ModuleNews extends Module
 		{
 			$id = $objArticle->id;
 
-			$objTemplate->text = Template::once(function () use ($id) {
+			$objTemplate->text = Template::once(function () use ($id): string {
 				$strText = '';
 				$objElement = ContentModel::findPublishedByPidAndTable($id, 'tl_news');
 
@@ -139,13 +139,12 @@ abstract class ModuleNews extends Module
 				return $strText;
 			});
 
-			$objTemplate->hasText = null === $url ? false : Template::once(static function () use ($objArticle) {
-				return ContentModel::countPublishedByPidAndTable($objArticle->id, 'tl_news') > 0;
+			$objTemplate->hasText = Template::once(static function () use ($url, $objArticle): bool {
+				return null !== $url && ContentModel::countPublishedByPidAndTable($objArticle->id, 'tl_news') > 0;
 			});
 		}
 
-		global $objPage;
-
+		$objPage = System::getContainer()->get('contao.routing.page_finder')->getCurrentPage();
 		$objTemplate->date = Date::parse($objPage->datimFormat, $objArticle->date);
 
 		if ($objAuthor = UserModel::findById($objArticle->author))
@@ -205,7 +204,7 @@ abstract class ModuleNews extends Module
 				// set by the news list and news archive modules (see #5851).
 				if ($intCount > 0 && !$figure->getLinkHref())
 				{
-					$linkTitle = StringUtil::specialchars(\sprintf($GLOBALS['TL_LANG']['MSC']['readMore'], $objArticle->headline), true);
+					$linkTitle = StringUtil::stripInsertTags(\sprintf($GLOBALS['TL_LANG']['MSC']['readMore'], $objArticle->headline));
 
 					$figure = $figureBuilder
 						->setLinkHref($objTemplate->link)
@@ -257,7 +256,7 @@ abstract class ModuleNews extends Module
 
 		if ($objArchive?->protected)
 		{
-			$strBuffer = "\n<!-- indexer::stop -->" . $strBuffer . "<!-- indexer::continue -->\n";
+			$strBuffer = "\n<!-- indexer::stop --><!-- indexer::protected -->" . $strBuffer . "<!-- indexer::continue -->\n";
 		}
 
 		return $strBuffer;

@@ -28,18 +28,19 @@ class EscargotSchemaProviderTest extends TestCase
     public function testCrawlQueueCanUseGeneratedSchema(): void
     {
         $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
-        $factory = new Factory($connection, $this->mockContaoFramework(), $this->createStub(ContentUrlGenerator::class), new RequestStack());
-        $provider = new EscargotSchemaProvider($factory);
+        $factory = new Factory($connection, $this->createContaoFrameworkStub(), $this->createStub(ContentUrlGenerator::class), new RequestStack());
         $schema = new Schema();
 
+        $provider = new EscargotSchemaProvider($factory);
         $provider->appendToSchema($schema);
 
         foreach ($schema->toSql($connection->getDatabasePlatform()) as $sql) {
             $connection->executeStatement($sql);
         }
 
-        $queue = $factory->createDoctrineQueue();
         $uri = new Uri('https://contao.org/');
+
+        $queue = $factory->createDoctrineQueue();
         $jobId = $queue->createJobId(new BaseUriCollection([$uri]));
 
         $this->assertTrue(Uuid::isValid($jobId));

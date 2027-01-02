@@ -77,20 +77,22 @@ class MaintenanceModeCommand extends Command
 
     private function enable(string $templateName, string $templateVars): void
     {
+        // Change the error template namespace for backwards compatibility (see #8195)
+        if ('@ContaoCore/Error/service_unavailable.html.twig' === $templateName && !$this->twig->getLoader()->exists($templateName)) {
+            $templateName = '@Contao/error/service_unavailable.html.twig';
+        }
+
         // Render the template and write it to maintenance.html
         $this->filesystem->dumpFile(
             $this->maintenanceFilePath,
 
-            $this->twig->render(
-                $templateName,
-                [
-                    'statusCode' => 503,
-                    'language' => 'en',
-                    'template' => $templateName,
-                    'defaultLabels' => $this->generateDefaultLabels(),
-                    ...json_decode($templateVars, true, 512, JSON_THROW_ON_ERROR),
-                ],
-            ),
+            $this->twig->render($templateName, [
+                'statusCode' => 503,
+                'language' => 'en',
+                'template' => $templateName,
+                'defaultLabels' => $this->generateDefaultLabels(),
+                ...json_decode($templateVars, true, 512, JSON_THROW_ON_ERROR),
+            ]),
         );
     }
 
@@ -125,6 +127,9 @@ class MaintenanceModeCommand extends Command
         }
     }
 
+    /**
+     * @return array<string, non-empty-array<string, string>>
+     */
     private function generateDefaultLabels(): array
     {
         $labels = [];

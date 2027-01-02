@@ -31,16 +31,12 @@ class ServiceArgumentsTest extends FunctionalTestCase
     {
         $container = $this->getContainer();
 
-        if (!$container instanceof Container) {
-            $this->fail(\sprintf('Expected container to be of class %s, got %s', Container::class, $container::class));
-        }
-
         $files = Finder::create()
             ->files()
             ->name('*.yaml')
             ->path('config')
             ->exclude('vendor')
-            ->in(\dirname(__DIR__, 3))
+            ->in(glob(\dirname(__DIR__, 3).'/*-bundle', GLOB_ONLYDIR))
         ;
 
         foreach ($files as $file) {
@@ -107,6 +103,10 @@ class ServiceArgumentsTest extends FunctionalTestCase
                         $this->assertContains(\Closure::class, $typeNames, \sprintf('Argument %s of %s should be \Closure but found %s.', $i, $serviceId, implode('|', $typeNames)));
                         break;
 
+                    case 'service':
+                        $this->assertTrue(is_a($argument->getValue()['class'], implode('|', $typeNames), true), \sprintf('Argument %s of %s should be %s but found %s.', $i, $serviceId, implode('|', $typeNames), $argument->getValue()['class']));
+                        break;
+
                     case 'tagged_iterator':
                         if (\in_array('iterable', $typeNames, true)) {
                             $this->assertContains('iterable', $typeNames, \sprintf('Argument %s of %s should be an iterable but found %s.', $i, $serviceId, implode('|', $typeNames)));
@@ -123,7 +123,6 @@ class ServiceArgumentsTest extends FunctionalTestCase
                         break;
 
                     case 'abstract':
-                    case 'service':
                         // noop
                         break;
 
@@ -242,29 +241,20 @@ class ServiceArgumentsTest extends FunctionalTestCase
         // Only warn about missing types if the constructor is in a Contao class
         if (
             !str_starts_with($class, 'Contao\\')
-            || !str_starts_with((new \ReflectionMethod($class, '__construct'))->class, 'Contao\\')
+            || !str_starts_with(new \ReflectionMethod($class, '__construct')->class, 'Contao\\')
         ) {
             return;
         }
 
         if ($argument) {
-            $this->addWarning(\sprintf('Argument %s of "%s" (value: %s) does not have a type.', $i, $serviceId, $argument));
+            $this->fail(\sprintf('Argument %s of "%s" (value: %s) does not have a type.', $i, $serviceId, $argument));
         } else {
-            $this->addWarning(\sprintf('Argument %s of "%s" does not have a type.', $i, $serviceId));
+            $this->fail(\sprintf('Argument %s of "%s" does not have a type.', $i, $serviceId));
         }
     }
 
     private function assertContainsInstanceOf(string $class, array $typeNames, string $message = ''): void
     {
-        $found = false;
-
-        foreach ($typeNames as $typeName) {
-            if (is_a($class, $typeName, true)) {
-                $found = true;
-                break;
-            }
-        }
-
-        $this->assertTrue($found, $message);
+        $this->assertTrue(array_any($typeNames, static fn ($typeName) => is_a($class, $typeName, true)), $message);
     }
 }

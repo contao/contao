@@ -12,9 +12,15 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Filesystem\Dbafs;
 
+use Contao\CoreBundle\File\LocalizedValue;
 use Contao\CoreBundle\Filesystem\Dbafs\ChangeSet\ChangeSet;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\Context;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\HashGeneratorInterface;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\Localized;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\LocalizedMetadataMapper;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataChangeSet;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataField;
+use Contao\CoreBundle\Filesystem\Dbafs\Metadata\MetadataMapperInterface;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
@@ -29,7 +35,7 @@ use Symfony\Contracts\Service\ResetInterface;
 /**
  * @phpstan-type DatabasePaths array<string|int, self::RESOURCE_FILE|self::RESOURCE_DIRECTORY>
  * @phpstan-type FilesystemPaths \Generator<string, self::RESOURCE_*>
- * @phpstan-type Record array{isFile: bool, path: string, lastModified: ?int, fileSize: ?int, mimeType: ?string, extra: ExtraMetadata}
+ * @phpstan-type Record array{isFile: bool, path: string, lastModified: ?int, fileSize: ?int, mimeType: ?string, extra: ExtraMetadata, legacyFields: array<string, MetadataField>}
  *
  * @phpstan-import-type CreateItemDefinition from ChangeSet
  * @phpstan-import-type UpdateItemDefinition from ChangeSet
@@ -50,6 +56,10 @@ class Dbafs implements DbafsInterface, ResetInterface
     private const RESOURCE_DOES_NOT_EXIST = -1;
 
     private const PATH_SUFFIX_SHALLOW_DIRECTORY = '//';
+
+    private const array RESERVED_COLUMNS = ['id', 'pid', 'uuid', 'path', 'hash', 'lastmodified', 'type'];
+
+    private const array LEGACY_TL_FILES_COLUMNS = ['extension', 'found', 'name', 'tstamp'];
 
     private string $dbPathPrefix = '';
 
@@ -75,6 +85,21 @@ class Dbafs implements DbafsInterface, ResetInterface
     private array $pathById = [];
 
     /**
+     * @var array<string, MetadataField>|null
+     */
+    private array|null $metadataFields = null;
+
+    /**
+     * @var array<string, true>
+     */
+    private array $mappedColumns = [];
+
+    /**
+     * @var list<array{mapper: MetadataMapperInterface, fields: array<string, MetadataField>, columns: array<string, int>}>
+     */
+    private array $metadataMappers = [];
+
+    /**
      * @internal Use the "contao.filesystem.dbafs_factory" service to create new instances.
      */
     public function __construct(
@@ -84,6 +109,59 @@ class Dbafs implements DbafsInterface, ResetInterface
         private readonly VirtualFilesystemInterface $filesystem,
         private readonly string $table,
     ) {
+    }
+
+    public function addMetadataMapper(MetadataMapperInterface $mapper): void
+    {
+        if (null !== $this->metadataFields) {
+            throw new \LogicException('Cannot register a metadata mapper after the metadata fields have been resolved.');
+        }
+
+        $columns = $mapper->getColumns();
+        $mappedColumns = $this->mappedColumns;
+
+        foreach ($columns as $column) {
+            if ($this->isReservedColumn($column)) {
+                throw new \LogicException(\sprintf('The metadata column "%s" is a reserved name.', $column));
+            }
+
+            $key = strtolower($column);
+
+            if (isset($mappedColumns[$key])) {
+                throw new \LogicException(\sprintf('The metadata column "%s" is already mapped.', $column));
+            }
+
+            $mappedColumns[$key] = true;
+        }
+
+        $this->mappedColumns = $mappedColumns;
+        $this->metadataMappers[] = ['mapper' => $mapper, 'fields' => [], 'columns' => array_flip($columns)];
+    }
+
+    public function getMetadataFields(): array
+    {
+        if (null !== $this->metadataFields) {
+            return $this->metadataFields;
+        }
+
+        // Resolving DCA fields can initialize the Contao framework. Defer this until
+        // metadata is needed so the filesystem can be constructed safely.
+        $fields = [];
+
+        foreach ($this->metadataMappers as $index => $mapping) {
+            $this->metadataMappers[$index]['fields'] = [];
+
+            foreach ($mapping['mapper']->getFields() as $field) {
+                if (isset($fields[$field->name])) {
+                    throw new \LogicException(\sprintf('The metadata field "%s" is already mapped.', $field->name));
+                }
+
+                $fields[$field->name] = $field;
+                $this->metadataMappers[$index]['fields'][$field->name] = $field;
+            }
+        }
+
+        return $this->metadataFields = $fields;
     }
 
     public function setDatabasePathPrefix(string $prefix): void
@@ -134,10 +212,13 @@ class Dbafs implements DbafsInterface, ResetInterface
         return null;
     }
 
+    /**
+     * @return \Generator<FilesystemItem>
+     */
     public function getRecords(string $path, bool $deep = false): \Generator
     {
         $path = Path::join($this->dbPathPrefix, $path);
-        $table = $this->connection->quoteIdentifier($this->table);
+        $table = $this->connection->quoteSingleIdentifier($this->table);
 
         $searchLiteral = '' !== $path ? "$path/%" : '%';
 
@@ -164,36 +245,79 @@ class Dbafs implements DbafsInterface, ResetInterface
         }
     }
 
-    public function setExtraMetadata(string $path, ExtraMetadata $metadata): void
+    public function computeExtraMetadataChangeSet(string $path, ExtraMetadata $metadata): MetadataChangeSet
     {
-        if (!$this->getRecord($path)) {
+        if (!$record = $this->getRecord($path)) {
             throw new \InvalidArgumentException(\sprintf('Record for path "%s" does not exist.', $path));
         }
 
-        $row = [
-            'uuid' => $uuid = array_flip($this->pathByUuid)[$path],
-            'path' => $path,
-        ];
+        $fields = $this->getMetadataFields() + $this->records[$path]['legacyFields'];
 
-        $columnFilter = array_flip($this->getExtraMetadataColumns());
-        $event = new StoreDbafsMetadataEvent($this->table, $row, $metadata);
+        foreach (array_intersect_key($metadata->all(), $fields) as $name => $value) {
+            if ($fields[$name]->type instanceof Localized && !$value instanceof LocalizedValue) {
+                throw new \InvalidArgumentException(\sprintf('The metadata field "%s" requires a LocalizedValue.', $name));
+            }
 
-        $this->eventDispatcher->dispatch($event);
-
-        // Filter columns again before performing the query
-        if ($data = array_intersect_key($event->getRow(), $columnFilter)) {
-            $this->connection->update($this->table, $data, ['uuid' => $uuid]);
+            if (!$fields[$name]->type instanceof Localized && $value instanceof LocalizedValue) {
+                throw new \InvalidArgumentException(\sprintf('The metadata field "%s" is not localized.', $name));
+            }
         }
 
-        // Update the cache
-        $this->records[$path]['extra'] = $event->getExtraMetadata();
+        return new MetadataChangeSet($record->getExtraMetadata(), $metadata, $fields);
+    }
+
+    public function applyExtraMetadataChangeSet(string $path, MetadataChangeSet $changeSet): void
+    {
+        if (!$uuid = $this->getRecord($path)?->getUuid()?->toBinary()) {
+            throw new \InvalidArgumentException(\sprintf('Record for path "%s" does not exist.', $path));
+        }
+
+        $legacyFields = $this->records[$path]['legacyFields'];
+        $changed = array_flip(array_column($changeSet->changes, 'field'));
+        $data = [];
+
+        foreach ($this->metadataMappers as $mapping) {
+            $fields = $mapping['fields'];
+
+            if ($mapping['mapper'] instanceof LocalizedMetadataMapper) {
+                $fields = [...$fields, ...$legacyFields];
+            }
+
+            if (!array_intersect_key($fields, $changed)) {
+                continue;
+            }
+
+            $values = array_intersect_key($changeSet->after->all(), $fields);
+            $columns = $mapping['mapper']->toDatabase(new ExtraMetadata($values));
+
+            if ($unknown = array_diff_key($columns, $mapping['columns'])) {
+                throw new \LogicException(\sprintf('Undeclared metadata column "%s".', array_key_first($unknown)));
+            }
+
+            $data = [...$data, ...$columns];
+        }
+
+        // TODO: Remove in Contao 7
+        if ($this->eventDispatcher->hasListeners(StoreDbafsMetadataEvent::class)) {
+            trigger_deprecation('contao/core-bundle', '6.1', 'Listening to the "%s" event is deprecated and will no longer work in Contao 7. Use "%s::toDatabase()" instead.', StoreDbafsMetadataEvent::class, MetadataMapperInterface::class);
+
+            $data += $this->getLegacyMetadataUpdates($path, $uuid, $changeSet->after);
+        }
+
+        if ($data) {
+            $this->connection->update($this->table, $data, ['uuid' => $uuid]);
+
+            // Reload the values after storage conversions.
+            unset($this->records[$path]);
+        }
     }
 
     /**
-     * Reset the internal record cache.
+     * Clear cached records and resolved metadata fields.
      */
     public function reset(): void
     {
+        $this->metadataFields = null;
         $this->records = [];
         $this->pathByUuid = [];
         $this->pathById = [];
@@ -203,7 +327,7 @@ class Dbafs implements DbafsInterface, ResetInterface
     {
         [$searchPaths, $parentPaths] = $this->getNormalizedSearchPaths(...$paths);
 
-        // Gather all needed information from the database and filesystem
+        // Gather all information from the database and filesystem
         [$dbPaths, $allDbHashesByPath, $allLastModifiedByPath, $allUuidsByPath] = $this->getDatabaseEntries($searchPaths, $parentPaths);
         $filesystemIterator = $this->getFilesystemPaths($searchPaths, $parentPaths);
 
@@ -226,6 +350,7 @@ class Dbafs implements DbafsInterface, ResetInterface
 
             $record['path'] = $itemToUpdate->getNewPath();
             unset($this->records[$path]);
+
             $this->records[$itemToUpdate->getNewPath()] = $record;
 
             $this->pathById[array_search($path, $this->pathById, true)] = $itemToUpdate->getNewPath();
@@ -250,7 +375,7 @@ class Dbafs implements DbafsInterface, ResetInterface
     {
         [$searchPaths, $parentPaths] = $this->getNormalizedSearchPaths(...$paths);
 
-        // Gather all needed information from the database and filesystem
+        // Gather all information from the database and filesystem
         [$dbPaths, $allDbHashesByPath, $allLastModifiedByPath] = $this->getDatabaseEntries($searchPaths, $parentPaths);
         $filesystemIterator = $this->getFilesystemPaths($searchPaths, $parentPaths);
 
@@ -274,8 +399,9 @@ class Dbafs implements DbafsInterface, ResetInterface
             $record['path'],
             isset($record['lastModified']) ? (int) $record['lastModified'] : null,
             isset($record['fileSize']) ? (int) $record['fileSize'] : null,
-            $record['mimeType'] ?? null,
-            new ExtraMetadata([...$record['extra']->all(), ...['uuid' => Uuid::fromBinary($uuid)]]),
+            $record['mimeType'],
+            $record['extra'],
+            Uuid::fromBinary($uuid),
         );
     }
 
@@ -300,7 +426,7 @@ class Dbafs implements DbafsInterface, ResetInterface
         $itemsToDelete = $dbPaths;
 
         // We keep a list of hashes and names of traversed child elements indexed by
-        // their directory path, so that we are later able to compute the directory hash
+        // their directory path so that we are later able to compute the directory hash
         $dirHashesParts = [];
         $lastModifiedUpdates = [];
 
@@ -316,7 +442,7 @@ class Dbafs implements DbafsInterface, ResetInterface
 
                 // Allow falling back (= skip hashing) to the existing hash if useLastModified is
                 // enabled, and we already got an existing timestamp
-                $fallback = $this->useLastModified && null !== $oldLastModified ? $oldHash : null;
+                $fallback = $this->useLastModified && null !== $oldLastModified && $oldHash ? $oldHash : null;
 
                 $hashContext = new Context($fallback, $oldLastModified);
                 $this->hashGenerator->hashFileContent($this->filesystem, $path, $hashContext);
@@ -448,7 +574,7 @@ class Dbafs implements DbafsInterface, ResetInterface
     private function loadRecordByUuid(string $uuid): void
     {
         $row = $this->connection->fetchAssociative(
-            \sprintf('SELECT * FROM %s WHERE uuid=?', $this->connection->quoteIdentifier($this->table)),
+            \sprintf('SELECT * FROM %s WHERE uuid = ?', $this->connection->quoteSingleIdentifier($this->table)),
             [$uuid],
         );
 
@@ -464,7 +590,7 @@ class Dbafs implements DbafsInterface, ResetInterface
     private function loadRecordById(int $id): void
     {
         $row = $this->connection->fetchAssociative(
-            \sprintf('SELECT * FROM %s WHERE id=?', $this->connection->quoteIdentifier($this->table)),
+            \sprintf('SELECT * FROM %s WHERE id = ?', $this->connection->quoteSingleIdentifier($this->table)),
             [$id],
         );
 
@@ -480,7 +606,7 @@ class Dbafs implements DbafsInterface, ResetInterface
     private function loadRecordByPath(string $path): void
     {
         $row = $this->connection->fetchAssociative(
-            \sprintf('SELECT * FROM %s WHERE path=?', $this->connection->quoteIdentifier($this->table)),
+            \sprintf('SELECT * FROM %s WHERE path = ?', $this->connection->quoteSingleIdentifier($this->table)),
             [$this->convertToDatabasePath($path)],
         );
 
@@ -501,14 +627,47 @@ class Dbafs implements DbafsInterface, ResetInterface
         $path = $this->convertToFilesystemPath($row['path']);
         $isFile = 'file' === $row['type'];
 
-        $event = new RetrieveDbafsMetadataEvent($this->table, $row);
-        $this->eventDispatcher->dispatch($event);
+        $declared = $this->getMetadataFields();
+        $values = [];
+        $legacyFields = [];
+
+        foreach ($this->metadataMappers as $mapping) {
+            $fields = $mapping['mapper']->fromDatabase(array_intersect_key($row, $mapping['columns']))->all();
+
+            if ($unknown = array_diff_key($fields, $mapping['fields'])) {
+                // Older tl_files.meta entries may outlive their DCA definition.
+                if (!$mapping['mapper'] instanceof LocalizedMetadataMapper || array_intersect_key($unknown, $declared)) {
+                    throw new \LogicException(\sprintf('Undeclared metadata field "%s".', array_key_first($unknown)));
+                }
+
+                foreach (array_keys($unknown) as $name) {
+                    $legacyFields[$name] = new MetadataField($name, Localized::of('string'));
+                }
+            }
+
+            $values = [...$values, ...$fields];
+        }
+
+        $metadata = new ExtraMetadata($values);
+
+        // TODO: Remove in Contao 7
+        if ($this->eventDispatcher->hasListeners(RetrieveDbafsMetadataEvent::class)) {
+            trigger_deprecation('contao/core-bundle', '6.1', 'Listening to the "%s" event is deprecated and will no longer work in Contao 7. Use "%s::fromDatabase()" instead.', RetrieveDbafsMetadataEvent::class, MetadataMapperInterface::class);
+
+            $event = new RetrieveDbafsMetadataEvent($this->table, $row, $metadata);
+            $this->eventDispatcher->dispatch($event);
+            $metadata = $event->getExtraMetadata();
+        }
 
         /** @phpstan-var Record $record */
         $record = [
             'isFile' => $isFile,
             'path' => $path,
-            'extra' => $event->getExtraMetadata(),
+            'lastModified' => null,
+            'fileSize' => null,
+            'mimeType' => null,
+            'extra' => $metadata,
+            'legacyFields' => $legacyFields,
         ];
 
         if ($this->useLastModified) {
@@ -577,7 +736,7 @@ class Dbafs implements DbafsInterface, ResetInterface
             $newUuid = Uuid::v1()->toBinary();
 
             if ($itemToCreate->isDirectory()) {
-                // Add new UUID to lookup, so that child entries will be able to reference it
+                // Add new UUID to lookup so that child entries will be able to reference it
                 $allUuidsByPath[$itemToCreate->getPath()] = $newUuid;
             }
 
@@ -606,7 +765,7 @@ class Dbafs implements DbafsInterface, ResetInterface
         }
 
         if ($inserts) {
-            $table = $this->connection->quoteIdentifier($this->table);
+            $table = $this->connection->quoteSingleIdentifier($this->table);
             $columns = \sprintf('`%s`', implode('`, `', array_keys($inserts[0]))); // "uuid", "pid", …
             $placeholders = \sprintf('(%s)', implode(', ', array_fill(0, \count($inserts[0]), '?'))); // (?, ?, …, ?)
 
@@ -680,7 +839,7 @@ class Dbafs implements DbafsInterface, ResetInterface
     /**
      * Loads paths from the database that should be considered when synchronizing.
      *
-     * This includes all parent directories and - in case of directories - all
+     * This includes all parent directories and - in the case of directories - all
      * resources that reside in it.
      *
      * This method also builds lookup tables for hashes, "last modified" timestamps
@@ -730,12 +889,12 @@ class Dbafs implements DbafsInterface, ResetInterface
     private function fetchSyncRows(array $searchPaths, array $parentDirectories): array
     {
         $sql = \sprintf(
-            "SELECT path, uuid, hash, IF(type='folder', 1, 0), %s FROM %s",
+            "SELECT path, uuid, hash, IF(type = 'folder', 1, 0), %s FROM %s",
             $this->useLastModified ? 'lastModified' : 'NULL',
-            $this->connection->quoteIdentifier($this->table),
+            $this->connection->quoteSingleIdentifier($this->table),
         );
 
-        // In cases we cannot optimize the conditions, return all results
+        // In case we cannot optimize the conditions, return all results
         if (1 !== \count($searchPaths) || '' === $searchPaths[0] || str_ends_with($searchPaths[0], self::PATH_SUFFIX_SHALLOW_DIRECTORY)) {
             return $this->connection->fetchAllNumeric($sql);
         }
@@ -755,6 +914,7 @@ class Dbafs implements DbafsInterface, ResetInterface
             $directory = $this->convertToDatabasePath($directory);
             $prefix = $platform->escapeStringForLike($directory, '\\').'/';
             $conditions[] = '(path LIKE ? AND path NOT LIKE ?)';
+
             array_push($parameters, $prefix.'%', $prefix.'%/%');
         }
 
@@ -1004,19 +1164,38 @@ class Dbafs implements DbafsInterface, ResetInterface
         return [$searchPaths, $parentPaths];
     }
 
-    private function getExtraMetadataColumns(): array
+    private function isReservedColumn(string $column): bool
     {
-        $columns = array_map(
-            static fn (Column $column): string => $column->getName(),
-            $this->connection->createSchemaManager()->listTableColumns($this->table),
+        $column = strtolower($column);
+
+        return \in_array($column, self::RESERVED_COLUMNS, true)
+            || ('tl_files' === $this->table && \in_array($column, self::LEGACY_TL_FILES_COLUMNS, true));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function getLegacyMetadataUpdates(string $path, string $uuid, ExtraMetadata $metadata): array
+    {
+        $event = new StoreDbafsMetadataEvent($this->table, ['uuid' => $uuid, 'path' => $path], $metadata);
+        $this->eventDispatcher->dispatch($event);
+
+        $data = array_filter(
+            $event->getRow(),
+            fn (string $column): bool => !$this->isReservedColumn($column) && !isset($this->mappedColumns[strtolower($column)]),
+            ARRAY_FILTER_USE_KEY,
         );
 
-        $defaultFields = [
-            'id', 'pid', 'uuid', 'path',
-            'hash', 'lastModified', 'type',
-            'extension', 'found', 'name', 'tstamp',
-        ];
+        if (!$data) {
+            return [];
+        }
 
-        return array_diff($columns, $defaultFields);
+        // Legacy listeners do not declare their columns, so check them against the schema.
+        $columns = array_map(
+            static fn (Column $column): string => $column->getObjectName()->getIdentifier()->getValue(),
+            $this->connection->createSchemaManager()->introspectTableColumnsByUnquotedName($this->table),
+        );
+
+        return array_intersect_key($data, array_flip($columns));
     }
 }

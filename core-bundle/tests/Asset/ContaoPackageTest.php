@@ -16,6 +16,7 @@ use Contao\CoreBundle\Asset\ContaoContext;
 use Contao\CoreBundle\Asset\ContaoPackage;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\PageModel;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Asset\Context\ContextInterface;
 use Symfony\Component\Asset\VersionStrategy\JsonManifestVersionStrategy;
 use Symfony\Component\Asset\VersionStrategy\StaticVersionStrategy;
@@ -29,23 +30,24 @@ class ContaoPackageTest extends TestCase
     {
         parent::setUp();
 
-        (new Filesystem())->dumpFile(
+        new Filesystem()->dumpFile(
             static::getTempDir().'/manifest.json',
-            json_encode([
-                'backend.js' => '/bundles/contaocore/backend.123.js',
-                'relative.js' => 'relative.123.js',
-                'external.js' => 'https://external.example.com/external.123.js',
-                'protocol-relative.js' => '//external.example.com/external.123.js',
-            ], JSON_THROW_ON_ERROR),
+            json_encode(
+                [
+                    'backend.js' => '/bundles/contaocore/backend.123.js',
+                    'relative.js' => 'relative.123.js',
+                    'external.js' => 'https://external.example.com/external.123.js',
+                    'protocol-relative.js' => '//external.example.com/external.123.js',
+                ],
+                JSON_THROW_ON_ERROR,
+            ),
         );
     }
 
-    /**
-     * @dataProvider getManifestUrls
-     */
+    #[DataProvider('getManifestUrls')]
     public function testGeneratesManifestUrls(string $basePath, string $path, string $expected): void
     {
-        $context = $this->createMock(ContextInterface::class);
+        $context = $this->createStub(ContextInterface::class);
         $context
             ->method('getBasePath')
             ->willReturn($basePath)
@@ -72,7 +74,7 @@ class ContaoPackageTest extends TestCase
 
     public function testPreservesStaticVersioning(): void
     {
-        $context = $this->createMock(ContextInterface::class);
+        $context = $this->createStub(ContextInterface::class);
         $context
             ->method('getBasePath')
             ->willReturn('https://cdn.example.com')
@@ -84,17 +86,14 @@ class ContaoPackageTest extends TestCase
         $this->assertSame('1.2.3', $package->getVersion('jquery.js'));
     }
 
-    /**
-     * @dataProvider getRootPageUrls
-     */
+    #[DataProvider('getRootPageUrls')]
     public function testUsesTheRootPageAssetsUrl(string $assetsUrl, bool $useSSL, bool $debug, string $expected): void
     {
-        $page = $this->createMock(PageModel::class);
+        $page = $this->createStub(PageModel::class);
         $page
             ->method('loadDetails')
             ->willReturnSelf()
         ;
-
         $page
             ->method('__get')
             ->willReturnMap([

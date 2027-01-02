@@ -13,35 +13,20 @@ declare(strict_types=1);
 namespace Contao\NewsBundle\Controller\Page;
 
 use Contao\CoreBundle\Asset\ContaoContext;
-use Contao\CoreBundle\Controller\AbstractController;
+use Contao\CoreBundle\Controller\Page\AbstractFeedPageController;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsPage;
-use Contao\CoreBundle\Routing\Page\DynamicRouteInterface;
-use Contao\CoreBundle\Routing\Page\PageRoute;
 use Contao\NewsBundle\Event\FetchArticlesForFeedEvent;
 use Contao\NewsBundle\Event\TransformArticleForFeedEvent;
 use Contao\PageModel;
 use Contao\StringUtil;
-use FeedIo\Feed;
 use FeedIo\Specification;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 #[AsPage(path: '', contentComposition: false)]
-class NewsFeedController extends AbstractController implements DynamicRouteInterface
+class NewsFeedController extends AbstractFeedPageController
 {
     final public const TYPE = 'news_feed';
-
-    public static array $contentTypes = [
-        'atom' => 'application/atom+xml',
-        'json' => 'application/feed+json',
-        'rss' => 'application/rss+xml',
-    ];
-
-    private array $urlSuffixes = [
-        'atom' => '.xml',
-        'json' => '.json',
-        'rss' => '.xml',
-    ];
 
     public function __construct(
         private readonly ContaoContext $contaoContext,
@@ -58,12 +43,7 @@ class NewsFeedController extends AbstractController implements DynamicRouteInter
         $staticUrl = $this->contaoContext->getBasePath();
         $baseUrl = $staticUrl ?: $request->getSchemeAndHttpHost();
 
-        $feed = new Feed();
-        $feed->setTitle(html_entity_decode($pageModel->title, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, $this->charset));
-        $feed->setDescription(html_entity_decode($pageModel->feedDescription ?? '', ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, $this->charset));
-        $feed->setLanguage($pageModel->language);
-        $feed->setLink($pageModel->feedBase);
-
+        $feed = $this->initFeed($pageModel, $this->charset);
         $event = new FetchArticlesForFeedEvent($feed, $request, $pageModel);
 
         $dispatcher = $this->container->get('event_dispatcher');
@@ -78,6 +58,7 @@ class NewsFeedController extends AbstractController implements DynamicRouteInter
             }
 
             $feed->add($item);
+
             $this->tagResponse($article);
         }
 
@@ -95,26 +76,10 @@ class NewsFeedController extends AbstractController implements DynamicRouteInter
 
         $this->setCacheHeaders($response, $pageModel);
 
-        // Always add the reponse tags for the selected archives
+        // Always add the response tags for the selected archives
         $archiveIds = StringUtil::deserialize($pageModel->newsArchives, true);
         $this->tagResponse(array_map(static fn ($id): string => 'contao.db.tl_news_archive.'.$id, $archiveIds));
 
         return $response;
-    }
-
-    public function configurePageRoute(PageRoute $route): void
-    {
-        $format = $route->getPageModel()->feedFormat;
-
-        if (!isset($this->urlSuffixes[$format])) {
-            throw new \RuntimeException(\sprintf('%s is not a valid format. Must be one of: %s', $format, implode(',', array_keys($this->urlSuffixes))));
-        }
-
-        $route->setUrlSuffix($this->urlSuffixes[$format]);
-    }
-
-    public function getUrlSuffixes(): array
-    {
-        return array_unique(array_values($this->urlSuffixes));
     }
 }

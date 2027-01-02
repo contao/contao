@@ -54,7 +54,7 @@ class ModuleEventReader extends Events
 			$objTemplate->title = $this->headline;
 			$objTemplate->id = $this->id;
 			$objTemplate->link = $this->name;
-			$objTemplate->href = StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id)));
+			$objTemplate->href = System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id));
 
 			return $objTemplate->parse();
 		}
@@ -80,8 +80,6 @@ class ModuleEventReader extends Events
 	 */
 	protected function compile()
 	{
-		global $objPage;
-
 		$this->Template->event = '';
 
 		$urlGenerator = System::getContainer()->get('contao.routing.content_url_generator');
@@ -118,7 +116,11 @@ class ModuleEventReader extends Events
 		if ($responseContext?->has(HtmlHeadBag::class))
 		{
 			$htmlHeadBag = $responseContext->get(HtmlHeadBag::class);
-			$htmlDecoder = System::getContainer()->get('contao.string.html_decoder');
+
+			if ($objEvent->title)
+			{
+				$htmlHeadBag->setName($objEvent->title);
+			}
 
 			if ($objEvent->pageTitle)
 			{
@@ -126,15 +128,16 @@ class ModuleEventReader extends Events
 			}
 			elseif ($objEvent->title)
 			{
-				$htmlHeadBag->setTitle($htmlDecoder->inputEncodedToPlainText($objEvent->title));
+				$htmlHeadBag->setTitle($objEvent->title);
 			}
 
 			if ($objEvent->description)
 			{
-				$htmlHeadBag->setMetaDescription($htmlDecoder->inputEncodedToPlainText($objEvent->description));
+				$htmlHeadBag->setMetaDescription($objEvent->description);
 			}
 			elseif ($objEvent->teaser)
 			{
+				$htmlDecoder = System::getContainer()->get('contao.string.html_decoder');
 				$htmlHeadBag->setMetaDescription($htmlDecoder->htmlToPlainText($objEvent->teaser));
 			}
 
@@ -166,11 +169,21 @@ class ModuleEventReader extends Events
 			}
 		}
 
-		if ($objCalendar?->protected && $responseContext?->has(JsonLdManager::class))
+		if ($responseContext?->has(JsonLdManager::class))
 		{
 			$pageSchema = $responseContext->get(JsonLdManager::class)->getGraphForSchema(JsonLdManager::SCHEMA_CONTAO)->get(ContaoPageSchema::class);
-			$pageSchema->setProtected(true);
-			$pageSchema->setGroups(StringUtil::deserialize($objCalendar->groups, true));
+
+			// Update the JSON+LD "searchIndexer" setting
+			if ($objEvent->searchIndexer)
+			{
+				$pageSchema['searchIndexer'] = $objEvent->searchIndexer;
+			}
+
+			if ($objCalendar?->protected)
+			{
+				$pageSchema->setProtected(true);
+				$pageSchema->setGroups(StringUtil::deserialize($objCalendar->groups, true));
+			}
 		}
 
 		$intStartTime = $objEvent->startTime;
@@ -206,6 +219,7 @@ class ModuleEventReader extends Events
 			$objEvent->cssClass .= ' current';
 		}
 
+		$objPage = System::getContainer()->get('contao.routing.page_finder')->getCurrentPage();
 		list($strDate, $strTime) = $this->getDateAndTime($objEvent, $objPage, $intStartTime, $intEndTime, $span);
 
 		$until = '';
@@ -258,12 +272,14 @@ class ModuleEventReader extends Events
 		$objTemplate->class = $objEvent->cssClass ? ' ' . trim($objEvent->cssClass) : '';
 		$objTemplate->recurring = $recurring;
 		$objTemplate->until = $until;
-		$objTemplate->locationLabel = $GLOBALS['TL_LANG']['MSC']['location'];
 		$objTemplate->calendar = $objCalendar;
 		$objTemplate->count = 0; // see #74
-		$objTemplate->details = '';
+		$objTemplate->details = Template::once(static fn (): string => '');
 		$objTemplate->hasTeaser = false;
 		$objTemplate->hasReader = true;
+
+		// Backwards compatibility
+		$objTemplate->locationLabel = $GLOBALS['TL_LANG']['MSC']['location'];
 
 		// Clean the RTE output
 		if ($objEvent->teaser)
@@ -275,7 +291,7 @@ class ModuleEventReader extends Events
 		// Display the "read more" button for external/article links
 		if ($objEvent->source != 'default')
 		{
-			$objTemplate->hasDetails = true;
+			$objTemplate->hasDetails = Template::once(static fn (): bool => true);
 			$objTemplate->hasReader = false;
 		}
 
@@ -284,7 +300,7 @@ class ModuleEventReader extends Events
 		{
 			$id = $objEvent->id;
 
-			$objTemplate->details = Template::once(function () use ($id) {
+			$objTemplate->details = Template::once(function () use ($id): string {
 				$strDetails = '';
 				$objElement = ContentModel::findPublishedByPidAndTable($id, 'tl_calendar_events');
 
@@ -299,7 +315,7 @@ class ModuleEventReader extends Events
 				return $strDetails;
 			});
 
-			$objTemplate->hasDetails = Template::once(static function () use ($id) {
+			$objTemplate->hasDetails = Template::once(static function () use ($id): bool {
 				return ContentModel::countPublishedByPidAndTable($id, 'tl_calendar_events') > 0;
 			});
 		}
@@ -433,7 +449,7 @@ class ModuleEventReader extends Events
 
 		if ($objCalendar?->protected)
 		{
-			$this->Template->event = "\n<!-- indexer::stop -->" . $this->Template->event . "<!-- indexer::continue -->\n";
+			$this->Template->event = "\n<!-- indexer::stop --><!-- indexer::protected -->" . $this->Template->event . "<!-- indexer::continue -->\n";
 		}
 
 		// Tag the event (see #2137)
@@ -490,7 +506,6 @@ class ModuleEventReader extends Events
 		$objConfig->template = $this->com_template;
 		$objConfig->requireLogin = $objCalendar->requireLogin;
 		$objConfig->disableCaptcha = $objCalendar->disableCaptcha;
-		$objConfig->bbcode = $objCalendar->bbcode;
 		$objConfig->moderate = $objCalendar->moderate;
 
 		(new Comments())->addCommentsToTemplate($this->Template, $objConfig, 'tl_calendar_events', $objEvent->id, $arrNotifies);

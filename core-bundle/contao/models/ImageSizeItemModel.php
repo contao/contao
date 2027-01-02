@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\DependencyInjection\Attribute\AsModel;
 use Contao\Model\Collection;
 
 /**
@@ -44,20 +45,20 @@ use Contao\Model\Collection;
  * @method static ImageSizeItemModel|null findOneByZoom($val, array $opt=array())
  * @method static ImageSizeItemModel|null findOneByInvisible($val, array $opt=array())
  *
- * @method static Collection<ImageSizeItemModel>|ImageSizeItemModel[]|null findByPid($val, array $opt=array())
- * @method static Collection<ImageSizeItemModel>|ImageSizeItemModel[]|null findBySorting($val, array $opt=array())
- * @method static Collection<ImageSizeItemModel>|ImageSizeItemModel[]|null findByTstamp($val, array $opt=array())
- * @method static Collection<ImageSizeItemModel>|ImageSizeItemModel[]|null findByMedia($val, array $opt=array())
- * @method static Collection<ImageSizeItemModel>|ImageSizeItemModel[]|null findBySizes($val, array $opt=array())
- * @method static Collection<ImageSizeItemModel>|ImageSizeItemModel[]|null findByDensities($val, array $opt=array())
- * @method static Collection<ImageSizeItemModel>|ImageSizeItemModel[]|null findByWidth($val, array $opt=array())
- * @method static Collection<ImageSizeItemModel>|ImageSizeItemModel[]|null findByHeight($val, array $opt=array())
- * @method static Collection<ImageSizeItemModel>|ImageSizeItemModel[]|null findByResizeMode($val, array $opt=array())
- * @method static Collection<ImageSizeItemModel>|ImageSizeItemModel[]|null findByZoom($val, array $opt=array())
- * @method static Collection<ImageSizeItemModel>|ImageSizeItemModel[]|null findByInvisible($val, array $opt=array())
- * @method static Collection<ImageSizeItemModel>|ImageSizeItemModel[]|null findMultipleByIds($val, array $opt=array())
- * @method static Collection<ImageSizeItemModel>|ImageSizeItemModel[]|null findBy($col, $val, array $opt=array())
- * @method static Collection<ImageSizeItemModel>|ImageSizeItemModel[]|null findAll(array $opt=array())
+ * @method static Collection<ImageSizeItemModel>|null findByPid($val, array $opt=array())
+ * @method static Collection<ImageSizeItemModel>|null findBySorting($val, array $opt=array())
+ * @method static Collection<ImageSizeItemModel>|null findByTstamp($val, array $opt=array())
+ * @method static Collection<ImageSizeItemModel>|null findByMedia($val, array $opt=array())
+ * @method static Collection<ImageSizeItemModel>|null findBySizes($val, array $opt=array())
+ * @method static Collection<ImageSizeItemModel>|null findByDensities($val, array $opt=array())
+ * @method static Collection<ImageSizeItemModel>|null findByWidth($val, array $opt=array())
+ * @method static Collection<ImageSizeItemModel>|null findByHeight($val, array $opt=array())
+ * @method static Collection<ImageSizeItemModel>|null findByResizeMode($val, array $opt=array())
+ * @method static Collection<ImageSizeItemModel>|null findByZoom($val, array $opt=array())
+ * @method static Collection<ImageSizeItemModel>|null findByInvisible($val, array $opt=array())
+ * @method static Collection<ImageSizeItemModel>|null findMultipleByIds($val, array $opt=array())
+ * @method static Collection<ImageSizeItemModel>|null findBy($col, $val, array $opt=array())
+ * @method static Collection<ImageSizeItemModel>|null findAll(array $opt=array())
  *
  * @method static integer countById($id, array $opt=array())
  * @method static integer countByPid($val, array $opt=array())
@@ -72,6 +73,7 @@ use Contao\Model\Collection;
  * @method static integer countByZoom($val, array $opt=array())
  * @method static integer countByInvisible($val, array $opt=array())
  */
+#[AsModel('tl_image_size_item')]
 class ImageSizeItemModel extends Model
 {
 	/**
@@ -86,7 +88,7 @@ class ImageSizeItemModel extends Model
 	 * @param integer $intPid     Parent ID
 	 * @param array   $arrOptions An optional options array
 	 *
-	 * @return Collection<ImageSizeItemModel>|ImageSizeItemModel[]|null A collection of models or null if there are no items
+	 * @return Collection<ImageSizeItemModel>|null A collection of models or null if there are no items
 	 */
 	public static function findVisibleByPid($intPid, array $arrOptions=array())
 	{

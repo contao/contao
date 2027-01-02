@@ -16,6 +16,7 @@ use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
 use Contao\CoreBundle\Filesystem\SortMode;
 use Contao\CoreBundle\Tests\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class FilesystemItemIteratorTest extends TestCase
 {
@@ -107,7 +108,6 @@ class FilesystemItemIteratorTest extends TestCase
         $dirBar = new FilesystemItem(false, 'bar', 500);
 
         $iterator = new FilesystemItemIterator([$fileA, $fileB, $fileC, $fileD, $dirFoo, $dirBar]);
-
         $sortedByPathAsc = $iterator->sort(SortMode::pathAscending);
         $sortedByPathDesc = $sortedByPathAsc->sort(SortMode::pathDescending);
         $sortedByPathNaturalAsc = $sortedByPathDesc->sort(SortMode::pathNaturalAscending);
@@ -182,9 +182,7 @@ class FilesystemItemIteratorTest extends TestCase
         $iterator->limit(-1);
     }
 
-    /**
-     * @dataProvider provideInvalidItems
-     */
+    #[DataProvider('provideInvalidItems')]
     public function testEnsuresTypeSafetyWhenIterating(mixed $item, string $expectedType): void
     {
         $iterator = new FilesystemItemIterator([$item]);
@@ -232,6 +230,15 @@ class FilesystemItemIteratorTest extends TestCase
         $this->assertSame([], $iterator->toArray());
     }
 
+    public function testCount(): void
+    {
+        $this->assertCount(0, new FilesystemItemIterator([]));
+
+        $iterator = new FilesystemItemIterator($this->generateItems());
+        $this->assertCount(2, $iterator);
+        $this->assertCount(1, $iterator->filter(static fn (FilesystemItem $f): bool => 'foo' === $f->getName()));
+    }
+
     /**
      * @param array<string>         $expected
      * @param array<FilesystemItem> $actual
@@ -241,7 +248,10 @@ class FilesystemItemIteratorTest extends TestCase
         $this->assertSame($expected, array_map(static fn (FilesystemItem $item): string => $item->getPath(), $actual));
     }
 
-    private function generateItems(): \Generator
+    /**
+     * @return \Generator<int, FilesystemItem, mixed, void>
+     */
+    private function generateItems(): iterable
     {
         yield new FilesystemItem(true, 'foo');
         yield new FilesystemItem(true, 'bar');

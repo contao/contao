@@ -10,10 +10,13 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\DataContainer\Palette;
 use Contao\CoreBundle\Exception\ResponseException;
+use Contao\CoreBundle\InsertTag\OutputType;
 use Contao\CoreBundle\Routing\ResponseContext\HtmlHeadBag\HtmlHeadBag;
 use Contao\CoreBundle\Session\Attribute\AutoExpiringAttribute;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Mime\Email as EmailMessage;
 
 /**
  * Provide methods to handle front end forms.
@@ -85,7 +88,7 @@ class Form extends Hybrid
 			$objTemplate->wildcard = '### ' . $GLOBALS['TL_LANG']['CTE']['form'][0] . ' ###';
 			$objTemplate->id = $this->id;
 			$objTemplate->link = $this->title;
-			$objTemplate->href = StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend', array('do'=>'form', 'table'=>'tl_form_field', 'id'=>$this->id)));
+			$objTemplate->href = System::getContainer()->get('router')->generate('contao_backend', array('do'=>'form', 'table'=>'tl_form_field', 'id'=>$this->id));
 
 			return $objTemplate->parse();
 		}
@@ -194,7 +197,7 @@ class Form extends Hybrid
 				}
 			}
 
-			System::getContainer()->get('contao.cache.entity_tags')->tagWith($objFields);
+			System::getContainer()->get('contao.cache.tag_manager')->tagWith($objFields);
 		}
 
 		// HOOK: compile form fields
@@ -222,7 +225,6 @@ class Form extends Hybrid
 
 				$arrData = $objField->row();
 
-				$arrData['decodeEntities'] = true;
 				$arrData['allowHtml'] = $this->allowTags;
 
 				// Submit buttons do not use the name attribute
@@ -232,9 +234,13 @@ class Form extends Hybrid
 				}
 
 				// Unset the default value depending on the field type (see #4722)
-				if (!empty($arrData['value']) && !\in_array('value', StringUtil::trimsplit('[,;]', $GLOBALS['TL_DCA']['tl_form_field']['palettes'][$objField->type] ?? '')))
+				if (!empty($arrData['value']) && !(new Palette($GLOBALS['TL_DCA']['tl_form_field']['palettes'][$objField->type] ?? ''))->hasField('value'))
 				{
 					$arrData['value'] = '';
+				}
+				elseif (!empty($arrData['value']) && \is_string($arrData['value']))
+				{
+					$arrData['value'] = System::getContainer()->get('contao.insert_tag.parser')->replaceInline($arrData['value']);
 				}
 
 				$objWidget = new $strClass($arrData);
@@ -270,7 +276,6 @@ class Form extends Hybrid
 					elseif ($objWidget->submitInput())
 					{
 						$arrSubmitted[$objField->name] = $objWidget->value;
-						Input::setPost($objField->name, null); // see #5474
 					}
 				}
 
@@ -308,16 +313,19 @@ class Form extends Hybrid
 		// Remove any uploads, if form did not validate (#1185)
 		if (($doNotSubmit || $this->hasErrors()) && $hasUpload)
 		{
-			foreach ($arrFiles as $upload)
+			foreach ($arrFiles as $uploads)
 			{
-				if (!empty($upload['uuid']) && null !== ($file = FilesModel::findById($upload['uuid'])))
+				foreach ((array) $uploads as $upload)
 				{
-					$file->delete();
-				}
+					if (!empty($upload['uuid']) && null !== ($file = FilesModel::findById($upload['uuid'])))
+					{
+						$file->delete();
+					}
 
-				if (isset($upload['tmp_name']) && is_file($upload['tmp_name']))
-				{
-					unlink($upload['tmp_name']);
+					if (isset($upload['tmp_name']) && is_file($upload['tmp_name']))
+					{
+						unlink($upload['tmp_name']);
+					}
 				}
 			}
 		}
@@ -338,12 +346,12 @@ class Form extends Hybrid
 
 		if (!empty($arrAttributes[0]))
 		{
-			$strAttributes .= ' id="' . $arrAttributes[0] . '"';
+			$strAttributes .= ' id="' . StringUtil::specialchars($arrAttributes[0]) . '"';
 		}
 
 		if (!empty($arrAttributes[1]))
 		{
-			$strAttributes .= ' class="' . $arrAttributes[1] . '"';
+			$strAttributes .= ' class="' . StringUtil::specialchars($arrAttributes[1]) . '"';
 		}
 
 		$this->Template->hasError = $doNotSubmit || $this->hasErrors();
@@ -404,7 +412,10 @@ class Form extends Hybrid
 
 		// Store submitted data (possibly modified by hook or data added) in the session for 10 seconds,
 		// so it can be used on any forward page using the {{form_session_data::<form-field-name>}} insert tag
-		System::getContainer()->get('request_stack')->getSession()->set(self::SESSION_KEY, new AutoExpiringAttribute(10, $arrSubmitted));
+		if ($this->storeSession)
+		{
+			System::getContainer()->get('request_stack')->getSession()->set(self::SESSION_KEY, new AutoExpiringAttribute(10, $arrSubmitted));
+		}
 
 		// Send form data via e-mail
 		if ($this->sendViaEmail)
@@ -458,18 +469,15 @@ class Form extends Hybrid
 				$recipients[$k] = str_replace(array('[', ']', '"'), array('<', '>', ''), $v);
 			}
 
-			$email = new Email();
+			$email = new EmailMessage();
+			$email->to(...$recipients);
 
 			// Get subject and message
 			if ($this->format == 'email')
 			{
 				$message = $arrSubmitted['message'] ?? '';
-				$email->subject = $arrSubmitted['subject'] ?? '';
+				$email->subject($arrSubmitted['subject'] ?? '');
 			}
-
-			// Set the admin e-mail as "from" address
-			$email->from = $GLOBALS['TL_ADMIN_EMAIL'] ?? null;
-			$email->fromName = $GLOBALS['TL_ADMIN_NAME'] ?? null;
 
 			// Get the "reply to" address
 			if (!empty($arrSubmitted['email']))
@@ -490,38 +498,65 @@ class Form extends Hybrid
 			}
 
 			// Fallback to default subject
-			if (!$email->subject)
+			if (!$email->getSubject())
 			{
-				$email->subject = html_entity_decode(System::getContainer()->get('contao.insert_tag.parser')->replaceInline($this->subject), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
+				$email->subject(System::getContainer()->get('contao.insert_tag.parser')->replaceInline($this->subject, OutputType::text));
 			}
 
 			// Send copy to sender
 			if (!empty($arrSubmitted['cc']) && !empty($arrSubmitted['email']))
 			{
-				$email->sendCc($arrSubmitted['email']);
+				$email->cc($arrSubmitted['email']);
 			}
 
 			// Attach XML file
 			if ($this->format == 'xml')
 			{
-				// Encode the values (see #6053)
-				array_walk_recursive($fields, static function (&$value) { $value = htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_XML1); });
+				$dom = new \DOMDocument('1.0', $this->charset);
+				$dom->xmlStandalone = true;
+				$dom->formatOutput = true;
 
-				$objTemplate = new FrontendTemplate('form_xml');
-				$objTemplate->fields = $fields;
-				$objTemplate->charset = System::getContainer()->getParameter('kernel.charset');
+				$form = $dom->createElement('form');
+				$dom->appendChild($form);
 
-				$email->attachFileFromString($objTemplate->parse(), 'form.xml', 'application/xml');
+				foreach ($fields as $field)
+				{
+					$fieldElement = $dom->createElement('field');
+
+					$nameElement = $dom->createElement('name');
+					$nameElement->textContent = $field['name'];
+					$fieldElement->appendChild($nameElement);
+
+					foreach ($field['values'] as $value)
+					{
+						$valueElement = $dom->createElement('value');
+						$valueElement->textContent = $value;
+						$fieldElement->appendChild($valueElement);
+					}
+
+					$form->appendChild($fieldElement);
+				}
+
+				$dtd = <<<'DTD'
+					<!DOCTYPE form [
+					  <!ELEMENT form (field)+>
+					  <!ELEMENT field (name, value+)>
+					  <!ELEMENT name (#PCDATA)>
+					  <!ELEMENT value (#PCDATA)>
+					]>
+					DTD;
+
+				$email->attach(str_replace('<form>', "$dtd\n<form>", $dom->saveXML()), 'form.xml', 'application/xml');
 			}
 
 			// Attach CSV file
 			if ($this->format == 'csv')
 			{
-				$email->attachFileFromString(StringUtil::decodeEntities('"' . implode('";"', $keys) . '"' . "\n" . '"' . implode('";"', $values) . '"'), 'form.csv', 'text/comma-separated-values');
+				$email->attach('"' . implode('";"', $keys) . '"' . "\n" . '"' . implode('";"', $values) . '"', 'form.csv', 'text/comma-separated-values');
 			}
 			elseif ($this->format == 'csv_excel')
 			{
-				$email->attachFileFromString(mb_convert_encoding("\u{FEFF}sep=;\n" . StringUtil::decodeEntities('"' . implode('";"', $keys) . '"' . "\n" . '"' . implode('";"', $values) . '"'), 'UTF-16LE', 'UTF-8'), 'form.csv', 'text/comma-separated-values');
+				$email->attach(mb_convert_encoding("\u{FEFF}sep=;\n" . '"' . implode('";"', $keys) . '"' . "\n" . '"' . implode('";"', $values) . '"', 'UTF-16LE', 'UTF-8'), 'form.csv', 'text/comma-separated-values');
 			}
 
 			$uploaded = '';
@@ -529,30 +564,39 @@ class Form extends Hybrid
 			// Attach uploaded files
 			if (!empty($arrFiles))
 			{
-				foreach ($arrFiles as $file)
+				foreach ($arrFiles as $files)
 				{
-					// Add a link to the uploaded file
-					if ($file['uploaded'] ?? null)
+					if (\array_key_exists('name', $files))
 					{
-						$uploaded .= "\n" . Environment::get('base') . StringUtil::stripRootDir(\dirname($file['tmp_name'])) . '/' . rawurlencode($file['name']);
-						continue;
+						$files = array($files);
 					}
 
-					$email->attachFileFromString(file_get_contents($file['tmp_name']), $file['name'], $file['type']);
+					foreach ($files as $file)
+					{
+						// Add a link to the uploaded file
+						if ($file['uploaded'] ?? null)
+						{
+							$uploaded .= "\n" . Environment::get('base') . StringUtil::stripRootDir(\dirname($file['tmp_name'])) . '/' . rawurlencode($file['name']);
+							continue;
+						}
+
+						// Read the file right away, as the temporary file might be gone once the e-mail is sent asynchronously
+						$email->attach(file_get_contents($file['tmp_name']), $file['name'], $file['type']);
+					}
 				}
 			}
 
 			$uploaded = trim($uploaded) ? "\n\n---\n" . $uploaded : '';
-			$email->text = StringUtil::decodeEntities(trim($message)) . $uploaded . "\n\n";
+			$email->text(trim($message) . $uploaded . "\n\n");
 
 			// Set the transport
 			if (!empty($this->mailerTransport))
 			{
-				$email->addHeader('X-Transport', $this->mailerTransport);
+				$email->getHeaders()->addTextHeader('X-Transport', $this->mailerTransport);
 			}
 
 			// Send the e-mail
-			$email->sendTo($recipients);
+			System::getContainer()->get('mailer')->send($email);
 		}
 
 		// Store the values in the database
@@ -588,10 +632,20 @@ class Form extends Hybrid
 			{
 				foreach ($arrFiles as $k=>$v)
 				{
-					if ($v['uploaded'] ?? null)
+					if (\array_key_exists('name', $v) && ($v['uploaded'] ?? null))
 					{
 						$arrSet[$k] = StringUtil::stripRootDir($v['tmp_name']);
+						continue;
 					}
+
+					$arrSet[$k] = serialize(array_map(static function ($file) {
+						if ($file['uploaded'] ?? null)
+						{
+							return StringUtil::stripRootDir($file['tmp_name']);
+						}
+
+						return null;
+					}, $v));
 				}
 			}
 
@@ -630,9 +684,9 @@ class Form extends Hybrid
 		}
 
 		// Add a log entry
-		if (System::getContainer()->get('contao.security.token_checker')->hasFrontendUser())
+		if ($username = System::getContainer()->get('security.helper')->getUser()?->getUserIdentifier())
 		{
-			System::getContainer()->get('monolog.logger.contao.forms')->info('Form "' . $this->title . '" has been submitted by "' . FrontendUser::getInstance()->username . '".');
+			System::getContainer()->get('monolog.logger.contao.forms')->info('Form "' . $this->title . '" has been submitted by "' . $username . '".');
 		}
 		else
 		{
@@ -655,7 +709,7 @@ class Form extends Hybrid
 		// Set the confirmation message if any
 		if ($this->objModel->confirmation)
 		{
-			$message = $this->objModel->confirmation;
+			$message = System::getContainer()->get('contao.html_sanitizer')->sanitize($this->objModel->confirmation);
 			$message = System::getContainer()->get('contao.string.simple_token_parser')->parse($message, ArrayUtil::mapRecursive(StringUtil::specialchars(...), $arrSubmitted));
 			$message = System::getContainer()->get('contao.insert_tag.parser')->replaceInline($message);
 

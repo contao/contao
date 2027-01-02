@@ -15,7 +15,8 @@ namespace Contao\CoreBundle\Tests\Crawl\Escargot\Subscriber;
 use Contao\CoreBundle\Crawl\Escargot\Subscriber\BrokenLinkCheckerSubscriber;
 use Contao\CoreBundle\Crawl\Escargot\Subscriber\SubscriberResult;
 use Nyholm\Psr7\Uri;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
@@ -23,7 +24,6 @@ use Symfony\Component\HttpClient\Chunk\LastChunk;
 use Symfony\Component\HttpClient\Exception\ClientException;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Contracts\HttpClient\ChunkInterface;
-use Symfony\Contracts\HttpClient\Exception\HttpExceptionInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Terminal42\Escargot\BaseUriCollection;
@@ -42,9 +42,7 @@ class BrokenLinkCheckerSubscriberTest extends TestCase
         $this->assertSame('broken-link-checker', $subscriber->getName());
     }
 
-    /**
-     * @dataProvider shouldRequestProvider
-     */
+    #[DataProvider('shouldRequestProvider')]
     public function testShouldRequest(CrawlUri $crawlUri, string $expectedDecision, string $expectedLogLevel = '', string $expectedLogMessage = '', CrawlUri|null $foundOnUri = null): void
     {
         $logger = $this->createMock(LoggerInterface::class);
@@ -74,6 +72,7 @@ class BrokenLinkCheckerSubscriberTest extends TestCase
         }
 
         $queue = new InMemoryQueue();
+
         $escargot = Escargot::create(new BaseUriCollection([new Uri('https://contao.org')]), $queue);
         $escargot = $escargot->withLogger($logger);
 
@@ -108,7 +107,7 @@ class BrokenLinkCheckerSubscriberTest extends TestCase
         ];
 
         yield 'Test skips URIs that were marked to be skipped by the data attribue' => [
-            (new CrawlUri(new Uri('https://github.com/foobar'), 1, false, new Uri('https://github.com')))->addTag(BrokenLinkCheckerSubscriber::TAG_SKIP),
+            new CrawlUri(new Uri('https://github.com/foobar'), 1, false, new Uri('https://github.com'))->addTag(BrokenLinkCheckerSubscriber::TAG_SKIP),
             SubscriberInterface::DECISION_NEGATIVE,
             LogLevel::DEBUG,
             'Did not check because it was marked to be skipped using the data-skip-broken-link-checker attribute.',
@@ -121,11 +120,10 @@ class BrokenLinkCheckerSubscriberTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider needsContentProvider
-     */
-    public function testNeedsContent(CrawlUri $crawlUri, ResponseInterface $response, string $expectedDecision, string $expectedLogLevel, string $expectedLogMessage, array $expectedStats, array $previousStats = []): void
+    #[DataProvider('needsContentProvider')]
+    public function testNeedsContent(CrawlUri $crawlUri, array $responseArguments, string $expectedDecision, string $expectedLogLevel, string $expectedLogMessage, array $expectedStats, array $previousStats = []): void
     {
+        $response = $this->mockResponse(...$responseArguments);
         $logger = $this->createMock(LoggerInterface::class);
 
         if ('' !== $expectedLogLevel) {
@@ -159,7 +157,7 @@ class BrokenLinkCheckerSubscriberTest extends TestCase
         $subscriber->setEscargot($escargot);
         $subscriber->setLogger(new SubscriberLogger($logger, $subscriber::class));
 
-        $decision = $subscriber->needsContent($crawlUri, $response, $this->createMock(ChunkInterface::class));
+        $decision = $subscriber->needsContent($crawlUri, $response, $this->createStub(ChunkInterface::class));
 
         $this->assertSame($expectedDecision, $decision);
 
@@ -174,11 +172,11 @@ class BrokenLinkCheckerSubscriberTest extends TestCase
         $this->assertSame($expectedStats, $result->getInfo('stats'));
     }
 
-    public function needsContentProvider(): iterable
+    public static function needsContentProvider(): iterable
     {
         yield 'Test reports responses that were not successful' => [
             new CrawlUri(new Uri('https://contao.org'), 0),
-            $this->mockResponse(404),
+            [404],
             SubscriberInterface::DECISION_NEGATIVE,
             LogLevel::ERROR,
             'Broken link! HTTP Status Code: 404.',
@@ -187,7 +185,7 @@ class BrokenLinkCheckerSubscriberTest extends TestCase
 
         yield 'Test reports responses that were not successful (with previous stats)' => [
             new CrawlUri(new Uri('https://contao.org'), 0),
-            $this->mockResponse(404),
+            [404],
             SubscriberInterface::DECISION_NEGATIVE,
             LogLevel::ERROR,
             'Broken link! HTTP Status Code: 404.',
@@ -197,7 +195,7 @@ class BrokenLinkCheckerSubscriberTest extends TestCase
 
         yield 'Test does report successful responses' => [
             new CrawlUri(new Uri('https://contao.org'), 0),
-            $this->mockResponse(),
+            [],
             SubscriberInterface::DECISION_POSITIVE,
             '',
             '',
@@ -206,7 +204,7 @@ class BrokenLinkCheckerSubscriberTest extends TestCase
 
         yield 'Test does not report successful responses if url not in base collection' => [
             new CrawlUri(new Uri('https://github.com'), 0),
-            $this->mockResponse(200, 'https://github.com'),
+            [200, 'https://github.com'],
             SubscriberInterface::DECISION_NEGATIVE,
             '',
             '',
@@ -215,7 +213,7 @@ class BrokenLinkCheckerSubscriberTest extends TestCase
 
         yield 'Test does not report successful responses (with previous stats)' => [
             new CrawlUri(new Uri('https://contao.org'), 0),
-            $this->mockResponse(),
+            [],
             SubscriberInterface::DECISION_POSITIVE,
             '',
             '',
@@ -225,7 +223,7 @@ class BrokenLinkCheckerSubscriberTest extends TestCase
 
         yield 'Test does not report redirected responses outside the target domain' => [
             new CrawlUri(new Uri('https://contao.org'), 0),
-            $this->mockResponse(200, 'https://example.com'),
+            [200, 'https://example.com'],
             SubscriberInterface::DECISION_NEGATIVE,
             '',
             '',
@@ -233,11 +231,10 @@ class BrokenLinkCheckerSubscriberTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider onTransportExceptionProvider
-     */
-    public function testOnTransportException(TransportException $exception, ResponseInterface $response, string $expectedLogLevel, string $expectedLogMessage, array $expectedStats, array $previousStats = []): void
+    #[DataProvider('onTransportExceptionProvider')]
+    public function testOnTransportException(TransportException $exception, string $expectedLogLevel, string $expectedLogMessage, array $expectedStats, array $previousStats = []): void
     {
+        $response = $this->mockResponse(404);
         $logger = $this->createMock(LoggerInterface::class);
 
         if ('' !== $expectedLogLevel) {
@@ -283,11 +280,10 @@ class BrokenLinkCheckerSubscriberTest extends TestCase
         $this->assertSame($expectedStats, $result->getInfo('stats'));
     }
 
-    public function onTransportExceptionProvider(): iterable
+    public static function onTransportExceptionProvider(): iterable
     {
         yield 'Test reports transport exception responses' => [
             new TransportException('Could not resolve host or timeout'),
-            $this->mockResponse(404),
             LogLevel::ERROR,
             'Broken link! Could not request properly: Could not resolve host or timeout.',
             ['ok' => 0, 'error' => 2],
@@ -295,11 +291,12 @@ class BrokenLinkCheckerSubscriberTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider onHttpExceptionProvider
-     */
-    public function testOnHttpException(HttpExceptionInterface $exception, ResponseInterface $response, ChunkInterface $chunk, string $expectedLogLevel, string $expectedLogMessage, array $expectedStats, array $previousStats = []): void
+    #[DataProvider('onHttpExceptionProvider')]
+    public function testOnHttpException(ChunkInterface $chunk, string $expectedLogLevel, string $expectedLogMessage, array $expectedStats, array $previousStats = []): void
     {
+        $response = $this->mockResponse(404);
+        $exception = new ClientException($response);
+
         $logger = $this->createMock(LoggerInterface::class);
 
         if ('' !== $expectedLogLevel) {
@@ -361,11 +358,9 @@ class BrokenLinkCheckerSubscriberTest extends TestCase
         $this->assertSame(['ok' => 0, 'error' => 1], $subscriber->getResult()->getInfo('stats'));
     }
 
-    public function onHttpExceptionProvider(): iterable
+    public static function onHttpExceptionProvider(): iterable
     {
         yield 'Test reports responses that were not successful' => [
-            new ClientException($this->mockResponse(404)),
-            $this->mockResponse(404),
             new LastChunk(),
             LogLevel::ERROR,
             'Broken link! HTTP Status Code: 404.',
@@ -373,8 +368,6 @@ class BrokenLinkCheckerSubscriberTest extends TestCase
         ];
 
         yield 'Test reports responses that were not successful (with previous result)' => [
-            new ClientException($this->mockResponse(404)),
-            $this->mockResponse(404),
             new LastChunk(),
             LogLevel::ERROR,
             'Broken link! HTTP Status Code: 404.',
@@ -383,14 +376,13 @@ class BrokenLinkCheckerSubscriberTest extends TestCase
         ];
     }
 
-    private function mockResponse(int $statusCode = 200, string $url = 'https://contao.org'): MockObject&ResponseInterface
+    private function mockResponse(int $statusCode = 200, string $url = 'https://contao.org'): ResponseInterface&Stub
     {
-        $response = $this->createMock(ResponseInterface::class);
+        $response = $this->createStub(ResponseInterface::class);
         $response
             ->method('getStatusCode')
             ->willReturn($statusCode)
         ;
-
         $response
             ->method('getInfo')
             ->willReturnCallback(
@@ -415,9 +407,9 @@ class BrokenLinkCheckerSubscriberTest extends TestCase
         return $response;
     }
 
-    private function mockTranslator(): MockObject&TranslatorInterface
+    private function mockTranslator(): Stub&TranslatorInterface
     {
-        $translator = $this->createMock(TranslatorInterface::class);
+        $translator = $this->createStub(TranslatorInterface::class);
         $translator
             ->method('trans')
             ->willReturn('Foobar')

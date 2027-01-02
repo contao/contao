@@ -1,0 +1,56 @@
+{% trans_default_domain 'contao_default' %}
+
+{% set wrapper_attributes = attrs()
+    .set('data-controller', 'contao--jump-targets', add_jump_targets ?? true)
+    .set('data-contao--jump-targets-prev-label-value', 'MSC.scrollLeft'|trans, add_jump_targets ?? true)
+    .set('data-contao--jump-targets-next-label-value', 'MSC.scrollRight'|trans, add_jump_targets ?? true)
+%}
+<div{{ wrapper_attributes }}>
+    {% if add_jump_targets ?? true %}
+        <div class="jump-targets" data-controller="contao--sticky-observer">
+            <div class="inner" data-contao--jump-targets-target="navigation" data-action="scroll->contao--jump-targets#updateScrollButtonVisibility resize@window->contao--jump-targets#updateScrollButtonVisibility"></div>
+        </div>
+    {% endif %}
+
+    {% block header %}
+        {{ message|default|raw }}
+
+        {% if error|default %}
+            <p class="tl_error">{{ 'ERR.submit'|trans }}</p>
+        {% endif %}
+
+        {{ global_operations|default|raw }}
+    {% endblock %}
+
+    {% set form_attributes = attrs()
+        .set('id', table)
+        .addClass('tl_form tl_edit_form')
+        .set('method', 'post')
+        .set('enctype', 'multipart/form-data', is_upload_form)
+        .set('data-contao--insert-tag-suggestions-url-value', path('contao_backend_insert_tag_suggestions'))
+        .set('onsubmit', form_onsubmit|default([])|join(' '), form_onsubmit|default)
+        .mergeWith(form_attributes|default)
+        .add('data-controller', 'contao--auto-submit contao--insert-tag-suggestions')
+    %}
+    <form{{ form_attributes }}>
+        {% set form_body_attributes = attrs()
+            .addClass('tl_formbody_edit')
+            .mergeWith(form_body_attributes|default)
+        %}
+        <div{{ form_body_attributes }}>
+            {% block form_body %}{% endblock %}
+        </div>
+
+        <div role="listbox" class="insert-tag-suggestions" aria-label="{{ 'insert_tags_menu'|trans({}, 'contao_insert_tags') }}" popover="manual" data-contao--insert-tag-suggestions-target="list" data-action="mousedown->contao--insert-tag-suggestions#choose"></div>
+        <template data-contao--insert-tag-suggestions-target="groupTemplate">
+            <div role="group"></div>
+        </template>
+        <template data-contao--insert-tag-suggestions-target="optionTemplate">
+            <div role="option"><span class="suggestion-label"></span><code class="suggestion-snippet"></code></div>
+        </template>
+
+        {% block form_buttons %}
+            {{ form_buttons|default|raw }}
+        {% endblock %}
+    </form>
+</div>

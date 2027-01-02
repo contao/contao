@@ -180,37 +180,43 @@
         <source>Remove all metadata fields</source>
         <target>حذف کردن همه فیلدها فراداده</target>
       </trans-unit>
-      <trans-unit id="tl_image_size.new.0">
-        <source>New</source>
-        <target>جدید</target>
-      </trans-unit>
       <trans-unit id="tl_image_size.new.1">
         <source>Create a new image size</source>
         <target>ایجاد یک اندازه تصویر جدید</target>
       </trans-unit>
-      <trans-unit id="tl_image_size.show">
+      <trans-unit id="tl_image_size.show.1">
         <source>Show the details of image size ID %s</source>
         <target>نمایش جزئیات اندازه تصویر شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_image_size.edit">
+      <trans-unit id="tl_image_size.versions.1">
+        <source>Show the versions of image size ID %s</source>
+      </trans-unit>
+      <trans-unit id="tl_image_size.edit.1">
         <source>Edit image size ID %s</source>
         <target>ویرایش اندازه تصویر شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_image_size.children">
+      <trans-unit id="tl_image_size.children.0">
+        <source>Media queries</source>
+        <target>مدیا کوئری‌ها</target>
+      </trans-unit>
+      <trans-unit id="tl_image_size.children.1">
         <source>Edit the media queries of image size ID %s</source>
         <target>ویرایش مدیا کوئری‌های اندازه تصویر شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_image_size.cut">
+      <trans-unit id="tl_image_size.cut.1">
         <source>Move image size ID %s</source>
         <target>جابجایی اندازه تصویر شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_image_size.copy">
-        <source>Duplicate image size ID %s</source>
-        <target>تکثیر اندازه تصویر شناسه %s</target>
+      <trans-unit id="tl_image_size.copy.1">
+        <source>Copy image size ID %s</source>
       </trans-unit>
-      <trans-unit id="tl_image_size.delete">
+      <trans-unit id="tl_image_size.delete.1">
         <source>Delete image size ID %s</source>
         <target>حذف اندازه تصویر شناسه %s</target>
+      </trans-unit>
+      <trans-unit id="tl_image_size.tableLabel">
+        <source>Image size</source>
+        <target>اندازه تصویر</target>
       </trans-unit>
     </body>
   </file>

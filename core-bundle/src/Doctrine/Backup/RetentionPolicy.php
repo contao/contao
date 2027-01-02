@@ -66,6 +66,8 @@ final class RetentionPolicy implements RetentionPolicyInterface
     }
 
     /**
+     * @return array<\DateInterval>
+     *
      * @throws \Exception when an interval cannot be parsed
      */
     public static function validateAndSortIntervals(array $keepIntervals): array
@@ -76,7 +78,7 @@ final class RetentionPolicy implements RetentionPolicyInterface
             $intervalsNew[$interval] = new \DateInterval('P'.$interval);
         }
 
-        uasort($intervalsNew, static fn (\DateInterval $a, \DateInterval $b) => self::compareDateIntervals($a, $b));
+        uasort($intervalsNew, self::compareDateIntervals(...));
 
         return $intervalsNew;
     }

@@ -213,35 +213,79 @@
         <source>Synchronize the file system and the database</source>
         <target>Sinhroniziraj datotečni sistem in podatkovno bazo</target>
       </trans-unit>
-      <trans-unit id="tl_files.show">
+      <trans-unit id="tl_files.textTrackLanguage.0">
+        <source>Language</source>
+        <target>Jezik</target>
+      </trans-unit>
+      <trans-unit id="tl_files.textTrackLanguage.1">
+        <source>Please select the language of the file.</source>
+        <target>Prosimo, izberite jezik datoteke.</target>
+      </trans-unit>
+      <trans-unit id="tl_files.textTrackType.0">
+        <source>Track type</source>
+      </trans-unit>
+      <trans-unit id="tl_files.textTrackType.1">
+        <source>Here you can select the type of text track.</source>
+      </trans-unit>
+      <trans-unit id="tl_files.captions">
+        <source>Closed captions</source>
+      </trans-unit>
+      <trans-unit id="tl_files.descriptions">
+        <source>Audio descriptions</source>
+      </trans-unit>
+      <trans-unit id="tl_files.subtitles">
+        <source>Subtitles</source>
+        <target>Podnapisi</target>
+      </trans-unit>
+      <trans-unit id="tl_files.chapters">
+        <source>Chapters</source>
+        <target>Poglavja</target>
+      </trans-unit>
+      <trans-unit id="tl_files.metadata">
+        <source>Metadata</source>
+        <target>Meta podatki</target>
+      </trans-unit>
+      <trans-unit id="tl_files.show.1">
         <source>Show the details of file or folder &quot;%s&quot;</source>
         <target>Prikaži podatke o datoteki ali mapi &quot;%s&quot;</target>
       </trans-unit>
-      <trans-unit id="tl_files.cut">
+      <trans-unit id="tl_files.cut.1">
         <source>Move file or folder &quot;%s&quot;</source>
         <target>Premakni datoteko ali mapo &quot;%s&quot;</target>
       </trans-unit>
-      <trans-unit id="tl_files.copy">
-        <source>Duplicate file or folder &quot;%s&quot;</source>
+      <trans-unit id="tl_files.copy.1">
+        <source>Copy file or folder &quot;%s&quot;</source>
         <target>Kopiraj datoteko ali mapo &quot;%s&quot;</target>
       </trans-unit>
-      <trans-unit id="tl_files.edit">
+      <trans-unit id="tl_files.edit.1">
         <source>Edit file or folder &quot;%s&quot;</source>
         <target>Uredi datoteko ali mapo &quot;%s&quot;</target>
       </trans-unit>
-      <trans-unit id="tl_files.delete">
+      <trans-unit id="tl_files.delete.1">
         <source>Delete file or folder &quot;%s&quot;</source>
         <target>Izbriši datoteko ali mapo &quot;%s&quot;</target>
       </trans-unit>
-      <trans-unit id="tl_files.drag">
-        <source>Drag file or folder &quot;%s&quot;</source>
-        <target>Povleci datoteko ali mapo &quot;%s&quot;</target>
+      <trans-unit id="tl_files.dragFolder.1">
+        <source>Drag folder &quot;%s&quot;</source>
+        <target>Premakni mapo &quot;%s&quot;</target>
       </trans-unit>
-      <trans-unit id="tl_files.source">
+      <trans-unit id="tl_files.dragFile.1">
+        <source>Drag file &quot;%s&quot;</source>
+        <target>Premakni datoteko &quot;%s&quot;</target>
+      </trans-unit>
+      <trans-unit id="tl_files.source.0">
+        <source>Edit source</source>
+        <target>Uredi vir</target>
+      </trans-unit>
+      <trans-unit id="tl_files.source.1">
         <source>Edit the source text of file &quot;%s&quot;</source>
         <target>Uredi vir datoteke z ID &quot;%s&quot;</target>
       </trans-unit>
-      <trans-unit id="tl_files.upload">
+      <trans-unit id="tl_files.upload.0">
+        <source>Upload files</source>
+        <target>Prenesi datoteke</target>
+      </trans-unit>
+      <trans-unit id="tl_files.upload.1">
         <source>Upload files to folder &quot;%s&quot;</source>
         <target>Prenesi datoteko v mapo &quot;%s&quot;</target>
       </trans-unit>

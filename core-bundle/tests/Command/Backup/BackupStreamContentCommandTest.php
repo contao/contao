@@ -36,8 +36,8 @@ class BackupStreamContentCommandTest extends TestCase
         parent::setUp();
 
         $this->vfs = new VirtualFilesystem(
-            (new MountManager())->mount(new InMemoryFilesystemAdapter()),
-            $this->createMock(DbafsManager::class),
+            new MountManager()->mount(new InMemoryFilesystemAdapter()),
+            $this->createStub(DbafsManager::class),
         );
     }
 
@@ -66,14 +66,17 @@ class BackupStreamContentCommandTest extends TestCase
         $this->assertSame(Command::FAILURE, $code);
     }
 
+    /**
+     * @return array{int, CommandTester}
+     */
     private function runCommand(): array
     {
         $backupManager = new BackupManager(
-            $this->createMock(Connection::class),
-            $this->createMock(DumperInterface::class),
+            $this->createStub(Connection::class),
+            $this->createStub(DumperInterface::class),
             $this->vfs,
             [],
-            $this->createMock(RetentionPolicyInterface::class),
+            $this->createStub(RetentionPolicyInterface::class),
         );
 
         $command = new BackupStreamContentCommand($backupManager);

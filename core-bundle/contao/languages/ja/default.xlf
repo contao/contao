@@ -145,6 +145,10 @@
         <source>Cannot move %s to %s because the target exists!</source>
         <target>移動先が存在するため%sを%sに移動できません。</target>
       </trans-unit>
+      <trans-unit id="ERR.multipleFilesNotAllowed">
+        <source>Uploading multiple files is not allowed for this field!</source>
+        <target>この項目では複数のファイルのアップロードを許可していません!</target>
+      </trans-unit>
       <trans-unit id="ERR.invalidReferer">
         <source>Access denied! The current host address (%s) does not match the referer host address (%s)!</source>
         <target>アクセスを拒否しました。現在のホストのアドレス(%s)がリファラーのホストのアドレス(%s)と一致していません。</target>
@@ -224,10 +228,6 @@
       <trans-unit id="ERR.invalidFile">
         <source>The file or folder &quot;%s&quot; is invalid!</source>
         <target>&quot;%s&quot;というファイルまたはフォルダーは無効です。</target>
-      </trans-unit>
-      <trans-unit id="ERR.fileNotMounted">
-        <source>You can only select files or folders within your filemounts!</source>
-        <target>ファイルマウントしている中にあるファイルやフォルダーだけ選択できます!</target>
       </trans-unit>
       <trans-unit id="ERR.fileExists">
         <source>The file &quot;%s&quot; already exists!</source>
@@ -365,10 +365,6 @@
         <source>Version %d could not be restored because it is no longer compatible with the current database structure. Please restore the data manually.</source>
         <target>バージョン%dは現在のデータベース構造と互換性がなくなっているため復元できませんでした。手動でデータを復元してください。</target>
       </trans-unit>
-      <trans-unit id="ERR.undoNotRestored">
-        <source>The deleted records could not be restored. No changes have been made.</source>
-        <target>削除したレコードを復元できませんでした。何も変更していません。</target>
-      </trans-unit>
       <trans-unit id="ERR.startStop">
         <source>The end time must be later than the start time.</source>
         <target>終了時刻は開始時刻よりも後でなければなりません。</target>
@@ -381,17 +377,41 @@
         <source>There is no administrator e-mail address set, please contact the site administrator.</source>
         <target>管理者の電子メールアドレスが設定されていません、サイトの管理者に連絡してください。</target>
       </trans-unit>
-      <trans-unit id="ERR.personalDataPassword">
-        <source>There is at least one &quot;personal data&quot; module that allows the password to be changed. This is a security weakness and will no longer work in Contao 6. Use the &quot;change password&quot; module instead.</source>
-        <target>パスワードを変更できるモジュールに少なくとも「個人データ」があります。これはセキュリティ上の弱点で、Contao 6では動作しなくなります。代わりに「パスワード変更」モジュールを使用してください。</target>
+      <trans-unit id="ERR.altchaJavaScriptRequired">
+        <source>JavaScript is currently disabled or blocked. Without JavaScript, the anti-spam verification will fail. Please enable JavaScript temporarily for form submission.</source>
+        <target>現在JavaScriptは無効、またはアクセスを禁止されています。JavaScriptなしでは、spam対策のための検証は失敗します。フォームの提出のためにはJavaScriptを一時的に有効にしてください。 </target>
+      </trans-unit>
+      <trans-unit id="ERR.altchaVerificationFailed">
+        <source>Anti-spam verification failed. Are you a human or a robot?</source>
+        <target>spam対策の検証に失敗しました。あなたは人間ですか、それともロボットですか?</target>
+      </trans-unit>
+      <trans-unit id="ERR.altchaWidgetError">
+        <source>Verification failed. Try again later.</source>
+        <target>検証できません。後で、もう一度試してください。</target>
+      </trans-unit>
+      <trans-unit id="ERR.altchaInsecureConnection">
+        <source>ALTCHA is not available without a secure HTTPS connection. If your production website does not use HTTPS (not recommended), please use the security question instead.</source>
+        <target>ALTCHAは安全なHTTPS接続なしでは利用できません。実運用中のWebサイトがHTTPSを使用していない(ことは推奨できません)場合は、代わりにセキュリティ質問を使用してください。</target>
+      </trans-unit>
+      <trans-unit id="ERR.passkeysUnsupported">
+        <source>Passkeys are not supported on this device.</source>
+        <target>この機器はパスキーをサポートしていません。</target>
+      </trans-unit>
+      <trans-unit id="ERR.passkeyAssertionFailure">
+        <source>Login with passkey failed.</source>
+        <target>パスキーでログインできませんでした。</target>
+      </trans-unit>
+      <trans-unit id="ERR.passkeyAttestationFailure">
+        <source>Passkey could not be created.</source>
+        <target>パスキーを作成できませんでした。</target>
       </trans-unit>
       <trans-unit id="ERR.copyUnique">
         <source>Element ID %d cannot be inserted here because it conflicts with an existing element.</source>
         <target>%dのIDの要素は既存の要素と競合するため、ここには挿入できません。</target>
       </trans-unit>
-      <trans-unit id="ERR.grantAdminOnly">
-        <source>You can only grant access to &quot;%s&quot; if you are an admin.</source>
-        <target>管理者の場合だけ&quot;%s&quot;へのアクセスを許可できます。</target>
+      <trans-unit id="ERR.grantTemplateEditor">
+        <source>You can only grant access to the template editor if you are an admin.</source>
+        <target>管理者の場合だけテンプレートエディターにアクセスできます。</target>
       </trans-unit>
       <trans-unit id="ERR.sizesStartWithAuto">
         <source>The &quot;auto&quot; keyword is only allowed at the beginning of the sizes attribute and must be followed by a comma if there are additional values.</source>
@@ -400,10 +420,6 @@
       <trans-unit id="ERR.lazyLoadingSizesAuto">
         <source>Lazy loading must be enabled if the sizes attribute is set to &quot;auto&quot;.</source>
         <target>sizes属性を&quot;auto&quot;に設定する場合は遅延読み込みを有効にしなければなりません。</target>
-      </trans-unit>
-      <trans-unit id="ERR.fragmentResponseException">
-        <source>This element cannot be previewed.</source>
-        <target>この要素はプレビューできません。</target>
       </trans-unit>
       <trans-unit id="SEC.question1">
         <source>Please add %d and %d.</source>
@@ -420,6 +436,22 @@
       <trans-unit id="CTE.texts">
         <source>Text elements</source>
         <target>テキストの要素</target>
+      </trans-unit>
+      <trans-unit id="CTE.change_password.0">
+        <source>Change password</source>
+        <target>パスワードの変更</target>
+      </trans-unit>
+      <trans-unit id="CTE.change_password.1">
+        <source>Generates a form to change the password.</source>
+        <target>パスワードを変更するフォームを生成します。</target>
+      </trans-unit>
+      <trans-unit id="CTE.close_account.0">
+        <source>Close account</source>
+        <target>アカウントの廃止</target>
+      </trans-unit>
+      <trans-unit id="CTE.close_account.1">
+        <source>Generates a form to delete a member account.</source>
+        <target>メンバーのアカウントを削除するフォームを生成します。</target>
       </trans-unit>
       <trans-unit id="CTE.headline.0">
         <source>Headline</source>
@@ -701,9 +733,37 @@
         <source>Displays the teaser text of an article.</source>
         <target>アーティクルのティーザーのテキストを表示します。</target>
       </trans-unit>
+      <trans-unit id="CTE.two_factor.0">
+        <source>Two-factor authentication</source>
+        <target>2ファクター認証</target>
+      </trans-unit>
+      <trans-unit id="CTE.two_factor.1">
+        <source>Generates a form to set up or change two-factor authentication.</source>
+        <target>2ファクター認証の設定や変更を行うフォームを生成します。</target>
+      </trans-unit>
       <trans-unit id="CTE.legacy">
         <source>Legacy elements</source>
         <target>レガシーな要素</target>
+      </trans-unit>
+      <trans-unit id="CTE.user">
+        <source>User</source>
+        <target>ユーザー</target>
+      </trans-unit>
+      <trans-unit id="CTE.manage_passkeys.0">
+        <source>Manage passkeys</source>
+        <target>パスキーを管理</target>
+      </trans-unit>
+      <trans-unit id="CTE.manage_passkeys.1">
+        <source>Allows to manage the passkeys of a member.</source>
+        <target>メンバーのパスキーの管理を許可します。</target>
+      </trans-unit>
+      <trans-unit id="CTE.login.0">
+        <source>Login form</source>
+        <target>ログインフォーム</target>
+      </trans-unit>
+      <trans-unit id="CTE.login.1">
+        <source>Generates a login form.</source>
+        <target>ログインフォームを生成します。</target>
       </trans-unit>
       <trans-unit id="FFL.explanation.0">
         <source>Explanation</source>
@@ -809,13 +869,21 @@
         <source>A single-line input field that is not visible in the form.</source>
         <target>フォームに表示されない1行のテキストの入力項目です。</target>
       </trans-unit>
+      <trans-unit id="FFL.altcha.0">
+        <source>ALTCHA antispam</source>
+        <target>ALTCHA spam防止</target>
+      </trans-unit>
+      <trans-unit id="FFL.altcha.1">
+        <source>Provides an ALTCHA antispam form field to verify that the form is submitted by a human (CAPTCHA).</source>
+        <target>ALTCHA spam防止のフォームの項目を提供して、フォームが人間による提出であることを検証します。(CAPTCHA)</target>
+      </trans-unit>
       <trans-unit id="FFL.captcha.0">
         <source>Security question</source>
         <target>セキュリティ質問</target>
       </trans-unit>
       <trans-unit id="FFL.captcha.1">
         <source>A simple math question to verify that the form is being submitted by a human (CAPTCHA).</source>
-        <target>フォームの提出が人によることを確認するための簡素な計算問題です。(CAPTCHA)</target>
+        <target>人間によってフォームが提出されたことを確認するための、やさしい計算問題です。(CAPTCHA)</target>
       </trans-unit>
       <trans-unit id="FFL.submit.0">
         <source>Submit field</source>
@@ -1127,51 +1195,51 @@
       </trans-unit>
       <trans-unit id="MONTHS_SHORT.0">
         <source>Jan</source>
-        <target>1</target>
+        <target>1月</target>
       </trans-unit>
       <trans-unit id="MONTHS_SHORT.1">
         <source>Feb</source>
-        <target>2</target>
+        <target>2月</target>
       </trans-unit>
       <trans-unit id="MONTHS_SHORT.2">
         <source>Mar</source>
-        <target>3</target>
+        <target>3月</target>
       </trans-unit>
       <trans-unit id="MONTHS_SHORT.3">
         <source>Apr</source>
-        <target>4</target>
+        <target>4月</target>
       </trans-unit>
       <trans-unit id="MONTHS_SHORT.4">
         <source>May</source>
-        <target>5</target>
+        <target>5月</target>
       </trans-unit>
       <trans-unit id="MONTHS_SHORT.5">
         <source>Jun</source>
-        <target>6</target>
+        <target>6月</target>
       </trans-unit>
       <trans-unit id="MONTHS_SHORT.6">
         <source>Jul</source>
-        <target>7</target>
+        <target>7月</target>
       </trans-unit>
       <trans-unit id="MONTHS_SHORT.7">
         <source>Aug</source>
-        <target>8</target>
+        <target>8月</target>
       </trans-unit>
       <trans-unit id="MONTHS_SHORT.8">
         <source>Sep</source>
-        <target>9</target>
+        <target>9月</target>
       </trans-unit>
       <trans-unit id="MONTHS_SHORT.9">
         <source>Oct</source>
-        <target>10</target>
+        <target>10月</target>
       </trans-unit>
       <trans-unit id="MONTHS_SHORT.10">
         <source>Nov</source>
-        <target>11</target>
+        <target>11月</target>
       </trans-unit>
       <trans-unit id="MONTHS_SHORT.11">
         <source>Dec</source>
-        <target>12</target>
+        <target>12月</target>
       </trans-unit>
       <trans-unit id="MSC.dayShortLength">
         <source>3</source>
@@ -1187,7 +1255,7 @@
       </trans-unit>
       <trans-unit id="MSC.titleFormat">
         <source>%B %d%o, %Y</source>
-        <target>%Y年%d月%d日</target>
+        <target>%Y年%B%e日</target>
       </trans-unit>
       <trans-unit id="MSC.url.0">
         <source>Link target</source>
@@ -1204,6 +1272,10 @@
       <trans-unit id="MSC.target.1">
         <source>Open the link in a new browser window.</source>
         <target>ブラウザーの新しいウィンドウでリンクを開きます。</target>
+      </trans-unit>
+      <trans-unit id="MSC.openTab">
+        <source>Open in a new tab</source>
+        <target>新しいタブで開く</target>
       </trans-unit>
       <trans-unit id="MSC.decimalSeparator">
         <source>.</source>
@@ -1386,16 +1458,24 @@
         <target>行を削除</target>
       </trans-unit>
       <trans-unit id="MSC.mw_module">
-        <source>Module</source>
-        <target>モジュール</target>
+        <source>Module or content element</source>
+        <target>モジュールまたはコンテント要素</target>
       </trans-unit>
       <trans-unit id="MSC.mw_column">
         <source>Layout section</source>
         <target>レイアウトセクション</target>
       </trans-unit>
       <trans-unit id="MSC.mw_enable">
-        <source>Enable/disable the module</source>
-        <target>モジュールを有効または無効</target>
+        <source>Enable/disable the module or content element</source>
+        <target>モジュールまたはコンテント要素を有効化・無効化</target>
+      </trans-unit>
+      <trans-unit id="MSC.mw_modules">
+        <source>Front end modules</source>
+        <target>フロントエンドモジュール</target>
+      </trans-unit>
+      <trans-unit id="MSC.mw_elements">
+        <source>Content elements</source>
+        <target>コンテント要素</target>
       </trans-unit>
       <trans-unit id="MSC.aw_title">
         <source>Title</source>
@@ -1762,12 +1842,16 @@
         <target>戻る</target>
       </trans-unit>
       <trans-unit id="MSC.backBTTitle">
-        <source>Back to the previous page</source>
-        <target>前のページに戻る</target>
+        <source>Go up one level</source>
+        <target>1つ上に移動</target>
       </trans-unit>
       <trans-unit id="MSC.cancelBT">
         <source>Cancel</source>
         <target>取り止め</target>
+      </trans-unit>
+      <trans-unit id="MSC.confirmTitle">
+        <source>Are you sure?</source>
+        <target>本当に?</target>
       </trans-unit>
       <trans-unit id="MSC.deleteConfirm">
         <source>Do you really want to delete element ID %s?</source>
@@ -1792,6 +1876,10 @@
       <trans-unit id="MSC.filterAll">
         <source>All</source>
         <target>すべて</target>
+      </trans-unit>
+      <trans-unit id="MSC.treeRecordLimitReached">
+        <source>More records are available but hidden for performance reasons. Collapse the tree or apply filters to restrict the view.</source>
+        <target>さらに多数のレコードがありますが、性能上の理由で表示していません。ツリーを折り畳むか、フィルターを適用して、表示数を制限してください。</target>
       </trans-unit>
       <trans-unit id="MSC.showRecord">
         <source>Show the details of record %s</source>
@@ -1821,9 +1909,17 @@
         <source>Search</source>
         <target>検索</target>
       </trans-unit>
+      <trans-unit id="MSC.file">
+        <source>File</source>
+        <target>ファイル</target>
+      </trans-unit>
       <trans-unit id="MSC.noResult">
         <source>No records found.</source>
         <target>レコードがありません。</target>
+      </trans-unit>
+      <trans-unit id="MSC.noResultWithFilter">
+        <source>No records match the current filter settings.</source>
+        <target>現在のフィルターに合致するレコードはありません。</target>
       </trans-unit>
       <trans-unit id="MSC.searchExclude">
         <source>Unsynchronized directories are not included in the search results.</source>
@@ -1840,10 +1936,6 @@
       <trans-unit id="MSC.saveNedit">
         <source>Save and edit child elements</source>
         <target>保存して子の要素を編集</target>
-      </trans-unit>
-      <trans-unit id="MSC.saveNback">
-        <source>Save and go back</source>
-        <target>保存して戻る</target>
       </trans-unit>
       <trans-unit id="MSC.saveNcreate">
         <source>Save and new</source>
@@ -2037,6 +2129,14 @@
         <source>Version</source>
         <target>バージョン</target>
       </trans-unit>
+      <trans-unit id="MSC.versionA">
+        <source>Version A</source>
+        <target>バージョンA</target>
+      </trans-unit>
+      <trans-unit id="MSC.versionB">
+        <source>Version B</source>
+        <target>バージョンB</target>
+      </trans-unit>
       <trans-unit id="MSC.restore">
         <source>Restore</source>
         <target>復元</target>
@@ -2172,6 +2272,10 @@
       <trans-unit id="MSC.resetTitle">
         <source>Reset the filters</source>
         <target>フィルターをリセット</target>
+      </trans-unit>
+      <trans-unit id="MSC.filterTitle">
+        <source>Filter</source>
+        <target>フィルター</target>
       </trans-unit>
       <trans-unit id="MSC.searchAndFilter">
         <source>Search and filter functions</source>
@@ -2477,10 +2581,6 @@
         <source>Page %s of %s</source>
         <target>%2$sページの%1$sページ目</target>
       </trans-unit>
-      <trans-unit id="MSC.global">
-        <source>global</source>
-        <target>全体</target>
-      </trans-unit>
       <trans-unit id="MSC.fileUploaded">
         <source>File %s uploaded successfully.</source>
         <target>ファイル%sをアップロードできました。</target>
@@ -2565,6 +2665,10 @@
         <source>Results per page</source>
         <target>1ページの結果の数</target>
       </trans-unit>
+      <trans-unit id="MSC.or">
+        <source>or</source>
+        <target>または</target>
+      </trans-unit>
       <trans-unit id="MSC.published">
         <source>Published</source>
         <target>公開</target>
@@ -2617,10 +2721,6 @@
         <source>You have tried to reset your password too many times. Please try again in 15 minutes.</source>
         <target>パスワードを何回も再設定し過ぎです。15分待ってから再度試してください。</target>
       </trans-unit>
-      <trans-unit id="MSC.tooManyResendActivationAttempts">
-        <source>You have tried to resend the activation email too many times. Please try again in 15 minutes.</source>
-        <target>アクティベーションの電子メールの再送信を何回も行いすぎです。15分待ってから再度行ってください。</target>
-      </trans-unit>
       <trans-unit id="MSC.versionConflict">
         <source>Version conflict</source>
         <target>バージョンの競合</target>
@@ -2654,20 +2754,36 @@
         <target>ファイルのメタデータを入力するにはウェブサイトのルートを追加しなければなりません。</target>
       </trans-unit>
       <trans-unit id="MSC.breadcrumbMenu">
-        <source>Breadcrumb menu</source>
-        <target>パンくずメニュー</target>
+        <source>Breadcrumb</source>
+        <target>パンくず</target>
       </trans-unit>
       <trans-unit id="MSC.mainNavigation">
-        <source>Main navigation</source>
-        <target>メインナビゲーション</target>
+        <source>Main</source>
+        <target>メイン</target>
       </trans-unit>
       <trans-unit id="MSC.headerNavigation">
-        <source>Header navigation</source>
-        <target>ヘッダーナビゲーション</target>
+        <source>Header</source>
+        <target>ヘッダー</target>
+      </trans-unit>
+      <trans-unit id="MSC.showProfile">
+        <source>Show user profile</source>
+        <target>ユーザーのプロフィールを表示</target>
+      </trans-unit>
+      <trans-unit id="MSC.hideProfile">
+        <source>Hide user profile</source>
+        <target>ユーザーのプロフィールを非表示</target>
+      </trans-unit>
+      <trans-unit id="MSC.showMainNavigation">
+        <source>Show main navigation</source>
+        <target>主要なナビゲーションを表示</target>
+      </trans-unit>
+      <trans-unit id="MSC.hideMainNavigation">
+        <source>Hide main navigation</source>
+        <target>主要なナビゲーションを非表示</target>
       </trans-unit>
       <trans-unit id="MSC.pagination">
-        <source>Pagination menu</source>
-        <target>ページ分割のメニュー</target>
+        <source>Pagination</source>
+        <target>ページ分割</target>
       </trans-unit>
       <trans-unit id="MSC.validCharacters.unicodeLowercase">
         <source>Unicode numbers and lowercase letters</source>
@@ -2757,61 +2873,57 @@
         <source>Favorites</source>
         <target>お気に入り</target>
       </trans-unit>
+      <trans-unit id="MSC.trail">
+        <source>Show trail</source>
+        <target>トレイルを表示</target>
+      </trans-unit>
+      <trans-unit id="MSC.siblings">
+        <source>Show siblings</source>
+        <target>同階層を表示</target>
+      </trans-unit>
       <trans-unit id="MSC.favorite">
         <source>Save URL as favorite</source>
         <target>URLをお気に入りとして保存</target>
+      </trans-unit>
+      <trans-unit id="MSC.unfavorite">
+        <source>Remove URL from favorites</source>
+        <target>お気に入りからURLを削除</target>
+      </trans-unit>
+      <trans-unit id="MSC.confirmUnfavorite">
+        <source>Do you really want to remove the current URL from your favorites?</source>
+        <target>ほんとうに現在のURLをお気に入りから削除しますか?</target>
       </trans-unit>
       <trans-unit id="MSC.editFavorites">
         <source>Edit favorites</source>
         <target>お気に入りを編集</target>
       </trans-unit>
       <trans-unit id="MSC.userTemplateEditor">
-        <source>There is at least one regular user with access to the template editor. Since templates are PHP files, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
-        <target>テンプレートエディターにアクセスできる通常ユーザーが存在します。テンプレートはPHPファイルですので、このユーザーは暗黙の内にシステム全体に渡る制御ができることになります。同じことはユーザーを編集や成り済ましたりできる人にも当てはまります。</target>
+        <source>There is at least one regular user with access to the template editor. Since templates are PHP files, these users implicitly have full control over the system!</source>
+        <target>テンプレートエディターにアクセス権のある通常ユーザーが存在します。テンプレートはPHPファイルですので、これらのユーザーは暗黙の内にシステム全体に渡る制御権を持っています!</target>
       </trans-unit>
       <trans-unit id="MSC.groupTemplateEditor">
-        <source>There is at least one user group granting access to the template editor. Since templates are PHP files, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
-        <target>テンプレートエディターにアクセス権を与えるユーザーグループが存在します。テンプレートはPHPファイルですので、このグループのメンバーはは暗黙の内にシステム全体に渡る制御ができることになります。同じことはグループを編集やメンバーを追加できる人にも当てはまります。</target>
-      </trans-unit>
-      <trans-unit id="MSC.userSettingsModule">
-        <source>There is at least one regular user with access to the settings module. Since settings include security-related settings, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
-        <target>設定モジュールにアクセスできる通常ユーザーが存在します。設定はセキュリティに関係した設定を含んでいるので、このユーザーは実質的にシステム全体に渡る制御ができることになります。同じことは、このユーザーを編集や成り済ましたりできる人にも当てはまります。</target>
-      </trans-unit>
-      <trans-unit id="MSC.groupSettingsModule">
-        <source>There is at least one user group granting access to the settings module. Since settings include security-related settings, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
-        <target>設定モジュールにアクセスできるユーザーグループが存在します。設定はセキュリティに関係した設定を含んでいるので、このグループのメンバーは実質的にシステム全体に渡る制御ができます。同じことは、このグループを編集やメンバーを追加できる誰にでも当てはまります。</target>
+        <source>There is at least one user group granting access to the template editor. Since templates are PHP files, users of these groups implicitly have full control over the system!</source>
+        <target>テンプレートエディターにアクセス権のあるユーザーグループが存在します。テンプレートはPHPファイルですので、これらのグループのユーザーは暗黙の内にシステム全体に渡る制御権を持っています!</target>
       </trans-unit>
       <trans-unit id="MSC.userThemeImport">
-        <source>There is at least one regular user with permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
-        <target>テーマをインポートする権限を持った通常ユーザーがいます。テーマには任意のテンプレートを含めることができ、テンプレートはPHPファイルなので、このユーザーは暗黙の内にシステム全体を制御できます。同じことはユーザーを編集や成り済ましたりできる人にも当てはまります。</target>
+        <source>There is at least one regular user with permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, these users implicitly have full control over the system!</source>
+        <target>テーマをインポートする権限を持った通常ユーザーがいます。テーマには任意のテンプレートを含めることができ、テンプレートはPHPファイルなので、これらのユーザーは暗黙の内にシステム全体を制御できます!</target>
       </trans-unit>
       <trans-unit id="MSC.groupThemeImport">
-        <source>There is at least one user group granting permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
-        <target>テーマをインポートする権限を与えるユーザーグループがあります。テーマには任意のテンプレートを含めることができ、テンプレートはPHPファイルなので、このグループのメンバーはは暗黙の内にシステム全体に渡る制御ができることになります。同じことはグループを編集やメンバーを追加できる人にも当てはまります。</target>
-      </trans-unit>
-      <trans-unit id="MSC.userThemeLayout">
-        <source>There is at least one regular user with permission to edit page layouts. Since layouts can contain arbitrary scripts, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
-        <target>ページレイアウトを編集できる権限を持った通常ユーザーが存在します。レイアウトには任意のスクリプトを含めることができるので、このユーザーは事実上システム全体に渡る制御ができることになります。同じことはユーザーを編集や成り済ましたりできる人にも当てはまります。</target>
-      </trans-unit>
-      <trans-unit id="MSC.groupThemeLayout">
-        <source>There is at least one user group granting permission to edit page layouts. Since layouts can contain arbitrary scripts, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
-        <target>ページレイアウトを編集できる権限を与えるユーザーグループが存在します。レイアウトには任意のスクリプトを含めることができるので、このグループのメンバーは事実上システム全体に渡る制御ができることになります。同じことはグループを編集やメンバーを追加できる人にも当てはまります。</target>
-      </trans-unit>
-      <trans-unit id="MSC.userListingModule">
-        <source>There is at least one regular user with access to the listing module. Since the module can contain arbitrary SQL queries, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
-        <target>リスティングモジュールにアクセスできる通常ユーザーが存在します。このモジュールには任意のSQLの問い合わせを含めることができるので、このユーザーは事実上システム全体に渡る制御ができることになります。同じことはユーザーを編集や成り済ましたりできる人にも当てはまります。</target>
+        <source>There is at least one user group granting permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, users of these groups implicitly have full control over the system!</source>
+        <target>テーマをインポートする権限を持ったユーザーグループがあります。テーマには任意のテンプレートを含めることができ、テンプレートはPHPファイルなので、これらのグループのユーザーには暗黙の内にシステムの完全な制御権があります!</target>
       </trans-unit>
       <trans-unit id="MSC.groupListingModule">
-        <source>There is at least one user group granting access to the listing module. Since the module can contain arbitrary SQL queries, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
-        <target>リスティングモジュールにアクセスを与えるユーザーグループが存在します。このモジュールには任意のSQLの問い合わせを含めることができるので、このグループのメンバーは事実上システム全体に渡る制御ができることになります。同じことはグループを編集やメンバーを追加できる人にも当てはまります。</target>
+        <source>There is at least one user group granting permission to the front end module &quot;Listing&quot; and its &quot;list_*&quot; fields. Since they can contain arbitrary SQL queries, users of these groups implicitly have full control over the system!</source>
+        <target>フロントエンドモジュールの「リスティング」と、その&quot;list_*&quot;の項目にアクセス権のあるユーザーグループが存在します。これらには任意のSQLの問い合わせを含めることができるため、これらのグループのユーザーには暗黙の内にシステムの完全な制御権があります!</target>
       </trans-unit>
       <trans-unit id="MSC.groupUnfilteredHtml">
-        <source>There is at least one user group that grants access to the unfiltered HTML element. Since the HTML code of this element is not filtered, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
-        <target>フィルターしないHTML要素にアクセスを与えるユーザーグループが存在します。この要素のHTMLのコードはフィルターされないため、このグループのメンバーは事実上システム全体に渡る制御ができることになります。同じことはグループを編集やメンバーを追加できる人にも当てはまります。</target>
+        <source>There is at least one user group that grants access to the unfiltered HTML element. Since the HTML code of this element is not filtered, the users of these groups implicitly have full control over the system!</source>
+        <target>フィルターしないHTMLコンテント要素にアクセスを許可したユーザーグループが存在します。このコンテント要素のHTMLコードはフィルターされないので、これらのグループのユーザーには暗黙の内にシステムの完全な制御権があります!</target>
       </trans-unit>
       <trans-unit id="MSC.userUnfilteredHtml">
-        <source>There is at least one regular user with access to the unfiltered HTML element. Since the HTML code of that element is not filtered, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
-        <target>フィルターしないHTML要素にアクセスできる通常ユーザーが存在します。この要素のHTMLのコードはフィルターされないため、このユーザーは事実上システム全体に渡る制御ができることになります。同じことはユーザーを編集や成り済ましたりできる人にも当てはまります。</target>
+        <source>There is at least one regular user with access to the unfiltered HTML element. Since the HTML code of that element is not filtered, these users implicitly have full control over the system!</source>
+        <target>フィルターしないHTMLコンテント要素にアクセスできる通常ユーザーが存在します。このコンテント要素のHTMLコードはフィルターされないので、これらのユーザーには暗黙の内にシステムの完全な制御権があります!</target>
       </trans-unit>
       <trans-unit id="MSC.enable">
         <source>Enable</source>
@@ -2820,6 +2932,10 @@
       <trans-unit id="MSC.disable">
         <source>Disable</source>
         <target>無効</target>
+      </trans-unit>
+      <trans-unit id="MSC.edit">
+        <source>Edit</source>
+        <target>編集</target>
       </trans-unit>
       <trans-unit id="MSC.serpPreview.0">
         <source>Google search results preview</source>
@@ -2877,6 +2993,10 @@
         <source>The preview URL cannot be generated, because the form has errors.</source>
         <target>フォームにエラーがあるため、プレビューのURLを生成できません。</target>
       </trans-unit>
+      <trans-unit id="MSC.noSerpIndexSetting">
+        <source>The URL will not be indexed due to the robots tag settings.</source>
+        <target>robotsタグの設定のため、URLをインデックス対象にしません。</target>
+      </trans-unit>
       <trans-unit id="MSC.unknownOption">
         <source>Unknown option: %s</source>
         <target>不明なオプション: %s</target>
@@ -2896,6 +3016,22 @@
       <trans-unit id="MSC.manual">
         <source>Manual</source>
         <target>マニュアル</target>
+      </trans-unit>
+      <trans-unit id="MSC.confirmJobAdded">
+        <source>The task has been queued. Check the jobs overview for status updates.</source>
+        <target>タスクをキューに入れました。状態の更新状況はジョブの概要で確認してください。</target>
+      </trans-unit>
+      <trans-unit id="MSC.jobs">
+        <source>Job overview</source>
+        <target>ジョブの概要</target>
+      </trans-unit>
+      <trans-unit id="MSC.viewAttachments">
+        <source>View attachments</source>
+        <target>添付ファイルを表示</target>
+      </trans-unit>
+      <trans-unit id="MSC.downloadAttachment">
+        <source>Download attachment %s</source>
+        <target>%sという添付ファイルをダウンロード</target>
       </trans-unit>
       <trans-unit id="MSC.splashScreen">
         <source>Please click to load the video.</source>
@@ -2932,6 +3068,170 @@
       <trans-unit id="MSC.lightMode">
         <source>Light mode</source>
         <target>ライトモード</target>
+      </trans-unit>
+      <trans-unit id="MSC.altchaFooter">
+        <source>Protected by &lt;a href=&quot;https://altcha.org/&quot; target=&quot;_blank&quot;&gt;ALTCHA&lt;/a&gt;</source>
+        <target>&lt;a href=&quot;https://altcha.org/&quot; target=&quot;_blank&quot;&gt;ALTCHA&lt;/a&gt;による保護</target>
+      </trans-unit>
+      <trans-unit id="MSC.altchaLabel">
+        <source>I&apos;m not a robot</source>
+        <target>私はロボットでありません</target>
+      </trans-unit>
+      <trans-unit id="MSC.altchaVerified">
+        <source>I&apos;m human</source>
+        <target>私は人間です</target>
+      </trans-unit>
+      <trans-unit id="MSC.altchaVerifying">
+        <source>Verifying …</source>
+        <target>検証中...</target>
+      </trans-unit>
+      <trans-unit id="MSC.altchaWaitAlert">
+        <source>Verifying … please wait.</source>
+        <target>検証中...しばらくお待ちください。</target>
+      </trans-unit>
+      <trans-unit id="MSC.passkeys">
+        <source>Passkeys</source>
+        <target>パスキー</target>
+      </trans-unit>
+      <trans-unit id="MSC.passkeysDescription">
+        <source>Passkeys allow you to log in securely and easily without the need for a password and two-factor token.</source>
+        <target>パスキーを使用すると、パスワードや2ファクター認証の必要なしに安全で簡単にログインできます。</target>
+      </trans-unit>
+      <trans-unit id="MSC.passkeyLogin">
+        <source>Sign in with a passkey</source>
+        <target>パスキーでサインイン</target>
+      </trans-unit>
+      <trans-unit id="MSC.passkeysName">
+        <source>Name/ID</source>
+        <target>名前またはID</target>
+      </trans-unit>
+      <trans-unit id="MSC.passkeyNameInput">
+        <source>Name this passkey</source>
+        <target>このパスキーに名前を設定</target>
+      </trans-unit>
+      <trans-unit id="MSC.passkeysCreatedAt">
+        <source>Created at</source>
+        <target>作成日時</target>
+      </trans-unit>
+      <trans-unit id="MSC.addPasskey">
+        <source>Add passkey</source>
+        <target>パスキーを追加</target>
+      </trans-unit>
+      <trans-unit id="MSC.editPasskey">
+        <source>Edit passkey &quot;%s&quot;</source>
+        <target>&quot;%s&quot;というパスキーを編集</target>
+      </trans-unit>
+      <trans-unit id="MSC.savePasskey">
+        <source>Save passkey &quot;%s&quot;</source>
+        <target>&quot;%s&quot;というパスキーを保存</target>
+      </trans-unit>
+      <trans-unit id="MSC.deletePasskey">
+        <source>Delete passkey &quot;%s&quot;</source>
+        <target>&quot;%s&quot;というパスキーを削除</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchResultsPlaceholder">
+        <source>Type to start searching</source>
+        <target>入力すると検索を開始</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchResultsMin">
+        <source>Please enter at least %s characters</source>
+        <target>少なくとも%s文字入力してください。</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchResultsLoading">
+        <source>Loading results …</source>
+        <target>結果を読み込み中...</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchShortcut">
+        <source>Ctrl+K</source>
+        <target>Ctrl+K</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchShortcutMacos">
+        <source>⌘+K</source>
+        <target>⌘+K</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchHitView">
+        <source>View %s</source>
+        <target>%sを表示</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchHitEdit">
+        <source>Edit %s</source>
+        <target>%sを編集</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchFacetTitle.type">
+        <source>Type</source>
+        <target>種類</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchFacetTitle.tags">
+        <source>Tags</source>
+        <target>タグ</target>
+      </trans-unit>
+      <trans-unit id="MSC.noResultsOrNotEnoughPermissions">
+        <source>No results found or not enough permissions to view the corresponding results.</source>
+        <target>何も見つからないか、対応する結果を表示する十分な権限がありません。</target>
+      </trans-unit>
+      <trans-unit id="MSC.noResults">
+        <source>No results found.</source>
+        <target>何も見つかりません。</target>
+      </trans-unit>
+      <trans-unit id="MSC.noOptions">
+        <source>No options to choose from.</source>
+        <target>次からの選択肢がありません。</target>
+      </trans-unit>
+      <trans-unit id="MSC.removeItem">
+        <source>Remove item</source>
+        <target>項目を削除</target>
+      </trans-unit>
+      <trans-unit id="MSC.ariaMenuExpand">
+        <source>Expand menu: </source>
+        <target>メニューを展開:</target>
+      </trans-unit>
+      <trans-unit id="MSC.ariaMenuCollapse">
+        <source>Collapse menu: </source>
+        <target>メニューを折り畳む</target>
+      </trans-unit>
+      <trans-unit id="MSC.skipToContent">
+        <source>Skip to content</source>
+        <target>コンテントを飛ばす</target>
+      </trans-unit>
+      <trans-unit id="MSC.clipboardCopy">
+        <source>Copied to clipboard.</source>
+        <target>クリップボードにコピーしました。</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchIndexer.0">
+        <source>Search indexer</source>
+        <target>検索の索引作成者</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchIndexer.1">
+        <source>Here you can override the robots meta tag setting for the internal search index.</source>
+        <target>内部の検索インデックスを設定するロボットメタタグを上書きできます。</target>
+      </trans-unit>
+      <trans-unit id="MSC.always_index">
+        <source>Always index</source>
+        <target>常にインデックス</target>
+      </trans-unit>
+      <trans-unit id="MSC.never_index">
+        <source>Never index</source>
+        <target>常にインデックスしない</target>
+      </trans-unit>
+      <trans-unit id="MSC.field">
+        <source>Field</source>
+        <target>項目</target>
+      </trans-unit>
+      <trans-unit id="MSC.keyword">
+        <source>Keyword</source>
+        <target>キーワード</target>
+      </trans-unit>
+      <trans-unit id="MSC.enter_fullscreen">
+        <source>Enter fullscreen mode</source>
+        <target>全画面モードに移行</target>
+      </trans-unit>
+      <trans-unit id="MSC.scrollLeft">
+        <source>Scroll left</source>
+        <target>左にスクロール</target>
+      </trans-unit>
+      <trans-unit id="MSC.scrollRight">
+        <source>Scroll right</source>
+        <target>右にスクロール</target>
       </trans-unit>
       <trans-unit id="UNITS.0">
         <source>Byte</source>
@@ -3085,6 +3385,18 @@
         <source>Collapse all nodes</source>
         <target>すべてのノードを折り畳む</target>
       </trans-unit>
+      <trans-unit id="DCA.toggleFilter.0">
+        <source>Filter</source>
+        <target>フィルター</target>
+      </trans-unit>
+      <trans-unit id="DCA.toggleFilter.1">
+        <source>Show the filter panel</source>
+        <target>フィルターのパネルを表示</target>
+      </trans-unit>
+      <trans-unit id="DCA.toggleFilter.2">
+        <source>Hide the filter panel</source>
+        <target>フィルターのパネルを非表示</target>
+      </trans-unit>
       <trans-unit id="DCA.new.0">
         <source>New</source>
         <target>新規作成</target>
@@ -3093,31 +3405,79 @@
         <source>Create a new element</source>
         <target>新しい要素を作成</target>
       </trans-unit>
-      <trans-unit id="DCA.show">
+      <trans-unit id="DCA.show.0">
+        <source>Details</source>
+        <target>詳細</target>
+      </trans-unit>
+      <trans-unit id="DCA.show.1">
         <source>Show the details of element ID %s</source>
         <target>ID %sの要素の詳細を表示</target>
       </trans-unit>
-      <trans-unit id="DCA.edit">
+      <trans-unit id="DCA.edit.0">
+        <source>Edit</source>
+        <target>編集</target>
+      </trans-unit>
+      <trans-unit id="DCA.edit.1">
         <source>Edit element ID %s</source>
         <target>ID %sの要素の詳細を編集</target>
       </trans-unit>
-      <trans-unit id="DCA.cut">
+      <trans-unit id="DCA.cut.0">
+        <source>Move</source>
+        <target>移動</target>
+      </trans-unit>
+      <trans-unit id="DCA.cut.1">
         <source>Move element ID %s</source>
         <target>ID %sの要素の詳細を移動</target>
       </trans-unit>
-      <trans-unit id="DCA.copy">
-        <source>Duplicate element ID %s</source>
-        <target>ID %sの要素の詳細を複製</target>
+      <trans-unit id="DCA.copy.0">
+        <source>Copy</source>
+        <target>コピー</target>
       </trans-unit>
-      <trans-unit id="DCA.delete">
+      <trans-unit id="DCA.copy.1">
+        <source>Copy element ID %s</source>
+        <target>ID %sの要素をコピー</target>
+      </trans-unit>
+      <trans-unit id="DCA.copyChildren.0">
+        <source>Copy recursively</source>
+        <target>再帰的にコピー</target>
+      </trans-unit>
+      <trans-unit id="DCA.copyChildren.1">
+        <source>Copy element ID %s with child nodes</source>
+        <target>ID %sの要素を子のノードと共にコピー</target>
+      </trans-unit>
+      <trans-unit id="DCA.delete.0">
+        <source>Delete</source>
+        <target>削除</target>
+      </trans-unit>
+      <trans-unit id="DCA.delete.1">
         <source>Delete element ID %s</source>
         <target>ID %sの要素の詳細を削除</target>
+      </trans-unit>
+      <trans-unit id="DCA.versions.0">
+        <source>Versions</source>
+        <target>バージョン</target>
+      </trans-unit>
+      <trans-unit id="DCA.versions.1">
+        <source>Show the versions of element ID %s</source>
+        <target>%sの要素のバージョンを表示</target>
       </trans-unit>
       <trans-unit id="DCA.drag">
         <source>Drag element ID %s</source>
         <target>ID %sの要素の詳細をドラッグ</target>
       </trans-unit>
-      <trans-unit id="DCA.children">
+      <trans-unit id="DCA.global_operations">
+        <source>Show all global operations</source>
+        <target>すべての全体的な操作を表示</target>
+      </trans-unit>
+      <trans-unit id="DCA.operations">
+        <source>Show operations for element ID %s</source>
+        <target>ID %sの要素の操作を表示</target>
+      </trans-unit>
+      <trans-unit id="DCA.children.0">
+        <source>Child elements</source>
+        <target>子の要素</target>
+      </trans-unit>
+      <trans-unit id="DCA.children.1">
         <source>Edit the child elements of element ID %s</source>
         <target>ID %sの要素の子の要素を編集</target>
       </trans-unit>
@@ -3133,29 +3493,81 @@
         <source>Publish element ID %s</source>
         <target>ID %sの要素を公開</target>
       </trans-unit>
-      <trans-unit id="DCA.pasteinto.0">
+      <trans-unit id="DCA.toggle.3">
+        <source>Unpublish</source>
+        <target>非公開</target>
+      </trans-unit>
+      <trans-unit id="DCA.toggle.4">
+        <source>Publish</source>
+        <target>公開</target>
+      </trans-unit>
+      <trans-unit id="DCA.pastetop">
         <source>Paste at the top</source>
         <target>先頭に貼り付け</target>
+      </trans-unit>
+      <trans-unit id="DCA.pasteroot">
+        <source>Paste at the top</source>
+        <target>先頭に貼り付け</target>
+      </trans-unit>
+      <trans-unit id="DCA.pasteinto.0">
+        <source>Paste into</source>
+        <target>この中に貼り付け</target>
       </trans-unit>
       <trans-unit id="DCA.pasteinto.1">
         <source>Paste into element ID %s</source>
         <target>ID %sの要素の中に貼り付け</target>
       </trans-unit>
       <trans-unit id="DCA.pasteafter.0">
-        <source>Paste at the top</source>
-        <target>先頭に貼り付け</target>
+        <source>Paste after</source>
+        <target>この後に貼り付け</target>
       </trans-unit>
       <trans-unit id="DCA.pasteafter.1">
         <source>Paste after element ID %s</source>
         <target>ID %sの要素の後ろに貼り付け</target>
       </trans-unit>
-      <trans-unit id="DCA.pastenew.0">
+      <trans-unit id="DCA.pastenewtop.0">
+        <source>New at the top</source>
+        <target>最上位に作成</target>
+      </trans-unit>
+      <trans-unit id="DCA.pastenewtop.1">
         <source>Create a new element at the top</source>
         <target>先頭に新しい要素を作成</target>
       </trans-unit>
-      <trans-unit id="DCA.pastenew.1">
+      <trans-unit id="DCA.pastenewafter.0">
+        <source>New after</source>
+        <target>後に作成</target>
+      </trans-unit>
+      <trans-unit id="DCA.pastenewafter.1">
         <source>Create a new element after element ID %s</source>
         <target>ID %sの要素の後ろに新しい要素を作成</target>
+      </trans-unit>
+      <trans-unit id="DCA.pastenewinto.0">
+        <source>New inside</source>
+        <target>内部に作成</target>
+      </trans-unit>
+      <trans-unit id="DCA.pastenewinto.1">
+        <source>Create a new element inside element ID %s</source>
+        <target>ID %sの要素の中に新しい要素を作成</target>
+      </trans-unit>
+      <trans-unit id="DCA.permissions_legend">
+        <source>Permissions</source>
+        <target>許可</target>
+      </trans-unit>
+      <trans-unit id="DCA.permissions.0">
+        <source>Back end permissions</source>
+        <target>バックエンドの許可</target>
+      </trans-unit>
+      <trans-unit id="DCA.permissions.1">
+        <source>The changes made here are saved in the user and group settings.</source>
+        <target>ここの変更はユーザーとグループの設定に保存します。</target>
+      </trans-unit>
+      <trans-unit id="DCA.permissions.groups">
+        <source>Groups</source>
+        <target>グループ</target>
+      </trans-unit>
+      <trans-unit id="DCA.permissions.users">
+        <source>Users</source>
+        <target>ユーザー</target>
       </trans-unit>
       <trans-unit id="CRAWL.searchIndex.summary">
         <source>Indexed %d URI(s) successfully. %d failed.</source>

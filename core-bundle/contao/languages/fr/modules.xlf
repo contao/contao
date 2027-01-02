@@ -41,6 +41,14 @@
         <source>Set up the pages of your website(s)</source>
         <target>Configurez les pages de votre ou vos site(s) web</target>
       </trans-unit>
+      <trans-unit id="MOD.template_studio.0">
+        <source>Template Studio</source>
+        <target>Template Studio</target>
+      </trans-unit>
+      <trans-unit id="MOD.template_studio.1">
+        <source>Add or edit Twig templates</source>
+        <target>Ajouter ou éditer des modèles Twig.</target>
+      </trans-unit>
       <trans-unit id="MOD.tpl_editor.0">
         <source>Templates</source>
         <target>Modèles</target>
@@ -153,6 +161,14 @@
         <source>Restore deleted records</source>
         <target>Récupérer les enregistrements effacés.</target>
       </trans-unit>
+      <trans-unit id="MOD.jobs.0">
+        <source>Jobs</source>
+        <target>Tâches (Jobs)</target>
+      </trans-unit>
+      <trans-unit id="MOD.jobs.1">
+        <source>Overview of the system jobs</source>
+        <target>Aperçu des tâches système.</target>
+      </trans-unit>
       <trans-unit id="MOD.login.0">
         <source>User profile</source>
         <target>Profil de l&apos;utilisateur</target>
@@ -192,6 +208,10 @@
       <trans-unit id="MOD.tl_module">
         <source>Front end modules</source>
         <target>Modules du front office</target>
+      </trans-unit>
+      <trans-unit id="MOD.elements">
+        <source>Content elements</source>
+        <target>Éléments de contenu</target>
       </trans-unit>
       <trans-unit id="MOD.modules">
         <source>Front end modules</source>
@@ -292,6 +312,14 @@
       <trans-unit id="FMD.login.1">
         <source>Generates a login form</source>
         <target>Génère un formulaire de connexion.</target>
+      </trans-unit>
+      <trans-unit id="FMD.logout.0">
+        <source>Automatic logout</source>
+        <target>Déconnexion automatique</target>
+      </trans-unit>
+      <trans-unit id="FMD.logout.1">
+        <source>Automatically logs out a member</source>
+        <target>Déconnecter automatiquement un membre</target>
       </trans-unit>
       <trans-unit id="FMD.personalData.0">
         <source>Personal data</source>

@@ -19,7 +19,7 @@ use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
 use Contao\CoreBundle\Filesystem\FilesystemUtil;
 use Contao\CoreBundle\Filesystem\SortMode;
-use Contao\CoreBundle\Filesystem\VirtualFilesystem;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\CoreBundle\Twig\FragmentTemplate;
 use Contao\StringUtil;
@@ -34,6 +34,7 @@ use Symfony\Component\Uid\Uuid;
  *          type: 'video'|'audio',
  *          attributes: HtmlAttributes,
  *          sources: list<HtmlAttributes>,
+ *          tracks: list<HtmlAttributes>
  *      },
  *      metadata: Metadata
  *  }
@@ -46,7 +47,7 @@ class PlayerController extends AbstractContentElementController
      */
     private array $publicUriByStoragePath = [];
 
-    public function __construct(private readonly VirtualFilesystem $filesStorage)
+    public function __construct(private readonly VirtualFilesystemInterface $filesStorage)
     {
     }
 
@@ -55,7 +56,7 @@ class PlayerController extends AbstractContentElementController
         // Find and order source files
         $filesystemItems = FilesystemUtil::listContentsFromSerialized($this->filesStorage, $model->playerSRC ?: '');
 
-        if (!$sourceFiles = $this->getSourceFiles($filesystemItems)) {
+        if (!$sourceFiles = $this->getSourceFiles($model, $filesystemItems)) {
             return new Response();
         }
 
@@ -102,9 +103,9 @@ class PlayerController extends AbstractContentElementController
 
         $sources = array_map(
             function (FilesystemItem $item) use (&$captions, $range): HtmlAttributes {
-                $captions[] = $item->getExtraMetadata()->getLocalized()?->getDefault()?->getCaption();
+                $captions[] = $item->getExtraMetadata()->getDefault()->getCaption();
 
-                return (new HtmlAttributes())
+                return new HtmlAttributes()
                     ->setIfExists('type', $item->getMimeType(''))
                     ->set('src', $this->publicUriByStoragePath[$item->getPath()].$range)
                 ;
@@ -112,11 +113,52 @@ class PlayerController extends AbstractContentElementController
             $sourceFiles,
         );
 
+        $tracks = [];
+
+        if (null !== $model->textTrackSRC) {
+            $trackItems = FilesystemUtil::listContentsFromSerialized($this->filesStorage, $model->textTrackSRC);
+
+            foreach ($trackItems as $trackItem) {
+                $publicUri = $this->generatePublicUriWithTemporaryAccess(
+                    $this->filesStorage,
+                    $trackItem,
+                    ['id' => $model->id, 'tstamp' => $model->tstamp],
+                );
+
+                if (!$publicUri) {
+                    continue;
+                }
+
+                $extraMetadata = $trackItem->getExtraMetadata();
+
+                if (!$textTrack = $extraMetadata->getTextTrack()) {
+                    continue;
+                }
+
+                $translations = $extraMetadata->getTranslations();
+
+                if (!$label = reset($translations)['title'] ?? null) {
+                    continue;
+                }
+
+                $tracks[] = new HtmlAttributes()
+                    ->setIfExists('kind', $textTrack->getType()?->value)
+                    ->set('label', $label)
+                    ->set('srclang', $textTrack->getSourceLanguage())
+                    ->set('src', $publicUri)
+                ;
+            }
+
+            // Set the first file as the default track
+            ($tracks[0] ?? null)?->set('default');
+        }
+
         return [
             'media' => [
                 'type' => 'video',
                 'attributes' => $attributes,
                 'sources' => $sources,
+                'tracks' => $tracks,
             ],
             'metadata' => new Metadata([
                 Metadata::VALUE_CAPTION => array_filter($captions)[0] ?? '',
@@ -142,9 +184,9 @@ class PlayerController extends AbstractContentElementController
 
         $sources = array_map(
             function (FilesystemItem $item) use (&$captions): HtmlAttributes {
-                $captions[] = $item->getExtraMetadata()->getLocalized()?->getDefault()?->getCaption();
+                $captions[] = $item->getExtraMetadata()->getDefault()->getCaption();
 
-                return (new HtmlAttributes())
+                return new HtmlAttributes()
                     ->setIfExists('type', $item->getMimeType(''))
                     ->set('src', (string) $this->publicUriByStoragePath[$item->getPath()])
                 ;
@@ -157,6 +199,7 @@ class PlayerController extends AbstractContentElementController
                 'type' => 'audio',
                 'attributes' => $attributes,
                 'sources' => $sources,
+                'tracks' => [],
             ],
             'metadata' => new Metadata([
                 Metadata::VALUE_CAPTION => array_filter($captions)[0] ?? '',
@@ -183,13 +226,19 @@ class PlayerController extends AbstractContentElementController
     /**
      * @return list<FilesystemItem>
      */
-    private function getSourceFiles(FilesystemItemIterator $filesystemItems): array
+    private function getSourceFiles(ContentModel $model, FilesystemItemIterator $filesystemItems): array
     {
         $filesystemItems = $filesystemItems->sort(SortMode::mediaTypePriority);
         $items = [];
 
         foreach ($filesystemItems as $item) {
-            if (!$publicUri = $this->filesStorage->generatePublicUri($item->getPath())) {
+            $publicUri = $this->generatePublicUriWithTemporaryAccess(
+                $this->filesStorage,
+                $item,
+                ['id' => $model->id, 'tstamp' => $model->tstamp],
+            );
+
+            if (!$publicUri) {
                 continue;
             }
 

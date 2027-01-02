@@ -16,8 +16,6 @@ use Contao\CoreBundle\Doctrine\Schema\DcaSchemaProvider;
 use Contao\CoreBundle\Doctrine\Schema\EscargotSchemaProvider;
 use Doctrine\Bundle\DoctrineBundle\Attribute\AsDoctrineListener;
 use Doctrine\ORM\Tools\Event\GenerateSchemaEventArgs;
-use Psr\Container\ContainerInterface;
-use Symfony\Component\Messenger\Bridge\Doctrine\Transport\DoctrineTransport;
 
 /**
  * @internal
@@ -28,7 +26,6 @@ class DoctrineSchemaListener
     public function __construct(
         private readonly DcaSchemaProvider $dcaSchemaProvider,
         private readonly EscargotSchemaProvider $escargotSchemaProvider,
-        private readonly ContainerInterface $messengerTransportLocator,
     ) {
     }
 
@@ -39,19 +36,5 @@ class DoctrineSchemaListener
     {
         $this->escargotSchemaProvider->appendToSchema($event->getSchema());
         $this->dcaSchemaProvider->appendToSchema($event->getSchema());
-
-        foreach (['contao_prio_high', 'contao_prio_normal', 'contao_prio_low', 'contao_failure'] as $transportName) {
-            if (!$this->messengerTransportLocator->has($transportName)) {
-                continue;
-            }
-
-            $transport = $this->messengerTransportLocator->get($transportName);
-
-            if (!$transport instanceof DoctrineTransport) {
-                continue;
-            }
-
-            $transport->configureSchema($event->getSchema(), $event->getEntityManager()->getConnection());
-        }
     }
 }

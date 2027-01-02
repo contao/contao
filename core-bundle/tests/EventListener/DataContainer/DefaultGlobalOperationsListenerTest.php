@@ -17,6 +17,7 @@ use Contao\CoreBundle\Tests\TestCase;
 use Contao\DataContainer;
 use Contao\DC_Folder;
 use Contao\DC_Table;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class DefaultGlobalOperationsListenerTest extends TestCase
 {
@@ -34,9 +35,7 @@ class DefaultGlobalOperationsListenerTest extends TestCase
         unset($GLOBALS['TL_DCA']);
     }
 
-    /**
-     * @dataProvider editAllOperationProvider
-     */
+    #[DataProvider('editAllOperationProvider')]
     public function testAddsEditAllOperation(bool $closed, bool $notEditable, bool $notCopyable, bool $notDeletable, bool $hasOperation): void
     {
         /** @phpstan-var array $GLOBALS (signals PHPStan that the array shape may change) */
@@ -55,9 +54,10 @@ class DefaultGlobalOperationsListenerTest extends TestCase
             ],
         ];
 
-        (new DefaultGlobalOperationsListener())('tl_foo');
+        new DefaultGlobalOperationsListener()('tl_foo');
 
         $this->assertArrayHasKey('global_operations', $GLOBALS['TL_DCA']['tl_foo']['list']);
+
         $operations = $GLOBALS['TL_DCA']['tl_foo']['list']['global_operations'];
 
         if ($hasOperation) {
@@ -84,9 +84,7 @@ class DefaultGlobalOperationsListenerTest extends TestCase
         yield 'does not have operation if records cannot be edited, copied and deleted' => [false, true, true, true, false];
     }
 
-    /**
-     * @dataProvider toggleNodesOperationProvider
-     */
+    #[DataProvider('toggleNodesOperationProvider')]
     public function testAddsToggleNodesOperation(string $driver, int $mode, bool $hasOperation): void
     {
         /** @phpstan-var array $GLOBALS (signals PHPStan that the array shape may change) */
@@ -101,9 +99,10 @@ class DefaultGlobalOperationsListenerTest extends TestCase
             ],
         ];
 
-        (new DefaultGlobalOperationsListener())('tl_foo');
+        new DefaultGlobalOperationsListener()('tl_foo');
 
         $this->assertArrayHasKey('global_operations', $GLOBALS['TL_DCA']['tl_foo']['list']);
+
         $operations = $GLOBALS['TL_DCA']['tl_foo']['list']['global_operations'];
 
         if ($hasOperation) {
@@ -146,9 +145,10 @@ class DefaultGlobalOperationsListenerTest extends TestCase
             ],
         ];
 
-        (new DefaultGlobalOperationsListener())('tl_foo');
+        new DefaultGlobalOperationsListener()('tl_foo');
 
         $this->assertArrayHasKey('global_operations', $GLOBALS['TL_DCA']['tl_foo']['list']);
+
         $operations = $GLOBALS['TL_DCA']['tl_foo']['list']['global_operations'];
 
         $this->assertArrayNotHasKey('all', $operations);

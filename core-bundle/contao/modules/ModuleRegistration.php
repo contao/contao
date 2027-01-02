@@ -12,6 +12,7 @@ namespace Contao;
 
 use Contao\CoreBundle\Event\MemberActivationMailEvent;
 use Contao\CoreBundle\Exception\ResponseException;
+use Symfony\Component\Mime\Email as EmailMessage;
 
 /**
  * Front end module "registration".
@@ -40,7 +41,7 @@ class ModuleRegistration extends Module
 			$objTemplate->title = $this->headline;
 			$objTemplate->id = $this->id;
 			$objTemplate->link = $this->name;
-			$objTemplate->href = StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id)));
+			$objTemplate->href = System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id));
 
 			return $objTemplate->parse();
 		}
@@ -122,11 +123,10 @@ class ModuleRegistration extends Module
 		{
 			$arrCaptcha = array
 			(
-				'id' => 'registration_' . $this->id,
+				'name' => 'registration_' . $this->id,
 				'label' => $GLOBALS['TL_LANG']['MSC']['securityQuestion'],
-				'type' => 'captcha',
-				'mandatory' => true,
-				'required' => true
+				'inputType' => 'captcha',
+				'eval' => array('mandatory'=>true, 'required'=>true)
 			);
 
 			/** @var class-string<FormCaptcha> $strClass */
@@ -138,7 +138,7 @@ class ModuleRegistration extends Module
 				$strClass = FormCaptcha::class;
 			}
 
-			$objCaptcha = new $strClass($arrCaptcha);
+			$objCaptcha = new $strClass($strClass::getAttributesFromDca($arrCaptcha, $arrCaptcha['name']));
 
 			if (Input::post('FORM_SUBMIT') == $strFormId)
 			{
@@ -184,6 +184,7 @@ class ModuleRegistration extends Module
 				$arrData['inputType'] = 'upload';
 			}
 
+			/** @var class-string<DataContainer> $strClass */
 			$strClass = $GLOBALS['TL_FFL'][$arrData['inputType'] ?? ''] ?? null;
 
 			// Continue if the class is not defined
@@ -329,6 +330,7 @@ class ModuleRegistration extends Module
 			$this->createNewUser($arrUser);
 		}
 
+		// Backwards compatibility
 		$this->Template->loginDetails = $GLOBALS['TL_LANG']['tl_member']['loginDetails'];
 		$this->Template->addressDetails = $GLOBALS['TL_LANG']['tl_member']['addressDetails'];
 		$this->Template->contactDetails = $GLOBALS['TL_LANG']['tl_member']['contactDetails'];
@@ -344,7 +346,7 @@ class ModuleRegistration extends Module
 
 		$this->Template->categories = array_filter($arrGroups);
 		$this->Template->formId = $strFormId;
-		$this->Template->slabel = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['register']);
+		$this->Template->slabel = $GLOBALS['TL_LANG']['MSC']['register'];
 	}
 
 	/**
@@ -446,8 +448,11 @@ class ModuleRegistration extends Module
 	protected function sendActivationMail($arrData)
 	{
 		$container = System::getContainer();
+
 		$optIn = $container->get('contao.opt_in');
-		$optInToken = $optIn->create('reg', $arrData['email'], array('tl_member'=>array($arrData['id'])));
+		$removeOn = new \DateTime('+' . $container->getParameter('contao.registration.expiration') . ' days');
+
+		$optInToken = $optIn->create('reg', $arrData['email'], array('tl_member'=>array($arrData['id'])), $removeOn);
 
 		// Prepare the simple token data
 		$arrTokenData = $arrData;
@@ -598,10 +603,10 @@ class ModuleRegistration extends Module
 			return;
 		}
 
-		$objEmail = new Email();
-		$objEmail->from = $GLOBALS['TL_ADMIN_EMAIL'];
-		$objEmail->fromName = $GLOBALS['TL_ADMIN_NAME'] ?? null;
-		$objEmail->subject = \sprintf($GLOBALS['TL_LANG']['MSC']['adminSubject'], Idna::decode(Environment::get('host')));
+		$objEmail = new EmailMessage()
+			->to($GLOBALS['TL_ADMIN_EMAIL'])
+			->subject(\sprintf($GLOBALS['TL_LANG']['MSC']['adminSubject'], Idna::decode(Environment::get('host'))))
+		;
 
 		$strData = "\n\n";
 
@@ -623,7 +628,8 @@ class ModuleRegistration extends Module
 			$strData .= ($GLOBALS['TL_LANG']['tl_member'][$k][0] ?? $k) . ': ' . (\is_array($v) ? implode(', ', $v) : $v) . "\n";
 		}
 
-		$objEmail->text = \sprintf($GLOBALS['TL_LANG']['MSC']['adminText'], $intId, $strData . "\n") . "\n";
-		$objEmail->sendTo($GLOBALS['TL_ADMIN_EMAIL']);
+		$objEmail->text(\sprintf($GLOBALS['TL_LANG']['MSC']['adminText'], $intId, $strData . "\n") . "\n");
+
+		System::getContainer()->get('mailer')->send($objEmail);
 	}
 }

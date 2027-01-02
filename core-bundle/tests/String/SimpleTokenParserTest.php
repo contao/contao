@@ -12,27 +12,23 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\String;
 
+use Contao\CoreBundle\Fixtures\IteratorAggregateStub;
 use Contao\CoreBundle\String\SimpleTokenExpressionLanguage;
 use Contao\CoreBundle\String\SimpleTokenParser;
-use Contao\CoreBundle\Tests\Fixtures\IteratorAggregateStub;
 use Contao\CoreBundle\Tests\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
-use Symfony\Bridge\PhpUnit\ExpectDeprecationTrait;
 use Symfony\Component\ExpressionLanguage\ExpressionFunction;
 use Symfony\Component\ExpressionLanguage\ExpressionFunctionProviderInterface;
 
 class SimpleTokenParserTest extends TestCase
 {
-    use ExpectDeprecationTrait;
-
-    /**
-     * @dataProvider parseSimpleTokensProvider
-     */
-    public function testParsesSimpleTokens(string $string, array $tokens, string $expected): void
+    #[DataProvider('parseSimpleTokensProvider')]
+    public function testParsesSimpleTokens(string $string, array $tokens, string $expected, string|null $expectedPlain = null): void
     {
         $this->assertSame($expected, $this->getParser()->parse($string, $tokens));
-        $this->assertSame($expected, $this->getParser()->parse($string, $tokens, false));
+        $this->assertSame($expectedPlain ?? $expected, $this->getParser()->parse($string, $tokens, false));
     }
 
     public static function parseSimpleTokensProvider(): iterable
@@ -154,6 +150,7 @@ class SimpleTokenParserTest extends TestCase
         yield 'Test if-tags insertion not evaluated' => [
             '##token##',
             ['token' => '{if token=="foo"}'],
+            '&#123;if token==&quot;foo&quot;&#125;',
             '&#123;if token=="foo"&#125;',
         ];
 
@@ -166,6 +163,7 @@ class SimpleTokenParserTest extends TestCase
         yield 'Test if-tags insertion not evaluated with multiple tokens' => [
             '##token1####token2####token3##',
             ['token1' => '{', 'token2' => 'if', 'token3' => ' token=="foo"}'],
+            '&#123;if token==&quot;foo&quot;&#125;',
             '&#123;if token=="foo"&#125;',
         ];
 
@@ -322,9 +320,8 @@ class SimpleTokenParserTest extends TestCase
 
     /**
      * @param bool|int|string|array<string> $value
-     *
-     * @dataProvider parsesSimpleTokensWithShorthandIfProvider
      */
+    #[DataProvider('parsesSimpleTokensWithShorthandIfProvider')]
     public function testParsesSimpleTokensWithShorthandIf(array|bool|int|string|null $value, bool $match): void
     {
         $this->assertSame(
@@ -348,9 +345,7 @@ class SimpleTokenParserTest extends TestCase
         yield 'Test empty array does not match' => [[], false];
     }
 
-    /**
-     * @dataProvider handlesUnknownTokensProvider
-     */
+    #[DataProvider('handlesUnknownTokensProvider')]
     public function testHandlesUnknownTokens(string $condition, string $logMessage, bool $match): void
     {
         $parser = $this->getParser();
@@ -439,9 +434,7 @@ class SimpleTokenParserTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider parseSimpleTokensCorrectNewlines
-     */
+    #[DataProvider('parseSimpleTokensCorrectNewlines')]
     public function testHandlesLineBreaksWhenParsingSimpleTokens(string $string, array $tokens, string $expected): void
     {
         $this->assertSame($expected, $this->getParser()->parse($string, $tokens));
@@ -487,9 +480,7 @@ class SimpleTokenParserTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider parseSimpleTokensDoesntExecutePhp
-     */
+    #[DataProvider('parseSimpleTokensDoesntExecutePhp')]
     public function testDoesNotExecutePhpCode(string $string): void
     {
         $this->assertSame($string, $this->getParser()->parse($string, []));
@@ -505,12 +496,10 @@ class SimpleTokenParserTest extends TestCase
         yield "(<script language='php'>)" => ["This <script language='php'> var_dump() </script> is a test."];
     }
 
-    /**
-     * @dataProvider parseSimpleTokensDoesntExecutePhpInToken
-     */
+    #[DataProvider('parseSimpleTokensDoesntExecutePhpInToken')]
     public function testDoesNotExecutePhpCodeInTokens(array $tokens): void
     {
-        $this->assertSame($tokens['foo'], $this->getParser()->parse('##foo##', $tokens));
+        $this->assertSame($tokens['foo'], $this->getParser()->parse('##foo##', $tokens, false));
     }
 
     public static function parseSimpleTokensDoesntExecutePhpInToken(): iterable
@@ -532,7 +521,7 @@ class SimpleTokenParserTest extends TestCase
         ];
 
         $this->assertSame(
-            'This is <?php echo "I am evil";?> evil',
+            'This is &lt;?php echo &quot;I am evil&quot;;?&gt; evil',
             $this->getParser()->parse('This is ##open####open2####close## evil', $data),
         );
     }
@@ -545,9 +534,7 @@ class SimpleTokenParserTest extends TestCase
         $this->getParser()->parse('{if constant("PHP_VERSION") > 7}match{else}no-match{endif}', []);
     }
 
-    /**
-     * @dataProvider parseSimpleTokensInvalidComparison
-     */
+    #[DataProvider('parseSimpleTokensInvalidComparison')]
     public function testFailsIfTheComparisonOperatorIsInvalid(string $string): void
     {
         $this->expectException('InvalidArgumentException');
@@ -570,7 +557,7 @@ class SimpleTokenParserTest extends TestCase
 
     public function testParseSimpleTokenWithCustomExtensionProvider(): void
     {
-        $stringExtensionProvider = new class() implements ExpressionFunctionProviderInterface {
+        $stringExtensionProvider = new class implements ExpressionFunctionProviderInterface {
             public function getFunctions(): array
             {
                 return [ExpressionFunction::fromPhp('strtoupper')];

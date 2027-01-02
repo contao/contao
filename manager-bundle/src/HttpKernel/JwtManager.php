@@ -15,6 +15,7 @@ namespace Contao\ManagerBundle\HttpKernel;
 use Lcobucci\JWT\Configuration;
 use Lcobucci\JWT\Signer\Hmac\Sha256;
 use Lcobucci\JWT\Signer\Key\InMemory;
+use Lcobucci\JWT\UnencryptedToken;
 use Lcobucci\JWT\Validation\Constraint\SignedWith;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
@@ -46,8 +47,8 @@ class JwtManager
             $filesystem->dumpFile($secretFile, $secret);
         }
 
-        $this->config = $config ?: Configuration::forSymmetricSigner(new Sha256(), InMemory::plainText($secret));
-        $this->config->setValidationConstraints(new SignedWith($this->config->signer(), $this->config->signingKey()));
+        $config ??= Configuration::forSymmetricSigner(new Sha256(), InMemory::plainText($secret));
+        $this->config = $config->withValidationConstraints(new SignedWith($config->signer(), $config->signingKey()));
     }
 
     public function parseRequest(Request $request): array|null
@@ -114,7 +115,8 @@ class JwtManager
         $token = $this->config->parser()->parse($data);
 
         if (
-            $token->isExpired(new \DateTimeImmutable())
+            !$token instanceof UnencryptedToken
+            || $token->isExpired(new \DateTimeImmutable())
             || !$this->config->validator()->validate($token, ...$this->config->validationConstraints())
         ) {
             return null;
@@ -139,12 +141,6 @@ class JwtManager
     {
         $cookies = $response->headers->getCookies();
 
-        foreach ($cookies as $cookie) {
-            if (self::COOKIE_NAME === $cookie->getName()) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($cookies, static fn ($cookie) => self::COOKIE_NAME === $cookie->getName());
     }
 }

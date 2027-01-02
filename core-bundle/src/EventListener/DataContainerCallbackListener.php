@@ -26,7 +26,6 @@ class DataContainerCallbackListener
 {
     private const SINGLETONS = [
         'button_callback',
-        'child_record_callback',
         'default',
         'group_callback',
         'header_callback',
@@ -162,12 +161,6 @@ class DataContainerCallbackListener
             return $callback['closure'];
         }
 
-        foreach (self::CLOSURES as $regex) {
-            if (preg_match($regex, $target)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(self::CLOSURES, static fn ($regex) => preg_match($regex, $target));
     }
 }

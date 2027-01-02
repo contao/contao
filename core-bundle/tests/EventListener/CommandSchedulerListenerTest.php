@@ -18,7 +18,7 @@ use Contao\CoreBundle\Tests\TestCase;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Schema\MySQLSchemaManager;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\TerminateEvent;
@@ -33,7 +33,6 @@ class CommandSchedulerListenerTest extends TestCase
             ->expects($this->never())
             ->method('hasMinutelyCliCron')
         ;
-
         $cron
             ->expects($this->once())
             ->method('run')
@@ -52,7 +51,6 @@ class CommandSchedulerListenerTest extends TestCase
             ->method('hasMinutelyCliCron')
             ->willReturn(false)
         ;
-
         $cron
             ->expects($this->once())
             ->method('run')
@@ -71,7 +69,6 @@ class CommandSchedulerListenerTest extends TestCase
             ->method('hasMinutelyCliCron')
             ->willReturn(true)
         ;
-
         $cron
             ->expects($this->never())
             ->method('run')
@@ -104,7 +101,7 @@ class CommandSchedulerListenerTest extends TestCase
 
         $request = Request::create('/_fragment/foo/bar');
 
-        $event = new TerminateEvent($this->createMock(KernelInterface::class), $request, new Response());
+        $event = new TerminateEvent($this->createStub(KernelInterface::class), $request, new Response());
 
         $listener = new CommandSchedulerListener($cron, $this->mockConnection(), $this->mockScopeMatcher());
         $listener($event);
@@ -117,7 +114,6 @@ class CommandSchedulerListenerTest extends TestCase
             ->expects($this->never())
             ->method('hasMinutelyCliCron')
         ;
-
         $cron
             ->expects($this->once())
             ->method('run')
@@ -160,30 +156,29 @@ class CommandSchedulerListenerTest extends TestCase
             ->method('run')
         ;
 
-        $connection = $this->createMock(Connection::class);
+        $connection = $this->createStub(Connection::class);
         $connection
             ->method('isConnected')
-            ->willThrowException($this->createMock(DriverException::class))
+            ->willThrowException($this->createStub(DriverException::class))
         ;
 
         $listener = new CommandSchedulerListener($cron, $connection, $this->mockScopeMatcher());
         $listener($this->getTerminateEvent('frontend'));
     }
 
-    private function mockConnection(): Connection&MockObject
+    private function mockConnection(): Connection&Stub
     {
-        $schemaManager = $this->createMock(MySQLSchemaManager::class);
+        $schemaManager = $this->createStub(MySQLSchemaManager::class);
         $schemaManager
             ->method('tablesExist')
             ->willReturn(true)
         ;
 
-        $connection = $this->createMock(Connection::class);
+        $connection = $this->createStub(Connection::class);
         $connection
             ->method('isConnected')
             ->willReturn(true)
         ;
-
         $connection
             ->method('createSchemaManager')
             ->willReturn($schemaManager)
@@ -204,6 +199,6 @@ class CommandSchedulerListenerTest extends TestCase
             $request->attributes->set($key, $value);
         }
 
-        return new TerminateEvent($this->createMock(KernelInterface::class), $request, new Response());
+        return new TerminateEvent($this->createStub(KernelInterface::class), $request, new Response());
     }
 }

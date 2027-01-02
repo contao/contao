@@ -11,6 +11,7 @@
 namespace Contao;
 
 use Contao\CoreBundle\Security\ContaoCorePermissions;
+use Contao\CoreBundle\Util\DeprecationHelper;
 use Contao\Model\Collection;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Exception\ExceptionInterface;
@@ -24,6 +25,7 @@ use Symfony\Component\Routing\Exception\ExceptionInterface;
  * @property string  $name
  * @property string  $headline
  * @property string  $type
+ * @property string  $ariaLabel
  * @property integer $levelOffset
  * @property integer $showLevel
  * @property boolean $hardLimit
@@ -81,6 +83,9 @@ use Symfony\Component\Routing\Exception\ExceptionInterface;
  * @property string  $groups
  * @property string  $cssID
  * @property string  $hl
+ *
+ * @deprecated extending from Module is deprecated since Contao 6.0 and will no
+ *             longer work in Contao 7; use a fragment controller instead
  */
 abstract class Module extends Frontend
 {
@@ -122,6 +127,8 @@ abstract class Module extends Frontend
 	 */
 	public function __construct($objModule, $strColumn='main')
 	{
+		DeprecationHelper::triggerIfObjectFromOutside('contao/core-bundle', '6.0', 'Extending from Module is deprecated and will no longer work in Contao 7. Use a fragment controller instead.');
+
 		if ($objModule instanceof Model || $objModule instanceof Collection)
 		{
 			$objModel = $objModule;
@@ -216,7 +223,7 @@ abstract class Module extends Frontend
 		// Do not change this order (see #6191)
 		$this->Template->style = !empty($this->arrStyle) ? implode(' ', $this->arrStyle) : '';
 		$this->Template->class = trim('mod_' . $this->type . ' ' . ($this->cssID[1] ?? ''));
-		$this->Template->cssID = !empty($this->cssID[0]) ? ' id="' . $this->cssID[0] . '"' : '';
+		$this->Template->cssID = !empty($this->cssID[0]) ? ' id="' . StringUtil::specialchars($this->cssID[0]) . '"' : '';
 
 		$this->Template->inColumn = $this->strColumn;
 
@@ -260,7 +267,7 @@ abstract class Module extends Frontend
 			return array();
 		}
 
-		return array(System::getContainer()->get('contao.cache.entity_tags')->getTagForModelInstance($this->objModel));
+		return array(System::getContainer()->get('contao.cache.tag_manager')->getTagForModelInstance($this->objModel));
 	}
 
 	/**
@@ -295,10 +302,8 @@ abstract class Module extends Frontend
 		$objTemplate->level = 'level_' . $level++;
 		$objTemplate->module = $this; // see #155
 
-		$db = Database::getInstance();
 		$urlGenerator = System::getContainer()->get('contao.routing.content_url_generator');
-
-		global $objPage;
+		$objPage = System::getContainer()->get('contao.routing.page_finder')->getCurrentPage();
 
 		// Browse subpages
 		foreach ($arrSubpages as list('page' => $objSubpage, 'hasSubpages' => $blnHasSubpages))
@@ -329,7 +334,7 @@ abstract class Module extends Frontend
 			if (!$objSubpage->protected || $this->showProtected || ($this instanceof ModuleSitemap && $objSubpage->sitemap == 'map_always') || $security->isGranted(ContaoCorePermissions::MEMBER_IN_GROUPS, $objSubpage->groups))
 			{
 				// Check whether there will be subpages
-				if ($blnHasSubpages && (!$this->showLevel || $this->showLevel >= $level || (!$this->hardLimit && ($objPage->id == $objSubpage->id || \in_array($objPage->id, $db->getChildRecords($objSubpage->id, 'tl_page'))))))
+				if ($blnHasSubpages && (!$this->showLevel || $this->showLevel >= $level || (!$this->hardLimit && \in_array($objSubpage->id, $objPage->trail))))
 				{
 					$subitems = $this->renderNavigation($objSubpage->id, $level, $host, $language);
 				}
@@ -420,8 +425,8 @@ abstract class Module extends Frontend
 
 		$row['subitems'] = $subitems;
 		$row['class'] = trim($strClass);
-		$row['title'] = StringUtil::specialchars($objSubpage->title, true);
-		$row['pageTitle'] = StringUtil::specialchars($objSubpage->pageTitle, true);
+		$row['title'] = StringUtil::stripInsertTags($objSubpage->title);
+		$row['pageTitle'] = StringUtil::stripInsertTags($objSubpage->pageTitle);
 		$row['link'] = $objSubpage->title;
 		$row['href'] = $href;
 		$row['rel'] = '';
@@ -462,7 +467,7 @@ abstract class Module extends Frontend
 	 * @param boolean $blnShowHidden If true, hidden pages will be included
 	 * @param boolean $blnIsSitemap  If true, the sitemap settings apply
 	 *
-	 * @return array<array{page:PageModel, hasSubpages:bool}>|null
+	 * @return array<array{page: PageModel, hasSubpages: bool}>|null
 	 */
 	protected static function getPublishedSubpagesByPid($intPid, $blnShowHidden=false, $blnIsSitemap=false): array|null
 	{
@@ -518,7 +523,7 @@ abstract class Module extends Frontend
 	}
 
 	/**
-	 * @deprecated Deprecated since Contao 5.3, to be removed in Contao 6;
+	 * @deprecated Deprecated since Contao 5.3, to be removed in Contao 7;
 	 *             use a page type controller instead.
 	 */
 	public static function shouldPreload(string $type, PageModel $objPage, Request $request): bool

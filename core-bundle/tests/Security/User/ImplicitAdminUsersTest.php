@@ -27,6 +27,7 @@ class ImplicitAdminUsersTest extends TestCase
             ['theme_import'],
             $implicitAdminUsers->getNewlyGrantedValues('themes', serialize(['layout']), serialize(['layout', 'theme_import'])),
         );
+
         $this->assertSame([], $implicitAdminUsers->getNewlyGrantedValues('unknown', null, serialize(['foo'])));
         $this->assertSame([], $implicitAdminUsers->getNewlyGrantedValues('themes', null, 'invalid'));
     }
@@ -42,6 +43,7 @@ class ImplicitAdminUsersTest extends TestCase
             'frontendModules' => serialize([]),
             'alexf' => serialize(['tl_module::list_table']),
         ]);
+
         $connection->insert('tl_user_group', [
             'modules' => serialize([]),
             'themes' => serialize([]),
@@ -52,7 +54,7 @@ class ImplicitAdminUsersTest extends TestCase
 
         $this->assertSame(
             ['groupListingModule', 'groupUnfilteredHtml'],
-            (new ImplicitAdminUsers($connection))->getImplicitAdminWarnings('tl_user_group'),
+            new ImplicitAdminUsers($connection)->getImplicitAdminWarnings('tl_user_group'),
         );
     }
 
@@ -66,7 +68,7 @@ class ImplicitAdminUsersTest extends TestCase
 
         $this->assertSame(
             ['userThemeLayout'],
-            (new ImplicitAdminUsers($connection))->getImplicitAdminWarnings('tl_user'),
+            new ImplicitAdminUsers($connection)->getImplicitAdminWarnings('tl_user'),
         );
     }
 

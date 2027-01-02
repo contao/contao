@@ -12,11 +12,12 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\DependencyInjection;
 
+use Contao\Config as LegacyConfig;
 use Contao\CoreBundle\DependencyInjection\Configuration;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\Image\ResizeConfiguration;
 use Imagine\Image\ImageInterface;
-use Symfony\Bridge\PhpUnit\ExpectDeprecationTrait;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Config\Definition\ArrayNode;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Processor;
@@ -24,21 +25,19 @@ use Symfony\Component\Config\Definition\PrototypedArrayNode;
 
 class ConfigurationTest extends TestCase
 {
-    use ExpectDeprecationTrait;
-
     private Configuration $configuration;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->configuration = new Configuration($this->getTempDir());
+        $this->configuration = new Configuration();
     }
 
     public function testAddsTheImagineService(): void
     {
         $params = [];
-        $configuration = (new Processor())->processConfiguration($this->configuration, $params);
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
 
         $this->assertNull($configuration['image']['imagine_service']);
 
@@ -50,14 +49,78 @@ class ConfigurationTest extends TestCase
             ],
         ];
 
-        $configuration = (new Processor())->processConfiguration($this->configuration, $params);
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
 
         $this->assertSame('my_super_service', $configuration['image']['imagine_service']);
     }
 
-    /**
-     * @dataProvider getPaths
-     */
+    public function testInvalidImageExtension(): void
+    {
+        $params = [
+            'contao' => [
+                'image' => [
+                    'valid_extensions' => ['', '+', '-'],
+                ],
+            ],
+        ];
+
+        $this->expectException(InvalidConfigurationException::class);
+
+        new Processor()->processConfiguration($this->configuration, $params);
+    }
+
+    public function testReplacesAllImageExtensions(): void
+    {
+        $extensions = ['jpeg', 'jpg', 'png'];
+
+        $params = [
+            'contao' => [
+                'image' => [
+                    'valid_extensions' => $extensions,
+                ],
+            ],
+        ];
+
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
+
+        $this->assertSame($extensions, $configuration['image']['valid_extensions']);
+    }
+
+    public function testAddsImageExtension(): void
+    {
+        $extensions = ['avif', 'bmp', 'gif', 'heic', 'jpeg', 'jpg', 'png', 'svg', 'svgz', 'tif', 'tiff', 'webp'];
+
+        $params = [
+            'contao' => [
+                'image' => [
+                    'valid_extensions' => ['+heic'],
+                ],
+            ],
+        ];
+
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
+
+        $this->assertSame($extensions, $configuration['image']['valid_extensions']);
+    }
+
+    public function testRemovesImageExtension(): void
+    {
+        $extensions = ['avif', 'bmp', 'gif', 'jpeg', 'jpg', 'png', 'tif', 'tiff', 'webp'];
+
+        $params = [
+            'contao' => [
+                'image' => [
+                    'valid_extensions' => ['-svg', '-svgz'],
+                ],
+            ],
+        ];
+
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
+
+        $this->assertSame($extensions, $configuration['image']['valid_extensions']);
+    }
+
+    #[DataProvider('getPaths')]
     public function testResolvesThePaths(string $unix, string $windows): void
     {
         if ('\\' === \DIRECTORY_SEPARATOR) {
@@ -76,7 +139,7 @@ class ConfigurationTest extends TestCase
             ],
         ];
 
-        $configuration = (new Processor())->processConfiguration($this->configuration, $params);
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
 
         $this->assertSame($path, $configuration['image']['target_dir']);
     }
@@ -93,9 +156,7 @@ class ConfigurationTest extends TestCase
         yield ['/tmp/contao/foo/..', 'C:\Temp\contao\foo\..'];
     }
 
-    /**
-     * @dataProvider getInvalidUploadPaths
-     */
+    #[DataProvider('getInvalidUploadPaths')]
     public function testFailsIfTheUploadPathIsInvalid(string $uploadPath): void
     {
         $params = [
@@ -106,7 +167,7 @@ class ConfigurationTest extends TestCase
 
         $this->expectException(InvalidConfigurationException::class);
 
-        (new Processor())->processConfiguration($this->configuration, $params);
+        new Processor()->processConfiguration($this->configuration, $params);
     }
 
     public static function getInvalidUploadPaths(): iterable
@@ -127,6 +188,72 @@ class ConfigurationTest extends TestCase
         yield ['web'];
     }
 
+    public function testConfiguresRetentionPeriods(): void
+    {
+        $configuration = new Processor()->processConfiguration($this->configuration, []);
+
+        $this->assertSame(['undo' => 2592000, 'versions' => 7776000, 'logs' => 604800], $configuration['retention']);
+
+        $periods = ['undo' => 0, 'versions' => 1234, 'logs' => 5678];
+        $configuration = new Processor()->processConfiguration($this->configuration, [['retention' => $periods]]);
+
+        $this->assertSame($periods, $configuration['retention']);
+    }
+
+    #[DataProvider('retentionPeriodsProvider')]
+    public function testRejectsNegativeRetentionPeriods(string $key, string $legacyKey): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('contao.retention.'.$key);
+
+        new Processor()->processConfiguration($this->configuration, [['retention' => [$key => -1]]]);
+    }
+
+    #[DataProvider('retentionPeriodsProvider')]
+    public function testMapsLegacyRetentionPeriods(string $key, string $legacyKey): void
+    {
+        $this->assertSame('contao.retention.'.$key, LegacyConfig::getNewKey($legacyKey));
+        $this->assertSame('6.1', LegacyConfig::getDeprecatedSince($legacyKey));
+    }
+
+    public static function retentionPeriodsProvider(): iterable
+    {
+        yield ['undo', 'undoPeriod'];
+        yield ['versions', 'versionPeriod'];
+        yield ['logs', 'logPeriod'];
+    }
+
+    public function testConfiguresTheMaximumFileSize(): void
+    {
+        $configuration = new Processor()->processConfiguration($this->configuration, []);
+
+        $this->assertSame(2048000, $configuration['max_file_upload_size']);
+
+        $configuration = new Processor()->processConfiguration($this->configuration, [['max_file_upload_size' => 1234]]);
+
+        $this->assertSame(1234, $configuration['max_file_upload_size']);
+    }
+
+    public function testMapsTheLegacyMaximumFileSizeConfiguration(): void
+    {
+        $this->assertSame('contao.max_file_upload_size', LegacyConfig::getNewKey('maxFileSize'));
+        $this->assertSame('6.1', LegacyConfig::getDeprecatedSince('maxFileSize'));
+    }
+
+    public function testMapsTheLegacyMaximumPaginationLinksConfiguration(): void
+    {
+        $this->assertSame('contao.pagination.default_range', LegacyConfig::getNewKey('maxPaginationLinks'));
+        $this->assertSame('6.0', LegacyConfig::getDeprecatedSince('maxPaginationLinks'));
+    }
+
+    public function testFailsToGetTheDeprecationVersionOfAnUnknownConfiguration(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('No deprecation version is configured for the "unknown" configuration key.');
+
+        LegacyConfig::getDeprecatedSince('unknown');
+    }
+
     public function testFailsIfAPredefinedImageSizeNameContainsOnlyDigits(): void
     {
         $params = [
@@ -142,12 +269,10 @@ class ConfigurationTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessageMatches('/The image size name "123" cannot contain only digits/');
 
-        (new Processor())->processConfiguration($this->configuration, $params);
+        new Processor()->processConfiguration($this->configuration, $params);
     }
 
-    /**
-     * @dataProvider getReservedImageSizeNames
-     */
+    #[DataProvider('getReservedImageSizeNames')]
     public function testFailsIfAPredefinedImageSizeNameIsReserved(string $name): void
     {
         $params = [
@@ -163,7 +288,7 @@ class ConfigurationTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessageMatches('/"'.$name.'" is a reserved image size name/');
 
-        (new Processor())->processConfiguration($this->configuration, $params);
+        new Processor()->processConfiguration($this->configuration, $params);
     }
 
     public static function getReservedImageSizeNames(): iterable
@@ -195,7 +320,7 @@ class ConfigurationTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('Invalid configuration for path "contao.crawl.additional_uris": All provided additional URIs must start with either http:// or https://.');
 
-        (new Processor())->processConfiguration($this->configuration, $params);
+        new Processor()->processConfiguration($this->configuration, $params);
     }
 
     public function testAllowsOnlySnakeCaseKeys(): void
@@ -222,7 +347,7 @@ class ConfigurationTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessageMatches('/The attribute name "data-App Name" must be a valid HTML attribute name./');
 
-        (new Processor())->processConfiguration($this->configuration, $params);
+        new Processor()->processConfiguration($this->configuration, $params);
     }
 
     public function testFailsOnInvalidBackupKeepIntervals(): void
@@ -240,7 +365,7 @@ class ConfigurationTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('Invalid configuration for path "contao.backup.keep_intervals": ["foobar"]');
 
-        (new Processor())->processConfiguration($this->configuration, $params);
+        new Processor()->processConfiguration($this->configuration, $params);
     }
 
     public function testMessengerConfiguration(): void
@@ -285,7 +410,7 @@ class ConfigurationTest extends TestCase
             ],
         ];
 
-        $configuration = (new Processor())->processConfiguration($this->configuration, $params);
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
 
         $this->assertSame(
             [
@@ -328,7 +453,7 @@ class ConfigurationTest extends TestCase
         );
 
         try {
-            (new Processor())->processConfiguration($this->configuration, [
+            new Processor()->processConfiguration($this->configuration, [
                 [
                     'messenger' => [
                         'workers' => [
@@ -351,7 +476,7 @@ class ConfigurationTest extends TestCase
         }
 
         try {
-            (new Processor())->processConfiguration($this->configuration, [
+            new Processor()->processConfiguration($this->configuration, [
                 [
                     'messenger' => [
                         'workers' => [
@@ -390,12 +515,10 @@ class ConfigurationTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('Invalid configuration for path "contao.messenger.web_worker.grace_period": Must be a valid string for \DateInterval(). "nonsense" given.');
 
-        (new Processor())->processConfiguration($this->configuration, $params);
+        new Processor()->processConfiguration($this->configuration, $params);
     }
 
-    /**
-     * @dataProvider invalidAllowedInlineStylesRegexProvider
-     */
+    #[DataProvider('invalidAllowedInlineStylesRegexProvider')]
     public function testFailsOnInvalidAllowedInlineStylesRegex(string $regex, string $exceptionMessage): void
     {
         $params = [
@@ -411,7 +534,7 @@ class ConfigurationTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage($exceptionMessage);
 
-        (new Processor())->processConfiguration($this->configuration, $params);
+        new Processor()->processConfiguration($this->configuration, $params);
     }
 
     public static function invalidAllowedInlineStylesRegexProvider(): iterable
@@ -427,12 +550,10 @@ class ConfigurationTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider cronConfigurationProvider
-     */
+    #[DataProvider('cronConfigurationProvider')]
     public function testValidCronConfiguration(array $params, bool|string $expected): void
     {
-        $configuration = (new Processor())->processConfiguration($this->configuration, $params);
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
 
         $this->assertSame($expected, $configuration['cron']['web_listener']);
     }
@@ -450,25 +571,29 @@ class ConfigurationTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('The value "foobar" is not allowed for path "contao.cron.web_listener". Permissible values: "auto", true, false');
 
-        (new Processor())->processConfiguration($this->configuration, $params);
+        new Processor()->processConfiguration($this->configuration, $params);
     }
 
     public static function cronConfigurationProvider(): iterable
     {
         yield 'Default value' => [
-            [], 'auto',
+            [],
+            'auto',
         ];
 
         yield 'Explicit auto' => [
-            [['cron' => ['web_listener' => 'auto']]], 'auto',
+            [['cron' => ['web_listener' => 'auto']]],
+            'auto',
         ];
 
         yield 'Explicit false' => [
-            [['cron' => ['web_listener' => false]]], false,
+            [['cron' => ['web_listener' => false]]],
+            false,
         ];
 
         yield 'Explicit true' => [
-            [['cron' => ['web_listener' => true]]], true,
+            [['cron' => ['web_listener' => true]]],
+            true,
         ];
     }
 
@@ -484,7 +609,7 @@ class ConfigurationTest extends TestCase
             ],
         ];
 
-        $configuration = (new Processor())->processConfiguration($this->configuration, $params);
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
 
         $this->assertArrayHasKey('resampling-filter', $configuration['image']['imagine_options']);
         $this->assertSame(ImageInterface::FILTER_LANCZOS, $configuration['image']['imagine_options']['resampling-filter']);
@@ -499,7 +624,7 @@ class ConfigurationTest extends TestCase
             ],
         ];
 
-        $configuration = (new Processor())->processConfiguration($this->configuration, $params);
+        $configuration = new Processor()->processConfiguration($this->configuration, $params);
 
         $this->assertArrayHasKey('resampling-filter', $configuration['image']['imagine_options']);
         $this->assertSame(ImageInterface::FILTER_UNDEFINED, $configuration['image']['imagine_options']['resampling-filter']);

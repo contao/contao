@@ -15,7 +15,7 @@
       </trans-unit>
       <trans-unit id="tl_content.com_perPage.1">
         <source>The number of comments per page. Set to 0 to disable pagination.</source>
-        <target>Bir sayfada görüntülenecek yorum sayısını yazın. Sayfalamayı etkisizleştirmek için 0 yazın.</target>
+        <target>Bir sayfada görüntülenecek yorum sayısını yazın. Sayfalandırmayı etkisizleştirmek için 0 yazın.</target>
       </trans-unit>
       <trans-unit id="tl_content.com_moderate.0">
         <source>Moderate</source>
@@ -24,14 +24,6 @@
       <trans-unit id="tl_content.com_moderate.1">
         <source>Approve comments before they are published on the website.</source>
         <target>Yorumların sitede yayınlanmasından önce onaylanması istenir.</target>
-      </trans-unit>
-      <trans-unit id="tl_content.com_bbcode.0">
-        <source>Allow BBCode</source>
-        <target>BBCode kullanılabilsin</target>
-      </trans-unit>
-      <trans-unit id="tl_content.com_bbcode.1">
-        <source>Allow visitors to format their comments with BBCode.</source>
-        <target>Ziyaretçilerin yorumlarında BBCode kullanabilmesini sağlar.</target>
       </trans-unit>
       <trans-unit id="tl_content.com_requireLogin.0">
         <source>Require login to comment</source>

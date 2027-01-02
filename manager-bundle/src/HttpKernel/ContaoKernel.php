@@ -16,7 +16,9 @@ use AppBundle\AppBundle;
 use Contao\ManagerBundle\Api\ManagerConfig;
 use Contao\ManagerBundle\ContaoManager\Plugin;
 use Contao\ManagerPlugin\Bundle\BundleLoader;
+use Contao\ManagerPlugin\Bundle\Config\ConfigInterface;
 use Contao\ManagerPlugin\Bundle\Config\ConfigResolverFactory;
+use Contao\ManagerPlugin\Bundle\Config\ModuleConfig;
 use Contao\ManagerPlugin\Bundle\Parser\DelegatingParser;
 use Contao\ManagerPlugin\Bundle\Parser\IniParser;
 use Contao\ManagerPlugin\Bundle\Parser\JsonParser;
@@ -32,10 +34,12 @@ use Symfony\Component\Dotenv\Dotenv;
 use Symfony\Component\ErrorHandler\Debug;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Bundle\BundleInterface;
+use Symfony\Component\HttpKernel\CacheWarmer\WarmableInterface;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\HttpKernel\Kernel;
 
-class ContaoKernel extends Kernel implements HttpCacheProvider
+class ContaoKernel extends Kernel implements HttpCacheProvider, WarmableInterface
 {
     protected static string|null $projectDir = null;
 
@@ -43,17 +47,34 @@ class ContaoKernel extends Kernel implements HttpCacheProvider
 
     private BundleLoader|null $bundleLoader = null;
 
+    /**
+     * @var array<ConfigInterface>|null
+     */
+    private array|null $bundleConfigs = null;
+
+    /**
+     * @var array<string, BundleInterface>|null
+     */
+    private array|null $moduleBundles = null;
+
     private JwtManager|null $jwtManager = null;
 
     private ManagerConfig|null $managerConfig = null;
 
     private ContaoCache|null $httpCache = null;
 
+    final public function __construct(string $environment, bool $debug)
+    {
+        parent::__construct($environment, $debug);
+    }
+
     public function shutdown(): void
     {
         // Reset bundle loader to re-calculate bundle order after cache:clear
         if ($this->booted) {
             $this->bundleLoader = null;
+            $this->bundleConfigs = null;
+            $this->moduleBundles = null;
         }
 
         parent::shutdown();
@@ -66,6 +87,50 @@ class ContaoKernel extends Kernel implements HttpCacheProvider
         $this->addBundlesFromPlugins($bundles);
 
         return $bundles;
+    }
+
+    /**
+     * Symfony registers each bundle class only once and restores the bundles from its
+     * cache without constructor arguments, so the legacy modules are added here.
+     */
+    public function getBundles(): array
+    {
+        $bundles = parent::getBundles();
+
+        if (!$modules = $this->getModuleBundles()) {
+            return $bundles;
+        }
+
+        $names = [];
+
+        foreach ($bundles as $name => $bundle) {
+            $names[$bundle::class] = $name;
+        }
+
+        $after = [];
+        $previous = '';
+
+        foreach ($this->getBundleConfigs() as $config) {
+            if ($config instanceof ModuleConfig) {
+                $after[$previous][$config->getName()] = $modules[$config->getName()];
+            } else {
+                $previous = $names[$config->getName()] ?? $previous;
+            }
+        }
+
+        $sorted = $after[''] ?? [];
+
+        foreach ($bundles as $name => $bundle) {
+            $sorted[$name] = $bundle;
+            $sorted += $after[$name] ?? [];
+        }
+
+        return $sorted;
+    }
+
+    public function getBundle(string $name): BundleInterface
+    {
+        return $this->getModuleBundles()[$name] ?? parent::getBundle($name);
     }
 
     public function getProjectDir(): string
@@ -82,9 +147,22 @@ class ContaoKernel extends Kernel implements HttpCacheProvider
         return Path::join($this->getProjectDir(), 'var/cache', $this->getEnvironment());
     }
 
+    public function getBuildDir(): string
+    {
+        if (null !== $dir = $_SERVER['APP_BUILD_DIR'] ?? null) {
+            $dir = (string) $dir;
+
+            return Path::isAbsolute($dir)
+                ? Path::join($dir, $this->getEnvironment())
+                : Path::join($this->getProjectDir(), $dir, $this->getEnvironment());
+        }
+
+        return $this->getCacheDir();
+    }
+
     public function getLogDir(): string
     {
-        return Path::join($this->getProjectDir(), 'var/logs');
+        return Path::join($this->getProjectDir(), 'var/log');
     }
 
     public function getPluginLoader(): PluginLoader
@@ -126,6 +204,8 @@ class ContaoKernel extends Kernel implements HttpCacheProvider
     public function setBundleLoader(BundleLoader $bundleLoader): void
     {
         $this->bundleLoader = $bundleLoader;
+        $this->bundleConfigs = null;
+        $this->moduleBundles = null;
     }
 
     public function getJwtManager(): JwtManager|null
@@ -255,7 +335,7 @@ class ContaoKernel extends Kernel implements HttpCacheProvider
             $_SERVER['APP_ENV'] = $_ENV['APP_ENV'] = $env;
         }
 
-        $kernel = static::create($projectDir, $env);
+        $kernel = self::create($projectDir, $env);
 
         if ($parseJwt) {
             $kernel->setJwtManager($jwtManager);
@@ -275,7 +355,7 @@ class ContaoKernel extends Kernel implements HttpCacheProvider
 
         self::loadEnv($projectDir, $env ?: 'prod');
 
-        return static::create($projectDir, $env);
+        return self::create($projectDir, $env);
     }
 
     protected function getContainerBuilder(): PluginContainerBuilder
@@ -286,10 +366,25 @@ class ContaoKernel extends Kernel implements HttpCacheProvider
         return $container;
     }
 
+    public function warmUp(string $cacheDir, string|null $buildDir = null): array
+    {
+        // If the cache and build directories differ, Symfony runs the cache warmers
+        // inside initializeContainer() before this kernel can set the synthetic
+        // services, so they need to be set here already
+        $this->setSyntheticServices();
+
+        return [];
+    }
+
     protected function initializeContainer(): void
     {
         parent::initializeContainer();
 
+        $this->setSyntheticServices();
+    }
+
+    private function setSyntheticServices(): void
+    {
         $container = $this->getContainer();
 
         // Set the plugin loader again, so it is available at runtime (synthetic service)
@@ -299,6 +394,27 @@ class ContaoKernel extends Kernel implements HttpCacheProvider
         if ($jwtManager = $this->getJwtManager()) {
             $container->set('contao_manager.jwt_manager', $jwtManager);
         }
+    }
+
+    protected function getKernelParameters(): array
+    {
+        $parameters = parent::getKernelParameters();
+
+        foreach ($this->getModuleBundles() as $name => $bundle) {
+            $parameters['kernel.bundles'][$name] = $bundle::class;
+
+            $parameters['kernel.bundles_metadata'][$name] = [
+                'path' => str_replace('%', '%%', $bundle->getPath()),
+                'namespace' => $bundle->getNamespace(),
+            ];
+        }
+
+        $order = array_flip(array_keys($this->getBundles()));
+
+        $parameters['kernel.bundles'] = array_replace($order, $parameters['kernel.bundles']);
+        $parameters['kernel.bundles_metadata'] = array_replace($order, $parameters['kernel.bundles_metadata']);
+
+        return $parameters;
     }
 
     private function getConfigFile(string $file, ContainerBuilder $container): string|null
@@ -312,23 +428,50 @@ class ContaoKernel extends Kernel implements HttpCacheProvider
             }
         }
 
-        if ($container->fileExists($path = Path::join($projectDir, 'config', $file.'.yml'))) {
-            trigger_deprecation('contao/manager-bundle', '5.0', 'Using a %s.yml file has been deprecated and will no longer work in Contao 6. Use a %s.yaml file instead', $file, $file);
-            $exists[] = $path;
+        return $exists[0] ?? null;
+    }
+
+    /**
+     * @return array<ConfigInterface>
+     */
+    private function getBundleConfigs(): array
+    {
+        return $this->bundleConfigs ??= $this->getBundleLoader()->getBundleConfigs(
+            'dev' === $this->getEnvironment(),
+            $this->debug ? null : Path::join($this->getCacheDir(), 'bundles.map'),
+        );
+    }
+
+    /**
+     * @return array<string, BundleInterface>
+     */
+    private function getModuleBundles(): array
+    {
+        if (null === $this->moduleBundles) {
+            $this->moduleBundles = [];
+            $modulesDir = Path::join($this->getProjectDir(), 'system/modules');
+
+            // Only load the bundle configs if there are legacy modules
+            if (!is_dir($modulesDir) || !array_diff(scandir($modulesDir), ['.', '..'])) {
+                return $this->moduleBundles;
+            }
+
+            foreach ($this->getBundleConfigs() as $config) {
+                if ($config instanceof ModuleConfig) {
+                    $this->moduleBundles[$config->getName()] = $config->getBundleInstance($this);
+                }
+            }
         }
 
-        return $exists[0] ?? null;
+        return $this->moduleBundles;
     }
 
     private function addBundlesFromPlugins(array &$bundles): void
     {
-        $configs = $this->getBundleLoader()->getBundleConfigs(
-            'dev' === $this->getEnvironment(),
-            $this->debug ? null : Path::join($this->getCacheDir(), 'bundles.map'),
-        );
-
-        foreach ($configs as $config) {
-            $bundles[$config->getName()] = $config->getBundleInstance($this);
+        foreach ($this->getBundleConfigs() as $config) {
+            if (!$config instanceof ModuleConfig) {
+                $bundles[$config->getName()] = $config->getBundleInstance($this);
+            }
         }
 
         // Autoload AppBundle for convenience
@@ -362,13 +505,13 @@ class ContaoKernel extends Kernel implements HttpCacheProvider
         // Load cached env vars if the .env.local.php file exists.
         // https://github.com/symfony/recipes/blob/master/symfony/framework-bundle/4.4/config/bootstrap.php
         if (\is_array($env = @include Path::join($projectDir, '.env.local.php'))) {
-            (new Dotenv())->populate($env);
+            new Dotenv()->populate($env);
 
             if ('jwt' === ($_SERVER['APP_ENV'] ?? $_ENV['APP_ENV'] ?? null)) {
                 $_SERVER['APP_ENV'] = $_ENV['APP_ENV'] = $defaultEnv;
             }
         } elseif (file_exists($filePath = Path::join($projectDir, '.env'))) {
-            (new Dotenv())->loadEnv($filePath, 'APP_ENV', $defaultEnv);
+            new Dotenv()->loadEnv($filePath, 'APP_ENV', $defaultEnv);
         }
 
         $_SERVER += $_ENV;

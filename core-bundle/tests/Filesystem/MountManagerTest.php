@@ -14,7 +14,7 @@ namespace Contao\CoreBundle\Tests\Filesystem;
 
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\MountManager;
-use Contao\CoreBundle\Filesystem\PublicUri\OptionsInterface;
+use Contao\CoreBundle\Filesystem\PublicUri\Options;
 use Contao\CoreBundle\Filesystem\PublicUri\PublicUriProviderInterface;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemException;
 use Contao\CoreBundle\Tests\TestCase;
@@ -26,18 +26,115 @@ use League\Flysystem\FilesystemException;
 use League\Flysystem\FilesystemReader;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use Nyholm\Psr7\Uri;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Http\Message\UriInterface;
 
 class MountManagerTest extends TestCase
 {
+    public function testGetReturnsNullIfFileDoesNotExist(): void
+    {
+        $adapter = $this->createMock(FilesystemAdapter::class);
+        $adapter
+            ->expects($this->once())
+            ->method('fileExists')
+            ->with('bar/test.zip')
+            ->willReturn(false)
+        ;
+        $adapter
+            ->expects($this->never())
+            ->method('mimeType')
+        ;
+
+        $manager = new MountManager();
+        $manager->mount($adapter, 'foo');
+
+        $this->assertNull($manager->get('foo/bar/test.zip'));
+    }
+
+    public function testGetBuildsItemAndLoadsMissingMetadataLazily(): void
+    {
+        $adapter = $this->createMock(FilesystemAdapter::class);
+        $adapter
+            ->expects($this->once())
+            ->method('fileExists')
+            ->with('bar/test.zip')
+            ->willReturn(true)
+        ;
+        $adapter
+            ->expects($this->once())
+            ->method('mimeType')
+            ->with('bar/test.zip')
+            ->willReturn(new FileAttributes('bar/test.zip', null, null, null, 'application/zip'))
+        ;
+        $adapter
+            ->expects($this->once())
+            ->method('lastModified')
+            ->with('bar/test.zip')
+            ->willReturn(new FileAttributes('bar/test.zip', null, null, 123450, null))
+        ;
+        $adapter
+            ->expects($this->once())
+            ->method('fileSize')
+            ->with('bar/test.zip')
+            ->willReturn(new FileAttributes('bar/test.zip', 1024, null, null, null))
+        ;
+
+        $manager = new MountManager();
+        $manager->mount($adapter, 'foo');
+
+        $item = $manager->get('foo/bar/test.zip');
+
+        $this->assertSame('foo/bar/test.zip', $item->getPath());
+        $this->assertTrue($item->isFile());
+
+        $this->assertSame('application/zip', $item->getMimeType());
+        $this->assertSame(1024, $item->getFileSize());
+        $this->assertSame(123450, $item->getLastModified());
+    }
+
+    public function testGetDoesNotLoadLazyMetadataIfMimeTypeAlreadyProvidedIt(): void
+    {
+        $adapter = $this->createMock(FilesystemAdapter::class);
+        $adapter
+            ->expects($this->once())
+            ->method('fileExists')
+            ->with('bar/test.zip')
+            ->willReturn(true)
+        ;
+        $adapter
+            ->expects($this->once())
+            ->method('mimeType')
+            ->with('bar/test.zip')
+            ->willReturn(new FileAttributes('bar/test.zip', 1024, null, 123450, 'application/zip'))
+        ;
+        $adapter
+            ->expects($this->never())
+            ->method('lastModified')
+        ;
+        $adapter
+            ->expects($this->never())
+            ->method('fileSize')
+        ;
+
+        $manager = new MountManager();
+        $manager->mount($adapter, 'foo');
+
+        $item = $manager->get('foo/bar/test.zip');
+
+        $this->assertInstanceOf(FilesystemItem::class, $item);
+        $this->assertSame('foo/bar/test.zip', $item->getPath());
+        $this->assertSame('application/zip', $item->getMimeType());
+        $this->assertSame(1024, $item->getFileSize());
+        $this->assertSame(123450, $item->getLastModified());
+    }
+
     public function testMountAdapters(): void
     {
         $manager = $this->getMountManagerWithRootAdapter($rootAdapter = new InMemoryFilesystemAdapter());
 
         $this->assertSame(
-            [
-                '' => $rootAdapter,
-            ],
+            ['' => $rootAdapter],
             $manager->getMounts(),
             'mounts root adapter by default',
         );
@@ -68,9 +165,7 @@ class MountManagerTest extends TestCase
         );
     }
 
-    /**
-     * @dataProvider provideCalls
-     */
+    #[DataProvider('provideCalls')]
     public function testDelegatesCallsToMostSpecificAdapter(array $call, array $expectedDelegateCall): void
     {
         [$delegateMethod, $delegateArguments, $delegateReturn] = $expectedDelegateCall;
@@ -88,9 +183,7 @@ class MountManagerTest extends TestCase
         $this->assertSame($return, $manager->$method('files/media/foo', ...$arguments));
     }
 
-    /**
-     * @dataProvider provideCalls
-     */
+    #[DataProvider('provideCalls')]
     public function testFallsBackToRootAdapter(array $call, array $expectedDelegateCall): void
     {
         [$delegateMethod, $delegateArguments, $delegateReturn] = $expectedDelegateCall;
@@ -261,6 +354,7 @@ class MountManagerTest extends TestCase
             ],
         ];
 
+        /** @phpstan-ignore function.alreadyNarrowedType */
         if (method_exists(FilesystemAdapter::class, 'directoryExists')) {
             yield 'directoryExists' => [
                 [
@@ -277,14 +371,12 @@ class MountManagerTest extends TestCase
         }
     }
 
-    /**
-     * @dataProvider provideCallsForFlysystemExceptions
-     */
+    #[DataProvider('provideCallsForFlysystemExceptions')]
     public function testWrapsFlysystemExceptionIntoVirtualFilesystemException(array $call, array $expectedDelegateCall): void
     {
         [$delegateMethod] = $expectedDelegateCall;
 
-        $flysystemException = new class() extends \RuntimeException implements FilesystemException {
+        $flysystemException = new class extends \RuntimeException implements FilesystemException {
         };
 
         $adapter = $this->createMock(FilesystemAdapter::class);
@@ -302,7 +394,7 @@ class MountManagerTest extends TestCase
         try {
             $result = $manager->$method('some/place', ...$arguments);
 
-            // Make sure to read from the iterator, so that the exception will get thrown
+            // Make sure to read from the iterator so that the exception will get thrown
             if ('listContents' === $method) {
                 iterator_to_array($result);
             }
@@ -312,9 +404,9 @@ class MountManagerTest extends TestCase
         }
     }
 
-    public function provideCallsForFlysystemExceptions(): iterable
+    public static function provideCallsForFlysystemExceptions(): iterable
     {
-        yield from $this->provideCalls();
+        yield from self::provideCalls();
 
         yield 'copy' => [
             [
@@ -358,12 +450,10 @@ class MountManagerTest extends TestCase
 
     public function testFileExistsToleratesNonExistingMountPoints(): void
     {
-        $this->assertFalse((new MountManager())->fileExists('foo'));
+        $this->assertFalse(new MountManager()->fileExists('foo'));
     }
 
-    /**
-     * @dataProvider provideListings
-     */
+    #[DataProvider('provideListings')]
     public function testListContents(string $path, bool $deep, array $expectedListing): void
     {
         $config = new Config();
@@ -408,7 +498,8 @@ class MountManagerTest extends TestCase
     public static function provideListings(): iterable
     {
         yield 'root, shallow' => [
-            '', false,
+            '',
+            false,
             [
                 'file1 (file)',
                 'files (dir)',
@@ -417,7 +508,8 @@ class MountManagerTest extends TestCase
         ];
 
         yield 'sub directory, shallow' => [
-            'foo', false,
+            'foo',
+            false,
             [
                 'foo/bar (dir)',
                 'foo/file2 (file)',
@@ -425,14 +517,16 @@ class MountManagerTest extends TestCase
         ];
 
         yield 'sub sub directory, shallow' => [
-            'foo/bar', false,
+            'foo/bar',
+            false,
             [
                 'foo/bar/file3 (file)',
             ],
         ];
 
         yield 'sub directory, deep' => [
-            'foo', true,
+            'foo',
+            true,
             [
                 'foo/bar (dir)',
                 'foo/bar/file3 (file)',
@@ -441,7 +535,8 @@ class MountManagerTest extends TestCase
         ];
 
         yield 'sub directory with mounts, shallow' => [
-            'files', false,
+            'files',
+            false,
             [
                 'files/random.txt (file)',
                 'files/special (dir)',
@@ -450,11 +545,12 @@ class MountManagerTest extends TestCase
         ];
 
         yield 'root, deep (including virtual directories from mounts)' => [
-            '', true,
+            '',
+            true,
             [
                 'file1 (file)',
                 'files (dir)',
-                // Note: "files/media" must not be reported as a directory here, because it is virtual
+                // Note: "files/media" must not be reported as a directory here because it is virtual
                 // and implicit (i.e. only the explicitly mounted "files/media/extra" is included).
                 'files/media/extra (dir)',
                 'files/media/extra/cat.avif (file)',
@@ -473,14 +569,16 @@ class MountManagerTest extends TestCase
         ];
 
         yield 'virtual parent directory, shallow' => [
-            'files/media', false,
+            'files/media',
+            false,
             [
                 'files/media/extra (dir)',
             ],
         ];
 
         yield 'virtual parent directory, deep' => [
-            'files/media', true,
+            'files/media',
+            true,
             [
                 'files/media/extra (dir)',
                 'files/media/extra/cat.avif (file)',
@@ -493,7 +591,7 @@ class MountManagerTest extends TestCase
     public function testSetsLazyMetadataIfAdapterDidNotProvideDetailsWhenListing(): void
     {
         // Mock an adapter that does not set metadata when listing
-        $adapter = $this->createMock(FilesystemAdapter::class);
+        $adapter = $this->createStub(FilesystemAdapter::class);
         $adapter
             ->method('listContents')
             ->willReturnCallback(
@@ -512,14 +610,12 @@ class MountManagerTest extends TestCase
                 },
             )
         ;
-
         $adapter
             ->method('mimeType')
-            ->with('bar/test.zip')
-            ->willReturn(new FileAttributes('bar/test.zip', null, null, null, 'application/zip'))
+            ->willReturnMap([['bar/test.zip', new FileAttributes('bar/test.zip', null, null, null, 'application/zip')]])
         ;
 
-        $mountManager = new MountManager([]);
+        $mountManager = new MountManager();
         $mountManager->mount($adapter, 'foo');
 
         $item = iterator_to_array($mountManager->listContents('foo/bar'))[0];
@@ -581,14 +677,14 @@ class MountManagerTest extends TestCase
 
     public function testGeneratePublicUri(): void
     {
-        $fooAdapter = $this->createMock(FilesystemAdapter::class);
+        $fooAdapter = $this->createStub(FilesystemAdapter::class);
 
         $publicUriProvider1 = $this->createMock(PublicUriProviderInterface::class);
         $publicUriProvider1
             ->expects($this->exactly(2))
             ->method('getUri')
             ->willReturnCallback(
-                function (FilesystemAdapter $adapter, string $adapterPath, OptionsInterface|null $options) use ($fooAdapter): UriInterface|null {
+                function (FilesystemAdapter $adapter, string $adapterPath, Options|null $options) use ($fooAdapter): UriInterface|null {
                     if ('bar/baz.jpg' !== $adapterPath) {
                         return null;
                     }
@@ -601,7 +697,7 @@ class MountManagerTest extends TestCase
             )
         ;
 
-        $options = $this->createMock(OptionsInterface::class);
+        $options = $this->createStub(Options::class);
 
         $publicUriProvider2 = $this->createMock(PublicUriProviderInterface::class);
         $publicUriProvider2
@@ -625,12 +721,20 @@ class MountManagerTest extends TestCase
         );
     }
 
-    private function getMountManagerWithRootAdapter(FilesystemAdapter $adapter): MountManager
+    public function testGeneratePublicUriReturnsNullWithoutAProvider(): void
     {
-        return (new MountManager())->mount($adapter);
+        $mountManager = new MountManager();
+        $mountManager->mount(new InMemoryFilesystemAdapter());
+
+        $this->assertNull($mountManager->generatePublicUri('manual.txt'));
     }
 
-    private function mockFilesystemAdapterThatDoesNotReceiveACall(string $method): FilesystemAdapter
+    private function getMountManagerWithRootAdapter(FilesystemAdapter $adapter): MountManager
+    {
+        return new MountManager()->mount($adapter);
+    }
+
+    private function mockFilesystemAdapterThatDoesNotReceiveACall(string $method): FilesystemAdapter&MockObject
     {
         $adapter = $this->createMock(FilesystemAdapter::class);
         $adapter
@@ -641,7 +745,7 @@ class MountManagerTest extends TestCase
         return $adapter;
     }
 
-    private function mockFilesystemAdapterWithCall(string $method, array $expectedArguments, mixed $return): FilesystemAdapter
+    private function mockFilesystemAdapterWithCall(string $method, array $expectedArguments, mixed $return): FilesystemAdapter&MockObject
     {
         $adapter = $this->createMock(FilesystemAdapter::class);
 

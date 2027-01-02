@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Filesystem;
 
-use Contao\CoreBundle\Filesystem\PublicUri\OptionsInterface;
+use Contao\CoreBundle\Filesystem\PublicUri\Options;
 use Contao\CoreBundle\Filesystem\PublicUri\PublicUriProviderInterface;
 use League\Flysystem\Config;
 use League\Flysystem\FilesystemAdapter;
@@ -265,6 +265,25 @@ class MountManager
         }
     }
 
+    public function get(string $path): FilesystemItem|null
+    {
+        [$adapter, $adapterPath, $prefix] = $this->getAdapterAndPath($path);
+
+        if (!$adapter->fileExists($adapterPath)) {
+            return null;
+        }
+
+        $storageAttributes = $adapter->mimeType($adapterPath);
+
+        $item = FilesystemItem::fromStorageAttributes($storageAttributes, $prefix);
+
+        return $item->withMetadataIfNotDefined(
+            fn () => $this->getLastModified($path),
+            fn () => $this->getFileSize($path),
+            fn () => $this->getMimeType($path),
+        );
+    }
+
     /**
      * @return \Generator<FilesystemItem>
      *
@@ -352,7 +371,7 @@ class MountManager
         }
     }
 
-    public function generatePublicUri(string $path, OptionsInterface|null $options = null): UriInterface|null
+    public function generatePublicUri(string $path, Options|null $options = null): UriInterface|null
     {
         [$adapter, $adapterPath] = $this->getAdapterAndPath($path);
 

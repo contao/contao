@@ -15,6 +15,7 @@ namespace Contao\CoreBundle\Tests\EventListener;
 use Contao\CoreBundle\EventListener\BackendRebuildCacheMessageListener;
 use Contao\CoreBundle\Routing\ScopeMatcher;
 use Contao\CoreBundle\Tests\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Flash\FlashBagInterface;
@@ -26,22 +27,19 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 class BackendRebuildCacheMessageListenerTest extends TestCase
 {
-    /**
-     * @dataProvider provideRequestAndDirty
-     */
+    #[DataProvider('provideRequestAndDirty')]
     public function testDoesNotAddMessageIfNotBackendRequestOrAppCacheIsNotDirty(bool $backendRequest, bool $dirty): void
     {
-        $scopeMatcher = $this->createMock(ScopeMatcher::class);
+        $scopeMatcher = $this->createStub(ScopeMatcher::class);
         $scopeMatcher
             ->method('isBackendMainRequest')
             ->willReturn($backendRequest)
         ;
 
-        $cacheItemPool = $this->createMock(CacheItemPoolInterface::class);
+        $cacheItemPool = $this->createStub(CacheItemPoolInterface::class);
         $cacheItemPool
             ->method('hasItem')
-            ->with(BackendRebuildCacheMessageListener::CACHE_DIRTY_FLAG)
-            ->willReturn($dirty)
+            ->willReturnMap([[BackendRebuildCacheMessageListener::CACHE_DIRTY_FLAG, $dirty]])
         ;
 
         $request = $this->createMock(Request::class);
@@ -53,11 +51,11 @@ class BackendRebuildCacheMessageListenerTest extends TestCase
         $listener = new BackendRebuildCacheMessageListener(
             $scopeMatcher,
             $cacheItemPool,
-            $this->createMock(TranslatorInterface::class),
+            $this->createStub(TranslatorInterface::class),
         );
 
         $event = new RequestEvent(
-            $this->createMock(KernelInterface::class),
+            $this->createStub(KernelInterface::class),
             $request,
             HttpKernelInterface::MAIN_REQUEST,
         );
@@ -74,24 +72,22 @@ class BackendRebuildCacheMessageListenerTest extends TestCase
 
     public function testAddsMessage(): void
     {
-        $scopeMatcher = $this->createMock(ScopeMatcher::class);
+        $scopeMatcher = $this->createStub(ScopeMatcher::class);
         $scopeMatcher
             ->method('isBackendMainRequest')
             ->willReturn(true)
         ;
 
-        $cacheItemPool = $this->createMock(CacheItemPoolInterface::class);
+        $cacheItemPool = $this->createStub(CacheItemPoolInterface::class);
         $cacheItemPool
             ->method('hasItem')
-            ->with(BackendRebuildCacheMessageListener::CACHE_DIRTY_FLAG)
-            ->willReturn(true)
+            ->willReturnMap([[BackendRebuildCacheMessageListener::CACHE_DIRTY_FLAG, true]])
         ;
 
-        $translator = $this->createMock(TranslatorInterface::class);
+        $translator = $this->createStub(TranslatorInterface::class);
         $translator
             ->method('trans')
-            ->with('ERR.applicationCache', [], 'contao_default')
-            ->willReturn('message')
+            ->willReturnMap([['ERR.applicationCache', [], 'contao_default', 'message']])
         ;
 
         $flashBag = $this->createMock(FlashBagInterface::class);
@@ -101,13 +97,13 @@ class BackendRebuildCacheMessageListenerTest extends TestCase
             ->with('contao.BE.info', 'message')
         ;
 
-        $session = $this->createMock(Session::class);
+        $session = $this->createStub(Session::class);
         $session
             ->method('getFlashBag')
             ->willReturn($flashBag)
         ;
 
-        $request = $this->createMock(Request::class);
+        $request = $this->createStub(Request::class);
         $request
             ->method('getSession')
             ->willReturn($session)
@@ -120,7 +116,7 @@ class BackendRebuildCacheMessageListenerTest extends TestCase
         );
 
         $event = new RequestEvent(
-            $this->createMock(KernelInterface::class),
+            $this->createStub(KernelInterface::class),
             $request,
             HttpKernelInterface::MAIN_REQUEST,
         );

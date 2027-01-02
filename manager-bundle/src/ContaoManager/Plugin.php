@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\ManagerBundle\ContaoManager;
 
+use CmsIg\Seal\Integration\Symfony\SealBundle;
 use Contao\CoreBundle\ContaoCoreBundle;
 use Contao\ManagerBundle\ContaoManager\ApiCommand\GenerateJwtCookieCommand;
 use Contao\ManagerBundle\ContaoManager\ApiCommand\GetConfigCommand;
@@ -64,7 +65,7 @@ class Plugin implements BundlePluginInterface, ConfigPluginInterface, RoutingPlu
      */
     public static function autoloadModules(string $modulePath): void
     {
-        static::$autoloadModules = $modulePath;
+        self::$autoloadModules = $modulePath;
     }
 
     public function getPackageDependencies(): array
@@ -84,6 +85,7 @@ class Plugin implements BundlePluginInterface, ConfigPluginInterface, RoutingPlu
             BundleConfig::create(NelmioCorsBundle::class),
             BundleConfig::create(NelmioSecurityBundle::class),
             BundleConfig::create(FOSHttpCacheBundle::class),
+            BundleConfig::create(SealBundle::class),
             BundleConfig::create(ContaoManagerBundle::class)->setLoadAfter([ContaoCoreBundle::class]),
             BundleConfig::create(DebugBundle::class)->setLoadInProduction(false),
             BundleConfig::create(WebProfilerBundle::class)->setLoadInProduction(false),
@@ -91,11 +93,11 @@ class Plugin implements BundlePluginInterface, ConfigPluginInterface, RoutingPlu
         ];
 
         // Autoload the legacy modules
-        if (null !== static::$autoloadModules && file_exists(static::$autoloadModules)) {
+        if (null !== self::$autoloadModules && file_exists(self::$autoloadModules)) {
             $modules = Finder::create()
                 ->directories()
                 ->depth(0)
-                ->in(static::$autoloadModules)
+                ->in(self::$autoloadModules)
             ;
 
             $iniConfigs = [];
@@ -131,23 +133,32 @@ class Plugin implements BundlePluginInterface, ConfigPluginInterface, RoutingPlu
 
     public function getRouteCollection(LoaderResolverInterface $resolver, KernelInterface $kernel): RouteCollection|null
     {
-        if ('dev' !== $kernel->getEnvironment()) {
-            return null;
-        }
-
-        $collections = [];
-
-        $files = [
-            '_wdt' => '@WebProfilerBundle/Resources/config/routing/wdt.xml',
-            '_profiler' => '@WebProfilerBundle/Resources/config/routing/profiler.xml',
+        $collections = [
+            $resolver
+                ->resolve('@WebauthnBundle/Resources/config/routing.php')
+                ->load('@WebauthnBundle/Resources/config/routing.php'),
         ];
 
-        foreach ($files as $prefix => $file) {
-            /** @var RouteCollection $collection */
-            $collection = $resolver->resolve($file)->load($file);
-            $collection->addPrefix($prefix);
+        if ('dev' === $kernel->getEnvironment()) {
+            $files = [
+                '_wdt' => [
+                    '@WebProfilerBundle/Resources/config/routing/wdt.xml',
+                    '@WebProfilerBundle/Resources/config/routing/wdt.php',
+                ],
+                '_profiler' => [
+                    '@WebProfilerBundle/Resources/config/routing/profiler.xml',
+                    '@WebProfilerBundle/Resources/config/routing/profiler.php',
+                ],
+            ];
 
-            $collections[] = $collection;
+            foreach ($files as $prefix => $candidates) {
+                /** @var RouteCollection|null $collection */
+                if ($collection = $this->loadRouteCollection($resolver, $candidates)) {
+                    $collection->addPrefix($prefix);
+
+                    $collections[] = $collection;
+                }
+            }
         }
 
         return array_reduce(
@@ -197,6 +208,9 @@ class Plugin implements BundlePluginInterface, ConfigPluginInterface, RoutingPlu
         ];
     }
 
+    /**
+     * @return list<array<string, mixed>>
+     */
     public function getExtensionConfig($extensionName, array $extensionConfigs, PluginContainerBuilder $container): array
     {
         switch ($extensionName) {
@@ -210,7 +224,16 @@ class Plugin implements BundlePluginInterface, ConfigPluginInterface, RoutingPlu
 
             case 'framework':
                 $extensionConfigs = $this->checkMailerTransport($extensionConfigs, $container);
-                $extensionConfigs = $this->addDefaultMailer($extensionConfigs);
+
+                // As of Symfony 8.2, the "framework.mailer" and "framework.assets" configs are
+                // forwarded to the "mailer" and "asset" extensions
+                if (!$container->hasExtension('mailer')) {
+                    $extensionConfigs = $this->addDefaultMailer($extensionConfigs, 'mailer');
+                }
+
+                if (!$container->hasExtension('asset')) {
+                    $extensionConfigs = $this->addDefaultVersionStrategy($extensionConfigs, 'assets');
+                }
 
                 if (!isset($_SERVER['APP_SECRET'])) {
                     if ($container->hasParameter('secret')) {
@@ -237,6 +260,12 @@ class Plugin implements BundlePluginInterface, ConfigPluginInterface, RoutingPlu
 
                 return $this->setDefaultCollation($extensionConfigs);
 
+            case 'mailer':
+                return $this->addDefaultMailer($extensionConfigs);
+
+            case 'asset':
+                return $this->addDefaultVersionStrategy($extensionConfigs);
+
             case 'nelmio_security':
                 return $this->checkClickjackingPaths($extensionConfigs);
         }
@@ -245,9 +274,31 @@ class Plugin implements BundlePluginInterface, ConfigPluginInterface, RoutingPlu
     }
 
     /**
+     * @param list<string> $files
+     */
+    private function loadRouteCollection(LoaderResolverInterface $resolver, array $files): RouteCollection|null
+    {
+        foreach ($files as $file) {
+            $loader = $resolver->resolve($file);
+
+            if (false === $loader) {
+                continue;
+            }
+
+            $routes = $loader->load($file);
+
+            if ($routes instanceof RouteCollection) {
+                return $routes;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Sets the PDO driver options if applicable (#2459).
      *
-     * @return array<string, array<string, array<string, array<string, mixed>>>>
+     * @return list<array<string, mixed>>
      */
     private function addDefaultPdoDriverOptions(array $extensionConfigs, ContainerBuilder $container): array
     {
@@ -285,7 +336,7 @@ class Plugin implements BundlePluginInterface, ConfigPluginInterface, RoutingPlu
     /**
      * Adds a default ORM mapping for the App namespace if none is configured.
      *
-     * @return array<string, array<string, array<string, array<string, mixed>>>>
+     * @return list<array<string, mixed>>
      */
     private function addDefaultDoctrineMapping(array $extensionConfigs, ContainerBuilder $container): array
     {
@@ -356,7 +407,7 @@ class Plugin implements BundlePluginInterface, ConfigPluginInterface, RoutingPlu
     /**
      * Enables the SQL strict mode for PDO and MySQL drivers.
      *
-     * @return array<string, array<string, array<string, array<string, mixed>>>>
+     * @return list<array<string, mixed>>
      */
     private function enableStrictMode(array $extensionConfigs, ContainerBuilder $container): array
     {
@@ -391,7 +442,7 @@ class Plugin implements BundlePluginInterface, ConfigPluginInterface, RoutingPlu
     /**
      * Sets the "collate" and "collation" options to the same value (see #4798).
      *
-     * @return array<string, array<string, array<string, array<string, mixed>>>>
+     * @return list<array<string, mixed>>
      */
     private function setDefaultCollation(array $extensionConfigs): array
     {
@@ -426,7 +477,7 @@ class Plugin implements BundlePluginInterface, ConfigPluginInterface, RoutingPlu
     /**
      * Changes the mail transport from "mail" to "sendmail".
      *
-     * @return array<string, array<string, array<string, array<string, mixed>>>>
+     * @return list<array<string, mixed>>
      */
     private function checkMailerTransport(array $extensionConfigs, ContainerBuilder $container): array
     {
@@ -461,27 +512,26 @@ class Plugin implements BundlePluginInterface, ConfigPluginInterface, RoutingPlu
      * Thus, the default mailer configuration needs to be added dynamically if not
      * already present.
      *
-     * @return array<string, array<string, array<string, array<string, mixed>>>>
+     * @return list<array<string, mixed>>
      */
-    private function addDefaultMailer(array $extensionConfigs): array
+    private function addDefaultMailer(array $extensionConfigs, string|null $key = null): array
     {
         foreach ($extensionConfigs as $config) {
-            if (isset($config['mailer']) && (isset($config['mailer']['transports']) || isset($config['mailer']['dsn']))) {
+            $config = null === $key ? $config : $config[$key] ?? null;
+
+            if (isset($config['transports']) || isset($config['dsn'])) {
                 return $extensionConfigs;
             }
         }
 
-        $extensionConfigs[] = [
-            'mailer' => [
-                'dsn' => '%env(MAILER_DSN)%',
-            ],
-        ];
+        $config = ['dsn' => '%env(MAILER_DSN)%'];
+        $extensionConfigs[] = null === $key ? $config : [$key => $config];
 
         return $extensionConfigs;
     }
 
     /**
-     * @return array{0: string|null, 1: array<string, mixed>}
+     * @return array{0: string|null, 1: array<int|string, mixed>}
      */
     private function parseDbalDriverAndOptions(array $extensionConfigs, ContainerBuilder $container): array
     {
@@ -519,14 +569,12 @@ class Plugin implements BundlePluginInterface, ConfigPluginInterface, RoutingPlu
     /**
      * Adds a clickjacking configuration for "^/.*" if not already defined.
      *
-     * @return array<string, array<string, array<string, array<string, mixed>>>>
+     * @return list<array<string, mixed>>
      */
     private function checkClickjackingPaths(array $extensionConfigs): array
     {
-        foreach ($extensionConfigs as $extensionConfig) {
-            if (isset($extensionConfig['clickjacking']['paths']['^/.*'])) {
-                return $extensionConfigs;
-            }
+        if (array_any($extensionConfigs, static fn ($extensionConfig) => isset($extensionConfig['clickjacking']['paths']['^/.*']))) {
+            return $extensionConfigs;
         }
 
         $extensionConfigs[] = [
@@ -621,5 +669,21 @@ class Plugin implements BundlePluginInterface, ConfigPluginInterface, RoutingPlu
     private function encodeUrlParameter(string $parameter): string
     {
         return str_replace('%', '%%', rawurlencode($parameter));
+    }
+
+    private function addDefaultVersionStrategy(array $extensionConfigs, string|null $key = null): array
+    {
+        foreach ($extensionConfigs as $config) {
+            $config = null === $key ? $config : $config[$key] ?? null;
+
+            if (isset($config['version_strategy']) || isset($config['json_manifest_path'])) {
+                return $extensionConfigs;
+            }
+        }
+
+        $config = ['version_strategy' => 'contao.asset.mtime_version_strategy'];
+        $extensionConfigs[] = null === $key ? $config : [$key => $config];
+
+        return $extensionConfigs;
     }
 }

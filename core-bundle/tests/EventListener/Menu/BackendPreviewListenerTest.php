@@ -15,20 +15,19 @@ namespace Contao\CoreBundle\Tests\EventListener\Menu;
 use Contao\CoreBundle\Event\MenuEvent;
 use Contao\CoreBundle\Event\PreviewUrlCreateEvent;
 use Contao\CoreBundle\EventListener\Menu\BackendPreviewListener;
+use Contao\CoreBundle\Menu\BackendMenuBuilder;
 use Contao\TestCase\ContaoTestCase;
 use Knp\Menu\MenuFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\RouterInterface;
-use Symfony\Contracts\Translation\TranslatorInterface;
 
 class BackendPreviewListenerTest extends ContaoTestCase
 {
-    /**
-     * @dataProvider getPreviewData
-     */
+    #[DataProvider('getPreviewData')]
     public function testAddsThePreviewButton(string $do, int $id): void
     {
         $security = $this->createMock(Security::class);
@@ -39,19 +38,17 @@ class BackendPreviewListenerTest extends ContaoTestCase
             ->willReturn(true)
         ;
 
-        $router = $this->createMock(RouterInterface::class);
+        $router = $this->createStub(RouterInterface::class);
         $router
             ->method('generate')
-            ->with('contao_backend_preview')
-            ->willReturn('/contao/preview')
+            ->willReturnMap([['contao_backend_preview', '/contao/preview']])
         ;
 
         $request = new Request();
         $request->query->set('do', $do);
         $request->query->set('id', $id);
 
-        $requestStack = new RequestStack();
-        $requestStack->push($request);
+        $requestStack = new RequestStack([$request]);
 
         $eventDispatcher = $this->createMock(EventDispatcher::class);
         $eventDispatcher
@@ -79,7 +76,6 @@ class BackendPreviewListenerTest extends ContaoTestCase
             $security,
             $router,
             $requestStack,
-            $this->getTranslator(),
             $eventDispatcher,
         );
 
@@ -91,12 +87,10 @@ class BackendPreviewListenerTest extends ContaoTestCase
         $this->assertSame(['preview', 'submenu', 'burger'], array_keys($children));
 
         $this->assertSame('MSC.fePreview', $children['preview']->getLabel());
-        $this->assertSame(['translation_domain' => 'contao_default'], $children['preview']->getExtras());
+        $this->assertSame([BackendMenuBuilder::EXTRA_ICON => 'preview.svg', 'title' => 'MSC.fePreviewTitle', 'translation_domain' => 'contao_default'], $children['preview']->getExtras());
 
         $this->assertSame(
             [
-                'class' => 'icon-preview',
-                'title' => 'MSC.fePreviewTitle',
                 'target' => '_blank',
                 'accesskey' => 'f',
             ],
@@ -135,8 +129,7 @@ class BackendPreviewListenerTest extends ContaoTestCase
             $security,
             $router,
             new RequestStack(),
-            $this->createMock(TranslatorInterface::class),
-            $this->createMock(EventDispatcher::class),
+            $this->createStub(EventDispatcher::class),
         );
 
         $listener($event);
@@ -169,8 +162,7 @@ class BackendPreviewListenerTest extends ContaoTestCase
             $security,
             $router,
             new RequestStack(),
-            $this->createMock(TranslatorInterface::class),
-            $this->createMock(EventDispatcher::class),
+            $this->createStub(EventDispatcher::class),
         );
 
         $listener($event);
@@ -178,16 +170,5 @@ class BackendPreviewListenerTest extends ContaoTestCase
         $tree = $event->getTree();
 
         $this->assertCount(0, $tree->getChildren());
-    }
-
-    private function getTranslator(): TranslatorInterface
-    {
-        $translator = $this->createMock(TranslatorInterface::class);
-        $translator
-            ->method('trans')
-            ->willReturnCallback(static fn (string $id): string => $id)
-        ;
-
-        return $translator;
     }
 }

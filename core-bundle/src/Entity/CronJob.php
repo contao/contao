@@ -22,7 +22,7 @@ use Doctrine\ORM\Mapping\UniqueConstraint;
 
 #[Table(name: 'tl_cron_job')]
 #[Entity(repositoryClass: CronJobRepository::class)]
-#[UniqueConstraint(columns: ['name'], name: 'name')]
+#[UniqueConstraint(name: 'name', columns: ['name'])]
 class CronJob
 {
     #[Id]

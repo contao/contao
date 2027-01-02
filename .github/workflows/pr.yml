@@ -1,0 +1,36 @@
+name: PR
+
+on:
+    # zizmor: ignore[dangerous-triggers]
+    pull_request_target:
+        types: [opened]
+
+permissions:
+    pull-requests: write
+
+jobs:
+    assign-pr:
+        name: Assign PR
+        runs-on: ubuntu-latest
+        continue-on-error: true
+        env:
+            GH_TOKEN: ${{ github.token }}
+            GH_REPO: ${{ github.repository }}
+            PR_NUMBER: ${{ github.event.pull_request.number }}
+        steps:
+            - name: Assign the author
+              run: gh pr edit "$PR_NUMBER" --add-assignee "$AUTHOR"
+              env:
+                  AUTHOR: ${{ github.event.pull_request.user.login }}
+
+            - name: Assign the milestone
+              if: github.event.pull_request.milestone == null
+              run: gh pr edit "$PR_NUMBER" --milestone "$MILESTONE"
+              env:
+                  MILESTONE: ${{ github.event.pull_request.base.ref == 'main' && '6.1' || github.event.pull_request.base.ref }}
+
+            - name: Add the labels
+              if: join(github.event.pull_request.labels, '') == ''
+              run: gh pr edit "$PR_NUMBER" --add-label "$LABELS"
+              env:
+                  LABELS: ${{ github.event.pull_request.base.ref == 'main' && 'feature' || 'bug,unconfirmed' }}

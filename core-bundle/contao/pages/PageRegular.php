@@ -13,6 +13,8 @@ namespace Contao;
 use Contao\CoreBundle\EventListener\SubrequestCacheSubscriber;
 use Contao\CoreBundle\Exception\NoLayoutSpecifiedException;
 use Contao\CoreBundle\Framework\ContaoFramework;
+use Contao\CoreBundle\InsertTag\OutputType;
+use Contao\CoreBundle\Routing\ResponseContext\Csp\CspHandler;
 use Contao\CoreBundle\Routing\ResponseContext\HtmlHeadBag\HtmlHeadBag;
 use Contao\CoreBundle\Routing\ResponseContext\JsonLd\JsonLdManager;
 use Contao\CoreBundle\Routing\ResponseContext\ResponseContext;
@@ -64,7 +66,7 @@ class PageRegular extends Frontend
 	 */
 	private function prepare($objPage)
 	{
-		// Deprecated since Contao 4.0, to be removed in Contao 6.0
+		// Deprecated since Contao 4.0, to be removed in Contao 7.0
 		$GLOBALS['TL_LANGUAGE'] = LocaleUtil::formatAsLanguageTag($objPage->language);
 
 		$locale = LocaleUtil::formatAsLocale($objPage->language);
@@ -116,34 +118,52 @@ class PageRegular extends Frontend
 		$arrSections = array('header', 'left', 'right', 'main', 'footer');
 		$arrModules = StringUtil::deserialize($objLayout->modules);
 		$arrModuleIds = array();
+		$arrElementIds = array();
 
 		// Filter the disabled modules
 		foreach ($arrModules as $module)
 		{
 			if ($module['enable'] ?? null)
 			{
-				$arrModuleIds[] = (int) $module['mod'];
+				if (str_starts_with((string) $module['mod'], 'content-'))
+				{
+					$arrElementIds[] = (int) str_replace('content-', '', (string) $module['mod']);
+				}
+				else
+				{
+					$arrModuleIds[] = (int) $module['mod'];
+				}
 			}
 		}
 
-		// Get all modules in a single DB query
+		// Get all modules and elements in a single DB query each
 		$objModules = ModuleModel::findMultipleByIds($arrModuleIds);
+		$objElements = ContentModel::findMultipleByIds($arrElementIds);
 
-		if ($objModules !== null || \in_array(0, $arrModuleIds, true))
+		if ($objModules !== null || $objElements !== null || \in_array(0, $arrModuleIds, true))
 		{
-			$arrMapper = array();
+			$arrModuleMapper = array();
+			$arrElementsMapper = array();
 
 			// Create a mapper array in case a module is included more than once (see #4849)
 			if ($objModules !== null)
 			{
 				while ($objModules->next())
 				{
-					$arrMapper[$objModules->id] = $objModules->current();
+					$arrModuleMapper[$objModules->id] = $objModules->current();
 				}
 			}
 
-			$arrPreloadedModules = $this->preloadReaderModules($objPage, $request, $arrModules, $arrMapper);
-			$arrPreloadedContentElements = $this->preloadReaderContentElements($objPage, $request, $arrModules, $arrMapper);
+			if ($objElements !== null)
+			{
+				while ($objElements->next())
+				{
+					$arrElementsMapper[$objElements->id] = $objElements->current();
+				}
+			}
+
+			$arrPreloadedModules = $this->preloadReaderModules($objPage, $request, $arrModules, $arrModuleMapper);
+			$arrPreloadedContentElements = $this->preloadReaderContentElements($objPage, $request, $arrModules, $arrModuleMapper);
 
 			foreach ($arrModules as $arrModule)
 			{
@@ -153,10 +173,17 @@ class PageRegular extends Frontend
 					continue;
 				}
 
-				// Replace the module ID with the module model
-				if ($arrModule['mod'] > 0 && isset($arrMapper[$arrModule['mod']]))
+				$isContentElement = str_starts_with((string) $arrModule['mod'], 'content-');
+				$id = (int) str_replace('content-', '', (string) $arrModule['mod']);
+
+				// Replace the module ID with the models
+				if ($isContentElement && isset($arrElementsMapper[$id]))
 				{
-					$arrModule['mod'] = $arrMapper[$arrModule['mod']];
+					$arrModule['mod'] = $arrElementsMapper[$id];
+				}
+				elseif ($id > 0 && isset($arrModuleMapper[$id]))
+				{
+					$arrModule['mod'] = $arrModuleMapper[$id];
 				}
 
 				// Generate the modules
@@ -183,7 +210,7 @@ class PageRegular extends Frontend
 						continue;
 					}
 
-					$this->Template->{$arrModule['col']} .= $arrPreloadedModules[$arrModule['col']][$arrModule['mod']->id ?? $arrModule['mod']] ?? $this->getFrontendModule($arrModule['mod'], $arrModule['col'], $arrPreloadedContentElements);
+					$this->Template->{$arrModule['col']} .= $isContentElement ? Controller::getContentElement($arrModule['mod'], $arrModule['col']) : $arrPreloadedModules[$arrModule['col']][$arrModule['mod']->id ?? $arrModule['mod']] ?? Controller::getFrontendModule($arrModule['mod'], $arrModule['col'], $arrPreloadedContentElements);
 				}
 				else
 				{
@@ -192,7 +219,7 @@ class PageRegular extends Frontend
 						$arrCustomSections[$arrModule['col']] = '';
 					}
 
-					$arrCustomSections[$arrModule['col']] .= $arrPreloadedModules[$arrModule['col']][$arrModule['mod']->id ?? $arrModule['mod']] ?? $this->getFrontendModule($arrModule['mod'], $arrModule['col'], $arrPreloadedContentElements);
+					$arrCustomSections[$arrModule['col']] .= $isContentElement ? Controller::getContentElement($arrModule['mod'], $arrModule['col']) : $arrPreloadedModules[$arrModule['col']][$arrModule['mod']->id ?? $arrModule['mod']] ?? Controller::getFrontendModule($arrModule['mod'], $arrModule['col'], $arrPreloadedContentElements);
 				}
 			}
 		}
@@ -218,22 +245,15 @@ class PageRegular extends Frontend
 
 		// Set the page title and description AFTER the modules have been generated
 		$this->Template->mainTitle = $objPage->rootPageTitle;
-		$this->Template->pageTitle = htmlspecialchars($headBag->getTitle() ?? '', ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
-
-		// Remove shy-entities (see #2709)
-		$this->Template->mainTitle = str_replace('[-]', '', $this->Template->mainTitle);
-		$this->Template->pageTitle = str_replace('[-]', '', $this->Template->pageTitle);
+		$this->Template->pageTitle = $headBag->getTitle() ?? '';
 
 		// Meta robots tag
-		$this->Template->robots = htmlspecialchars($headBag->getMetaRobots() ?? '', ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
+		$this->Template->robots = $headBag->getMetaRobots() ?? '';
 
 		// Canonical
 		if ($objPage->enableCanonical)
 		{
-			$this->Template->canonical = htmlspecialchars(
-				str_replace(array('{', '}'), array('%7B', '%7D'), $headBag->getCanonicalUriForRequest($request) ?? ''),
-				ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5
-			);
+			$this->Template->canonical = str_replace(array('{', '}'), array('%7B', '%7D'), $headBag->getCanonicalUriForRequest($request) ?? '');
 		}
 
 		// Fall back to the default title tag
@@ -242,13 +262,19 @@ class PageRegular extends Frontend
 			$objLayout->titleTag = '{{page::pageTitle}} - {{page::rootPageTitle}}';
 		}
 
+		$parser = System::getContainer()->get('contao.insert_tag.parser');
+
 		// Assign the title and description
-		$this->Template->title = strip_tags(System::getContainer()->get('contao.insert_tag.parser')->replaceInline($objLayout->titleTag));
-		$this->Template->description = htmlspecialchars($headBag->getMetaDescription() ?? '', ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5);
+		$this->Template->title = strip_tags($parser->replaceInline($objLayout->titleTag, OutputType::text));
+		$this->Template->description = $headBag->getMetaDescription() ?? '';
 
 		// Body onload and body classes
 		$this->Template->onload = trim($objLayout->onload);
-		$this->Template->class = trim($objLayout->cssClass . ' ' . $objPage->cssClass);
+		$this->Template->class = trim($parser->replaceInline($objLayout->cssClass . ' ' . $objPage->cssClass));
+
+		// Additional meta tags
+		$this->Template->metaTags = $headBag->getMetaTags();
+		$this->Template->linkTags = $headBag->getLinkTags();
 
 		// Execute AFTER the modules have been generated and create footer scripts first
 		$this->createFooterScripts($objPage, $objLayout);
@@ -698,7 +724,9 @@ class PageRegular extends Frontend
 			// Add a nonce to the <script> tags since we consider this safe user input.
 			// Do NOT copy the str_replace() into your own code unless you know what you are doing!
 			// It will defeat the purpose of CSP.
-			if ($nonce = $this->Template->nonce('script-src'))
+			$responseContext = System::getContainer()->get('contao.routing.response_context_accessor')->getResponseContext();
+
+			if ($responseContext?->has(CspHandler::class) && ($nonce = $responseContext->get(CspHandler::class)->getNonce('script-src')))
 			{
 				$customScript = str_replace('<script', '<script nonce="' . $nonce . '"', $customScript);
 			}

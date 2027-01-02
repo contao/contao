@@ -10,13 +10,14 @@ declare(strict_types=1);
  * @license LGPL-3.0-or-later
  */
 
-namespace Contao\CoreBundle\Tests\Framework;
+namespace Contao\CoreBundle\Tests\HttpClient;
 
 use Contao\CoreBundle\HttpClient\NoPrivateNetworkExceptRootPagesHttpClient;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\Model\Collection;
 use Contao\PageModel;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpClient\CachingHttpClient;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -25,7 +26,7 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpClient\ScopingHttpClient;
 use Symfony\Component\HttpClient\TraceableHttpClient;
 use Symfony\Component\HttpFoundation\IpUtils;
-use Symfony\Component\HttpKernel\HttpCache\StoreInterface;
+use Symfony\Contracts\Cache\TagAwareCacheInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
@@ -41,6 +42,7 @@ class NoPrivateNetworkExceptRootPagesHttpClientTest extends TestCase
     public function testRegularExternalRequest(): void
     {
         $response = new MockResponse('response');
+
         $client = $this->createClient(
             function (string $method, string $url, array $options) use ($response): ResponseInterface {
                 $this->assertSame('GET', $method);
@@ -57,13 +59,10 @@ class NoPrivateNetworkExceptRootPagesHttpClientTest extends TestCase
         $this->assertSame('response', $response->getContent());
     }
 
-    /**
-     * @dataProvider getInternalRequests
-     */
+    #[DataProvider('getInternalRequests')]
     public function testInternalRequests(string $allowedOrigin, array $disallowedUrls): void
     {
         $resolve = [];
-
         $resolve[parse_url($allowedOrigin, PHP_URL_HOST)] = '127.0.0.1';
 
         foreach ($disallowedUrls as $disallowedUrl) {
@@ -71,6 +70,7 @@ class NoPrivateNetworkExceptRootPagesHttpClientTest extends TestCase
         }
 
         $response = new MockResponse('response');
+
         $client = $this->createClient(
             function (string $method, string $url, array $options) use ($allowedOrigin, $response): ResponseInterface {
                 $this->assertSame('GET', $method);
@@ -93,6 +93,7 @@ class NoPrivateNetworkExceptRootPagesHttpClientTest extends TestCase
                 $this->assertStringMatchesFormat('Host "%s" is blocked%s', $exception->getMessage());
                 continue;
             }
+
             $this->fail(\sprintf('Disallowed URL "%s" should be blocked.', $disallowedUrl));
         }
 
@@ -142,9 +143,7 @@ class NoPrivateNetworkExceptRootPagesHttpClientTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider getRedirectedRequests
-     */
+    #[DataProvider('getRedirectedRequests')]
     public function testRedirectedRequests(array $allowedOrigins, array $redirectUrls, bool $shouldSucceed): void
     {
         $resolve = ['example.com' => '172.66.147.243'];
@@ -165,14 +164,11 @@ class NoPrivateNetworkExceptRootPagesHttpClientTest extends TestCase
                     return new MockResponse('response');
                 }
 
-                return new MockResponse(
-                    'redirect',
-                    [
-                        'http_code' => 302,
-                        'redirect_url' => $redirectUrls[$redirectIndex + 1],
-                        'response_headers' => ['Location' => $redirectUrls[$redirectIndex + 1]],
-                    ],
-                );
+                return new MockResponse('redirect', [
+                    'http_code' => 302,
+                    'redirect_url' => $redirectUrls[$redirectIndex + 1],
+                    'response_headers' => ['Location' => $redirectUrls[$redirectIndex + 1]],
+                ]);
             },
             array_map(
                 static fn ($origin) => "$origin/root-page-alias.html",
@@ -257,6 +253,7 @@ class NoPrivateNetworkExceptRootPagesHttpClientTest extends TestCase
     public function testRedirectToAnotherOriginDropsDefaultCredentials(): void
     {
         $requests = [];
+
         $mockClient = new MockHttpClient(
             static function (string $method, string $url, array $options) use (&$requests) {
                 $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null, $options['auth_ntlm'] ?? null];
@@ -308,6 +305,7 @@ class NoPrivateNetworkExceptRootPagesHttpClientTest extends TestCase
     public function testRedirectToAnotherOriginDropsDefaultCredentialsBehindOtherDecorators(): void
     {
         $requests = [];
+
         $mockClient = new MockHttpClient(
             static function (string $method, string $url, array $options) use (&$requests) {
                 $requests[] = [$url, $options['normalized_headers']['authorization'][0] ?? null, $options['normalized_headers']['cookie'][0] ?? null, $options['auth_ntlm'] ?? null];
@@ -315,6 +313,7 @@ class NoPrivateNetworkExceptRootPagesHttpClientTest extends TestCase
                 return 1 === \count($requests) % 2 ? new MockResponse('', ['http_code' => 302, 'redirect_url' => 'https://104.26.14.7/other-origin']) : new MockResponse('OK');
             },
         );
+
         $mockClient = $mockClient->withOptions([
             'auth_bearer' => 'foo',
             'headers' => ['Cookie' => 'a=b'],
@@ -323,7 +322,7 @@ class NoPrivateNetworkExceptRootPagesHttpClientTest extends TestCase
 
         $decorators = [
             new ScopingHttpClient($mockClient, ['https://104\.26\.14\.7/' => ['headers' => ['X-Scope' => 'b']]]),
-            new CachingHttpClient($mockClient, $this->createMock(StoreInterface::class)),
+            new CachingHttpClient($mockClient, $this->createStub(TagAwareCacheInterface::class)),
             $this->createExternalClient($mockClient),
             $this->createExternalClient(new ScopingHttpClient($mockClient, ['https://104\.26\.14\.7/' => []])),
         ];
@@ -333,15 +332,23 @@ class NoPrivateNetworkExceptRootPagesHttpClientTest extends TestCase
             $client->request('GET', 'https://104.26.14.6/', ['extra' => ['no_cache' => true]])->getContent();
         }
 
-        $this->assertSame(array_merge(...array_fill(0, 4, [
-            ['https://104.26.14.6/', 'Authorization: Bearer foo', 'Cookie: a=b', 'foo:bar'],
-            ['https://104.26.14.7/other-origin', null, null, null],
-        ])), $requests);
+        $this->assertSame(
+            array_merge(...array_fill(
+                0,
+                4,
+                [
+                    ['https://104.26.14.6/', 'Authorization: Bearer foo', 'Cookie: a=b', 'foo:bar'],
+                    ['https://104.26.14.7/other-origin', null, null, null],
+                ],
+            )),
+            $requests,
+        );
     }
 
     public function testDecoratedClientAppliesItsDefaultOptions(): void
     {
         $requests = [];
+
         $mockClient = new MockHttpClient(
             static function (string $method, string $url, array $options) use (&$requests) {
                 $requests[] = [$url, $options['cafile'] ?? null, $options['proxy'] ?? null, $options['timeout'], $options['max_redirects'], $options['normalized_headers']['accept']];
@@ -362,11 +369,13 @@ class NoPrivateNetworkExceptRootPagesHttpClientTest extends TestCase
         $client->request('GET', 'https://104.26.14.6/')->getContent();
 
         $progress = false;
+
         $client = $this->createExternalClient($mockClient)->withOptions([
             'max_redirects' => 0,
             'user_data' => 'foo',
             'on_progress' => static function () use (&$progress): void { $progress = true; },
         ]);
+
         $response = $client->request('GET', 'https://104.26.14.6/');
         $this->assertSame(302, $response->getStatusCode());
         $this->assertSame('foo', $response->getInfo('user_data'));
@@ -387,6 +396,7 @@ class NoPrivateNetworkExceptRootPagesHttpClientTest extends TestCase
     public function testRedirectBetweenAllowedOriginsDropsCredentials(): void
     {
         $requests = [];
+
         $client = $this->createClient(
             static function (string $method, string $url, array $options) use (&$requests): MockResponse {
                 $requests[] = $options['normalized_headers'];
@@ -406,6 +416,7 @@ class NoPrivateNetworkExceptRootPagesHttpClientTest extends TestCase
     public function testRedirectDoesNotRepeatQueryOption(): void
     {
         $urls = [];
+
         $client = $this->createClient(
             static function (string $method, string $url) use (&$urls): MockResponse {
                 $urls[] = $url;
@@ -419,15 +430,15 @@ class NoPrivateNetworkExceptRootPagesHttpClientTest extends TestCase
         $this->assertSame(['https://104.26.14.6/?original=value', 'https://104.26.14.6/target?new=value'], $urls);
     }
 
-    /**
-     * @dataProvider getBodyRedirectStatusCodes
-     */
+    #[DataProvider('getBodyRedirectStatusCodes')]
     public function testRedirectSendsStreamBodyAgain(int $statusCode): void
     {
         $body = fopen('php://temp', 'r+');
         fwrite($body, 'skipped foo=0123456789');
         fseek($body, 8);
+
         $requests = 0;
+
         $client = $this->createClient(
             function (string $method, string $url, array $options) use (&$requests, $statusCode): MockResponse {
                 $this->assertSame('POST', $method);
@@ -461,20 +472,20 @@ class NoPrivateNetworkExceptRootPagesHttpClientTest extends TestCase
     {
         $pages = new Collection(
             array_map(
-                fn ($url) => $this->mockClassWithProperties(PageModel::class, ['_test_url' => $url]),
+                fn ($url) => $this->createClassWithPropertiesStub(PageModel::class, ['_test_url' => $url]),
                 $rootPageUrls,
             ),
             'tl_page',
         );
 
-        $pageAdapter = $this->mockAdapter(['findPublishedRootPages']);
+        $pageAdapter = $this->createAdapterMock(['findPublishedRootPages']);
         $pageAdapter
             ->expects($this->exactly((int) $expectInternalRequests))
             ->method('findPublishedRootPages')
             ->willReturn($pages)
         ;
 
-        $framework = $this->mockContaoFramework([
+        $framework = $this->createContaoFrameworkStub([
             PageModel::class => $pageAdapter,
         ]);
 

@@ -15,11 +15,12 @@ namespace Contao\ManagerBundle\Tests\Command;
 use Contao\CoreBundle\ContaoCoreBundle;
 use Contao\CoreBundle\ContaoManager\Plugin as CoreBundlePlugin;
 use Contao\ManagerBundle\Command\DebugPluginsCommand;
+use Contao\ManagerBundle\Fixtures\ContaoManager\Plugin as FixturesPlugin;
 use Contao\ManagerBundle\HttpKernel\ContaoKernel;
-use Contao\ManagerBundle\Tests\Fixtures\ContaoManager\Plugin as FixturesPlugin;
 use Contao\ManagerPlugin\PluginLoader;
 use Contao\NewsBundle\ContaoNewsBundle;
 use Contao\TestCase\ContaoTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Terminal;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -44,9 +45,7 @@ class DebugPluginsCommandTest extends ContaoTestCase
         $this->assertTrue($command->getDefinition()->hasOption('bundles'));
     }
 
-    /**
-     * @dataProvider commandOutputProvider
-     */
+    #[DataProvider('commandOutputProvider')]
     public function testCommandOutput(array $plugins, array $bundles, array $arguments, string $expectedOutput): void
     {
         $command = new DebugPluginsCommand($this->getKernel($plugins, $bundles));
@@ -101,7 +100,7 @@ class DebugPluginsCommandTest extends ContaoTestCase
         $this->assertSame(-1, $result);
 
         $this->assertSame(
-            '[ERROR] The "Contao\ManagerBundle\Tests\Fixtures\ContaoManager\Plugin" plugin does not implement the "Contao\ManagerPlugin\Bundle\BundlePluginInterface" interface.',
+            '[ERROR] The "Contao\ManagerBundle\Fixtures\ContaoManager\Plugin" plugin does not implement the "Contao\ManagerPlugin\Bundle\BundlePluginInterface" interface.',
             $this->normalizeDisplay($commandTester->getDisplay(true)),
         );
     }
@@ -134,22 +133,19 @@ class DebugPluginsCommandTest extends ContaoTestCase
             ->willReturn($plugins)
         ;
 
-        $kernel = $this->createMock(ContaoKernel::class);
+        $kernel = $this->createStub(ContaoKernel::class);
         $kernel
             ->method('getContainer')
             ->willReturn($container)
         ;
-
         $kernel
             ->method('getPluginLoader')
             ->willReturn($pluginLoader)
         ;
-
         $kernel
             ->method('getBundles')
             ->willReturn($bundles)
         ;
-
         $kernel
             ->method('getProjectDir')
             ->willReturn(\dirname(__DIR__, 4))

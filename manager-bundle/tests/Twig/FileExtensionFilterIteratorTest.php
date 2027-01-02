@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\ManagerBundle\Tests\Twig;
 
-use Contao\ManagerBundle\Tests\Fixtures\IteratorAggregateStub;
+use Contao\ManagerBundle\Fixtures\IteratorAggregateStub;
 use Contao\ManagerBundle\Twig\FileExtensionFilterIterator;
 use PHPUnit\Framework\TestCase;
 
@@ -32,6 +32,9 @@ class FileExtensionFilterIteratorTest extends TestCase
         $this->assertSame($input, $this->applyFilter($input));
     }
 
+    /**
+     * @return list<string>
+     */
     private function applyFilter(array $input): array
     {
         $iterator = new FileExtensionFilterIterator(new IteratorAggregateStub($input));

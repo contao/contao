@@ -14,6 +14,7 @@ namespace Contao\CoreBundle\Tests\DependencyInjection\Compiler;
 
 use Contao\CoreBundle\DependencyInjection\Compiler\AddCrossEnvCachePass;
 use Contao\CoreBundle\Tests\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 use Symfony\Component\Cache\Adapter\NullAdapter;
@@ -33,6 +34,7 @@ class AddCrossEnvCachePassTest extends TestCase
             ->addTag('cache.pool')
             ->setPublic(true)
         ;
+
         $container->setAlias('test.cross_env', 'contao.cache.cross_env')->setPublic(true);
         $container->addCompilerPass(new CachePoolPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 32);
         $container->addCompilerPass(new AddCrossEnvCachePass());
@@ -44,9 +46,7 @@ class AddCrossEnvCachePassTest extends TestCase
         $this->assertSame('shared value', $container->get('test.cross_env')->getItem('test')->get());
     }
 
-    /**
-     * @dataProvider provideExistingCachePools
-     */
+    #[DataProvider('provideExistingCachePools')]
     public function testPreservesAnExistingCachePool(bool $alias): void
     {
         $container = new ContainerBuilder();

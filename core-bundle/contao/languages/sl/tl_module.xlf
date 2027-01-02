@@ -2,8 +2,8 @@
   <file datatype="php" original="contao/languages/en/tl_module.php" source-language="en" target-language="sl">
     <body>
       <trans-unit id="tl_module.name.0">
-        <source>Title</source>
-        <target>Naziv</target>
+        <source>Internal title</source>
+        <target>Interni naziv</target>
       </trans-unit>
       <trans-unit id="tl_module.name.1">
         <source>Please enter the module title.</source>
@@ -24,6 +24,14 @@
       <trans-unit id="tl_module.type.1">
         <source>Please choose the type of module.</source>
         <target>Prosim, izberite vrsto modula.</target>
+      </trans-unit>
+      <trans-unit id="tl_module.ariaLabel.0">
+        <source>ARIA label</source>
+        <target>Oznaka ARIA</target>
+      </trans-unit>
+      <trans-unit id="tl_module.ariaLabel.1">
+        <source>If there is more than one navigation element on the page, each should have a unique label.</source>
+        <target>Če je na stani več kot en element z navigacijo, mora imeti vsak od njih enoznačno oznako.</target>
       </trans-unit>
       <trans-unit id="tl_module.levelOffset.0">
         <source>Start level</source>
@@ -641,33 +649,37 @@ Kliknite tu, da si nastavite novo geslo:
         <source>Irrevocably delete account</source>
         <target>Nepreklicno izbriši račun</target>
       </trans-unit>
-      <trans-unit id="tl_module.new.0">
-        <source>New</source>
-        <target>Nov</target>
-      </trans-unit>
       <trans-unit id="tl_module.new.1">
         <source>Create a new module</source>
         <target>Ustvari nov modul</target>
       </trans-unit>
-      <trans-unit id="tl_module.show">
+      <trans-unit id="tl_module.show.1">
         <source>Show the details of module ID %s</source>
         <target>Pokaži podrobnosti modula ID %s</target>
       </trans-unit>
-      <trans-unit id="tl_module.edit">
+      <trans-unit id="tl_module.versions.1">
+        <source>Show the versions of module ID %s</source>
+        <target>Prikaži različice modula z ID %s</target>
+      </trans-unit>
+      <trans-unit id="tl_module.edit.1">
         <source>Edit module ID %s</source>
         <target>Uredi modul ID %s</target>
       </trans-unit>
-      <trans-unit id="tl_module.copy">
-        <source>Duplicate module ID %s</source>
-        <target>Podvoji modul ID %s</target>
+      <trans-unit id="tl_module.copy.1">
+        <source>Copy module ID %s</source>
+        <target>Kopiraj modul z ID %s</target>
       </trans-unit>
-      <trans-unit id="tl_module.cut">
+      <trans-unit id="tl_module.cut.1">
         <source>Move module ID %s</source>
         <target>Premakni modul ID %s</target>
       </trans-unit>
-      <trans-unit id="tl_module.delete">
+      <trans-unit id="tl_module.delete.1">
         <source>Delete module ID %s</source>
         <target>Izbriši modul ID %s</target>
+      </trans-unit>
+      <trans-unit id="tl_module.tableLabel">
+        <source>Module</source>
+        <target>Modul</target>
       </trans-unit>
     </body>
   </file>

@@ -15,6 +15,7 @@ namespace Contao\Tools\ServiceLinter;
 use Contao\CoreBundle\Config\ResourceFinder;
 use Contao\CoreBundle\Crawl\Escargot\Subscriber\EscargotSubscriberInterface;
 use Contao\CoreBundle\Csrf\MemoryTokenStorage;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Migration\MigrationInterface;
 use Contao\CoreBundle\Picker\PickerProviderInterface;
 use Contao\CoreBundle\Routing\Content\ContentUrlResolverInterface;
@@ -24,9 +25,6 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Bundle\FrameworkBundle\Routing\RouteLoaderInterface;
 use Symfony\Component\Asset\PackageInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
-use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\DependencyInjection\ServiceLocator;
@@ -52,7 +50,7 @@ use Twig\Loader\LoaderInterface;
     name: 'contao:lint-service-ids',
     description: 'Checks the Contao service IDs.',
 )]
-class LintServiceIdsCommand extends Command
+class LintServiceIdsCommand
 {
     /**
      * Strip from name if the alias is part of the namespace.
@@ -75,6 +73,13 @@ class LintServiceIdsCommand extends Command
     ];
 
     /**
+     * @var array<string, string>
+     */
+    private static array $renameChunks = [
+        'o_auth' => 'oauth',
+    ];
+
+    /**
      * Strip these prefixes from the last chunk of the service ID.
      *
      * @var array<string>
@@ -93,13 +98,7 @@ class LintServiceIdsCommand extends Command
     private static array $generalServiceClasses = [
         ResourceFinder::class,
         MemoryTokenStorage::class,
-    ];
-
-    /**
-     * @var array<string>
-     */
-    private static array $exceptions = [
-        'contao.listener.menu.backend',
+        VirtualFilesystemInterface::class,
     ];
 
     /**
@@ -165,26 +164,28 @@ class LintServiceIdsCommand extends Command
 
     public function __construct(private readonly string $projectDir)
     {
-        parent::__construct();
     }
 
-    protected function execute(InputInterface $input, OutputInterface $output): int
+    public function __invoke(SymfonyStyle $io): int
     {
-        $this->io = new SymfonyStyle($input, $output);
+        $this->io = $io;
 
         $files = Finder::create()
             ->files()
             ->name('*.yaml')
             ->name('*.yml')
             ->in([
+                $this->projectDir.'/api-bundle/config',
                 $this->projectDir.'/calendar-bundle/config',
                 $this->projectDir.'/comments-bundle/config',
                 $this->projectDir.'/core-bundle/config',
                 $this->projectDir.'/faq-bundle/config',
                 $this->projectDir.'/maker-bundle/config',
                 $this->projectDir.'/manager-bundle/config',
+                $this->projectDir.'/mcp-bundle/config',
                 $this->projectDir.'/news-bundle/config',
                 $this->projectDir.'/newsletter-bundle/config',
+                $this->projectDir.'/oauth-server-bundle/config',
             ])
         ;
 
@@ -238,15 +239,12 @@ class LintServiceIdsCommand extends Command
                     && !isset($config['alias'])
                     && str_contains($serviceId, '\\')
                     && !str_ends_with($serviceId, 'Controller')
+                    && !str_ends_with($serviceId, 'Repository')
                 ) {
-                    $this->error('The %s service defined in the %s file uses a FQCN as service ID, which is only allowed for controllers.', $serviceId, $fileName);
+                    $this->error('The %s service defined in the %s file uses a FQCN as service ID, which is only allowed for controllers and repositories.', $serviceId, $fileName);
                 }
 
                 if (!isset($config['class']) || \in_array($config['class'], $ignoreClasses, true)) {
-                    continue;
-                }
-
-                if (\in_array($serviceId, self::$exceptions, true)) {
                     continue;
                 }
 
@@ -283,13 +281,15 @@ class LintServiceIdsCommand extends Command
 
             $sortedIds = $serviceIds;
             usort($sortedIds, strnatcasecmp(...));
+
             $sortedIds = array_values($sortedIds);
 
             if ($serviceIds !== $sortedIds) {
                 $this->hasError = true;
 
                 $this->error('The services in the %s file are not sorted correctly.', $fileName);
-                $this->io->writeln((new \Diff($serviceIds, $sortedIds))->render(new \Diff_Renderer_Text_Unified()));
+
+                $this->io->writeln(new \Diff($serviceIds, $sortedIds)->render(new \Diff_Renderer_Text_Unified()));
             }
         }
 
@@ -314,6 +314,12 @@ class LintServiceIdsCommand extends Command
 
         foreach ($chunks as &$chunk) {
             $chunk = preg_replace('(^([a-z]+)(\d+)(.*)$)', '$1_$2$3', $chunk);
+
+            foreach (self::$renameChunks as $search => $replace) {
+                if (str_contains($search, 'o_auth')) {
+                    $chunk = str_replace($search, $replace, $chunk);
+                }
+            }
         }
 
         unset($chunk);

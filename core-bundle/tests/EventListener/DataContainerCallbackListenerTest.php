@@ -17,6 +17,7 @@ use Contao\CoreBundle\Fixtures\EventListener\TestListener;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\DataContainer;
 use Contao\System;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class DataContainerCallbackListenerTest extends TestCase
 {
@@ -26,7 +27,7 @@ class DataContainerCallbackListenerTest extends TestCase
     {
         parent::setUp();
 
-        $framework = $this->mockContaoFramework([System::class => $this->mockAdapter(['importStatic'])]);
+        $framework = $this->createContaoFrameworkStub([System::class => $this->createAdapterStub(['importStatic'])]);
 
         $this->listener = new DataContainerCallbackListener($framework);
     }
@@ -127,9 +128,7 @@ class DataContainerCallbackListenerTest extends TestCase
         );
     }
 
-    /**
-     * @dataProvider singletonProvider
-     */
+    #[DataProvider('singletonProvider')]
     public function testRegistersSingletonCallbacks(array $callbacks, array $expected): void
     {
         $GLOBALS['TL_DCA']['tl_page'] = [];
@@ -146,45 +145,49 @@ class DataContainerCallbackListenerTest extends TestCase
 
     public static function singletonProvider(): iterable
     {
-        yield 'handles child_record_callback' => [
-            ['list.sorting.child_record_callback' => [[
-                [
-                    'service' => 'Test\CallbackListener',
-                    'method' => 'firstCallback',
-                    'closure' => null,
-                    'singleton' => null,
-                ],
-                [
-                    'service' => 'Test\CallbackListener',
-                    'method' => 'secondCallback',
-                    'closure' => null,
-                    'singleton' => null,
-                ],
-            ]]],
+        yield 'handles label_callback' => [
+            [
+                'list.sorting.label_callback' => [[
+                    [
+                        'service' => 'Test\CallbackListener',
+                        'method' => 'firstCallback',
+                        'closure' => null,
+                        'singleton' => null,
+                    ],
+                    [
+                        'service' => 'Test\CallbackListener',
+                        'method' => 'secondCallback',
+                        'closure' => null,
+                        'singleton' => null,
+                    ],
+                ]],
+            ],
             [
                 'list' => [
                     'sorting' => [
-                        'child_record_callback' => ['Test\CallbackListener', 'firstCallback'],
+                        'label_callback' => ['Test\CallbackListener', 'firstCallback'],
                     ],
                 ],
             ],
         ];
 
         yield 'uses singleton if attribute is true' => [
-            ['fields.foo.barCallback' => [[
-                [
-                    'service' => 'Test\CallbackListener',
-                    'method' => 'firstCallback',
-                    'closure' => null,
-                    'singleton' => true,
-                ],
-                [
-                    'service' => 'Test\CallbackListener',
-                    'method' => 'secondCallback',
-                    'closure' => null,
-                    'singleton' => null,
-                ],
-            ]]],
+            [
+                'fields.foo.barCallback' => [[
+                    [
+                        'service' => 'Test\CallbackListener',
+                        'method' => 'firstCallback',
+                        'closure' => null,
+                        'singleton' => true,
+                    ],
+                    [
+                        'service' => 'Test\CallbackListener',
+                        'method' => 'secondCallback',
+                        'closure' => null,
+                        'singleton' => null,
+                    ],
+                ]],
+            ],
             [
                 'fields' => [
                     'foo' => [
@@ -195,24 +198,26 @@ class DataContainerCallbackListenerTest extends TestCase
         ];
 
         yield 'does not use singleton if attribute is false' => [
-            ['list.sorting.child_record_callback' => [[
-                [
-                    'service' => 'Test\CallbackListener',
-                    'method' => 'firstCallback',
-                    'closure' => null,
-                    'singleton' => false,
-                ],
-                [
-                    'service' => 'Test\CallbackListener',
-                    'method' => 'secondCallback',
-                    'closure' => null,
-                    'singleton' => false,
-                ],
-            ]]],
+            [
+                'list.sorting.label_callback' => [[
+                    [
+                        'service' => 'Test\CallbackListener',
+                        'method' => 'firstCallback',
+                        'closure' => null,
+                        'singleton' => false,
+                    ],
+                    [
+                        'service' => 'Test\CallbackListener',
+                        'method' => 'secondCallback',
+                        'closure' => null,
+                        'singleton' => false,
+                    ],
+                ]],
+            ],
             [
                 'list' => [
                     'sorting' => [
-                        'child_record_callback' => [
+                        'label_callback' => [
                             ['Test\CallbackListener', 'firstCallback'],
                             ['Test\CallbackListener', 'secondCallback'],
                         ],
@@ -222,9 +227,7 @@ class DataContainerCallbackListenerTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider registersClosureProvider
-     */
+    #[DataProvider('registersClosureProvider')]
     public function testRegistersClosures(string $key, bool|null $closure, bool $expected): void
     {
         $GLOBALS['TL_DCA']['tl_article'] = [];
@@ -237,14 +240,14 @@ class DataContainerCallbackListenerTest extends TestCase
             ->willReturn('foo')
         ;
 
-        $systemAdapter = $this->mockAdapter(['importStatic']);
+        $systemAdapter = $this->createAdapterMock(['importStatic']);
         $systemAdapter
             ->expects($expected ? $this->once() : $this->never())
             ->method('importStatic')
             ->willReturn($testListener)
         ;
 
-        $framework = $this->mockContaoFramework([System::class => $systemAdapter]);
+        $framework = $this->createContaoFrameworkStub([System::class => $systemAdapter]);
 
         $listener = new DataContainerCallbackListener($framework);
 
@@ -271,7 +274,7 @@ class DataContainerCallbackListenerTest extends TestCase
 
         if ($expected) {
             $this->assertIsCallable($GLOBALS['TL_DCA']['tl_article']['fields']['article'][$key]);
-            $this->assertSame('foo', $GLOBALS['TL_DCA']['tl_article']['fields']['article'][$key]($this->createMock(DataContainer::class)));
+            $this->assertSame('foo', $GLOBALS['TL_DCA']['tl_article']['fields']['article'][$key]($this->createStub(DataContainer::class)));
         } else {
             $this->assertSame([TestListener::class, 'onClosure'], $GLOBALS['TL_DCA']['tl_article']['fields']['article'][$key]);
         }
@@ -511,7 +514,7 @@ class DataContainerCallbackListenerTest extends TestCase
         $this->listener->setCallbacks(
             [
                 'tl_page' => [
-                    'list.sorting.child_record_callback' => [
+                    'list.sorting.label_callback' => [
                         0 => [
                             [
                                 'service' => 'Test\CallbackListener',
@@ -549,7 +552,7 @@ class DataContainerCallbackListenerTest extends TestCase
             [
                 'list' => [
                     'sorting' => [
-                        'child_record_callback' => ['Test\CallbackListener', 'priority10Callback'],
+                        'label_callback' => ['Test\CallbackListener', 'priority10Callback'],
                     ],
                 ],
             ],
@@ -562,7 +565,7 @@ class DataContainerCallbackListenerTest extends TestCase
         $GLOBALS['TL_DCA']['tl_page'] = [
             'list' => [
                 'sorting' => [
-                    'child_record_callback' => ['Test\CallbackListener', 'existingCallback'],
+                    'label_callback' => ['Test\CallbackListener', 'existingCallback'],
                 ],
             ],
         ];
@@ -570,7 +573,7 @@ class DataContainerCallbackListenerTest extends TestCase
         $this->listener->setCallbacks(
             [
                 'tl_page' => [
-                    'list.sorting.child_record_callback' => [[
+                    'list.sorting.label_callback' => [[
                         [
                             'service' => 'Test\CallbackListener',
                             'method' => 'newCallback',
@@ -590,7 +593,7 @@ class DataContainerCallbackListenerTest extends TestCase
             [
                 'list' => [
                     'sorting' => [
-                        'child_record_callback' => ['Test\CallbackListener', 'newCallback'],
+                        'label_callback' => ['Test\CallbackListener', 'newCallback'],
                     ],
                 ],
             ],
@@ -603,7 +606,7 @@ class DataContainerCallbackListenerTest extends TestCase
         $GLOBALS['TL_DCA']['tl_page'] = [
             'list' => [
                 'sorting' => [
-                    'child_record_callback' => ['Test\CallbackListener', 'existingCallback'],
+                    'label_callback' => ['Test\CallbackListener', 'existingCallback'],
                 ],
             ],
         ];
@@ -611,7 +614,7 @@ class DataContainerCallbackListenerTest extends TestCase
         $this->listener->setCallbacks(
             [
                 'tl_page' => [
-                    'list.sorting.child_record_callback' => [
+                    'list.sorting.label_callback' => [
                         -1 => [
                             [
                                 'service' => 'Test\CallbackListener',
@@ -633,7 +636,7 @@ class DataContainerCallbackListenerTest extends TestCase
             [
                 'list' => [
                     'sorting' => [
-                        'child_record_callback' => ['Test\CallbackListener', 'existingCallback'],
+                        'label_callback' => ['Test\CallbackListener', 'existingCallback'],
                     ],
                 ],
             ],

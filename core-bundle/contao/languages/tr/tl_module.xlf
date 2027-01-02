@@ -2,8 +2,8 @@
   <file datatype="php" original="contao/languages/en/tl_module.php" source-language="en" target-language="tr">
     <body>
       <trans-unit id="tl_module.name.0">
-        <source>Title</source>
-        <target>Başlık</target>
+        <source>Internal title</source>
+        <target>İç başlık</target>
       </trans-unit>
       <trans-unit id="tl_module.name.1">
         <source>Please enter the module title.</source>
@@ -24,6 +24,14 @@
       <trans-unit id="tl_module.type.1">
         <source>Please choose the type of module.</source>
         <target>Lütfen modülün türünü seçin.</target>
+      </trans-unit>
+      <trans-unit id="tl_module.ariaLabel.0">
+        <source>ARIA label</source>
+        <target>ARIA etiketi</target>
+      </trans-unit>
+      <trans-unit id="tl_module.ariaLabel.1">
+        <source>If there is more than one navigation element on the page, each should have a unique label.</source>
+        <target>Sayfada birden fazla gezinme ögesi varsa, her birinin benzersiz bir etiketi olmalıdır.</target>
       </trans-unit>
       <trans-unit id="tl_module.levelOffset.0">
         <source>Start level</source>
@@ -47,7 +55,7 @@
       </trans-unit>
       <trans-unit id="tl_module.hardLimit.1">
         <source>Never show any menu items beyond the stop level.</source>
-        <target>Etkinleştirildiğinde, bitiş düzeyinin altındaki herhangi bir menü ögesi asla görüntülenmez.</target>
+        <target>Bu seçenek etkinleştirildiğinde, bitiş düzeyinin altındaki herhangi bir menü ögesi asla görüntülenmez.</target>
       </trans-unit>
       <trans-unit id="tl_module.showProtected.0">
         <source>Show protected items</source>
@@ -55,7 +63,7 @@
       </trans-unit>
       <trans-unit id="tl_module.showProtected.1">
         <source>Show items that are usually only visible to authenticated members.</source>
-        <target>Etkinleştirildiğinde, yalnızca kimliği doğrulanmış üyeler tarafından görülebilen ögeler görüntülenir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, yalnızca kimliği doğrulanmış üyeler tarafından görülebilen ögeler görüntülenir.</target>
       </trans-unit>
       <trans-unit id="tl_module.defineRoot.0">
         <source>Set a reference page</source>
@@ -103,7 +111,7 @@
       </trans-unit>
       <trans-unit id="tl_module.showHidden.1">
         <source>Show items that are usually hidden in the navigation menu.</source>
-        <target>Etkinleştirildiğinde, gezinme menüsündeki gizli ögeler görüntülenir.</target>
+        <target>Bu seçenek etkinleştirildiğinde gezinme menüsündeki gizli ögeler görüntülenir.</target>
       </trans-unit>
       <trans-unit id="tl_module.customLabel.0">
         <source>Custom label</source>
@@ -119,7 +127,7 @@
       </trans-unit>
       <trans-unit id="tl_module.autologin.1">
         <source>Allow members to log into the front end automatically.</source>
-        <target>Etkinleştirildiğinde, üyeler ön yüzde otomatik olarak oturum açabilir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, üyeler ön yüzde otomatik olarak oturum açabilir.</target>
       </trans-unit>
       <trans-unit id="tl_module.jumpTo.0">
         <source>Redirect page</source>
@@ -151,7 +159,7 @@
       </trans-unit>
       <trans-unit id="tl_module.redirectBack.1">
         <source>Redirect the member back to the last page visited instead of the redirect page.</source>
-        <target>Etkinleştirildiğinde, üye yönlendirilecek sayfa yerine son ziyaret ettiği sayfaya yönlendirilir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, üye yönlendirilecek sayfa yerine son ziyaret ettiği sayfaya yönlendirilir.</target>
       </trans-unit>
       <trans-unit id="tl_module.1cl.0">
         <source>One column</source>
@@ -271,7 +279,7 @@
       </trans-unit>
       <trans-unit id="tl_module.perPage.1">
         <source>The number of items per page. Set to 0 to disable pagination.</source>
-        <target>Bir sayfada görüntülenecek öge sayısını yazın. Sayfalamayı etkisizleştirmek için 0 yazın.</target>
+        <target>Bir sayfada görüntülenecek öge sayısını yazın. Sayfalandırmayı etkisizleştirmek için 0 yazın.</target>
       </trans-unit>
       <trans-unit id="tl_module.searchType.0">
         <source>Search form layout</source>
@@ -295,7 +303,7 @@
       </trans-unit>
       <trans-unit id="tl_module.inColumn.1">
         <source>Please choose the layout section whose articles you want to list.</source>
-        <target>Yazının görüntülenmesini istediğiniz yerleşim bölümünü seçin.</target>
+        <target>Makalenin görüntülenmesini istediğiniz yerleşim bölümünü seçin.</target>
       </trans-unit>
       <trans-unit id="tl_module.skipFirst.0">
         <source>Skip items</source>
@@ -311,7 +319,7 @@
       </trans-unit>
       <trans-unit id="tl_module.loadFirst.1">
         <source>Automatically redirect to the first item if none is selected.</source>
-        <target>Etkinleştirildiğinde, hiç bir öge seçilmediğinde, otomatik olarak ilk ögeye geçilir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, hiç bir öge seçilmediğinde, otomatik olarak ilk ögeye geçilir.</target>
       </trans-unit>
       <trans-unit id="tl_module.singleSRC.0">
         <source>Source file</source>
@@ -335,7 +343,7 @@
       </trans-unit>
       <trans-unit id="tl_module.useCaption.1">
         <source>Display the image name or caption below the image.</source>
-        <target>Etkinleştirildiğinde, görselin altında görsel adı ya da alt yazı görüntülenir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, görselin altında görsel adı ya da alt yazı görüntülenir.</target>
       </trans-unit>
       <trans-unit id="tl_module.multiSRC.0">
         <source>Source files</source>
@@ -431,7 +439,7 @@
       </trans-unit>
       <trans-unit id="tl_module.reg_allowLogin.1">
         <source>Allow the new member to log into the front end.</source>
-        <target>Etkinleştirildiğinde, yeni üye ön yüzde oturum açabilir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, yeni üye ön yüzde oturum açabilir.</target>
       </trans-unit>
       <trans-unit id="tl_module.reg_skipName.0">
         <source>Skip username</source>
@@ -439,7 +447,7 @@
       </trans-unit>
       <trans-unit id="tl_module.reg_skipName.1">
         <source>Do not require the username to request a new password.</source>
-        <target>Etkinleştirildiğinde, yeni parola isteği yapılırken kullanıcı adı istenmez.</target>
+        <target>Bu seçenek etkinleştirildiğinde, yeni parola isteği yapılırken kullanıcı adı istenmez.</target>
       </trans-unit>
       <trans-unit id="tl_module.reg_close.0">
         <source>Mode</source>
@@ -455,7 +463,7 @@
       </trans-unit>
       <trans-unit id="tl_module.reg_deleteDir.1">
         <source>Delete the home directory when the account is deleted.</source>
-        <target>Etkinleştirildiğinde, hesap silindiğinde giriş klasörü de silinir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, hesap silindiğinde giriş klasörü de silinir.</target>
       </trans-unit>
       <trans-unit id="tl_module.reg_assignDir.0">
         <source>Create a home directory</source>
@@ -649,33 +657,37 @@ Böyle bir istekte bulunmadıysanız, lütfen site yöneticisi ile görüşün.
         <source>Irrevocably delete account</source>
         <target>Hesabı geri alınamayacak şekilde sil</target>
       </trans-unit>
-      <trans-unit id="tl_module.new.0">
-        <source>New</source>
-        <target>Yeni</target>
-      </trans-unit>
       <trans-unit id="tl_module.new.1">
         <source>Create a new module</source>
         <target>Yeni bir modül ekle</target>
       </trans-unit>
-      <trans-unit id="tl_module.show">
+      <trans-unit id="tl_module.show.1">
         <source>Show the details of module ID %s</source>
         <target>%s kimlikli modülün ayrıntılarını görüntüle</target>
       </trans-unit>
-      <trans-unit id="tl_module.edit">
+      <trans-unit id="tl_module.versions.1">
+        <source>Show the versions of module ID %s</source>
+        <target>%s kimlikli modülün sürümlerini görüntüle</target>
+      </trans-unit>
+      <trans-unit id="tl_module.edit.1">
         <source>Edit module ID %s</source>
         <target>%s kimlikli modülü düzenle</target>
       </trans-unit>
-      <trans-unit id="tl_module.copy">
-        <source>Duplicate module ID %s</source>
+      <trans-unit id="tl_module.copy.1">
+        <source>Copy module ID %s</source>
         <target>%s kimlikli modülü kopyala</target>
       </trans-unit>
-      <trans-unit id="tl_module.cut">
+      <trans-unit id="tl_module.cut.1">
         <source>Move module ID %s</source>
         <target>%s kimlikli modülü taşı</target>
       </trans-unit>
-      <trans-unit id="tl_module.delete">
+      <trans-unit id="tl_module.delete.1">
         <source>Delete module ID %s</source>
         <target>%s kimlikli modülü sil</target>
+      </trans-unit>
+      <trans-unit id="tl_module.tableLabel">
+        <source>Module</source>
+        <target>Modül</target>
       </trans-unit>
     </body>
   </file>

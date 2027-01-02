@@ -1,4 +1,0 @@
-
-<div class="<?= $this->prefix ?> explanation<?php if ($this->class): ?> <?= $this->class ?><?php endif; ?>">
-  <?= $this->cspInlineStyles($this->generate()) ?>
-</div>

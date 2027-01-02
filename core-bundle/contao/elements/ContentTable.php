@@ -10,8 +10,15 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\Controller\ContentElement\TableController;
+
+trigger_deprecation('contao/core-bundle', '5.6', 'Using the "%s" class is deprecated and will no longer work in Contao 7. Use the "%s" class instead.', ContentTable::class, TableController::class);
+
 /**
  * Front end content element "table".
+ *
+ * @deprecated Deprecated since Contao 5.6, to be removed in Contao 7;
+ *             use Contao\CoreBundle\Controller\ContentElement\TableController instead.
  */
 class ContentTable extends ContentElement
 {
@@ -29,7 +36,7 @@ class ContentTable extends ContentElement
 		$rows = StringUtil::deserialize($this->tableitems, true);
 
 		$this->Template->id = 'table_' . $this->id;
-		$this->Template->summary = StringUtil::specialchars($this->summary);
+		$this->Template->summary = $this->summary;
 		$this->Template->useHeader = $this->thead;
 		$this->Template->useFooter = $this->tfoot;
 		$this->Template->useLeftTh = $this->tleft;

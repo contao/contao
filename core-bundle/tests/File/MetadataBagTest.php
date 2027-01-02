@@ -15,9 +15,19 @@ namespace Contao\CoreBundle\Tests\File;
 use Contao\CoreBundle\File\Metadata;
 use Contao\CoreBundle\File\MetadataBag;
 use Contao\CoreBundle\Tests\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class MetadataBagTest extends TestCase
 {
+    public function testDeprecatesExternalConstruction(): void
+    {
+        $this->expectUserDeprecationMessageMatches('/MetadataBag.*is deprecated.*ExtraMetadata.*LocalizedValue/');
+
+        $create = \Closure::bind(static fn () => new MetadataBag([]), null, null);
+
+        $this->assertTrue($create()->empty());
+    }
+
     public function testCreateAndGetData(): void
     {
         $metadata = [
@@ -51,7 +61,7 @@ class MetadataBagTest extends TestCase
 
     public function testEmpty(): void
     {
-        $this->assertTrue((new MetadataBag([]))->empty());
+        $this->assertTrue(new MetadataBag([])->empty());
     }
 
     public function testGetNoDefault(): void
@@ -99,9 +109,7 @@ class MetadataBagTest extends TestCase
         unset($bag['en']);
     }
 
-    /**
-     * @dataProvider provideInvalidElements
-     */
+    #[DataProvider('provideInvalidElements')]
     public function testPreventsConstructingWithInvalidObjects(array $elements, string $type): void
     {
         $this->expectException(\TypeError::class);
@@ -123,9 +131,7 @@ class MetadataBagTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider provideInvalidLocales
-     */
+    #[DataProvider('provideInvalidLocales')]
     public function testPreventsConstructingWithInvalidLocales(array $locales, string $type): void
     {
         $this->expectException(\TypeError::class);

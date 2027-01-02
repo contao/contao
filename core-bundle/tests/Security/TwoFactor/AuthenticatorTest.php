@@ -41,7 +41,7 @@ class AuthenticatorTest extends TestCase
         $secret = $this->generateSecret(1);
         $totp = TOTP::create(Base32::encodeUpperUnpadded($secret), clock: $clock);
 
-        $user = $this->mockClassWithProperties(BackendUser::class);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class);
         $user->secret = $secret;
 
         $authenticator = new Authenticator($clock);
@@ -54,13 +54,14 @@ class AuthenticatorTest extends TestCase
     {
         $clock = new MockClock('2025-08-12 08:24:00');
         $secret = $this->generateSecret(2);
+
         $now = $clock->now()->getTimestamp();
         $beforeNow = $clock->now()->modify('-30 seconds')->getTimestamp();
         $afterNow = $clock->now()->modify('+29 seconds')->getTimestamp();
 
         $totp = TOTP::create(Base32::encodeUpperUnpadded($secret), clock: $clock);
 
-        $user = $this->mockClassWithProperties(BackendUser::class);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class);
         $user->secret = $secret;
 
         $authenticator = new Authenticator($clock);
@@ -76,7 +77,7 @@ class AuthenticatorTest extends TestCase
         $clock = new MockClock('2025-08-12 08:24:00');
         $secret = $this->generateSecret(3);
 
-        $user = $this->mockClassWithProperties(BackendUser::class);
+        $user = $this->createClassWithPropertiesMock(BackendUser::class);
         $user->secret = $secret;
 
         $user
@@ -115,11 +116,12 @@ class AuthenticatorTest extends TestCase
     {
         $beginSvg = <<<'SVG'
             <?xml version="1.0" encoding="UTF-8"?>
-            <svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="180" height="180" viewBox="0 0 180 180"><rect x="0" y="0" width="180" height="180" fill="#fefefe"/>
+            <svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="180" height="180" viewBox="0 0 180 180"><rect x="0" y="0" width="180" height="180" fill="#ffffff"/>
             SVG;
 
         $clock = new MockClock('2025-08-12 08:24:00');
-        $user = $this->mockClassWithProperties(BackendUser::class);
+
+        $user = $this->createClassWithPropertiesMock(BackendUser::class);
         $user->secret = 'foobar';
 
         $user

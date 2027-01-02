@@ -29,9 +29,9 @@ class BackendHelperRuntimeTest extends TestCase
 
     public function testDelegatesCallsForIcon(): void
     {
-        $attributes = (new HtmlAttributes())->set('foo', 'bar');
+        $attributes = new HtmlAttributes()->set('foo', 'bar');
 
-        $imageAdapter = $this->mockAdapter(['getHtml']);
+        $imageAdapter = $this->createAdapterMock(['getHtml']);
         $imageAdapter
             ->expects($this->once())
             ->method('getHtml')
@@ -39,18 +39,23 @@ class BackendHelperRuntimeTest extends TestCase
             ->willReturn('icon HTML')
         ;
 
-        $framework = $this->mockContaoFramework([Image::class => $imageAdapter]);
+        $framework = $this->createContaoFrameworkStub([Image::class => $imageAdapter]);
 
-        $runtime = new BackendHelperRuntime($framework);
-
-        $this->assertSame('icon HTML', $runtime->icon('icon.svg', 'alt', $attributes));
+        $this->assertSame(
+            'icon HTML',
+            new BackendHelperRuntime($framework)->icon(
+                'icon.svg',
+                'alt',
+                $attributes,
+            ),
+        );
     }
 
     public function testReturnsDefaultIconForNoMimeType(): void
     {
-        $attributes = (new HtmlAttributes())->set('foo', 'bar');
+        $attributes = new HtmlAttributes()->set('foo', 'bar');
 
-        $imageAdapter = $this->mockAdapter(['getHtml']);
+        $imageAdapter = $this->createAdapterMock(['getHtml']);
         $imageAdapter
             ->expects($this->once())
             ->method('getHtml')
@@ -58,22 +63,23 @@ class BackendHelperRuntimeTest extends TestCase
             ->willReturn('icon HTML')
         ;
 
-        $framework = $this->mockContaoFramework([Image::class => $imageAdapter]);
+        $framework = $this->createContaoFrameworkStub([Image::class => $imageAdapter]);
 
-        $runtime = new BackendHelperRuntime($framework);
-
-        $this->assertSame('icon HTML', $runtime->fileIcon(
-            $this->createStub(FilesystemItem::class),
-            'alt',
-            $attributes,
-        ));
+        $this->assertSame(
+            'icon HTML',
+            new BackendHelperRuntime($framework)->fileIcon(
+                $this->createStub(FilesystemItem::class),
+                'alt',
+                $attributes,
+            ),
+        );
     }
 
     public function testReturnsIconForMimeType(): void
     {
-        $attributes = (new HtmlAttributes())->set('foo', 'bar');
+        $attributes = new HtmlAttributes()->set('foo', 'bar');
 
-        $imageAdapter = $this->mockAdapter(['getHtml']);
+        $imageAdapter = $this->createAdapterMock(['getHtml']);
         $imageAdapter
             ->expects($this->once())
             ->method('getHtml')
@@ -81,7 +87,7 @@ class BackendHelperRuntimeTest extends TestCase
             ->willReturn('icon HTML')
         ;
 
-        $framework = $this->mockContaoFramework([Image::class => $imageAdapter]);
+        $framework = $this->createContaoFrameworkStub([Image::class => $imageAdapter]);
 
         $fileitem = $this->createMock(FilesystemItem::class);
         $fileitem
@@ -92,16 +98,21 @@ class BackendHelperRuntimeTest extends TestCase
 
         $GLOBALS['TL_MIME'] = ['jpg' => ['image/jpeg', 'image.svg']];
 
-        $runtime = new BackendHelperRuntime($framework);
-
-        $this->assertSame('icon HTML', $runtime->fileIcon($fileitem, 'alt', $attributes));
+        $this->assertSame(
+            'icon HTML',
+            new BackendHelperRuntime($framework)->fileIcon(
+                $fileitem,
+                'alt',
+                $attributes,
+            ),
+        );
     }
 
     public function testReturnsDefaultIconForMissingRegisteredMimeType(): void
     {
-        $attributes = (new HtmlAttributes())->set('foo', 'bar');
+        $attributes = new HtmlAttributes()->set('foo', 'bar');
 
-        $imageAdapter = $this->mockAdapter(['getHtml']);
+        $imageAdapter = $this->createAdapterMock(['getHtml']);
         $imageAdapter
             ->expects($this->once())
             ->method('getHtml')
@@ -109,7 +120,7 @@ class BackendHelperRuntimeTest extends TestCase
             ->willReturn('icon HTML')
         ;
 
-        $framework = $this->mockContaoFramework([Image::class => $imageAdapter]);
+        $framework = $this->createContaoFrameworkStub([Image::class => $imageAdapter]);
 
         $fileitem = $this->createMock(FilesystemItem::class);
         $fileitem
@@ -118,8 +129,13 @@ class BackendHelperRuntimeTest extends TestCase
             ->willReturn('image/jpeg')
         ;
 
-        $runtime = new BackendHelperRuntime($framework);
-
-        $this->assertSame('icon HTML', $runtime->fileIcon($fileitem, 'alt', $attributes));
+        $this->assertSame(
+            'icon HTML',
+            new BackendHelperRuntime($framework)->fileIcon(
+                $fileitem,
+                'alt',
+                $attributes,
+            ),
+        );
     }
 }

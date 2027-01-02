@@ -14,6 +14,7 @@ namespace Contao\CoreBundle\Tests\EventListener\DataContainer;
 
 use Contao\CoreBundle\EventListener\DataContainer\DisableSearchIndexListener;
 use Contao\CoreBundle\Tests\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -46,9 +47,7 @@ class DisableSearchIndexListenerTest extends TestCase
         $this->assertSame($purge, $GLOBALS['TL_PURGE']['tables']);
     }
 
-    /**
-     * @dataProvider scopeProvider
-     */
+    #[DataProvider('scopeProvider')]
     public function testRemovesIndexPurgeJobOnlyForBackendRequests(string|null $scope): void
     {
         /** @phpstan-var array $GLOBALS */
@@ -58,7 +57,7 @@ class DisableSearchIndexListenerTest extends TestCase
         $request = new Request();
         $request->attributes->set('_scope', $scope);
 
-        $event = new RequestEvent($this->createMock(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
+        $event = new RequestEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
 
         $listener = new DisableSearchIndexListener($this->mockScopeMatcher());
         $listener->onKernelRequest($event);

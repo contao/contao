@@ -16,6 +16,8 @@ final class LegacyGlobalsProcessor
 {
     /**
      * Splits the translation key and returns the parts.
+     *
+     * @return list<string>
      */
     public static function getPartsFromKey(string $key): array
     {

@@ -16,13 +16,14 @@ use Twig\Environment;
 use Twig\Node\DeprecatedNode;
 use Twig\Node\Expression\ConstantExpression;
 use Twig\Node\Node;
+use Twig\Node\Nodes;
 use Twig\Node\PrintNode;
 use Twig\NodeVisitor\NodeVisitorInterface;
 
 /**
  * @internal
  */
-class DeprecationsNodeVisitor implements NodeVisitorInterface
+final class DeprecationsNodeVisitor implements NodeVisitorInterface
 {
     public function getPriority(): int
     {
@@ -62,7 +63,7 @@ class DeprecationsNodeVisitor implements NodeVisitorInterface
         $suggestedTransformation = \sprintf('"{{ \'{{%1$s}}\' }}" -> "{{ insert_tag(\'%1$s\') }}".', $matches[1]);
 
         $message = 'You should not rely on insert tags being replaced in the rendered HTML. '
-            .'This behavior will gradually be phased out in Contao 5 and will no longer work in Contao 6. '
+            .'This behavior will gradually be phased out in Contao 5 and will no longer work in Contao 7. '
             .'Explicitly replace insert tags with the "insert_tag" function instead: '.$suggestedTransformation;
 
         return $this->addDeprecation($node, $message);
@@ -72,17 +73,15 @@ class DeprecationsNodeVisitor implements NodeVisitorInterface
     {
         $line = $node->getTemplateLine();
 
-        /** @phpstan-ignore arguments.count */
         $deprecatedNode = new DeprecatedNode(
             new ConstantExpression("Since contao/core-bundle 4.13: $message", $line),
             $line,
-            $node->getNodeTag(),
         );
 
         // Set the source context, so that the template name can be inserted when
         // compiling the DeprecatedNode.
         $deprecatedNode->setSourceContext($node->getSourceContext());
 
-        return new Node([$node, $deprecatedNode]);
+        return new Nodes([$node, $deprecatedNode]);
     }
 }

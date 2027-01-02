@@ -16,9 +16,12 @@ use Contao\CoreBundle\DependencyInjection\Compiler\ConfigureFilesystemPass;
 use Contao\CoreBundle\DependencyInjection\Filesystem\FilesystemConfiguration;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\PublicUri\SymlinkedLocalFilesProvider;
-use Contao\CoreBundle\Tests\Fixtures\Filesystem\FilesystemConfiguringExtension;
+use Contao\CoreBundle\Fixtures\Filesystem\FilesystemConfiguringExtension;
 use Contao\CoreBundle\Tests\TestCase;
 use League\Flysystem\Local\LocalFilesystemAdapter;
+use League\FlysystemBundle\Adapter\Builder\LocalAdapterDefinitionBuilder;
+use League\FlysystemBundle\DependencyInjection\FlysystemExtension;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;
@@ -30,7 +33,7 @@ use Symfony\Component\Process\Process;
 
 class ConfigureFilesystemPassTest extends TestCase
 {
-    private string|false $cwdBackup = false;
+    private false|string $cwdBackup = false;
 
     protected function setUp(): void
     {
@@ -48,7 +51,7 @@ class ConfigureFilesystemPassTest extends TestCase
 
     public function testCallsExtensionsToConfigureTheFilesystem(): void
     {
-        $container = $this->createMock(ContainerBuilder::class);
+        $container = $this->createStub(ContainerBuilder::class);
         $container
             ->method('getParameterBag')
             ->willReturn(new ParameterBag([
@@ -76,7 +79,7 @@ class ConfigureFilesystemPassTest extends TestCase
             $configureFilesystemExtensions[] = $extension;
         }
 
-        $regularExtension = $this->createMock(ExtensionInterface::class);
+        $regularExtension = $this->createStub(ExtensionInterface::class);
 
         $container
             ->method('getExtensions')
@@ -87,12 +90,10 @@ class ConfigureFilesystemPassTest extends TestCase
             ])
         ;
 
-        (new ConfigureFilesystemPass())->process($container);
+        new ConfigureFilesystemPass()->process($container);
     }
 
-    /**
-     * @dataProvider provideSymlinks
-     */
+    #[DataProvider('provideSymlinks')]
     public function testCreatesMountsForSymlinks(string $target, string $link): void
     {
         $tempDir = $this->getTempDir();
@@ -113,6 +114,10 @@ class ConfigureFilesystemPassTest extends TestCase
             ]),
         );
 
+        $flysystemExtension = new FlysystemExtension();
+        $flysystemExtension->addAdapterDefinitionBuilder(new LocalAdapterDefinitionBuilder());
+
+        $container->registerExtension($flysystemExtension);
         $container
             ->setDefinition(
                 $mountManagerId = 'contao.filesystem.mount_manager',
@@ -126,7 +131,7 @@ class ConfigureFilesystemPassTest extends TestCase
             $publicUriProviderDefinition = new Definition(SymlinkedLocalFilesProvider::class),
         );
 
-        (new ConfigureFilesystemPass())->process($container);
+        new ConfigureFilesystemPass()->process($container);
 
         $methodCalls = $mountManagerDefinition->getMethodCalls();
 
@@ -193,7 +198,6 @@ class ConfigureFilesystemPassTest extends TestCase
                 'contao.upload_path' => 'files',
             ]),
         );
-
         $container
             ->setDefinition(
                 'contao.filesystem.mount_manager',
@@ -207,7 +211,7 @@ class ConfigureFilesystemPassTest extends TestCase
             new Definition(SymlinkedLocalFilesProvider::class),
         );
 
-        (new ConfigureFilesystemPass())->process($container);
+        new ConfigureFilesystemPass()->process($container);
 
         $methodCalls = $mountManagerDefinition->getMethodCalls();
 

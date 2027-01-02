@@ -53,17 +53,13 @@ class VersionCommand extends Command
     }
 
     /**
-     * @return array<string, array<string>>
+     * @return array<array<string, array<string>>>
      */
     private function getFeatures(): array
     {
+        /** @var array<ApiPluginInterface> $plugins */
         $plugins = $this->application->getPluginLoader()->getInstancesOf(ApiPluginInterface::class);
-        $features = [];
 
-        foreach ($plugins as $packageName => $plugin) {
-            $features[$packageName] = $plugin->getApiFeatures();
-        }
-
-        return $features;
+        return array_map(static fn ($plugin) => $plugin->getApiFeatures(), $plugins);
     }
 }

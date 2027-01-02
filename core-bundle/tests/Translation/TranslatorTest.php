@@ -18,15 +18,13 @@ use Contao\CoreBundle\Tests\TestCase;
 use Contao\CoreBundle\Translation\MessageCatalogue;
 use Contao\CoreBundle\Translation\Translator;
 use Contao\System;
-use Symfony\Bridge\PhpUnit\ExpectDeprecationTrait;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Translation\MessageCatalogueInterface;
 use Symfony\Component\Translation\Translator as BaseTranslator;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class TranslatorTest extends TestCase
 {
-    use ExpectDeprecationTrait;
-
     protected function tearDown(): void
     {
         unset($GLOBALS['TL_LANG']);
@@ -34,9 +32,7 @@ class TranslatorTest extends TestCase
         parent::tearDown();
     }
 
-    /**
-     * @dataProvider decoratedTranslatorDomainProvider
-     */
+    #[DataProvider('decoratedTranslatorDomainProvider')]
     public function testForwardsTheMethodCallsToTheDecoratedTranslator(string $domain): void
     {
         $originalTranslator = $this->createMock(BaseTranslator::class);
@@ -46,20 +42,18 @@ class TranslatorTest extends TestCase
             ->with('id', ['param' => 'value'], $domain, 'en')
             ->willReturn('trans')
         ;
-
         $originalTranslator
             ->expects($this->once())
             ->method('setLocale')
             ->with('en')
         ;
-
         $originalTranslator
             ->expects($this->once())
             ->method('getLocale')
             ->willReturn('en')
         ;
 
-        $framework = $this->mockContaoFramework();
+        $framework = $this->createContaoFrameworkMock();
         $framework
             ->expects($this->never())
             ->method('initialize')
@@ -82,14 +76,14 @@ class TranslatorTest extends TestCase
 
     public function testReadsFromTheGlobalLanguageArray(): void
     {
-        $adapter = $this->mockAdapter(['loadLanguageFile']);
+        $adapter = $this->createAdapterMock(['loadLanguageFile']);
         $adapter
             ->expects($this->atLeastOnce())
             ->method('loadLanguageFile')
             ->with('default')
         ;
 
-        $framework = $this->mockContaoFramework([System::class => $adapter]);
+        $framework = $this->createContaoFrameworkMock([System::class => $adapter]);
         $framework
             ->expects($this->atLeastOnce())
             ->method('initialize')
@@ -135,7 +129,7 @@ class TranslatorTest extends TestCase
             ->method('getCatalogue')
             ->willReturnCallback(
                 function ($locale) {
-                    $catalogue = $this->createMock(MessageCatalogueInterface::class);
+                    $catalogue = $this->createStub(MessageCatalogueInterface::class);
                     $catalogue
                         ->method('getLocale')
                         ->willReturn($locale ?? 'de')
@@ -146,14 +140,14 @@ class TranslatorTest extends TestCase
             )
         ;
 
-        $adapter = $this->mockAdapter(['loadLanguageFile']);
+        $adapter = $this->createAdapterMock(['loadLanguageFile']);
         $adapter
             ->expects($this->atLeastOnce())
             ->method('loadLanguageFile')
             ->with('default', 'de')
         ;
 
-        $framework = $this->mockContaoFramework([System::class => $adapter]);
+        $framework = $this->createContaoFrameworkMock([System::class => $adapter]);
         $framework
             ->expects($this->atLeastOnce())
             ->method('initialize')
@@ -166,7 +160,7 @@ class TranslatorTest extends TestCase
 
     public function testUsesADecoratedCatalogue(): void
     {
-        $originalCatalogue = $this->createMock(MessageCatalogueInterface::class);
+        $originalCatalogue = $this->createStub(MessageCatalogueInterface::class);
 
         $originalTranslator = $this->createMock(BaseTranslator::class);
         $originalTranslator
@@ -182,24 +176,23 @@ class TranslatorTest extends TestCase
 
     public function testUsesDecoratedCatalogues(): void
     {
-        $originalCatalogueDe = $this->createMock(MessageCatalogueInterface::class);
+        $originalCatalogueDe = $this->createStub(MessageCatalogueInterface::class);
         $originalCatalogueDe
             ->method('getLocale')
             ->willReturn('de')
         ;
 
-        $originalCatalogueEn = $this->createMock(MessageCatalogueInterface::class);
+        $originalCatalogueEn = $this->createStub(MessageCatalogueInterface::class);
         $originalCatalogueEn
             ->method('getLocale')
             ->willReturn('en')
         ;
 
-        $originalTranslator = $this->createMock(BaseTranslator::class);
+        $originalTranslator = $this->createStub(BaseTranslator::class);
         $originalTranslator
             ->method('getCatalogues')
             ->willReturn([$originalCatalogueDe, $originalCatalogueEn])
         ;
-
         $originalTranslator
             ->method('getCatalogue')
             ->willReturnMap([
@@ -227,18 +220,16 @@ class TranslatorTest extends TestCase
             ->expects($this->never())
             ->method('trans')
         ;
-
         $originalTranslator
             ->expects($this->exactly(2))
             ->method('getLocale')
             ->willReturn('en')
         ;
-
         $originalTranslator
             ->method('getCatalogue')
             ->willReturnCallback(
                 function ($locale) {
-                    $catalogue = $this->createMock(MessageCatalogueInterface::class);
+                    $catalogue = $this->createStub(MessageCatalogueInterface::class);
                     $catalogue
                         ->method('getLocale')
                         ->willReturn($locale ?? 'en')
@@ -249,14 +240,19 @@ class TranslatorTest extends TestCase
             )
         ;
 
-        $adapter = $this->mockAdapter(['loadLanguageFile']);
+        $expected = [['default', 'de'], ['default', 'en']];
+        $matcher = $this->exactly(2);
+
+        $adapter = $this->createAdapterMock(['loadLanguageFile']);
         $adapter
-            ->expects($this->exactly(2))
+            ->expects($matcher)
             ->method('loadLanguageFile')
-            ->withConsecutive(['default', 'de'], ['default', 'en'])
+            ->with($this->callback(
+                static fn (...$args) => $args === $expected[$matcher->numberOfInvocations() - 1],
+            ))
         ;
 
-        $framework = $this->mockContaoFramework([System::class => $adapter]);
+        $framework = $this->createContaoFrameworkMock([System::class => $adapter]);
         $framework
             ->expects($this->atLeastOnce())
             ->method('initialize')
@@ -267,15 +263,15 @@ class TranslatorTest extends TestCase
         $translator->trans('foobar', [], 'contao_default', 'de');
     }
 
-    private function createTranslator(TranslatorInterface|null $translator = null, ContaoFramework|null $framework = null, ResourceFinder|null $resourceFinder = null): Translator
+    private function createTranslator(TranslatorInterface|null $translator = null, ContaoFramework|null $framework = null): Translator
     {
         if (!$translator) {
-            $translator = $this->createMock(BaseTranslator::class);
+            $translator = $this->createStub(BaseTranslator::class);
             $translator
                 ->method('getCatalogue')
                 ->willReturnCallback(
                     function ($locale) {
-                        $catalogue = $this->createMock(MessageCatalogueInterface::class);
+                        $catalogue = $this->createStub(MessageCatalogueInterface::class);
                         $catalogue
                             ->method('getLocale')
                             ->willReturn($locale ?? 'de')
@@ -287,8 +283,8 @@ class TranslatorTest extends TestCase
             ;
         }
 
-        $framework ??= $this->mockContaoFramework();
-        $resourceFinder ??= $this->createMock(ResourceFinder::class);
+        $framework ??= $this->createContaoFrameworkStub();
+        $resourceFinder = $this->createStub(ResourceFinder::class);
 
         return new Translator($translator, $framework, $resourceFinder);
     }

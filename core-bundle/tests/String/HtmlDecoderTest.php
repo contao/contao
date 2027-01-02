@@ -18,6 +18,7 @@ use Contao\CoreBundle\InsertTag\InsertTagParser;
 use Contao\CoreBundle\InsertTag\InsertTagSubscription;
 use Contao\CoreBundle\InsertTag\Resolver\DateInsertTag;
 use Contao\CoreBundle\InsertTag\Resolver\LegacyInsertTag;
+use Contao\CoreBundle\Routing\PageFinder;
 use Contao\CoreBundle\Security\Authentication\Token\TokenChecker;
 use Contao\CoreBundle\String\HtmlDecoder;
 use Contao\CoreBundle\Tests\TestCase;
@@ -25,6 +26,7 @@ use Contao\Date;
 use Contao\Input;
 use Contao\InsertTags;
 use Contao\System;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -36,7 +38,7 @@ class HtmlDecoderTest extends TestCase
     {
         parent::setUp();
 
-        $tokenChecker = $this->createMock(TokenChecker::class);
+        $tokenChecker = $this->createStub(TokenChecker::class);
         $tokenChecker
             ->method('hasFrontendUser')
             ->willReturn(false)
@@ -44,7 +46,7 @@ class HtmlDecoderTest extends TestCase
 
         $container = $this->getContainerWithContaoConfiguration();
         $container->set('contao.security.token_checker', $tokenChecker);
-        $container->set('monolog.logger.contao.error', $this->createMock(LoggerInterface::class));
+        $container->set('monolog.logger.contao.error', $this->createStub(LoggerInterface::class));
 
         System::setContainer($container);
     }
@@ -58,12 +60,10 @@ class HtmlDecoderTest extends TestCase
         parent::tearDown();
     }
 
-    /**
-     * @dataProvider getInputEncodedToPlainText
-     */
+    #[DataProvider('getInputEncodedToPlainText')]
     public function testInputEncodedToPlainText(string $source, string $expected, bool $removeInsertTags = false): void
     {
-        $parser = new InsertTagParser($this->createMock(ContaoFramework::class), $this->createMock(LoggerInterface::class), $this->createMock(FragmentHandler::class));
+        $parser = new InsertTagParser($this->createStub(ContaoFramework::class), $this->createStub(LoggerInterface::class), $this->createStub(FragmentHandler::class));
         $parser->addSubscription(new InsertTagSubscription($this->createDateInsertTag(), '__invoke', 'date', null, true, false));
         $parser->addSubscription(new InsertTagSubscription(new LegacyInsertTag(System::getContainer()), '__invoke', 'email', null, true, false));
 
@@ -72,6 +72,7 @@ class HtmlDecoderTest extends TestCase
         $this->assertSame($expected, $htmlDecoder->inputEncodedToPlainText($source, $removeInsertTags));
 
         System::getContainer()->set('request_stack', $stack = new RequestStack());
+
         $stack->push(new Request(['value' => $expected]));
 
         $inputEncoded = Input::get('value');
@@ -96,12 +97,10 @@ class HtmlDecoderTest extends TestCase
         yield ['&#123;&#123;date&#125;&#125;', '[{]date[}]'];
     }
 
-    /**
-     * @dataProvider getHtmlToPlainText
-     */
+    #[DataProvider('getHtmlToPlainText')]
     public function testHtmlToPlainText(string $source, string $expected, bool $removeInsertTags = false): void
     {
-        $parser = new InsertTagParser($this->createMock(ContaoFramework::class), $this->createMock(LoggerInterface::class), $this->createMock(FragmentHandler::class));
+        $parser = new InsertTagParser($this->createStub(ContaoFramework::class), $this->createStub(LoggerInterface::class), $this->createStub(FragmentHandler::class));
         $parser->addSubscription(new InsertTagSubscription($this->createDateInsertTag(), '__invoke', 'date', null, true, false));
         $parser->addSubscription(new InsertTagSubscription(new LegacyInsertTag(System::getContainer()), '__invoke', 'email', null, true, false));
         $parser->addSubscription(new InsertTagSubscription(new LegacyInsertTag(System::getContainer()), '__invoke', 'br', null, true, false));
@@ -113,6 +112,7 @@ class HtmlDecoderTest extends TestCase
         Config::set('allowedTags', '<script><style>'.Config::get('allowedTags'));
 
         System::getContainer()->set('request_stack', $stack = new RequestStack());
+
         $stack->push(new Request([], ['value' => str_replace(['&#123;&#123;', '&#125;&#125;'], ['[{]', '[}]'], $source)]));
 
         $inputXssStripped = str_replace(['&#123;&#123;', '&#125;&#125;'], ['{{', '}}'], Input::postHtml('value', true));
@@ -120,9 +120,9 @@ class HtmlDecoderTest extends TestCase
         $this->assertSame($expected, $htmlDecoder->htmlToPlainText($inputXssStripped, $removeInsertTags));
     }
 
-    public function getHtmlToPlainText(): iterable
+    public static function getHtmlToPlainText(): iterable
     {
-        yield from $this->getInputEncodedToPlainText();
+        yield from static::getInputEncodedToPlainText();
 
         yield ['foo<br>bar{{br}}baz', "foo\nbar\nbaz"];
         yield [" \t\r\nfoo \t\r\n \r\n\t bar \t\r\n", 'foo bar'];
@@ -138,12 +138,15 @@ class HtmlDecoderTest extends TestCase
 
     private function createDateInsertTag(): DateInsertTag
     {
-        $dateAdapter = $this->mockAdapter(['parse']);
+        $dateAdapter = $this->createAdapterStub(['parse']);
         $dateAdapter
             ->method('parse')
             ->willReturnCallback(static fn (string $argument) => $argument)
         ;
 
-        return new DateInsertTag($this->mockContaoFramework([Date::class => $dateAdapter]));
+        return new DateInsertTag(
+            $this->createContaoFrameworkStub([Date::class => $dateAdapter]),
+            $this->createStub(PageFinder::class),
+        );
     }
 }

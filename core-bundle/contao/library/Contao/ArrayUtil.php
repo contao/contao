@@ -43,19 +43,33 @@ class ArrayUtil
 	}
 
 	/**
-	 * Recursively sort an array by key
+	 * Recursively sort an array by key.
 	 */
-	public static function recursiveKeySort(array &$array): void
+	public static function recursiveKeySort(array &$array, int $flags = SORT_REGULAR): void
 	{
 		foreach ($array as &$value)
 		{
 			if (\is_array($value))
 			{
-				self::recursiveKeySort($value);
+				self::recursiveKeySort($value, $flags);
 			}
 		}
 
-		ksort($array);
+		ksort($array, $flags);
+	}
+
+	public static function consistentHash(array $array, string $algorithm = 'xxh3'): string
+	{
+		self::recursiveKeySort($array);
+
+		$json = json_encode($array, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
+
+		if (false === $json)
+		{
+			throw new \InvalidArgumentException('Cannot consistently hash array values that are not JSON encodable: ' . json_last_error_msg());
+		}
+
+		return hash($algorithm, $json);
 	}
 
 	/**
@@ -148,5 +162,37 @@ class ArrayUtil
 	public static function mapRecursive(callable $fn, array $arr): array
 	{
 		return array_map(static fn ($item) => \is_array($item) ? self::mapRecursive($fn, $item) : $fn($item), $arr);
+	}
+
+	/**
+	 * Add, remove, or replace values from the current array based on your configuration.
+	 */
+	public static function alterListByConfig(array $list, array $config): array
+	{
+		$newList = array_filter($config, static fn ($newValue) => !\in_array($newValue[0], array('-', '+'), true));
+
+		if ($newList)
+		{
+			$list = $newList;
+		}
+
+		foreach ($config as $newValue)
+		{
+			$prefix = $newValue[0];
+			$value = substr($newValue, 1);
+
+			if ('-' === $prefix && \in_array($value, $list, true))
+			{
+				unset($list[array_search($value, $list, true)]);
+			}
+			elseif ('+' === $prefix && !\in_array($value, $list, true))
+			{
+				$list[] = $value;
+			}
+		}
+
+		sort($list);
+
+		return $list;
 	}
 }

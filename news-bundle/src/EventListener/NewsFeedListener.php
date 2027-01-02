@@ -14,7 +14,7 @@ namespace Contao\NewsBundle\EventListener;
 
 use Contao\ContentModel;
 use Contao\Controller;
-use Contao\CoreBundle\Cache\EntityCacheTags;
+use Contao\CoreBundle\Cache\CacheTagManager;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Image\ImageFactoryInterface;
 use Contao\CoreBundle\InsertTag\InsertTagParser;
@@ -33,6 +33,7 @@ use FeedIo\Feed\Item;
 use FeedIo\Feed\Item\Author;
 use FeedIo\Feed\Item\AuthorInterface;
 use FeedIo\Feed\Item\Media;
+use FeedIo\Feed\Item\MediaInterface;
 use FeedIo\Feed\ItemInterface;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\Filesystem\Path;
@@ -50,7 +51,7 @@ class NewsFeedListener
         private readonly ContentUrlGenerator $urlGenerator,
         private readonly InsertTagParser $insertTags,
         private readonly string $projectDir,
-        private readonly EntityCacheTags $cacheTags,
+        private readonly CacheTagManager $cacheTags,
         private readonly string $charset,
         private readonly AuthorizationCheckerInterface $authorizationChecker,
     ) {
@@ -83,7 +84,7 @@ class NewsFeedListener
 
         $item = new Item();
         $item->setTitle(html_entity_decode($article->headline, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, $this->charset));
-        $item->setLastModified((new \DateTime())->setTimestamp($article->date));
+        $item->setLastModified(new \DateTime()->setTimestamp($article->date));
         $item->setLink($this->urlGenerator->generate($article, [], UrlGeneratorInterface::ABSOLUTE_URL));
         $item->setContent($this->getContent($article, $item, $event));
         $item->setPublicId($item->getLink());
@@ -139,12 +140,15 @@ class NewsFeedListener
     private function getAuthor(NewsModel $article): AuthorInterface|null
     {
         if ($authorModel = $this->framework->getAdapter(UserModel::class)->findById($article->author)) {
-            return (new Author())->setName($authorModel->name);
+            return new Author()->setName($authorModel->name);
         }
 
         return null;
     }
 
+    /**
+     * @return list<MediaInterface>
+     */
     private function getEnclosures(NewsModel $article, TransformArticleForFeedEvent $event): array
     {
         $uuids = [];
@@ -186,11 +190,12 @@ class NewsFeedListener
             if ($size && $file->isImage) {
                 $image = $this->imageFactory->create(Path::join($this->projectDir, $file->path), $size);
                 $fileUrl = $baseUrl.'/'.$image->getUrl($this->projectDir);
+
                 $file = new File(Path::makeRelative($image->getPath(), $this->projectDir));
                 $fileSize = $file->exists() ? $file->filesize : null;
             }
 
-            $media = (new Media())->setUrl($fileUrl)->setType($file->mime);
+            $media = new Media()->setUrl($fileUrl)->setType($file->mime);
 
             if ($fileSize) {
                 $media->setLength($fileSize);

@@ -23,6 +23,93 @@ use PHPUnit\Framework\TestCase;
 
 class CommandCompilerTest extends TestCase
 {
+    public function testRunsAllCompiledCommands(): void
+    {
+        $compiler = new class extends CommandCompiler {
+            public array $executedCommands = [];
+
+            public function __construct()
+            {
+            }
+
+            public function compileCommands(bool $skipDropStatements = false): array
+            {
+                return ['ALTER TABLE tl_foo ADD bar INT'];
+            }
+
+            public function executeSqlCommand(string $command): void
+            {
+                $this->executedCommands[] = $command;
+            }
+        };
+
+        $compiler->runAll();
+
+        $this->assertSame(['ALTER TABLE tl_foo ADD bar INT'], $compiler->executedCommands);
+    }
+
+    public function testRetriesFailedCommandsAfterAnotherCommandSucceeds(): void
+    {
+        $compiler = new class extends CommandCompiler {
+            public array $attemptedCommands = [];
+
+            private bool $columnExists = false;
+
+            public function __construct()
+            {
+            }
+
+            public function compileCommands(bool $skipDropStatements = false): array
+            {
+                return $this->columnExists ? [] : ['ADD INDEX', 'ADD COLUMN'];
+            }
+
+            public function executeSqlCommand(string $command): void
+            {
+                $this->attemptedCommands[] = $command;
+
+                if ('ADD INDEX' === $command && !$this->columnExists) {
+                    throw new \RuntimeException('The column does not exist yet.');
+                }
+
+                $this->columnExists = true;
+            }
+        };
+
+        $compiler->runAll();
+
+        $this->assertSame(['ADD INDEX', 'ADD COLUMN', 'ADD INDEX'], $compiler->attemptedCommands);
+    }
+
+    public function testCompilesAgainAfterExecutingCommands(): void
+    {
+        $compiler = new class extends CommandCompiler {
+            public array $executedCommands = [];
+
+            public function __construct()
+            {
+            }
+
+            public function compileCommands(bool $skipDropStatements = false): array
+            {
+                return match ($this->executedCommands) {
+                    [] => ['FIRST COMMAND'],
+                    ['FIRST COMMAND'] => ['SECOND COMMAND'],
+                    default => [],
+                };
+            }
+
+            public function executeSqlCommand(string $command): void
+            {
+                $this->executedCommands[] = $command;
+            }
+        };
+
+        $compiler->runAll();
+
+        $this->assertSame(['FIRST COMMAND', 'SECOND COMMAND'], $compiler->executedCommands);
+    }
+
     public function testReturnsTheAlterTableCommands(): void
     {
         $fromSchema = new Schema();
@@ -31,7 +118,7 @@ class CommandCompilerTest extends TestCase
             ->addOption('engine', 'MyISAM')
             ->addOption('charset', 'utf8')
             ->addOption('collate', 'utf8_unicode_ci')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
 
         $toSchema = new Schema();
@@ -40,7 +127,7 @@ class CommandCompilerTest extends TestCase
             ->addOption('engine', 'InnoDB')
             ->addOption('charset', 'utf8mb4')
             ->addOption('collate', 'utf8mb4_unicode_ci')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
 
         $installer = $this->getInstaller($fromSchema, $toSchema, ['tl_foo']);
@@ -67,7 +154,7 @@ class CommandCompilerTest extends TestCase
             ->addOption('collate', 'utf8_unicode_ci')
         ;
 
-        $fromSchema->getTable('tl_foo')->addColumn('foo', 'string');
+        $fromSchema->getTable('tl_foo')->addColumn('foo', 'string', ['length' => 255]);
         $fromSchema->getTable('tl_foo')->addIndex(['foo'], 'foo_idx');
 
         $toSchema = new Schema();
@@ -75,12 +162,10 @@ class CommandCompilerTest extends TestCase
             ->createTable('tl_foo')
             ->addOption('engine', 'InnoDB')
         ;
-
         $toSchema
             ->getTable('tl_foo')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
-
         $toSchema
             ->getTable('tl_foo')
             ->addIndex(['foo'], 'foo_idx')
@@ -103,7 +188,7 @@ class CommandCompilerTest extends TestCase
             ->addOption('collate', 'utf8_unicode_ci')
         ;
 
-        $fromSchema->getTable('tl_foo')->addColumn('foo', 'string');
+        $fromSchema->getTable('tl_foo')->addColumn('foo', 'string', ['length' => 255]);
         $fromSchema->getTable('tl_foo')->addIndex(['foo'], 'foo_idx');
 
         $toSchema = new Schema();
@@ -111,12 +196,10 @@ class CommandCompilerTest extends TestCase
             ->createTable('tl_foo')
             ->addOption('engine', 'InnoDB')
         ;
-
         $toSchema
             ->getTable('tl_foo')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
-
         $toSchema
             ->getTable('tl_foo')
             ->addIndex(['foo'], 'foo_idx')
@@ -137,12 +220,10 @@ class CommandCompilerTest extends TestCase
             ->addOption('charset', 'utf8')
             ->addOption('collate', 'utf8_unicode_ci')
         ;
-
         $fromSchema
             ->getTable('tl_foo')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
-
         $fromSchema
             ->getTable('tl_foo')
             ->addIndex(['foo'], 'foo_idx')
@@ -153,12 +234,10 @@ class CommandCompilerTest extends TestCase
             ->createTable('tl_foo')
             ->addOption('engine', 'InnoDB')
         ;
-
         $toSchema
             ->getTable('tl_foo')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
-
         $toSchema
             ->getTable('tl_foo')
             ->addIndex(['foo'], 'foo_idx')
@@ -179,12 +258,10 @@ class CommandCompilerTest extends TestCase
             ->addOption('charset', 'utf8')
             ->addOption('collate', 'utf8_unicode_ci')
         ;
-
         $fromSchema
             ->getTable('tl_foo')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
-
         $fromSchema
             ->getTable('tl_foo')
             ->addIndex(['foo'], 'foo_idx')
@@ -193,14 +270,13 @@ class CommandCompilerTest extends TestCase
         $toSchema = new Schema();
         $toSchema
             ->createTable('tl_foo')
+            ->addOption('charset', 'utf8mb4')
             ->addOption('collate', 'utf8mb4_unicode_ci')
         ;
-
         $toSchema
             ->getTable('tl_foo')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
-
         $toSchema
             ->getTable('tl_foo')
             ->addIndex(['foo'], 'foo_idx')
@@ -222,7 +298,7 @@ class CommandCompilerTest extends TestCase
             ->addOption('charset', 'utf8mb4')
             ->addOption('collate', 'utf8mb4_unicode_ci')
             ->addOption('Create_options', 'row_format=COMPACT')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
 
         $toSchema = new Schema();
@@ -232,7 +308,7 @@ class CommandCompilerTest extends TestCase
             ->addOption('row_format', 'DYNAMIC')
             ->addOption('charset', 'utf8mb4')
             ->addOption('collate', 'utf8mb4_unicode_ci')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
 
         $installer = $this->getInstaller($fromSchema, $toSchema, ['tl_foo']);
@@ -250,7 +326,7 @@ class CommandCompilerTest extends TestCase
             ->addOption('charset', 'utf8mb4')
             ->addOption('collate', 'utf8mb4_unicode_ci')
             ->addOption('create_options', ['row_format=COMPACT', 'KEY_BLOCK_SIZE=16'])
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
 
         $toSchema = new Schema();
@@ -260,7 +336,7 @@ class CommandCompilerTest extends TestCase
             ->addOption('row_format', 'DYNAMIC')
             ->addOption('charset', 'utf8mb4')
             ->addOption('collate', 'utf8mb4_unicode_ci')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
 
         $installer = $this->getInstaller($fromSchema, $toSchema, ['tl_foo']);
@@ -277,7 +353,7 @@ class CommandCompilerTest extends TestCase
             ->addOption('engine', 'MyISAM')
             ->addOption('charset', 'utf8')
             ->addOption('collate', 'utf8_unicode_ci')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
 
         $toSchema = new Schema();
@@ -287,7 +363,7 @@ class CommandCompilerTest extends TestCase
             ->addOption('row_format', 'DYNAMIC')
             ->addOption('charset', 'utf8mb4')
             ->addOption('collate', 'utf8mb4_unicode_ci')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
 
         $installer = $this->getInstaller($fromSchema, $toSchema, ['tl_foo'], 'OFF');
@@ -301,7 +377,7 @@ class CommandCompilerTest extends TestCase
         $fromSchema = new Schema();
         $fromSchema
             ->createTable('tl_foo_view')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
 
         $toSchema = new Schema();
@@ -311,12 +387,82 @@ class CommandCompilerTest extends TestCase
             ->addOption('row_format', 'DYNAMIC')
             ->addOption('charset', 'utf8mb4')
             ->addOption('collate', 'utf8mb4_unicode_ci')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
 
         $installer = $this->getInstaller($fromSchema, $toSchema, ['tl_foo_view']);
 
         $this->assertEmpty($installer->compileCommands());
+    }
+
+    public function testDoesNotChangeTheEngineIfTheTargetTableHasNoExplicitEngineOption(): void
+    {
+        $fromSchema = new Schema();
+        $fromSchema
+            ->createTable('tl_message_queue')
+            ->addOption('engine', 'InnoDB')
+            ->addOption('row_format', 'DYNAMIC')
+            ->addOption('charset', 'utf8mb4')
+            ->addOption('collate', 'utf8mb4_unicode_ci')
+            ->addColumn('id', 'integer')
+        ;
+
+        $toSchema = new Schema();
+        $toSchema
+            ->createTable('tl_message_queue')
+            ->addColumn('id', 'integer')
+        ;
+
+        $installer = $this->getInstaller($fromSchema, $toSchema, ['tl_message_queue']);
+
+        $this->assertEmpty($installer->compileCommands());
+    }
+
+    public function testChangesTheEngineIfTheTargetTableHasNoExplicitEngineOptionButTheConnectionDefaultDoes(): void
+    {
+        $fromSchema = new Schema();
+        $fromSchema
+            ->createTable('tl_message_queue')
+            ->addOption('engine', 'MyISAM')
+            ->addOption('charset', 'utf8mb4')
+            ->addOption('collate', 'utf8mb4_unicode_ci')
+            ->addColumn('id', 'integer')
+        ;
+
+        $toSchema = new Schema();
+        $toSchema
+            ->createTable('tl_message_queue')
+            ->addColumn('id', 'integer')
+        ;
+
+        $installer = $this->getInstaller($fromSchema, $toSchema, ['tl_message_queue']);
+        $commands = $installer->compileCommands();
+
+        $this->assertContains('ALTER TABLE tl_message_queue ENGINE = InnoDB ROW_FORMAT = DYNAMIC', $commands);
+    }
+
+    public function testChangesTheCollationIfTheTargetTableHasNoExplicitCollationOptionButTheConnectionDefaultDoes(): void
+    {
+        $fromSchema = new Schema();
+        $fromSchema
+            ->createTable('tl_message_queue')
+            ->addOption('engine', 'InnoDB')
+            ->addOption('row_format', 'DYNAMIC')
+            ->addOption('charset', 'utf8mb4')
+            ->addOption('collate', 'utf8mb4_bin')
+            ->addColumn('id', 'integer')
+        ;
+
+        $toSchema = new Schema();
+        $toSchema
+            ->createTable('tl_message_queue')
+            ->addColumn('id', 'integer')
+        ;
+
+        $installer = $this->getInstaller($fromSchema, $toSchema, ['tl_message_queue']);
+        $commands = $installer->compileCommands();
+
+        $this->assertContains('ALTER TABLE tl_message_queue CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci', $commands);
     }
 
     public function testReturnsTheDropColumnCommands(): void
@@ -327,9 +473,8 @@ class CommandCompilerTest extends TestCase
             ->addOption('engine', 'MyISAM')
             ->addOption('charset', 'utf8')
             ->addOption('collate', 'utf8_unicode_ci')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
-
         $fromSchema
             ->getTable('tl_foo')
             ->addColumn('bar', 'string')
@@ -338,7 +483,7 @@ class CommandCompilerTest extends TestCase
         $toSchema = new Schema();
         $toSchema
             ->createTable('tl_foo')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
 
         $installer = $this->getInstaller($fromSchema, $toSchema);
@@ -355,18 +500,17 @@ class CommandCompilerTest extends TestCase
             ->addOption('engine', 'MyISAM')
             ->addOption('charset', 'utf8')
             ->addOption('collate', 'utf8_unicode_ci')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
 
         $toSchema = new Schema();
         $toSchema
             ->createTable('tl_foo')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
-
         $toSchema
             ->getTable('tl_foo')
-            ->addColumn('bar', 'string')
+            ->addColumn('bar', 'string', ['length' => 255])
         ;
 
         $installer = $this->getInstaller($fromSchema, $toSchema);
@@ -410,7 +554,7 @@ class CommandCompilerTest extends TestCase
         $toSchema = new Schema();
         $toSchema
             ->createTable('tl_foo')
-            ->addColumn('foo', 'string', ['default' => ','])
+            ->addColumn('foo', 'string', ['length' => 255, 'default' => ','])
         ;
 
         $installer = $this->getInstaller($fromSchema, $toSchema);
@@ -432,22 +576,19 @@ class CommandCompilerTest extends TestCase
         $toSchema = new Schema();
         $toSchema
             ->createTable('tl_foo')
-            ->addColumn('foo1', 'string')
+            ->addColumn('foo1', 'string', ['length' => 255])
         ;
-
         $toSchema
             ->getTable('tl_foo')
             ->addColumn('foo2', 'integer')
         ;
-
         $toSchema
             ->getTable('tl_foo')
             ->addColumn('foo3', 'decimal', ['precision' => 9, 'scale' => 2])
         ;
-
         $toSchema
             ->getTable('tl_foo')
-            ->addColumn('foo4', 'string', ['default' => ','])
+            ->addColumn('foo4', 'string', ['length' => 255, 'default' => ','])
         ;
 
         $installer = $this->getInstaller($fromSchema, $toSchema);
@@ -471,7 +612,7 @@ class CommandCompilerTest extends TestCase
             ->addOption('engine', 'MyISAM')
             ->addOption('charset', 'utf8')
             ->addOption('collate', 'utf8_unicode_ci')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
 
         $toSchema = new Schema();
@@ -480,7 +621,7 @@ class CommandCompilerTest extends TestCase
             ->addOption('engine', 'MyISAM')
             ->addOption('charset', 'utf8')
             ->addOption('collate', 'utf8_unicode_ci')
-            ->addColumn('foo', 'string')
+            ->addColumn('foo', 'string', ['length' => 255])
         ;
 
         $installer = $this->getInstaller($fromSchema, $toSchema);
@@ -491,36 +632,38 @@ class CommandCompilerTest extends TestCase
 
     private function getInstaller(Schema|null $fromSchema = null, Schema|null $toSchema = null, array $tables = [], string $filePerTable = 'ON'): CommandCompiler
     {
-        $platform = new MySQLPlatform();
-        $comparator = (new MySQLSchemaManager($this->createMock(Connection::class), $platform))->createComparator();
+        $schemaManagerConnection = $this->createStub(Connection::class);
+        $schemaManagerConnection
+            ->method('fetchNumeric')
+            ->willReturnMap([['SELECT @@character_set_database, @@collation_database', ['utf8mb4', 'utf8mb4_unicode_ci']]])
+        ;
 
-        $schemaManager = $this->createMock(MySQLSchemaManager::class);
+        $platform = new MySQLPlatform();
+        $comparator = new MySQLSchemaManager($schemaManagerConnection, $platform)->createComparator();
+
+        $schemaManager = $this->createStub(MySQLSchemaManager::class);
         $schemaManager
             ->method('introspectSchema')
             ->willReturn($fromSchema)
         ;
-
         $schemaManager
             ->method('createComparator')
             ->willReturn($comparator)
         ;
-
         $schemaManager
             ->method('listTableNames')
             ->willReturn($tables)
         ;
 
-        $connection = $this->createMock(Connection::class);
+        $connection = $this->createStub(Connection::class);
         $connection
             ->method('createSchemaManager')
             ->willReturn($schemaManager)
         ;
-
         $connection
             ->method('getDatabasePlatform')
             ->willReturn($platform)
         ;
-
         $connection
             ->method('fetchAssociative')
             ->willReturnCallback(
@@ -551,13 +694,23 @@ class CommandCompilerTest extends TestCase
                 },
             )
         ;
-
         $connection
             ->method('getConfiguration')
-            ->willReturn($this->createMock(Configuration::class))
+            ->willReturn($this->createStub(Configuration::class))
+        ;
+        $connection
+            ->method('getParams')
+            ->willReturn([
+                'defaultTableOptions' => [
+                    'charset' => 'utf8mb4',
+                    'collation' => 'utf8mb4_unicode_ci',
+                    'engine' => 'InnoDB',
+                    'row_format' => 'DYNAMIC',
+                ],
+            ])
         ;
 
-        $schemaProvider = $this->createMock(SchemaProvider::class);
+        $schemaProvider = $this->createStub(SchemaProvider::class);
         $schemaProvider
             ->method('createSchema')
             ->willReturn($toSchema)

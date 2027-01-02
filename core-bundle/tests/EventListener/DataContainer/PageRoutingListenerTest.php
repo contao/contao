@@ -19,20 +19,20 @@ use Contao\CoreBundle\Routing\Page\PageRoute;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\DataContainer;
 use Contao\PageModel;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\Routing\CompiledRoute;
 use Twig\Environment;
 
 class PageRoutingListenerTest extends TestCase
 {
-    /**
-     * @dataProvider routePathProvider
-     */
+    #[DataProvider('routePathProvider')]
     public function testGetsPathFromPageRoute(string $path, array $requirements, string $expected): void
     {
-        $pageModel = $this->mockClassWithProperties(PageModel::class);
+        $pageModel = $this->createClassWithPropertiesStub(PageModel::class);
 
-        $pageAdapter = $this->mockAdapter(['findById']);
+        $pageAdapter = $this->createAdapterMock(['findById']);
         $pageAdapter
             ->expects($this->once())
             ->method('findById')
@@ -40,7 +40,7 @@ class PageRoutingListenerTest extends TestCase
             ->willReturn($pageModel)
         ;
 
-        $framework = $this->mockContaoFramework([PageModel::class => $pageAdapter]);
+        $framework = $this->createContaoFrameworkStub([PageModel::class => $pageAdapter]);
         $pageRoute = $this->mockPageRoute($path, $requirements);
 
         $pageRegistry = $this->createMock(PageRegistry::class);
@@ -56,15 +56,13 @@ class PageRoutingListenerTest extends TestCase
             ->expects($this->once())
             ->method('render')
             ->with(
-                '@ContaoCore/Backend/be_route_path.html.twig',
-                [
-                    'path' => $expected,
-                ],
+                '@Contao/backend/routing/path_widget.html.twig',
+                ['path' => $expected],
             )
             ->willReturn('foobar')
         ;
 
-        $dc = $this->mockClassWithProperties(DataContainer::class, ['id' => 42]);
+        $dc = $this->createClassWithPropertiesStub(DataContainer::class, ['id' => 42]);
 
         $listener = new PageRoutingListener($framework, $pageRegistry, $twig);
         $listener->generateRoutePath($dc);
@@ -93,25 +91,25 @@ class PageRoutingListenerTest extends TestCase
         yield 'Replaces parameter' => [
             'foo/{bar}.html',
             ['bar' => '.+'],
-            'foo/{<span class="tl_tip" title=".+">bar</span>}.html',
+            'foo/{<span class="tl_tip" title=".+" data-contao--tooltips-target="content">bar</span>}.html',
         ];
 
         yield 'Replaces parameters' => [
             'foo/{bar}/{baz}.html',
             ['bar' => '.+', 'baz' => '\d+'],
-            'foo/{<span class="tl_tip" title=".+">bar</span>}/{<span class="tl_tip" title="\d+">baz</span>}.html',
+            'foo/{<span class="tl_tip" title=".+" data-contao--tooltips-target="content">bar</span>}/{<span class="tl_tip" title="\d+" data-contao--tooltips-target="content">baz</span>}.html',
         ];
 
         yield 'Handles parameters starting with exclamation point' => [
             'foo/{!bar}.html',
             ['bar' => '.+'],
-            'foo/{<span class="tl_tip" title=".+">bar</span>}.html',
+            'foo/{<span class="tl_tip" title=".+" data-contao--tooltips-target="content">bar</span>}.html',
         ];
     }
 
     public function testReturnsEmptyPathIfPageModelIsNotFound(): void
     {
-        $pageAdapter = $this->mockAdapter(['findById']);
+        $pageAdapter = $this->createAdapterMock(['findById']);
         $pageAdapter
             ->expects($this->once())
             ->method('findById')
@@ -119,7 +117,7 @@ class PageRoutingListenerTest extends TestCase
             ->willReturn(null)
         ;
 
-        $framework = $this->mockContaoFramework([PageModel::class => $pageAdapter]);
+        $framework = $this->createContaoFrameworkStub([PageModel::class => $pageAdapter]);
 
         $pageRegistry = $this->createMock(PageRegistry::class);
         $pageRegistry
@@ -127,15 +125,15 @@ class PageRoutingListenerTest extends TestCase
             ->method('getRoute')
         ;
 
-        $dc = $this->mockClassWithProperties(DataContainer::class, ['id' => 42]);
-        $listener = new PageRoutingListener($framework, $pageRegistry, $this->createMock(Environment::class));
+        $dc = $this->createClassWithPropertiesStub(DataContainer::class, ['id' => 42]);
+        $listener = new PageRoutingListener($framework, $pageRegistry, $this->createStub(Environment::class));
 
         $this->assertSame('', $listener->generateRoutePath($dc));
     }
 
     public function testGeneratesRoutingConflicts(): void
     {
-        $pageModel = $this->mockClassWithProperties(PageModel::class, [
+        $pageModel = $this->createClassWithPropertiesStub(PageModel::class, [
             'id' => 1,
             'alias' => 'foobar',
             'urlPrefix' => '',
@@ -144,21 +142,21 @@ class PageRoutingListenerTest extends TestCase
         ]);
 
         $aliasPages = [
-            $this->mockClassWithProperties(PageModel::class, [
+            $this->createClassWithPropertiesStub(PageModel::class, [
                 'id' => 2,
                 'alias' => 'foobar',
                 'urlPrefix' => '',
                 'urlSuffix' => '',
                 'domain' => '',
             ]),
-            $this->mockClassWithProperties(PageModel::class, [
+            $this->createClassWithPropertiesStub(PageModel::class, [
                 'id' => 3,
                 'alias' => 'foobar',
                 'urlPrefix' => '',
                 'urlSuffix' => '',
                 'domain' => '',
             ]),
-            $this->mockClassWithProperties(PageModel::class, [
+            $this->createClassWithPropertiesStub(PageModel::class, [
                 'id' => 4,
                 'alias' => 'foobar',
                 'urlPrefix' => '',
@@ -173,14 +171,13 @@ class PageRoutingListenerTest extends TestCase
             $pageRoutes[] = $this->mockPageRouteFromPageModel($aliasPage);
         }
 
-        $pageAdapter = $this->mockAdapter(['findWithDetails', 'findSimilarByAlias']);
+        $pageAdapter = $this->createAdapterMock(['findWithDetails', 'findSimilarByAlias']);
         $pageAdapter
             ->expects($this->once())
             ->method('findWithDetails')
             ->with(1)
             ->willReturn($pageModel)
         ;
-
         $pageAdapter
             ->expects($this->once())
             ->method('findSimilarByAlias')
@@ -188,19 +185,18 @@ class PageRoutingListenerTest extends TestCase
             ->willReturn($aliasPages)
         ;
 
-        $backendAdapter = $this->mockAdapter(['addToUrl']);
+        $backendAdapter = $this->createAdapterMock(['addToUrl']);
         $backendAdapter
             ->expects($this->exactly(3))
             ->method('addToUrl')
-            ->withConsecutive(
-                ['act=edit&id=2&popup=1&nb=1'],
-                ['act=edit&id=3&popup=1&nb=1'],
-                ['act=edit&id=4&popup=1&nb=1'],
-            )
-            ->willReturn('editUrl')
+            ->willReturnMap([
+                ['act=edit&id=2&popup=1&nb=1', 'editUrl'],
+                ['act=edit&id=3&popup=1&nb=1', 'editUrl'],
+                ['act=edit&id=4&popup=1&nb=1', 'editUrl'],
+            ])
         ;
 
-        $framework = $this->mockContaoFramework([
+        $framework = $this->createContaoFrameworkStub([
             PageModel::class => $pageAdapter,
             Backend::class => $backendAdapter,
         ]);
@@ -211,21 +207,20 @@ class PageRoutingListenerTest extends TestCase
             ->method('isRoutable')
             ->willReturn(true)
         ;
-
         $pageRegistry
             ->expects($this->exactly(4))
             ->method('getRoute')
             ->willReturn(...$pageRoutes)
         ;
 
-        $dc = $this->mockClassWithProperties(DataContainer::class, ['id' => 1]);
+        $dc = $this->createClassWithPropertiesStub(DataContainer::class, ['id' => 1]);
 
         $twig = $this->createMock(Environment::class);
         $twig
             ->expects($this->once())
             ->method('render')
             ->with(
-                '@ContaoCore/Backend/be_route_conflicts.html.twig',
+                '@Contao/backend/routing/route_conflicts_widget.html.twig',
                 [
                     'conflicts' => [
                         [
@@ -256,20 +251,19 @@ class PageRoutingListenerTest extends TestCase
 
     public function testReturnsEmptyRoutingConflictsIfPageModelIsNotFound(): void
     {
-        $pageAdapter = $this->mockAdapter(['findWithDetails', 'findSimilarByAlias']);
+        $pageAdapter = $this->createAdapterMock(['findWithDetails', 'findSimilarByAlias']);
         $pageAdapter
             ->expects($this->once())
             ->method('findWithDetails')
             ->with(42)
             ->willReturn(null)
         ;
-
         $pageAdapter
             ->expects($this->never())
             ->method('findSimilarByAlias')
         ;
 
-        $framework = $this->mockContaoFramework([PageModel::class => $pageAdapter]);
+        $framework = $this->createContaoFrameworkStub([PageModel::class => $pageAdapter]);
 
         $pageRegistry = $this->createMock(PageRegistry::class);
         $pageRegistry
@@ -283,7 +277,7 @@ class PageRoutingListenerTest extends TestCase
             ->method($this->anything())
         ;
 
-        $dc = $this->mockClassWithProperties(DataContainer::class, ['id' => 42]);
+        $dc = $this->createClassWithPropertiesStub(DataContainer::class, ['id' => 42]);
         $listener = new PageRoutingListener($framework, $pageRegistry, $twig);
 
         $this->assertSame('', $listener->generateRouteConflicts($dc));
@@ -291,16 +285,15 @@ class PageRoutingListenerTest extends TestCase
 
     public function testReturnsEmptyRoutingConflictsIfNoSimilarPagesAreFound(): void
     {
-        $pageModel = $this->mockClassWithProperties(PageModel::class);
+        $pageModel = $this->createClassWithPropertiesStub(PageModel::class);
 
-        $pageAdapter = $this->mockAdapter(['findWithDetails', 'findSimilarByAlias']);
+        $pageAdapter = $this->createAdapterMock(['findWithDetails', 'findSimilarByAlias']);
         $pageAdapter
             ->expects($this->once())
             ->method('findWithDetails')
             ->with(42)
             ->willReturn($pageModel)
         ;
-
         $pageAdapter
             ->expects($this->once())
             ->method('findSimilarByAlias')
@@ -308,7 +301,7 @@ class PageRoutingListenerTest extends TestCase
             ->willReturn(null)
         ;
 
-        $framework = $this->mockContaoFramework([PageModel::class => $pageAdapter]);
+        $framework = $this->createContaoFrameworkStub([PageModel::class => $pageAdapter]);
 
         $pageRegistry = $this->createMock(PageRegistry::class);
         $pageRegistry
@@ -316,7 +309,6 @@ class PageRoutingListenerTest extends TestCase
             ->method('isRoutable')
             ->willReturn(true)
         ;
-
         $pageRegistry
             ->expects($this->never())
             ->method('getRoute')
@@ -328,7 +320,7 @@ class PageRoutingListenerTest extends TestCase
             ->method($this->anything())
         ;
 
-        $dc = $this->mockClassWithProperties(DataContainer::class, ['id' => 42]);
+        $dc = $this->createClassWithPropertiesStub(DataContainer::class, ['id' => 42]);
         $listener = new PageRoutingListener($framework, $pageRegistry, $twig);
 
         $this->assertSame('', $listener->generateRouteConflicts($dc));
@@ -336,22 +328,21 @@ class PageRoutingListenerTest extends TestCase
 
     public function testReturnsEmptyRoutingConflictsIfThePageIsNotRoutable(): void
     {
-        $pageModel = $this->mockClassWithProperties(PageModel::class);
+        $pageModel = $this->createClassWithPropertiesStub(PageModel::class);
 
-        $pageAdapter = $this->mockAdapter(['findWithDetails', 'findSimilarByAlias']);
+        $pageAdapter = $this->createAdapterMock(['findWithDetails', 'findSimilarByAlias']);
         $pageAdapter
             ->expects($this->once())
             ->method('findWithDetails')
             ->with(42)
             ->willReturn($pageModel)
         ;
-
         $pageAdapter
             ->expects($this->never())
             ->method('findSimilarByAlias')
         ;
 
-        $framework = $this->mockContaoFramework([PageModel::class => $pageAdapter]);
+        $framework = $this->createContaoFrameworkStub([PageModel::class => $pageAdapter]);
 
         $pageRegistry = $this->createMock(PageRegistry::class);
         $pageRegistry
@@ -367,7 +358,7 @@ class PageRoutingListenerTest extends TestCase
             ->method($this->anything())
         ;
 
-        $dc = $this->mockClassWithProperties(DataContainer::class, ['id' => 42]);
+        $dc = $this->createClassWithPropertiesStub(DataContainer::class, ['id' => 42]);
         $listener = new PageRoutingListener($framework, $pageRegistry, $twig);
 
         $this->assertSame('', $listener->generateRouteConflicts($dc));
@@ -375,7 +366,7 @@ class PageRoutingListenerTest extends TestCase
 
     public function testSkipsSimilarPageIfItIsNotRoutable(): void
     {
-        $pageModel = $this->mockClassWithProperties(PageModel::class, [
+        $pageModel = $this->createClassWithPropertiesStub(PageModel::class, [
             'id' => 1,
             'alias' => 'foobar',
             'urlPrefix' => '',
@@ -383,7 +374,7 @@ class PageRoutingListenerTest extends TestCase
             'domain' => '',
         ]);
 
-        $aliasPage = $this->mockClassWithProperties(PageModel::class, [
+        $aliasPage = $this->createClassWithPropertiesStub(PageModel::class, [
             'id' => 2,
             'alias' => 'foobar',
             'urlPrefix' => '',
@@ -391,14 +382,13 @@ class PageRoutingListenerTest extends TestCase
             'domain' => '',
         ]);
 
-        $pageAdapter = $this->mockAdapter(['findWithDetails', 'findSimilarByAlias']);
+        $pageAdapter = $this->createAdapterMock(['findWithDetails', 'findSimilarByAlias']);
         $pageAdapter
             ->expects($this->once())
             ->method('findWithDetails')
             ->with(1)
             ->willReturn($pageModel)
         ;
-
         $pageAdapter
             ->expects($this->once())
             ->method('findSimilarByAlias')
@@ -406,13 +396,13 @@ class PageRoutingListenerTest extends TestCase
             ->willReturn([$aliasPage])
         ;
 
-        $backendAdapter = $this->mockAdapter(['addToUrl']);
+        $backendAdapter = $this->createAdapterMock(['addToUrl']);
         $backendAdapter
             ->expects($this->never())
             ->method('addToUrl')
         ;
 
-        $framework = $this->mockContaoFramework([
+        $framework = $this->createContaoFrameworkStub([
             PageModel::class => $pageAdapter,
             Backend::class => $backendAdapter,
         ]);
@@ -423,14 +413,13 @@ class PageRoutingListenerTest extends TestCase
             ->method('isRoutable')
             ->willReturnOnConsecutiveCalls(true, false)
         ;
-
         $pageRegistry
             ->expects($this->once())
             ->method('getRoute')
             ->willReturn($this->mockPageRouteFromPageModel($pageModel))
         ;
 
-        $dc = $this->mockClassWithProperties(DataContainer::class, ['id' => 1]);
+        $dc = $this->createClassWithPropertiesStub(DataContainer::class, ['id' => 1]);
 
         $twig = $this->createMock(Environment::class);
         $twig
@@ -445,7 +434,7 @@ class PageRoutingListenerTest extends TestCase
 
     public function testSkipsSimilarPageIfDomainDoesNotMatch(): void
     {
-        $pageModel = $this->mockClassWithProperties(PageModel::class, [
+        $pageModel = $this->createClassWithPropertiesStub(PageModel::class, [
             'id' => 1,
             'alias' => 'foobar',
             'urlPrefix' => '',
@@ -453,7 +442,7 @@ class PageRoutingListenerTest extends TestCase
             'domain' => 'example.com',
         ]);
 
-        $aliasPage = $this->mockClassWithProperties(PageModel::class, [
+        $aliasPage = $this->createClassWithPropertiesStub(PageModel::class, [
             'id' => 2,
             'alias' => 'foobar',
             'urlPrefix' => '',
@@ -461,14 +450,13 @@ class PageRoutingListenerTest extends TestCase
             'domain' => 'example.org',
         ]);
 
-        $pageAdapter = $this->mockAdapter(['findWithDetails', 'findSimilarByAlias']);
+        $pageAdapter = $this->createAdapterMock(['findWithDetails', 'findSimilarByAlias']);
         $pageAdapter
             ->expects($this->once())
             ->method('findWithDetails')
             ->with(1)
             ->willReturn($pageModel)
         ;
-
         $pageAdapter
             ->expects($this->once())
             ->method('findSimilarByAlias')
@@ -476,13 +464,13 @@ class PageRoutingListenerTest extends TestCase
             ->willReturn([$aliasPage])
         ;
 
-        $backendAdapter = $this->mockAdapter(['addToUrl']);
+        $backendAdapter = $this->createAdapterMock(['addToUrl']);
         $backendAdapter
             ->expects($this->never())
             ->method('addToUrl')
         ;
 
-        $framework = $this->mockContaoFramework([
+        $framework = $this->createContaoFrameworkStub([
             PageModel::class => $pageAdapter,
             Backend::class => $backendAdapter,
         ]);
@@ -493,14 +481,13 @@ class PageRoutingListenerTest extends TestCase
             ->method('isRoutable')
             ->willReturn(true)
         ;
-
         $pageRegistry
             ->expects($this->once())
             ->method('getRoute')
             ->willReturn($this->mockPageRouteFromPageModel($pageModel))
         ;
 
-        $dc = $this->mockClassWithProperties(DataContainer::class, ['id' => 1]);
+        $dc = $this->createClassWithPropertiesStub(DataContainer::class, ['id' => 1]);
 
         $twig = $this->createMock(Environment::class);
         $twig
@@ -515,7 +502,7 @@ class PageRoutingListenerTest extends TestCase
 
     public function testSkipsSimilarPageIfUrlDoesNotMatch(): void
     {
-        $pageModel = $this->mockClassWithProperties(PageModel::class, [
+        $pageModel = $this->createClassWithPropertiesStub(PageModel::class, [
             'id' => 1,
             'alias' => 'foobar',
             'urlPrefix' => 'de',
@@ -523,7 +510,7 @@ class PageRoutingListenerTest extends TestCase
             'domain' => '',
         ]);
 
-        $aliasPage = $this->mockClassWithProperties(PageModel::class, [
+        $aliasPage = $this->createClassWithPropertiesStub(PageModel::class, [
             'id' => 2,
             'alias' => 'foobar',
             'urlPrefix' => 'en',
@@ -531,14 +518,13 @@ class PageRoutingListenerTest extends TestCase
             'domain' => '',
         ]);
 
-        $pageAdapter = $this->mockAdapter(['findWithDetails', 'findSimilarByAlias']);
+        $pageAdapter = $this->createAdapterMock(['findWithDetails', 'findSimilarByAlias']);
         $pageAdapter
             ->expects($this->once())
             ->method('findWithDetails')
             ->with(1)
             ->willReturn($pageModel)
         ;
-
         $pageAdapter
             ->expects($this->once())
             ->method('findSimilarByAlias')
@@ -546,13 +532,13 @@ class PageRoutingListenerTest extends TestCase
             ->willReturn([$aliasPage])
         ;
 
-        $backendAdapter = $this->mockAdapter(['addToUrl']);
+        $backendAdapter = $this->createAdapterMock(['addToUrl']);
         $backendAdapter
             ->expects($this->never())
             ->method('addToUrl')
         ;
 
-        $framework = $this->mockContaoFramework([
+        $framework = $this->createContaoFrameworkStub([
             PageModel::class => $pageAdapter,
             Backend::class => $backendAdapter,
         ]);
@@ -575,7 +561,7 @@ class PageRoutingListenerTest extends TestCase
             ->willReturn(...$pageRoutes)
         ;
 
-        $dc = $this->mockClassWithProperties(DataContainer::class, ['id' => 1]);
+        $dc = $this->createClassWithPropertiesStub(DataContainer::class, ['id' => 1]);
 
         $twig = $this->createMock(Environment::class);
         $twig
@@ -588,7 +574,7 @@ class PageRoutingListenerTest extends TestCase
         $this->assertSame('', $listener->generateRouteConflicts($dc));
     }
 
-    private function mockPageRoute(string $path, array $requirements = []): PageRoute&MockObject
+    private function mockPageRoute(string $path, array $requirements = []): MockObject&PageRoute
     {
         $route = $this->createMock(PageRoute::class);
         $route
@@ -596,7 +582,6 @@ class PageRoutingListenerTest extends TestCase
             ->method('getPath')
             ->willReturn($path)
         ;
-
         $route
             ->expects($this->once())
             ->method('getRequirements')
@@ -606,7 +591,7 @@ class PageRoutingListenerTest extends TestCase
         return $route;
     }
 
-    private function mockPageRouteFromPageModel(PageModel&MockObject $pageModel): PageRoute&MockObject
+    private function mockPageRouteFromPageModel(PageModel&Stub $pageModel): PageRoute&Stub
     {
         $url = '/'.$pageModel->alias.$pageModel->urlSuffix;
         $staticPrefix = '/'.$pageModel->alias;
@@ -616,27 +601,23 @@ class PageRoutingListenerTest extends TestCase
             $staticPrefix = '/'.$pageModel->urlPrefix.$staticPrefix;
         }
 
-        $route = $this->createMock(PageRoute::class);
+        $route = $this->createStub(PageRoute::class);
         $route
             ->method('getPath')
             ->willReturn($url)
         ;
-
         $route
             ->method('getRequirements')
             ->willReturn([])
         ;
-
         $route
             ->method('getUrlPrefix')
             ->willReturn($pageModel->urlPrefix)
         ;
-
         $route
             ->method('getUrlSuffix')
             ->willReturn($pageModel->urlSuffix)
         ;
-
         $route
             ->method('compile')
             ->willReturn(new CompiledRoute($staticPrefix, '', [], []))

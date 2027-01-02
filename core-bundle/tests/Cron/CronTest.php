@@ -24,13 +24,10 @@ use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
-use Symfony\Bridge\PhpUnit\ExpectDeprecationTrait;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 
 class CronTest extends TestCase
 {
-    use ExpectDeprecationTrait;
-
     public function testExecutesAddedCronJob(): void
     {
         $cronjob = $this->createMock(TestCronJob::class);
@@ -40,9 +37,9 @@ class CronTest extends TestCase
         ;
 
         $cron = new Cron(
-            fn () => $this->createRepositoryMock(),
+            fn () => $this->createConfiguredStub(CronJobRepository::class, ['createJob' => 1, 'updateLastRun' => true]),
             fn () => $this->createEntityManagerMock(false),
-            $this->createMock(CacheItemPoolInterface::class),
+            $this->createStub(CacheItemPoolInterface::class),
         );
 
         $cron->addCronJob(new CronJob($cronjob, '@hourly', 'onHourly'));
@@ -58,9 +55,9 @@ class CronTest extends TestCase
         ;
 
         $cron = new Cron(
-            fn () => $this->createRepositoryMock(),
+            fn () => $this->createConfiguredStub(CronJobRepository::class, ['createJob' => 1, 'updateLastRun' => true]),
             fn () => $this->createEntityManagerMock(false),
-            $this->createMock(CacheItemPoolInterface::class),
+            $this->createStub(CacheItemPoolInterface::class),
         );
 
         $cron->addCronJob(new CronJob($cronjob, '@hourly', 'onHourly'));
@@ -69,36 +66,39 @@ class CronTest extends TestCase
 
     public function testLoggingOfExecutedCronJobs(): void
     {
-        $cronjob = $this
-            ->getMockBuilder(TestCronJob::class)
-            ->setMockClassName('TestCronJob')
-            ->getMock()
-        ;
-
+        $cronjob = $this->createMock(TestCronJob::class);
         $cronjob
             ->expects($this->once())
             ->method('onMinutely')
         ;
-
         $cronjob
             ->expects($this->once())
             ->method('onHourly')
         ;
 
+        $expectedMessages = [
+            'Executing cron job "'.$cronjob::class.'::onMinutely"',
+            'Executing cron job "'.$cronjob::class.'::onHourly"',
+        ];
+
         $logger = $this->createMock(LoggerInterface::class);
         $logger
             ->expects($this->exactly(2))
             ->method('debug')
-            ->withConsecutive(
-                ['Executing cron job "TestCronJob::onMinutely"'],
-                ['Executing cron job "TestCronJob::onHourly"'],
-            )
+            ->with($this->callback(
+                static function (string $message) use (&$expectedMessages) {
+                    $pos = array_search($message, $expectedMessages, true);
+                    unset($expectedMessages[$pos]);
+
+                    return false !== $pos;
+                },
+            ))
         ;
 
         $cron = new Cron(
-            fn () => $this->createRepositoryMock(),
+            fn () => $this->createConfiguredStub(CronJobRepository::class, ['createJob' => 1, 'updateLastRun' => true]),
             fn () => $this->createEntityManagerMock(false),
-            $this->createMock(CacheItemPoolInterface::class),
+            $this->createStub(CacheItemPoolInterface::class),
             $logger,
         );
 
@@ -114,45 +114,36 @@ class CronTest extends TestCase
             ->expects($this->never())
             ->method('setLastRun')
         ;
-
         $entity
             ->method('getName')
             ->willReturn('UpdateEntitiesCron::onHourly')
         ;
-
         $entity
             ->method('getLastRun')
-            ->willReturn((new \DateTime())->modify('-1 hours'))
+            ->willReturn(new \DateTime()->modify('-1 hours'))
         ;
-
         $entity
             ->method('getId')
             ->willReturn(1)
+        ;
+
+        $cronjob = $this->createMock(TestCronJob::class);
+        $cronjob
+            ->expects($this->once())
+            ->method('onHourly')
         ;
 
         $repository = $this->createRepositoryMock();
         $repository
             ->expects($this->once())
             ->method('findOneByName')
-            ->with('UpdateEntitiesCron::onHourly')
+            ->with($cronjob::class.'::onHourly')
             ->willReturn($entity)
         ;
-
         $repository
             ->expects($this->once())
             ->method('purgeOldRecords')
-            ->with(['UpdateEntitiesCron::onHourly'])
-        ;
-
-        $cronjob = $this
-            ->getMockBuilder(TestCronJob::class)
-            ->setMockClassName('UpdateEntitiesCron')
-            ->getMock()
-        ;
-
-        $cronjob
-            ->expects($this->once())
-            ->method('onHourly')
+            ->with([$cronjob::class.'::onHourly'])
         ;
 
         $manager = $this->createEntityManagerMock(false);
@@ -164,7 +155,7 @@ class CronTest extends TestCase
         $cron = new Cron(
             static fn () => $repository,
             static fn () => $manager,
-            $this->createMock(CacheItemPoolInterface::class),
+            $this->createStub(CacheItemPoolInterface::class),
         );
 
         $cron->addCronJob(new CronJob($cronjob, '@hourly', 'onHourly'));
@@ -181,9 +172,9 @@ class CronTest extends TestCase
         ;
 
         $cron = new Cron(
-            fn () => $this->createRepositoryMock(),
+            fn () => $this->createConfiguredStub(CronJobRepository::class, ['createJob' => 1, 'updateLastRun' => true]),
             fn () => $this->createEntityManagerMock(false),
-            $this->createMock(CacheItemPoolInterface::class),
+            $this->createStub(CacheItemPoolInterface::class),
         );
 
         $cron->addCronJob(new CronJob($cronjob, '@hourly'));
@@ -193,9 +184,9 @@ class CronTest extends TestCase
     public function testInvalidArgumentExceptionForScope(): void
     {
         $cron = new Cron(
-            fn () => $this->createRepositoryMock(),
+            fn () => $this->createConfiguredStub(CronJobRepository::class, ['createJob' => 1, 'updateLastRun' => true]),
             fn () => $this->createEntityManagerMock(false),
-            $this->createMock(CacheItemPoolInterface::class),
+            $this->createStub(CacheItemPoolInterface::class),
         );
 
         try {
@@ -206,24 +197,30 @@ class CronTest extends TestCase
         }
 
         $this->expectException(\InvalidArgumentException::class);
+
         $cron->run('invalid_scope');
     }
 
     public function testDoesNotInstantiateDependenciesInConstructor(): void
     {
+        $initialized = false;
+
         $cron = new Cron(
-            static function (): never {
-                throw new \LogicException();
+            function () use (&$initialized): CronJobRepository {
+                $initialized = true;
+
+                return $this->createStub(CronJobRepository::class);
             },
-            static function (): never {
-                throw new \LogicException();
+            function () use (&$initialized): EntityManagerInterface {
+                $initialized = true;
+
+                return $this->createEntityManagerMock(false);
             },
-            $this->createMock(CacheItemPoolInterface::class),
+            $this->createStub(CacheItemPoolInterface::class),
         );
 
-        $this->expectException(\LogicException::class);
-
-        $cron->run(Cron::SCOPE_CLI);
+        $this->assertEmpty($cron->getCronJobs());
+        $this->assertFalse($initialized);
     }
 
     public function testDoesNotRunCronJobIfAlreadyRun(): void
@@ -233,51 +230,42 @@ class CronTest extends TestCase
             ->method('getName')
             ->willReturn('UpdateEntitiesCron::onHourly')
         ;
-
         $entity
             ->method('getLastRun')
-            ->willReturn((new \DateTime())->modify('+2 hours'))
+            ->willReturn(new \DateTime()->modify('+2 hours'))
         ;
-
         $entity
             ->expects($this->never())
             ->method('setLastRun')
         ;
-
         $entity
             ->method('getId')
             ->willReturn(1)
+        ;
+
+        $cronjob = $this->createMock(TestCronJob::class);
+        $cronjob
+            ->expects($this->never())
+            ->method('onHourly')
         ;
 
         $repository = $this->createRepositoryMock();
         $repository
             ->expects($this->once())
             ->method('findOneByName')
-            ->with('UpdateEntitiesCron::onHourly')
+            ->with($cronjob::class.'::onHourly')
             ->willReturn($entity)
         ;
-
         $repository
             ->expects($this->once())
             ->method('purgeOldRecords')
-            ->with(['UpdateEntitiesCron::onHourly'])
-        ;
-
-        $cronjob = $this
-            ->getMockBuilder(TestCronJob::class)
-            ->setMockClassName('UpdateEntitiesCron')
-            ->getMock()
-        ;
-
-        $cronjob
-            ->expects($this->never())
-            ->method('onHourly')
+            ->with([$cronjob::class.'::onHourly'])
         ;
 
         $cron = new Cron(
             static fn () => $repository,
             fn () => $this->createEntityManagerMock(false),
-            $this->createMock(CacheItemPoolInterface::class),
+            $this->createStub(CacheItemPoolInterface::class),
         );
 
         $cron->addCronJob(new CronJob($cronjob, '@hourly', 'onHourly'));
@@ -291,51 +279,42 @@ class CronTest extends TestCase
             ->method('getName')
             ->willReturn('UpdateEntitiesCron::onHourly')
         ;
-
         $entity
             ->method('getLastRun')
-            ->willReturn((new \DateTime())->modify('-1 minute'))
+            ->willReturn(new \DateTime()->modify('+2 hours'))
         ;
-
         $entity
             ->expects($this->never())
             ->method('setLastRun')
         ;
-
         $entity
             ->method('getId')
             ->willReturn(1)
+        ;
+
+        $cronjob = $this->createMock(TestCronJob::class);
+        $cronjob
+            ->expects($this->once())
+            ->method('onHourly')
         ;
 
         $repository = $this->createRepositoryMock();
         $repository
             ->expects($this->once())
             ->method('findOneByName')
-            ->with('UpdateEntitiesCron::onHourly')
+            ->with($cronjob::class.'::onHourly')
             ->willReturn($entity)
         ;
-
         $repository
             ->expects($this->once())
             ->method('purgeOldRecords')
-            ->with(['UpdateEntitiesCron::onHourly'])
-        ;
-
-        $cronjob = $this
-            ->getMockBuilder(TestCronJob::class)
-            ->setMockClassName('UpdateEntitiesCron')
-            ->getMock()
-        ;
-
-        $cronjob
-            ->expects($this->once())
-            ->method('onHourly')
+            ->with([$cronjob::class.'::onHourly'])
         ;
 
         $cron = new Cron(
             static fn () => $repository,
             fn () => $this->createEntityManagerMock(false),
-            $this->createMock(CacheItemPoolInterface::class),
+            $this->createStub(CacheItemPoolInterface::class),
         );
 
         $cron->addCronJob(new CronJob($cronjob, '@hourly', 'onHourly'));
@@ -344,24 +323,21 @@ class CronTest extends TestCase
 
     public function testMinutelyCronJob(): void
     {
-        $lastRun = (new \DateTime())->modify('-1 hours');
+        $lastRun = new \DateTime()->modify('-1 hours');
 
         $entity = $this->createMock(CronJobEntity::class);
         $entity
             ->expects($this->never())
             ->method('setLastRun')
         ;
-
         $entity
             ->method('getName')
-            ->willReturn('Contao\CoreBundle\Cron\Cron::updateMinutelyCliCron')
+            ->willReturn(Cron::class.'::updateMinutelyCliCron')
         ;
-
         $entity
             ->method('getLastRun')
             ->willReturn($lastRun)
         ;
-
         $entity
             ->method('getId')
             ->willReturn(1)
@@ -371,26 +347,13 @@ class CronTest extends TestCase
         $repository
             ->expects($this->once())
             ->method('findOneByName')
-            ->with('Contao\CoreBundle\Cron\Cron::updateMinutelyCliCron')
+            ->with(Cron::class.'::updateMinutelyCliCron')
             ->willReturn($entity)
         ;
-
         $repository
             ->expects($this->once())
             ->method('purgeOldRecords')
-            ->with(['Contao\CoreBundle\Cron\Cron::updateMinutelyCliCron'])
-        ;
-
-        $logger = $this->createMock(LoggerInterface::class);
-        $logger
-            ->expects($this->exactly(2))
-            ->method('debug')
-            ->withConsecutive(
-                ['Executing cron job "Contao\CoreBundle\Cron\Cron::updateMinutelyCliCron"'],
-                ['Asynchronous cron job "Contao\CoreBundle\Cron\Cron::updateMinutelyCliCron" finished successfully'],
-                ['Executing cron job "Contao\CoreBundle\Cron\Cron::updateMinutelyCliCron"'],
-                // No completion log, as we're skipping
-            )
+            ->with([Cron::class.'::updateMinutelyCliCron'])
         ;
 
         $cache = new ArrayAdapter();
@@ -399,7 +362,7 @@ class CronTest extends TestCase
             static fn () => $repository,
             fn () => $this->createEntityManagerMock(true),
             $cache,
-            $logger,
+            $this->createStub(LoggerInterface::class),
         );
 
         $cron->addCronJob(new CronJob($cron, '* * * * *', 'updateMinutelyCliCron'));
@@ -407,34 +370,29 @@ class CronTest extends TestCase
         $this->assertFalse($cron->hasMinutelyCliCron());
 
         $cron->run(Cron::SCOPE_CLI);
-
         $this->assertTrue($cron->hasMinutelyCliCron());
 
         $cache->clear();
-
         $this->assertFalse($cron->hasMinutelyCliCron());
     }
 
     public function testMinutelyCronJobResetsLastRunInWebScope(): void
     {
-        $lastRun = (new \DateTime())->modify('-1 hours');
+        $lastRun = new \DateTime()->modify('-1 hours');
 
         $entity = $this->createMock(CronJobEntity::class);
         $entity
             ->expects($this->never())
             ->method('setLastRun')
         ;
-
         $entity
             ->method('getName')
-            ->willReturn('Contao\CoreBundle\Cron\Cron::updateMinutelyCliCron')
+            ->willReturn(Cron::class.'::updateMinutelyCliCron')
         ;
-
         $entity
             ->method('getLastRun')
             ->willReturn($lastRun)
         ;
-
         $entity
             ->method('getId')
             ->willReturn(1)
@@ -442,35 +400,41 @@ class CronTest extends TestCase
 
         $repository = $this->createRepositoryMock();
         $claimed = null;
-        $repository
-            ->expects($this->exactly(2))
-            ->method('updateLastRun')
-            ->withConsecutive(
-                [1, $this->callback(
-                    static function (\DateTimeInterface $date) use (&$claimed): bool {
-                        $claimed = $date;
+        $matcher = $this->exactly(2);
 
-                        return true;
+        $repository
+            ->expects($matcher)
+            ->method('updateLastRun')
+            ->with(
+                1,
+                $this->callback(
+                    static function (\DateTimeInterface $date) use ($matcher, &$claimed, $lastRun): bool {
+                        if (1 === $matcher->numberOfInvocations()) {
+                            $claimed = $date;
+
+                            return true;
+                        }
+
+                        return $date === $lastRun;
                     },
-                ), $lastRun],
-                [1, $lastRun, $this->callback(
-                    static function (\DateTimeInterface $date) use (&$claimed): bool {
-                        return $date === $claimed;
+                ),
+                $this->callback(
+                    static function (\DateTimeInterface $date) use ($matcher, &$claimed, $lastRun): bool {
+                        return $date === (1 === $matcher->numberOfInvocations() ? $lastRun : $claimed);
                     },
-                )],
+                ),
             )
         ;
         $repository
             ->expects($this->once())
             ->method('findOneByName')
-            ->with('Contao\CoreBundle\Cron\Cron::updateMinutelyCliCron')
+            ->with(Cron::class.'::updateMinutelyCliCron')
             ->willReturn($entity)
         ;
-
         $repository
             ->expects($this->once())
             ->method('purgeOldRecords')
-            ->with(['Contao\CoreBundle\Cron\Cron::updateMinutelyCliCron'])
+            ->with([Cron::class.'::updateMinutelyCliCron'])
         ;
 
         $cache = new ArrayAdapter();
@@ -487,24 +451,21 @@ class CronTest extends TestCase
 
     public function testResetsLastRunForSkippedCronJobs(): void
     {
-        $lastRun = (new \DateTime())->modify('-1 hours');
+        $previousRun = new \DateTime()->modify('-1 hours');
 
         $entity = $this->createMock(CronJobEntity::class);
         $entity
             ->expects($this->never())
             ->method('setLastRun')
         ;
-
         $entity
             ->method('getName')
-            ->willReturn('Contao\CoreBundle\Fixtures\Cron\TestCronJob::skippingMethod')
+            ->willReturn(TestCronJob::class.'::skippingMethod')
         ;
-
         $entity
             ->method('getLastRun')
-            ->willReturn($lastRun)
+            ->willReturn($previousRun)
         ;
-
         $entity
             ->method('getId')
             ->willReturn(1)
@@ -512,35 +473,41 @@ class CronTest extends TestCase
 
         $repository = $this->createRepositoryMock();
         $claimed = null;
-        $repository
-            ->expects($this->exactly(2))
-            ->method('updateLastRun')
-            ->withConsecutive(
-                [1, $this->callback(
-                    static function (\DateTimeInterface $date) use (&$claimed): bool {
-                        $claimed = $date;
+        $matcher = $this->exactly(2);
 
-                        return true;
+        $repository
+            ->expects($matcher)
+            ->method('updateLastRun')
+            ->with(
+                1,
+                $this->callback(
+                    static function (\DateTimeInterface $date) use ($matcher, &$claimed, $previousRun): bool {
+                        if (1 === $matcher->numberOfInvocations()) {
+                            $claimed = $date;
+
+                            return true;
+                        }
+
+                        return $date === $previousRun;
                     },
-                ), $lastRun],
-                [1, $lastRun, $this->callback(
-                    static function (\DateTimeInterface $date) use (&$claimed): bool {
-                        return $date === $claimed;
+                ),
+                $this->callback(
+                    static function (\DateTimeInterface $date) use ($matcher, &$claimed, $previousRun): bool {
+                        return $date === (1 === $matcher->numberOfInvocations() ? $previousRun : $claimed);
                     },
-                )],
+                ),
             )
         ;
         $repository
             ->expects($this->once())
             ->method('findOneByName')
-            ->with('Contao\CoreBundle\Fixtures\Cron\TestCronJob::skippingMethod')
+            ->with(TestCronJob::class.'::skippingMethod')
             ->willReturn($entity)
         ;
-
         $repository
             ->expects($this->once())
             ->method('purgeOldRecords')
-            ->with(['Contao\CoreBundle\Fixtures\Cron\TestCronJob::skippingMethod'])
+            ->with([TestCronJob::class.'::skippingMethod'])
         ;
 
         $cronjob = new TestCronJob();
@@ -563,24 +530,21 @@ class CronTest extends TestCase
 
     public function testResetsLastRunForSkippedAsyncCronJobs(): void
     {
-        $lastRun = (new \DateTime())->modify('-1 hours');
+        $previousRun = new \DateTime()->modify('-1 hours');
 
         $entity = $this->createMock(CronJobEntity::class);
         $entity
             ->expects($this->never())
             ->method('setLastRun')
         ;
-
         $entity
             ->method('getName')
-            ->willReturn('Contao\CoreBundle\Fixtures\Cron\TestCronJob::skippingAsyncMethod')
+            ->willReturn(TestCronJob::class.'::skippingAsyncMethod')
         ;
-
         $entity
             ->method('getLastRun')
-            ->willReturn($lastRun)
+            ->willReturn($previousRun)
         ;
-
         $entity
             ->method('getId')
             ->willReturn(1)
@@ -588,35 +552,41 @@ class CronTest extends TestCase
 
         $repository = $this->createRepositoryMock();
         $claimed = null;
-        $repository
-            ->expects($this->exactly(2))
-            ->method('updateLastRun')
-            ->withConsecutive(
-                [1, $this->callback(
-                    static function (\DateTimeInterface $date) use (&$claimed): bool {
-                        $claimed = $date;
+        $matcher = $this->exactly(2);
 
-                        return true;
+        $repository
+            ->expects($matcher)
+            ->method('updateLastRun')
+            ->with(
+                1,
+                $this->callback(
+                    static function (\DateTimeInterface $date) use ($matcher, &$claimed, $previousRun): bool {
+                        if (1 === $matcher->numberOfInvocations()) {
+                            $claimed = $date;
+
+                            return true;
+                        }
+
+                        return $date === $previousRun;
                     },
-                ), $lastRun],
-                [1, $lastRun, $this->callback(
-                    static function (\DateTimeInterface $date) use (&$claimed): bool {
-                        return $date === $claimed;
+                ),
+                $this->callback(
+                    static function (\DateTimeInterface $date) use ($matcher, &$claimed, $previousRun): bool {
+                        return $date === (1 === $matcher->numberOfInvocations() ? $previousRun : $claimed);
                     },
-                )],
+                ),
             )
         ;
         $repository
             ->expects($this->once())
             ->method('findOneByName')
-            ->with('Contao\CoreBundle\Fixtures\Cron\TestCronJob::skippingAsyncMethod')
+            ->with(TestCronJob::class.'::skippingAsyncMethod')
             ->willReturn($entity)
         ;
-
         $repository
             ->expects($this->once())
             ->method('purgeOldRecords')
-            ->with(['Contao\CoreBundle\Fixtures\Cron\TestCronJob::skippingAsyncMethod'])
+            ->with([TestCronJob::class.'::skippingAsyncMethod'])
         ;
 
         $cronjob = new TestCronJob();
@@ -630,7 +600,7 @@ class CronTest extends TestCase
         $cron = new Cron(
             static fn () => $repository,
             static fn () => $manager,
-            $this->createMock(CacheItemPoolInterface::class),
+            $this->createStub(CacheItemPoolInterface::class),
         );
 
         $cron->addCronJob(new CronJob($cronjob, '@hourly', 'skippingAsyncMethod'));
@@ -639,22 +609,27 @@ class CronTest extends TestCase
 
     public function testSkipsIfClaimIsLost(): void
     {
-        $repository = $this->createRepositoryMock(false);
-        $repository
-            ->method('findOneByName')
-            ->willReturn($this->createCronJobEntity(1, new \DateTimeImmutable('-1 hour')))
-        ;
-
-        $repository
-            ->expects($this->once())
-            ->method('updateLastRun')
-        ;
-
         $service = $this->createMock(TestCronJob::class);
         $service
             ->expects($this->never())
             ->method('onHourly')
         ;
+
+        $repository = $this->createRepositoryMock(false);
+        $repository
+            ->method('findOneByName')
+            ->willReturn($this->createCronJobEntity(1, new \DateTimeImmutable('-1 hour')))
+        ;
+        $repository
+            ->expects($this->once())
+            ->method('updateLastRun')
+        ;
+        $repository
+            ->expects($this->once())
+            ->method('purgeOldRecords')
+            ->with([$service::class.'::onHourly'])
+        ;
+
         $cron = new Cron(static fn () => $repository, fn () => $this->createEntityManagerMock(false), new ArrayAdapter());
         $cron->addCronJob(new CronJob($service, '@hourly', 'onHourly'));
         $cron->run(Cron::SCOPE_CLI);
@@ -667,11 +642,10 @@ class CronTest extends TestCase
             ->method('findOneByName')
             ->willReturn($this->createCronJobEntity(1, new \DateTimeImmutable()))
         ;
-
         $repository
             ->expects($this->once())
             ->method('updateLastRun')
-            ->with(1, $this->isInstanceOf(\DateTimeImmutable::class), null)
+            ->with(1, $this->isInstanceOf(\DateTimeInterface::class), null)
         ;
 
         $service = $this->createMock(TestCronJob::class);
@@ -679,6 +653,7 @@ class CronTest extends TestCase
             ->expects($this->once())
             ->method('onHourly')
         ;
+
         $cron = new Cron(static fn () => $repository, fn () => $this->createEntityManagerMock(false), new ArrayAdapter());
         $cron->addCronJob(new CronJob($service, '@hourly', 'onHourly'));
         $cron->run(Cron::SCOPE_CLI, true);
@@ -691,7 +666,6 @@ class CronTest extends TestCase
             ->expects($this->once())
             ->method('createJob')
         ;
-
         $repository
             ->expects($this->never())
             ->method('updateLastRun')
@@ -702,25 +676,27 @@ class CronTest extends TestCase
             ->expects($this->never())
             ->method('onHourly')
         ;
+
         $cron = new Cron(static fn () => $repository, fn () => $this->createEntityManagerMock(false), new ArrayAdapter());
         $cron->addCronJob(new CronJob($service, '@hourly', 'onHourly'));
         $cron->run(Cron::SCOPE_CLI);
     }
 
-    /**
-     * @group legacy
-     */
     public function testRunsSingleJobByItsOriginalUnicodeName(): void
     {
-        $this->expectDeprecation('Since contao/core-bundle 5.3: Using non-ASCII characters in cron job names is deprecated and will no longer work in Contao 7.');
+        $this->expectUserDeprecationMessage('Since contao/core-bundle 5.3: Using non-ASCII characters in cron job names is deprecated and will no longer work in Contao 7.');
+
         $service = $this->createMock(TestInvokableCronJob::class);
         $service
             ->expects($this->once())
             ->method('__invoke')
         ;
-        $cron = new Cron(fn () => $this->createRepositoryMock(), fn () => $this->createEntityManagerMock(false), new ArrayAdapter());
+
+        $cron = new Cron(fn () => $this->createConfiguredStub(CronJobRepository::class, ['createJob' => 1, 'updateLastRun' => true]), fn () => $this->createEntityManagerMock(false), new ArrayAdapter());
         $cron->addCronJob(new CronJob($service, '@hourly', name: 'täglich'));
-        $this->expectDeprecation('Since contao/core-bundle 5.3: Using non-ASCII characters in cron job names is deprecated and will no longer work in Contao 7.');
+
+        $this->expectUserDeprecationMessage('Since contao/core-bundle 5.3: Using non-ASCII characters in cron job names is deprecated and will no longer work in Contao 7.');
+
         $cron->runJob('täglich', Cron::SCOPE_CLI);
     }
 
@@ -732,17 +708,18 @@ class CronTest extends TestCase
             ->method('findOneByName')
             ->willReturnOnConsecutiveCalls(null, $this->createCronJobEntity(42, new \DateTimeImmutable()))
         ;
-
         $repository
             ->expects($this->once())
             ->method('updateLastRun')
-            ->with(42, $this->isInstanceOf(\DateTimeImmutable::class), null)
+            ->with(42, $this->isInstanceOf(\DateTimeInterface::class), null)
         ;
+
         $service = $this->createMock(TestInvokableCronJob::class);
         $service
             ->expects($this->once())
             ->method('__invoke')
         ;
+
         $cron = new Cron(static fn () => $repository, fn () => $this->createEntityManagerMock(false), new ArrayAdapter());
         $cron->addCronJob(new CronJob($service, '@hourly'));
         $cron->run(Cron::SCOPE_CLI, true);
@@ -756,7 +733,6 @@ class CronTest extends TestCase
             ->method('findOneByName')
             ->willReturn(null)
         ;
-
         $repository
             ->expects($this->once())
             ->method('createJob')
@@ -767,6 +743,7 @@ class CronTest extends TestCase
             ->expects($this->never())
             ->method('__invoke')
         ;
+
         $cron = new Cron(static fn () => $repository, fn () => $this->createEntityManagerMock(false), new ArrayAdapter());
         $cron->addCronJob(new CronJob($service, '@hourly', name: 'missing_job'));
 
@@ -783,12 +760,10 @@ class CronTest extends TestCase
             ->method('getId')
             ->willReturn($id)
         ;
-
         $entity
             ->method('getLastRun')
             ->willReturn($lastRun)
         ;
-
         $entity
             ->expects($this->never())
             ->method('setLastRun')
@@ -797,14 +772,13 @@ class CronTest extends TestCase
         return $entity;
     }
 
-    private function createRepositoryMock(bool $updated = true, int|null $id = 1): MockObject&CronJobRepository
+    private function createRepositoryMock(bool $updated = true, int|null $id = 1): CronJobRepository&MockObject
     {
         $repository = $this->createMock(CronJobRepository::class);
         $repository
             ->method('createJob')
             ->willReturn($id)
         ;
-
         $repository
             ->method('updateLastRun')
             ->willReturn($updated)
@@ -813,7 +787,7 @@ class CronTest extends TestCase
         return $repository;
     }
 
-    private function createEntityManagerMock(bool $expectsClose): MockObject&EntityManagerInterface
+    private function createEntityManagerMock(bool $expectsClose): EntityManagerInterface&MockObject
     {
         $connection = $this->createMock(Connection::class);
         $connection
@@ -823,15 +797,14 @@ class CronTest extends TestCase
 
         $entityManager = $this->createMock(EntityManagerInterface::class);
         $entityManager
+            ->expects($expectsClose ? $this->once() : $this->never())
             ->method('getConnection')
             ->willReturn($connection)
         ;
-
         $entityManager
             ->expects($this->never())
             ->method('persist')
         ;
-
         $entityManager
             ->expects($this->never())
             ->method('flush')
@@ -841,12 +814,10 @@ class CronTest extends TestCase
             ->expects($this->never())
             ->method('beginTransaction')
         ;
-
         $connection
             ->expects($this->never())
             ->method('commit')
         ;
-
         $connection
             ->expects($this->never())
             ->method('rollBack')

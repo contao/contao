@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Messenger;
 
+use Contao\CoreBundle\Messenger\Message\ScopeAwareMessageInterface;
 use Contao\CoreBundle\Routing\ScopeMatcher;
 use Psr\Cache\CacheItemInterface;
 use Psr\Cache\CacheItemPoolInterface;
@@ -22,6 +23,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\TerminateEvent;
 use Symfony\Component\Messenger\Command\ConsumeMessagesCommand;
 use Symfony\Component\Messenger\Event\SendMessageToTransportsEvent;
+use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
 use Symfony\Component\Messenger\Event\WorkerRunningEvent;
 use Symfony\Component\Messenger\Event\WorkerStartedEvent;
 
@@ -62,6 +64,11 @@ class WebWorker
         private readonly array $transports,
         private readonly string $gracePeriod = 'PT10M',
     ) {
+    }
+
+    public function hasCliWorkersRunning(): bool
+    {
+        return array_any($this->transports, fn ($transportName) => $this->getCacheItemForTransportName($transportName)->isHit());
     }
 
     /**
@@ -118,6 +125,16 @@ class WebWorker
 
         foreach ($event->getWorker()->getMetadata()->getTransportNames() as $transportName) {
             $this->ping($transportName);
+        }
+    }
+
+    #[AsEventListener]
+    public function onWorkerMessageReceived(WorkerMessageReceivedEvent $event): void
+    {
+        $message = $event->getEnvelope()->getMessage();
+
+        if ($message instanceof ScopeAwareMessageInterface) {
+            $message->setScope($this->webWorkerRunning ? ScopeAwareMessageInterface::SCOPE_WEB : ScopeAwareMessageInterface::SCOPE_CLI);
         }
     }
 
@@ -244,7 +261,7 @@ class WebWorker
             return PHP_INT_MAX;
         }
 
-        // Substract already used up execution time
+        // Subtract already used up execution time
         return $maxTime - (microtime(true) - ($request->server->get('REQUEST_TIME_FLOAT') ?? microtime(true)));
     }
 }

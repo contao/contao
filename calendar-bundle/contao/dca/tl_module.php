@@ -9,12 +9,12 @@
  */
 
 use Contao\Backend;
-use Contao\BackendUser;
 use Contao\CalendarBundle\Security\ContaoCalendarPermissions;
 use Contao\Controller;
 use Contao\Database;
 use Contao\DataContainer;
 use Contao\System;
+use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 
 // Add a palette selector
 $GLOBALS['TL_DCA']['tl_module']['palettes']['__selector__'][] = 'cal_format';
@@ -31,22 +31,22 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['cal_calendar'] = array
 (
 	'inputType'               => 'checkbox',
 	'options_callback'        => array('tl_module_calendar', 'getCalendars'),
-	'eval'                    => array('mandatory'=>true, 'multiple'=>true),
-	'sql'                     => "blob NULL",
-	'relation'                => array('table'=>'tl_calendar', 'type'=>'hasMany', 'load'=>'lazy')
+	'eval'                    => array('mandatory' => true, 'multiple' => true),
+	'sql'                     => array('type' => 'blob', 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_BLOB, 'notnull' => false),
+	'relation'                => array('table' => 'tl_calendar', 'type' => 'hasMany', 'load' => 'lazy')
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['cal_noSpan'] = array
 (
 	'inputType'               => 'checkbox',
-	'eval'                    => array('tl_class'=>'w50'),
+	'eval'                    => array('tl_class' => 'w50'),
 	'sql'                     => array('type' => 'boolean', 'default' => false)
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['cal_hideRunning'] = array
 (
 	'inputType'               => 'checkbox',
-	'eval'                    => array('tl_class'=>'w50'),
+	'eval'                    => array('tl_class' => 'w50'),
 	'sql'                     => array('type' => 'boolean', 'default' => false)
 );
 
@@ -55,8 +55,8 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['cal_startDay'] = array
 	'inputType'               => 'select',
 	'options'                 => array(0, 1, 2, 3, 4, 5, 6),
 	'reference'               => &$GLOBALS['TL_LANG']['DAYS'],
-	'eval'                    => array('tl_class'=>'w50 clr'),
-	'sql'                     => "smallint(5) unsigned NOT NULL default 1"
+	'eval'                    => array('tl_class' => 'w50 clr'),
+	'sql'                     => array('type' => 'smallint', 'unsigned' => true, 'default' => 1)
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['cal_format'] = array
@@ -64,14 +64,14 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['cal_format'] = array
 	'inputType'               => 'select',
 	'options_callback'        => array('tl_module_calendar', 'getFormats'),
 	'reference'               => &$GLOBALS['TL_LANG']['tl_module'],
-	'eval'                    => array('tl_class'=>'w50 clr', 'submitOnChange'=>true),
-	'sql'                     => "varchar(32) COLLATE ascii_bin NOT NULL default 'cal_month'"
+	'eval'                    => array('tl_class' => 'w50 clr', 'submitOnChange' => true),
+	'sql'                     => array('type' => 'string', 'length' => 32, 'default' => 'cal_month', 'platformOptions' => array('collation' => 'ascii_bin'))
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['cal_ignoreDynamic'] = array
 (
 	'inputType'               => 'checkbox',
-	'eval'                    => array('tl_class'=>'clr w50'),
+	'eval'                    => array('tl_class' => 'clr w50'),
 	'sql'                     => array('type' => 'boolean', 'default' => false)
 );
 
@@ -80,8 +80,8 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['cal_order'] = array
 	'inputType'               => 'select',
 	'options'                 => array('ascending', 'descending'),
 	'reference'               => &$GLOBALS['TL_LANG']['MSC'],
-	'eval'                    => array('tl_class'=>'w50'),
-	'sql'                     => "varchar(16) COLLATE ascii_bin NOT NULL default 'ascending'"
+	'eval'                    => array('tl_class' => 'w50'),
+	'sql'                     => array('type' => 'string', 'length' => 16, 'default' => 'ascending', 'platformOptions' => array('collation' => 'ascii_bin'))
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['cal_readerModule'] = array
@@ -89,16 +89,16 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['cal_readerModule'] = array
 	'inputType'               => 'select',
 	'options_callback'        => array('tl_module_calendar', 'getReaderModules'),
 	'reference'               => &$GLOBALS['TL_LANG']['tl_module'],
-	'eval'                    => array('includeBlankOption'=>true, 'tl_class'=>'w50'),
-	'sql'                     => "int(10) unsigned NOT NULL default 0",
-	'relation'                => array('table'=>'tl_module', 'type'=>'hasOne', 'load'=>'lazy')
+	'eval'                    => array('includeBlankOption' => true, 'tl_class' => 'w50'),
+	'sql'                     => array('type' => 'integer', 'unsigned' => true, 'default' => 0),
+	'relation'                => array('table' => 'tl_module', 'type' => 'hasOne', 'load' => 'lazy')
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['cal_limit'] = array
 (
 	'inputType'               => 'text',
-	'eval'                    => array('rgxp'=>'natural', 'tl_class'=>'w50'),
-	'sql'                     => "smallint(5) unsigned NOT NULL default 0"
+	'eval'                    => array('rgxp' => 'natural', 'tl_class' => 'w50'),
+	'sql'                     => array('type' => 'smallint', 'unsigned' => true, 'default' => 0)
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['cal_template'] = array
@@ -107,8 +107,8 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['cal_template'] = array
 	'options_callback' => static function () {
 		return Controller::getTemplateGroup('event_');
 	},
-	'eval'                    => array('includeBlankOption'=>true, 'chosen'=>true, 'tl_class'=>'w50'),
-	'sql'                     => "varchar(64) COLLATE ascii_bin NOT NULL default ''"
+	'eval'                    => array('includeBlankOption' => true, 'chosen' => true, 'tl_class' => 'w50'),
+	'sql'                     => array('type' => 'string', 'length' => 64, 'default' => '', 'platformOptions' => array('collation' => 'ascii_bin'))
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['cal_ctemplate'] = array
@@ -117,14 +117,14 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['cal_ctemplate'] = array
 	'options_callback' => static function () {
 		return Controller::getTemplateGroup('cal_');
 	},
-	'eval'                    => array('includeBlankOption'=>true, 'chosen'=>true, 'tl_class'=>'w50'),
-	'sql'                     => "varchar(64) COLLATE ascii_bin NOT NULL default ''"
+	'eval'                    => array('includeBlankOption' => true, 'chosen' => true, 'tl_class' => 'w50'),
+	'sql'                     => array('type' => 'string', 'length' => 64, 'default' => '', 'platformOptions' => array('collation' => 'ascii_bin'))
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['cal_showQuantity'] = array
 (
 	'inputType'               => 'checkbox',
-	'eval'                    => array('tl_class'=>'w50 m12'),
+	'eval'                    => array('tl_class' => 'w50'),
 	'sql'                     => array('type' => 'boolean', 'default' => false)
 );
 
@@ -133,14 +133,14 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['cal_featured'] = array
 	'inputType'               => 'select',
 	'options'                 => array('all_items', 'featured', 'unfeatured'),
 	'reference'               => &$GLOBALS['TL_LANG']['tl_module']['events'],
-	'eval'                    => array('tl_class'=>'w50'),
-	'sql'                     => "varchar(16) COLLATE ascii_bin NOT NULL default 'all_items'"
+	'eval'                    => array('tl_class' => 'w50'),
+	'sql'                     => array('type' => 'string', 'length' => 16, 'default' => 'all_items', 'platformOptions' => array('collation' => 'ascii_bin'))
 );
 
 $GLOBALS['TL_DCA']['tl_module']['fields']['cal_keepCanonical'] = array
 (
 	'inputType'               => 'checkbox',
-	'eval'                    => array('tl_class'=>'w50'),
+	'eval'                    => array('tl_class' => 'w50'),
 	'sql'                     => array('type' => 'boolean', 'default' => false)
 );
 
@@ -158,13 +158,6 @@ class tl_module_calendar extends Backend
 	 */
 	public function getCalendars()
 	{
-		$user = BackendUser::getInstance();
-
-		if (!$user->isAdmin && !is_array($user->calendars))
-		{
-			return array();
-		}
-
 		$arrCalendars = array();
 		$objCalendars = Database::getInstance()->execute("SELECT id, title FROM tl_calendar ORDER BY title");
 		$security = System::getContainer()->get('security.helper');
@@ -207,7 +200,7 @@ class tl_module_calendar extends Backend
 	 */
 	public function getFormats(DataContainer $dc)
 	{
-		if ($dc->activeRecord->type == 'eventmenu')
+		if ($dc->activeRecord?->type == 'eventmenu')
 		{
 			return array('cal_day', 'cal_month', 'cal_year');
 		}

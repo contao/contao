@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\EventListener\DataContainer;
 
 use Contao\CoreBundle\Event\DataContainerRecordLabelEvent;
+use Contao\StringUtil;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\Translation\TranslatorBagInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -23,7 +24,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 #[AsEventListener]
 class ContentRecordLabelListener
 {
-    public function __construct(private readonly TranslatorInterface&TranslatorBagInterface $translator)
+    public function __construct(private readonly TranslatorBagInterface&TranslatorInterface $translator)
     {
     }
 
@@ -36,11 +37,17 @@ class ContentRecordLabelListener
             return;
         }
 
+        if ($event->getData()['title'] ?? null) {
+            $event->setLabel(StringUtil::decodeEntities($event->getData()['title']));
+
+            return;
+        }
+
         $type = $event->getData()['type'];
         $labelKey = "CTE.$type.0";
 
         if ($this->translator->getCatalogue()->has($labelKey, 'contao_default')) {
-            $label = $this->translator->trans($labelKey, [], 'contao_default');
+            $label = StringUtil::decodeEntities($this->translator->trans($labelKey, [], 'contao_default'));
         } else {
             $label = $type;
         }

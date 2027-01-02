@@ -69,9 +69,25 @@
         <source>Paste into folder &quot;%s&quot;</source>
         <target>جاگذاری در فولدر «%s»</target>
       </trans-unit>
-      <trans-unit id="tl_templates.compare">
+      <trans-unit id="tl_templates.compare.0">
+        <source>Compare</source>
+        <target>مقایسه</target>
+      </trans-unit>
+      <trans-unit id="tl_templates.compare.1">
         <source>Compare &quot;%s&quot; with another template</source>
         <target>مقایسه &quot;%s&quot; با قالب دیگر</target>
+      </trans-unit>
+      <trans-unit id="tl_templates.dragFolder.1">
+        <source>Drag folder &quot;%s&quot;</source>
+        <target>کشیدن پوشه «%s»</target>
+      </trans-unit>
+      <trans-unit id="tl_templates.dragFile.1">
+        <source>Drag template &quot;%s&quot;</source>
+        <target>کشیدن قالب «%s»</target>
+      </trans-unit>
+      <trans-unit id="tl_templates.twig_studio_hint">
+        <source>If you want to create or edit Twig templates, use the %s instead.</source>
+        <target>اگر می‌خواهید قالب‌های Twig را ایجاد یا ویرایش کنید، به جای آن از %s استفاده کنید.</target>
       </trans-unit>
     </body>
   </file>

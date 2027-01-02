@@ -16,8 +16,8 @@ use Contao\CoreBundle\EventListener\LocaleSubscriber;
 use Contao\CoreBundle\Intl\Locales;
 use Contao\CoreBundle\Routing\ScopeMatcher;
 use Contao\CoreBundle\Tests\TestCase;
-use PHPUnit\Framework\MockObject\MockObject;
-use Symfony\Component\HttpFoundation\ParameterBag;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -26,25 +26,24 @@ use Symfony\Contracts\Translation\LocaleAwareInterface;
 
 class LocaleSubscriberTest extends TestCase
 {
-    /**
-     * @dataProvider getLocaleRequestData
-     */
+    #[DataProvider('getLocaleRequestData')]
     public function testReadsTheLocaleFromTheRequest(string|null $locale, string $expected): void
     {
-        $request = $this->createMock(Request::class);
-        $request->attributes = $this->createMock(ParameterBag::class);
-        $request->attributes
-            ->expects($this->atLeastOnce())
-            ->method('get')
-            ->with('_locale')
-            ->willReturn($expected)
-        ;
+        $request = new class($expected) extends Request {
+            public function __construct(private readonly string $preferredLanguage)
+            {
+                parent::__construct();
+            }
 
-        $request->attributes
-            ->expects($this->once())
-            ->method('set')
-            ->with('_locale', $expected)
-        ;
+            public function getPreferredLanguage(array|null $locales = null): string
+            {
+                return $this->preferredLanguage;
+            }
+        };
+
+        if (null !== $locale) {
+            $request->attributes->set('_locale', $locale);
+        }
 
         $scopeMatcher = $this->createMock(ScopeMatcher::class);
         $scopeMatcher
@@ -54,16 +53,18 @@ class LocaleSubscriberTest extends TestCase
             ->willReturn(true)
         ;
 
-        $kernel = $this->createMock(KernelInterface::class);
+        $kernel = $this->createStub(KernelInterface::class);
         $event = new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $listener = new LocaleSubscriber(
-            $this->createMock(LocaleAwareInterface::class),
+            $this->createStub(LocaleAwareInterface::class),
             $scopeMatcher,
             $this->mockLocales(['en']),
         );
 
         $listener->onKernelRequest($event);
+
+        $this->assertSame($expected, $request->attributes->get('_locale'));
     }
 
     public static function getLocaleRequestData(): iterable
@@ -76,20 +77,20 @@ class LocaleSubscriberTest extends TestCase
         yield ['zh-tw', 'zh_TW'];
     }
 
-    /**
-     * @dataProvider acceptLanguageTestData
-     */
+    #[DataProvider('acceptLanguageTestData')]
     public function testReadsTheLocaleFromTheAcceptLanguageHeader(string|null $locale, string $expected, array $available): void
     {
-        $request = $this->createMock(Request::class);
-        $request->attributes = new ParameterBag();
+        $request = new class($expected) extends Request {
+            public function __construct(private readonly string $preferredLanguage)
+            {
+                parent::__construct();
+            }
 
-        $request
-            ->expects($this->once())
-            ->method('getPreferredLanguage')
-            ->with($available)
-            ->willReturn($expected)
-        ;
+            public function getPreferredLanguage(array|null $locales = null): string
+            {
+                return $this->preferredLanguage;
+            }
+        };
 
         $scopeMatcher = $this->createMock(ScopeMatcher::class);
         $scopeMatcher
@@ -100,13 +101,13 @@ class LocaleSubscriberTest extends TestCase
         ;
 
         $event = new RequestEvent(
-            $this->createMock(KernelInterface::class),
+            $this->createStub(KernelInterface::class),
             $request,
             HttpKernelInterface::MAIN_REQUEST,
         );
 
         $listener = new LocaleSubscriber(
-            $this->createMock(LocaleAwareInterface::class),
+            $this->createStub(LocaleAwareInterface::class),
             $scopeMatcher,
             $this->mockLocales($available),
         );
@@ -129,25 +130,20 @@ class LocaleSubscriberTest extends TestCase
 
     public function testDoesNothingIfThereIsNoRequestScope(): void
     {
-        $attributes = $this->createMock(ParameterBag::class);
-        $attributes
-            ->expects($this->never())
-            ->method('set')
-        ;
+        $request = Request::create('/');
+        $request->attributes->set('_locale', 'en');
 
-        $event = new RequestEvent(
-            $this->createMock(KernelInterface::class),
-            Request::create('/', Request::METHOD_GET, [$attributes]),
-            HttpKernelInterface::MAIN_REQUEST,
-        );
+        $event = new RequestEvent($this->createStub(KernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST);
 
         $listener = new LocaleSubscriber(
-            $this->createMock(LocaleAwareInterface::class),
+            $this->createStub(LocaleAwareInterface::class),
             $this->mockScopeMatcher(),
             $this->mockLocales(['en']),
         );
 
         $listener->onKernelRequest($event);
+
+        $this->assertSame('en', $request->attributes->get('_locale'));
     }
 
     public function testSetsTheTranslatorLocale(): void
@@ -161,19 +157,19 @@ class LocaleSubscriberTest extends TestCase
         ;
 
         $event = new RequestEvent(
-            $this->createMock(KernelInterface::class),
+            $this->createStub(KernelInterface::class),
             $request,
             HttpKernelInterface::MAIN_REQUEST,
         );
 
-        $translator = $this->createMock(LocaleAwareInterface::class);
-        $translator
+        $localeSwitcher = $this->createMock(LocaleAwareInterface::class);
+        $localeSwitcher
             ->expects($this->once())
             ->method('setLocale')
             ->with('de')
         ;
 
-        $listener = new LocaleSubscriber($translator, $this->mockScopeMatcher(), $this->mockLocales(['en', 'de']));
+        $listener = new LocaleSubscriber($localeSwitcher, $this->mockScopeMatcher(), $this->mockLocales(['en', 'de']));
         $listener->setTranslatorLocale($event);
     }
 
@@ -186,24 +182,24 @@ class LocaleSubscriberTest extends TestCase
         ;
 
         $event = new RequestEvent(
-            $this->createMock(KernelInterface::class),
+            $this->createStub(KernelInterface::class),
             $request,
             HttpKernelInterface::SUB_REQUEST,
         );
 
-        $translator = $this->createMock(LocaleAwareInterface::class);
-        $translator
+        $localeSwitcher = $this->createMock(LocaleAwareInterface::class);
+        $localeSwitcher
             ->expects($this->never())
             ->method('setLocale')
         ;
 
-        $listener = new LocaleSubscriber($translator, $this->mockScopeMatcher(), $this->mockLocales(['en', 'de']));
+        $listener = new LocaleSubscriber($localeSwitcher, $this->mockScopeMatcher(), $this->mockLocales(['en', 'de']));
         $listener->setTranslatorLocale($event);
     }
 
-    private function mockLocales(array $locales): Locales&MockObject
+    private function mockLocales(array $locales): Locales&Stub
     {
-        $localesService = $this->createMock(Locales::class);
+        $localesService = $this->createStub(Locales::class);
         $localesService
             ->method('getEnabledLocaleIds')
             ->willReturn($locales)

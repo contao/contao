@@ -20,7 +20,6 @@ use Contao\CoreBundle\Twig\Loader\ThemeNamespace;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\Exception as LegacyDriverException;
 use Doctrine\DBAL\Driver\PDO\Exception as PDOException;
-use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Exception\ConnectionException;
 use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Exception\TableNotFoundException;
@@ -30,16 +29,29 @@ class TemplateLocatorTest extends TestCase
 {
     public function testFindsThemeDirectories(): void
     {
-        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance');
+        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance');
 
         $locator = $this->getTemplateLocator($projectDir, [
             'templates/my/theme',
-            'themes/foo',
             'templates/non-existing',
         ]);
 
         $expectedThemeDirectories = [
             'my_theme' => Path::join($projectDir, 'templates/my/theme'),
+        ];
+
+        $this->assertSame($expectedThemeDirectories, $locator->findThemeDirectories());
+    }
+
+    public function testFindsThemeDirectoriesOutsideTemplatesDirectory(): void
+    {
+        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance');
+
+        $locator = $this->getTemplateLocator($projectDir, [
+            'themes/foo',
+        ]);
+
+        $expectedThemeDirectories = [
             '_themes_foo' => Path::join($projectDir, 'themes/foo'),
         ];
 
@@ -48,54 +60,81 @@ class TemplateLocatorTest extends TestCase
 
     public function testTriggersDeprecationIfThemeDirectoryContainsInvalidCharacters(): void
     {
-        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance');
-        $locator = $this->getTemplateLocator($projectDir, ['themes/invalid.theme']);
+        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance/themes');
+        $locator = $this->getTemplateLocator($projectDir, ['templates/invalid.theme']);
 
         $this->expectException(InvalidThemePathException::class);
-        $this->expectExceptionMessage('The theme path "../themes/invalid.theme" contains one or more invalid characters: "."');
+        $this->expectExceptionMessage('The theme path "invalid.theme" contains one or more invalid characters: "."');
 
         $this->assertEmpty($locator->findThemeDirectories());
     }
 
-    /**
-     * @dataProvider provideDatabaseExceptions
-     */
-    public function testIgnoresDbalExceptions(Exception $exception): void
+    public function testIgnoresTableNotFoundExceptions(): void
     {
+        $exception = new TableNotFoundException($this->createStub(LegacyDriverException::class), null);
+
         $connection = $this->createMock(Connection::class);
         $connection
+            ->expects($this->once())
             ->method('fetchFirstColumn')
             ->willThrowException($exception)
         ;
 
         $locator = new TemplateLocator(
             '',
-            $this->createMock(ResourceFinder::class),
-            $this->createMock(ThemeNamespace::class),
+            $this->createStub(ResourceFinder::class),
+            $this->createStub(ThemeNamespace::class),
             $connection,
         );
 
         $this->assertEmpty($locator->findThemeDirectories());
     }
 
-    public function provideDatabaseExceptions(): iterable
+    public function testIgnoresConnectionExceptions(): void
     {
-        yield 'table not found' => [
-            new TableNotFoundException($this->createMock(LegacyDriverException::class), null),
-        ];
+        $exception = new ConnectionException($this->createStub(LegacyDriverException::class), null);
 
-        yield 'failing connection' => [
-            new ConnectionException($this->createMock(LegacyDriverException::class), null),
-        ];
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('fetchFirstColumn')
+            ->willThrowException($exception)
+        ;
 
-        yield 'access denied' => [
-            new DriverException(PDOException::new(new \PDOException("Access denied for user 'root'@'localhost'")), null),
-        ];
+        $locator = new TemplateLocator(
+            '',
+            $this->createStub(ResourceFinder::class),
+            $this->createStub(ThemeNamespace::class),
+            $connection,
+        );
+
+        $this->assertEmpty($locator->findThemeDirectories());
+    }
+
+    public function testIgnoresDriverExceptions(): void
+    {
+        $exception = new DriverException(PDOException::new(new \PDOException("Access denied for user 'root'@'localhost'")), null);
+
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->expects($this->once())
+            ->method('fetchFirstColumn')
+            ->willThrowException($exception)
+        ;
+
+        $locator = new TemplateLocator(
+            '',
+            $this->createStub(ResourceFinder::class),
+            $this->createStub(ThemeNamespace::class),
+            $connection,
+        );
+
+        $this->assertEmpty($locator->findThemeDirectories());
     }
 
     public function testFindsResourcesPaths(): void
     {
-        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance');
+        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance');
 
         $paths = [
             'foo' => Path::join($projectDir, 'system/modules/foo/templates'),
@@ -134,7 +173,7 @@ class TemplateLocatorTest extends TestCase
 
     public function testFindsResourcesPathsIgnoresSubdirectoriesInNamespaceRoots(): void
     {
-        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/explicit-roots');
+        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/explicit-roots');
         $locator = $this->getTemplateLocator($projectDir, [], ['App' => Path::join($projectDir, 'contao/templates')]);
 
         $this->assertSame(
@@ -146,7 +185,7 @@ class TemplateLocatorTest extends TestCase
 
     public function testFindsTemplates(): void
     {
-        $path = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/inheritance/vendor-bundles/InvalidBundle1/templates');
+        $path = Path::canonicalize(__DIR__.'/../../Fixtures/twig/inheritance/vendor-bundles/InvalidBundle1/templates');
         $locator = $this->getTemplateLocator('/project/dir');
 
         $expectedTemplates = [
@@ -158,7 +197,7 @@ class TemplateLocatorTest extends TestCase
 
     public function testFindsTemplatesWithDirectoryStructure(): void
     {
-        $path = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/nested');
+        $path = Path::canonicalize(__DIR__.'/../../Fixtures/twig/nested');
         $locator = $this->getTemplateLocator('/project/dir');
 
         $expectedTemplates = [
@@ -171,7 +210,7 @@ class TemplateLocatorTest extends TestCase
 
     public function testFindsTemplatesWithImplicitNamespaceRoots(): void
     {
-        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/Twig/implicit-roots');
+        $projectDir = Path::canonicalize(__DIR__.'/../../Fixtures/twig/implicit-roots');
         $locator = $this->getTemplateLocator($projectDir, ['templates/my/theme']);
 
         $expectedTemplates = [
@@ -210,17 +249,16 @@ class TemplateLocatorTest extends TestCase
 
     private function getTemplateLocator(string $projectDir = '/', array $themePaths = [], array $paths = []): TemplateLocator
     {
-        $connection = $this->createMock(Connection::class);
+        $connection = $this->createStub(Connection::class);
         $connection
             ->method('fetchFirstColumn')
             ->willReturn($themePaths)
         ;
 
-        $resourceFinder = $this->createMock(ResourceFinder::class);
+        $resourceFinder = $this->createStub(ResourceFinder::class);
         $resourceFinder
             ->method('getExistingSubpaths')
-            ->with('templates')
-            ->willReturn($paths)
+            ->willReturnMap([['templates', $paths]])
         ;
 
         return new TemplateLocator($projectDir, $resourceFinder, new ThemeNamespace(), $connection);

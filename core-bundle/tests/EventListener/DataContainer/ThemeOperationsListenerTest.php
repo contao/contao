@@ -17,13 +17,12 @@ use Contao\CoreBundle\EventListener\DataContainer\ThemeOperationsListener;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\DataContainer;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\SecurityBundle\Security;
 
 class ThemeOperationsListenerTest extends TestCase
 {
-    /**
-     * @dataProvider themeOperationsProvider
-     */
+    #[DataProvider('themeOperationsProvider')]
     public function testThemeOperations(string|null $href, string|null $attribute, bool $isGranted): void
     {
         $security = $this->createMock(Security::class);
@@ -34,7 +33,7 @@ class ThemeOperationsListenerTest extends TestCase
             ->willReturn($isGranted)
         ;
 
-        $operation = new DataContainerOperation('foo', ['href' => $href], [], $this->createMock(DataContainer::class));
+        $operation = new DataContainerOperation('foo', ['href' => $href], [], $this->createStub(DataContainer::class));
 
         $listener = new ThemeOperationsListener($security);
         $listener($operation);
@@ -48,6 +47,18 @@ class ThemeOperationsListenerTest extends TestCase
 
     public static function themeOperationsProvider(): iterable
     {
+        yield [
+            'table=tl_content',
+            ContaoCorePermissions::USER_CAN_ACCESS_THEME_ELEMENTS,
+            true,
+        ];
+
+        yield [
+            'table=tl_content',
+            ContaoCorePermissions::USER_CAN_ACCESS_THEME_ELEMENTS,
+            false,
+        ];
+
         yield [
             'table=tl_module',
             ContaoCorePermissions::USER_CAN_ACCESS_FRONTEND_MODULES,

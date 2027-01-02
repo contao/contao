@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Functional;
 
 use Contao\CoreBundle\Entity\CronJob;
-use Contao\CoreBundle\Migration\Version503\CronJobMigration;
+use Contao\CoreBundle\Migration\Version600\CronJobMigration;
 use Contao\CoreBundle\Repository\CronJobRepository;
 use Contao\TestCase\FunctionalTestCase;
 use Doctrine\DBAL\Connection;
@@ -37,36 +37,45 @@ class CronJobTest extends FunctionalTestCase
 
         self::bootKernel();
         self::getContainer()->get('request_stack')->push(Request::create('/'));
+
         $registry = self::getContainer()->get('doctrine');
         $this->connection = $registry->getConnection();
+
         $this->repository = new CronJobRepository($registry);
         $this->connection->executeStatement('DROP TABLE IF EXISTS tl_cron_job');
         $manager = $registry->getManager();
-        $table = (new SchemaTool($manager))->getSchemaFromMetadata([$manager->getClassMetadata(CronJob::class)])->getTable('tl_cron_job');
+        $table = new SchemaTool($manager)->getSchemaFromMetadata([$manager->getClassMetadata(CronJob::class)])->getTable('tl_cron_job');
         $this->connection->createSchemaManager()->createTable($table);
     }
 
     public function testOnlyOneConnectionCanClaimTheSameSnapshot(): void
     {
         $other = DriverManager::getConnection($this->connection->getParams());
+
         $registry = $this->createMock(ManagerRegistry::class);
         $registry
             ->method('getConnection')
             ->willReturn($other)
         ;
+
         $manager = new EntityManager($other, self::getContainer()->get('doctrine')->getManager()->getConfiguration());
+
         $registry
+            ->expects($this->once())
             ->method('getManagerForClass')
             ->with(CronJob::class)
             ->willReturn($manager)
         ;
+
         $competitor = new CronJobRepository($registry);
+
         $previous = new \DateTimeImmutable('2026-01-01 12:00:00');
         $now = $previous->modify('+1 minute');
 
         try {
             $this->assertNull($this->repository->findOneByName('job'));
             $this->assertNull($competitor->findOneByName('job'));
+
             $id = $this->repository->createJob('job', $previous);
             $this->assertNotNull($id);
             $this->assertNull($competitor->createJob('job', $previous));
@@ -82,8 +91,10 @@ class CronJobTest extends FunctionalTestCase
             $this->assertFalse($this->repository->updateLastRun($id, $previous, $now));
             $this->assertSame($first, $this->repository->findOneByName('job'));
             $this->assertSame($later->format('Y-m-d H:i:s'), $first->getLastRun()->format('Y-m-d H:i:s'));
+
             $unitOfWork = self::getContainer()->get('doctrine')->getManager()->getUnitOfWork();
             $unitOfWork->computeChangeSets();
+
             $this->assertSame([], $unitOfWork->getScheduledEntityUpdates());
             $this->assertTrue($competitor->updateLastRun($id, $now, $later));
             $this->assertSame($now->format('Y-m-d H:i:s'), $this->repository->findOneByName('job')->getLastRun()->format('Y-m-d H:i:s'));
@@ -97,18 +108,21 @@ class CronJobTest extends FunctionalTestCase
     public function testRepositorySupportsTheUnderscoreNamingStrategy(): void
     {
         $manager = $this->createUnderscoreTable();
+
         $registry = $this->createMock(ManagerRegistry::class);
         $registry
             ->method('getConnection')
             ->willReturn($this->connection)
         ;
-
         $registry
+            ->expects($this->once())
             ->method('getManagerForClass')
             ->with(CronJob::class)
             ->willReturn($manager)
         ;
+
         $repository = new CronJobRepository($registry);
+
         $previous = new \DateTimeImmutable('2026-01-01 12:00:00');
         $now = $previous->modify('+1 minute');
 
@@ -147,6 +161,7 @@ class CronJobTest extends FunctionalTestCase
         // COMPACT enforces the older 767-byte index limit even on current MySQL.
         $this->connection->executeStatement('ALTER TABLE tl_cron_job ROW_FORMAT=COMPACT');
         $this->assertNotNull($this->repository->createJob(str_repeat('a', 255), new \DateTimeImmutable()));
+
         $index = $this->connection->createSchemaManager()->listTableIndexes('tl_cron_job')['name'];
         $this->assertTrue($index->isUnique());
         $this->assertSame(['name'], $index->getColumns());
@@ -156,6 +171,7 @@ class CronJobTest extends FunctionalTestCase
     public function testMigrationSupportsTheUnderscoreNamingStrategy(): void
     {
         $manager = $this->createUnderscoreTable();
+
         $this->createLegacyTable();
 
         foreach ([
@@ -175,6 +191,7 @@ class CronJobTest extends FunctionalTestCase
     public function testMigrationRejectsExpandedNamesBeforeChangingTheTable(): void
     {
         $this->createLegacyTable();
+
         $name = str_repeat('ä', 100);
         $this->connection->insert('tl_cron_job', ['name' => $name, 'lastRun' => '2026-01-01 12:00:00']);
         $migration = new CronJobMigration($this->connection, self::getContainer()->get('doctrine')->getManager());
@@ -212,11 +229,11 @@ class CronJobTest extends FunctionalTestCase
     private function createUnderscoreTable(): EntityManager
     {
         $config = clone self::getContainer()->get('doctrine')->getManager()->getConfiguration();
-        $config->setNamingStrategy(new UnderscoreNamingStrategy(CASE_LOWER, true));
+        $config->setNamingStrategy(new UnderscoreNamingStrategy(CASE_LOWER));
         $config->setMetadataCache(new ArrayAdapter());
 
         $manager = new EntityManager($this->connection, $config);
-        $table = (new SchemaTool($manager))->getSchemaFromMetadata([$manager->getClassMetadata(CronJob::class)])->getTable('tl_cron_job');
+        $table = new SchemaTool($manager)->getSchemaFromMetadata([$manager->getClassMetadata(CronJob::class)])->getTable('tl_cron_job');
 
         $this->connection->executeStatement('DROP TABLE tl_cron_job');
         $this->connection->createSchemaManager()->createTable($table);

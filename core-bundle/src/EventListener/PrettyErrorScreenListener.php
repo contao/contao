@@ -186,7 +186,18 @@ class PrettyErrorScreenListener
             return;
         }
 
+        // Backwards compatibility: check if a bundle template exists
         $view = '@ContaoCore/Error/'.$template.'.html.twig';
+        if (!$this->twig->getLoader()->exists($view)) {
+            $view = match ($template) {
+                'backend' => '@Contao/error/backend.html.twig',
+                'invalid_request_token' => '@Contao/error/invalid_request_token.html.twig',
+                'missing_route_parameters' => '@Contao/error/missing_route_parameters.html.twig',
+                'service_unavailable' => '@Contao/error/service_unavailable.html.twig',
+                default => '@Contao/error/general.html.twig',
+            };
+        }
+
         $parameters = $this->getTemplateParameters($view, $statusCode, $event);
 
         $response = $event->getResponse() ?? new Response();
@@ -200,7 +211,7 @@ class PrettyErrorScreenListener
             $response->setContent($this->twig->render($view, $parameters));
         } catch (Error) {
             $response->setStatusCode(500);
-            $response->setContent($this->twig->render('@ContaoCore/Error/error.html.twig', ['csp_handler' => $cspHandler]));
+            $response->setContent($this->twig->render('@Contao/error/general.html.twig', $parameters));
         }
 
         $cspHandler?->applyHeaders($response, $event->getRequest());

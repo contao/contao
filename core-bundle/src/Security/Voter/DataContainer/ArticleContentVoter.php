@@ -12,26 +12,33 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Security\Voter\DataContainer;
 
+use Contao\CoreBundle\DataContainer\DcaHierarchy;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\AccessDecisionManagerInterface;
 
 /**
+ * @phpstan-type Record array{
+ *     id: int,
+ *     type: string
+ * }
+ *
  * @internal
  */
 class ArticleContentVoter extends AbstractDynamicPtableVoter
 {
     /**
-     * @var array<int, array{id: int, type: string}|null>
+     * @var array<int, Record|null>
      */
     private array $pageMap = [];
 
     public function __construct(
         private readonly AccessDecisionManagerInterface $accessDecisionManager,
         private readonly Connection $connection,
+        DcaHierarchy $dcaHierarchy,
     ) {
-        parent::__construct($connection);
+        parent::__construct($dcaHierarchy);
     }
 
     public function reset(): void
@@ -65,12 +72,13 @@ class ArticleContentVoter extends AbstractDynamicPtableVoter
     }
 
     /**
-     * @return array{id: int, type: string}|null
+     * @return Record|null
      */
     private function getPage(int $articleId): array|null
     {
         if (!\array_key_exists($articleId, $this->pageMap)) {
-            $record = $this->connection->fetchAssociative('SELECT id, type FROM tl_page WHERE id=(SELECT pid FROM tl_article WHERE id=?)', [$articleId]);
+            /** @var Record|false $record */
+            $record = $this->connection->fetchAssociative('SELECT id, type FROM tl_page WHERE id = (SELECT pid FROM tl_article WHERE id = ?)', [$articleId]);
             $this->pageMap[$articleId] = false !== $record ? $record : null;
         }
 

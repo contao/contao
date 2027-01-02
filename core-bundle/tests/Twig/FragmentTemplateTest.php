@@ -30,15 +30,12 @@ class FragmentTemplateTest extends TestCase
         $template->set('foo', 'f');
         $template->set('bar', 42);
 
-        $template->baz = true;
-
         $this->assertSame(
-            ['foobar' => 'foobar', 'foo' => 'f', 'bar' => 42, 'baz' => true],
+            ['foobar' => 'foobar', 'foo' => 'f', 'bar' => 42],
             $template->getData(),
         );
 
         $this->assertSame('f', $template->get('foo'));
-        $this->assertSame('f', $template->foo);
 
         $this->assertTrue($template->has('bar'));
         $this->assertTrue(isset($template->bar));
@@ -61,71 +58,6 @@ class FragmentTemplateTest extends TestCase
 
         $template = $this->getFragmentTemplate($callback);
         $this->assertSame($returnedResponse, $template->getResponse($preBuiltResponse));
-    }
-
-    /**
-     * @dataProvider provideIllegalParentMethods
-     */
-    public function testDisallowsAccessOfParentMethods(string $method, array $args): void
-    {
-        $template = $this->getFragmentTemplate();
-
-        $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage(\sprintf('Calling the "%s()" function on a FragmentTemplate is not allowed. Set template data instead and optionally output it with getResponse().', $method));
-
-        $template->$method(...$args);
-    }
-
-    public function provideIllegalParentMethods(): iterable
-    {
-        $excluded = [
-            '__construct',
-            '__set',
-            '__get',
-            '__isset',
-            'once',
-            'setData',
-            'getData',
-            'setName',
-            'getName',
-            'getResponse',
-            'addCspSource',
-            'addCspHash',
-            'cspInlineStyle',
-            'cspInlineStyles',
-            'nonce',
-            'attr',
-            'attrs',
-        ];
-
-        $parent = (new \ReflectionClass(FragmentTemplate::class))->getParentClass();
-
-        foreach ($parent->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
-            if (\in_array($name = $method->getName(), $excluded, true)) {
-                continue;
-            }
-
-            $args = array_map(
-                function (\ReflectionParameter $parameter) {
-                    $type = $parameter->getType();
-
-                    if (!$type instanceof \ReflectionNamedType) {
-                        return null;
-                    }
-
-                    return match ($name = $type->getName()) {
-                        'bool' => false,
-                        'string' => '',
-                        'array' => [],
-                        /** @phpstan-ignore argument.templateType */
-                        default => $this->createMock($name),
-                    };
-                },
-                $method->getParameters(),
-            );
-
-            yield "accessing $name()" => [$name, $args];
-        }
     }
 
     private function getFragmentTemplate(\Closure|null $callback = null): FragmentTemplate

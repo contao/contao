@@ -38,12 +38,12 @@ class ContaoCacheWarmerTest extends TestCase
     {
         parent::setUp();
 
-        (new Filesystem())->mkdir([
+        new Filesystem()->mkdir([
             Path::join(self::getTempDir(), 'var/cache'),
             Path::join(self::getTempDir(), 'other'),
         ]);
 
-        $schemaProvider = $this->createMock(SchemaProvider::class);
+        $schemaProvider = $this->createStub(SchemaProvider::class);
         $schemaProvider
             ->method('createSchema')
             ->willReturn(new Schema())
@@ -51,14 +51,17 @@ class ContaoCacheWarmerTest extends TestCase
 
         $container = $this->getContainerWithContaoConfiguration($this->getTempDir());
         $container->set('contao.doctrine.schema_provider', $schemaProvider);
-        $container->set('database_connection', $this->createMock(Connection::class));
+        $container->set('database_connection', $this->createStub(Connection::class));
 
         System::setContainer($container);
     }
 
     protected function tearDown(): void
     {
-        (new Filesystem())->remove(Path::join($this->getTempDir(), 'var/cache/contao'));
+        new Filesystem()->remove([
+            Path::join($this->getTempDir(), 'var/cache/contao'),
+            Path::join($this->getTempDir(), 'var/build/contao'),
+        ]);
 
         unset($GLOBALS['TL_TEST'], $GLOBALS['TL_DCA'], $GLOBALS['TL_LANG'], $GLOBALS['TL_MIME']);
 
@@ -69,26 +72,23 @@ class ContaoCacheWarmerTest extends TestCase
 
     public function testCreatesTheCacheFolder(): void
     {
-        $parentCatalogue = $this->createMock(MessageCatalogueInterface::class);
+        $parentCatalogue = $this->createStub(MessageCatalogueInterface::class);
         $parentCatalogue
             ->method('getDomains')
             ->willReturn(['contao_tl_foobar'])
         ;
-
         $parentCatalogue
             ->method('getLocale')
             ->willReturn('en')
         ;
-
         $parentCatalogue
             ->method('all')
-            ->with('contao_tl_foobar')
-            ->willReturn(['tl_foobar.new.0' => 'Create new foobar'])
+            ->willReturnMap([['contao_tl_foobar', ['tl_foobar.new.0' => 'Create new foobar']]])
         ;
 
-        $catalogue = new MessageCatalogue($parentCatalogue, $this->mockContaoFramework(), $this->createMock(ResourceFinder::class));
+        $catalogue = new MessageCatalogue($parentCatalogue, $this->createContaoFrameworkStub(), $this->createStub(ResourceFinder::class));
 
-        $translator = $this->createMock(Translator::class);
+        $translator = $this->createStub(Translator::class);
         $translator
             ->method('getCatalogue')
             ->willReturn($catalogue)
@@ -101,7 +101,6 @@ class ContaoCacheWarmerTest extends TestCase
         $this->assertFileExists(Path::join($this->getTempDir(), 'var/cache/contao/config'));
         $this->assertFileExists(Path::join($this->getTempDir(), 'var/cache/contao/config/autoload.php'));
         $this->assertFileExists(Path::join($this->getTempDir(), 'var/cache/contao/config/config.php'));
-        $this->assertFileExists(Path::join($this->getTempDir(), 'var/cache/contao/config/templates.php'));
         $this->assertFileExists(Path::join($this->getTempDir(), 'var/cache/contao/config/available-language-files.php'));
         $this->assertFileExists(Path::join($this->getTempDir(), 'var/cache/contao/dca'));
         $this->assertFileExists(Path::join($this->getTempDir(), 'var/cache/contao/dca/tl_test.php'));
@@ -117,11 +116,6 @@ class ContaoCacheWarmerTest extends TestCase
         );
 
         $this->assertStringContainsString(
-            "'dummy' => 'templates'",
-            file_get_contents(Path::join($this->getTempDir(), 'var/cache/contao/config/templates.php')),
-        );
-
-        $this->assertStringContainsString(
             "\$GLOBALS['TL_DCA']['tl_test'] = [",
             file_get_contents(Path::join($this->getTempDir(), 'var/cache/contao/dca/tl_test.php')),
         );
@@ -132,7 +126,12 @@ class ContaoCacheWarmerTest extends TestCase
         );
 
         $this->assertStringContainsString(
-            "\$this->arrFields = array (\n  'id' => 'int(10) unsigned NOT NULL auto_increment',\n);",
+            "\$this->arrFields = array (\n  'id' => 'int(10) unsigned NOT NULL auto_increment',\n  'virtualTarget' => \n  array (\n    'type' => 'json',\n    'length' => 65535,\n    'notnull' => false,\n  ),\n);",
+            file_get_contents(Path::join($this->getTempDir(), 'var/cache/contao/sql/tl_test.php')),
+        );
+
+        $this->assertStringContainsString(
+            "\$this->arrVirtualTargets = array (\n  0 => 'virtualTarget',\n);\n\n\$this->arrVirtualFields = array (\n  'virtualField' => 'virtualTarget',\n);",
             file_get_contents(Path::join($this->getTempDir(), 'var/cache/contao/sql/tl_test.php')),
         );
 
@@ -142,6 +141,22 @@ class ContaoCacheWarmerTest extends TestCase
         $this->assertArrayHasKey('default', $langs['en']);
         $this->assertArrayHasKey('tl_test', $langs['en']);
         $this->assertArrayHasKey('tl_foobar', $langs['en']);
+    }
+
+    public function testWritesTheCacheIntoTheBuildDir(): void
+    {
+        $buildDir = Path::join($this->getTempDir(), 'var/build');
+
+        System::getContainer()->setParameter('kernel.build_dir', $buildDir);
+
+        $warmer = $this->getCacheWarmer();
+        $warmer->warmUp(Path::join($this->getTempDir(), 'var/cache'), $buildDir);
+
+        $this->assertFileExists(Path::join($this->getTempDir(), 'var/build/contao/config/config.php'));
+        $this->assertFileExists(Path::join($this->getTempDir(), 'var/build/contao/dca/tl_test.php'));
+        $this->assertFileExists(Path::join($this->getTempDir(), 'var/build/contao/languages/en/default.php'));
+        $this->assertFileExists(Path::join($this->getTempDir(), 'var/build/contao/sql/tl_test.php'));
+        $this->assertFileDoesNotExist(Path::join($this->getTempDir(), 'var/cache/contao'));
     }
 
     public function testIsAnOptionalWarmer(): void
@@ -159,13 +174,13 @@ class ContaoCacheWarmerTest extends TestCase
 
     public function testDoesNotCreateTheCacheFolderIfTheInstallationIsIncomplete(): void
     {
-        $connection = $this->createMock(Connection::class);
+        $connection = $this->createStub(Connection::class);
         $connection
             ->method('executeQuery')
             ->willThrowException(new \Exception())
         ;
 
-        $framework = $this->mockContaoFramework();
+        $framework = $this->createContaoFrameworkMock();
         $framework
             ->expects($this->never())
             ->method('initialize')
@@ -185,7 +200,6 @@ class ContaoCacheWarmerTest extends TestCase
             ->method('getDomains')
             ->willReturn(['contao_default'])
         ;
-
         $parentCatalogue
             ->expects($this->exactly(2))
             ->method('all')
@@ -193,9 +207,9 @@ class ContaoCacheWarmerTest extends TestCase
             ->willReturn(['MSC.goBack' => 'Foobar'])
         ;
 
-        $framework = $this->mockContaoFramework();
+        $framework = $this->createContaoFrameworkStub();
 
-        $finder = $this->createMock(Finder::class);
+        $finder = $this->createStub(Finder::class);
         $finder
             ->method('getIterator')
             ->willReturn(new \EmptyIterator())
@@ -220,17 +234,25 @@ class ContaoCacheWarmerTest extends TestCase
         $warmer = $this->getCacheWarmer(translator: $translator);
         $warmer->warmUp(Path::join($this->getTempDir(), 'var/cache'));
 
-        $this->assertStringContainsString(
-            "\n\$GLOBALS['TL_LANG']['MSC']['goBack'] = 'Foobar';",
-            file_get_contents(Path::join($this->getTempDir(), 'var/cache/contao/languages/en/default.php')),
+        $buffer = "// START of translation domain \"contao_default\"\n";
+        $buffer .= "\$GLOBALS['TL_LANG']['MSC']['goBack'] = 'Foobar';\n";
+        $buffer .= "// END of translation domain \"contao_default\"\n";
+
+        $this->assertSame(
+            "<?php\n\n".$buffer,
+            file_get_contents(Path::join($this->getTempDir(), 'var/cache/contao/languages/en-US/default.php')),
         );
+
+        $contents = file_get_contents(Path::join($this->getTempDir(), 'var/cache/contao/languages/en/default.php'));
+        $this->assertStringEndsWith("\n".$buffer, $contents);
+        $this->assertStringContainsString("\$GLOBALS['TL_LANG']['MSC']['first'] = 'This is the first source';", $contents);
     }
 
     private function getCacheWarmer(Connection|null $connection = null, ContaoFramework|null $framework = null, string $bundle = 'test-bundle', Translator|null $translator = null): ContaoCacheWarmer
     {
-        $connection ??= $this->createMock(Connection::class);
-        $framework ??= $this->mockContaoFramework();
-        $translator ??= $this->createMock(Translator::class);
+        $connection ??= $this->createStub(Connection::class);
+        $framework ??= $this->createContaoFrameworkStub();
+        $translator ??= $this->createStub(Translator::class);
 
         $fixtures = Path::join($this->getFixturesDir(), 'vendor/contao/'.$bundle.'/Resources/contao');
 
@@ -238,7 +260,7 @@ class ContaoCacheWarmerTest extends TestCase
         $finder = new ResourceFinder($fixtures);
         $locator = new FileLocator($fixtures);
 
-        $locales = $this->createMock(Locales::class);
+        $locales = $this->createStub(Locales::class);
         $locales
             ->method('getEnabledLocaleIds')
             ->willReturn(['en-US', 'en'])

@@ -40,7 +40,7 @@ class PageRoutingListener
             return '';
         }
 
-        return $this->twig->render('@ContaoCore/Backend/be_route_path.html.twig', [
+        return $this->twig->render('@Contao/backend/routing/path_widget.html.twig', [
             'path' => $this->getPathWithParameters($this->pageRegistry->getRoute($pageModel)),
         ]);
     }
@@ -63,8 +63,10 @@ class PageRoutingListener
         }
 
         $conflicts = [];
+
         $currentRoute = $this->pageRegistry->getRoute($currentPage);
         $currentUrl = $currentRoute->compile()->getStaticPrefix().$currentRoute->getUrlSuffix();
+
         $backendAdapter = $this->framework->getAdapter(Backend::class);
 
         foreach ($aliasPages as $aliasPage) {
@@ -96,17 +98,17 @@ class PageRoutingListener
             return '';
         }
 
-        return $this->twig->render('@ContaoCore/Backend/be_route_conflicts.html.twig', [
+        return $this->twig->render('@Contao/backend/routing/route_conflicts_widget.html.twig', [
             'conflicts' => $conflicts,
         ]);
     }
 
     private function getPathWithParameters(PageRoute $route): string
     {
-        $path = $route->getPath();
+        $path = StringUtil::specialchars($route->getPath());
 
         foreach ($route->getRequirements() as $name => $regexp) {
-            $path = preg_replace('/{!?('.preg_quote($name, '/').')}/', '{<span class="tl_tip" title="'.StringUtil::specialchars($regexp).'">$1</span>}', $path);
+            $path = preg_replace('/{!?('.preg_quote($name, '/').')}/', '{<span class="tl_tip" title="'.StringUtil::specialchars($regexp).'" data-contao--tooltips-target="content">$1</span>}', $path);
         }
 
         return $path;

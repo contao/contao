@@ -17,16 +17,15 @@ use Contao\CoreBundle\Routing\Page\PageRegistry;
 use Contao\CoreBundle\Routing\Page\RouteConfig;
 use Contao\System;
 use Contao\TestCase\FunctionalTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Routing\Route;
 
 class PageControllerTest extends FunctionalTestCase
 {
     private static array|null $lastImport = null;
 
-    /**
-     * @dataProvider getPageController
-     */
-    public function testResolvesPageController(array $fixtures, string $request, string|false|null $path, array $requirements, array $defaults): void
+    #[DataProvider('getPageController')]
+    public function testResolvesPageController(array $fixtures, string $request, false|string|null $path, array $requirements, array $defaults): void
     {
         $_SERVER['REQUEST_URI'] = $request;
         $_SERVER['HTTP_HOST'] = 'example.com';
@@ -45,7 +44,7 @@ class PageControllerTest extends FunctionalTestCase
         $pathRegex = null;
 
         if (\is_string($path) && str_starts_with($path, '/')) {
-            $compiledRoute = (new Route($path, $defaults, $requirements))->compile();
+            $compiledRoute = new Route($path, $defaults, $requirements)->compile();
             $pathRegex = $compiledRoute->getRegex();
         }
 
@@ -63,10 +62,10 @@ class PageControllerTest extends FunctionalTestCase
 
     public static function getPageController(): iterable
     {
-        foreach (['/test', '/test/5', '/test/5/abc'] as $request) {
-            foreach ([true, false] as $withDefault) {
-                foreach ([true, false] as $withSuffix) {
-                    foreach ([true, false] as $withAlias) {
+        foreach ([true, false] as $withSuffix) {
+            foreach ([true, false] as $withAlias) {
+                foreach (['/test', '/test/5', '/test/5/abc'] as $request) {
+                    foreach ([true, false] as $withDefault) {
                         $description = \sprintf(
                             'Request: %s, withDefault: %s, withSuffix: %s, withAlias: %s',
                             $request,
@@ -98,7 +97,7 @@ class PageControllerTest extends FunctionalTestCase
         self::$lastImport = $fileNames;
 
         static::loadFixtures(array_map(
-            static fn ($file) => __DIR__.'/../Fixtures/Functional/PageController/'.$file.'.yaml',
+            static fn ($file) => __DIR__.'/../Fixtures/functional/page-controller/'.$file.'.yaml',
             $fileNames,
         ));
     }

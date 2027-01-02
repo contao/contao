@@ -10,6 +10,8 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\String\HtmlAttributes;
+
 /**
  * Provide methods to handle radio buttons.
  *
@@ -39,7 +41,6 @@ class RadioButton extends Widget
 		parent::__construct($arrAttributes);
 
 		$this->preserveTags = true;
-		$this->decodeEntities = true;
 	}
 
 	/**
@@ -130,14 +131,14 @@ class RadioButton extends Widget
 		foreach ($arrAllOptions as $i=>$arrOption)
 		{
 			$arrOptions[] = \sprintf(
-				'<input type="radio" name="%s" id="opt_%s" class="tl_radio" value="%s"%s%s data-action="focus->contao--scroll-offset#store"> <label for="opt_%s">%s</label>',
+				'<span><input type="radio" name="%s" id="opt_%s" class="tl_radio" value="%s"%s%s> <label for="opt_%s">%s</label></span>',
 				$this->strName,
 				$this->strId . '_' . $i,
 				self::specialcharsValue($arrOption['value'] ?? ''),
 				$this->isChecked($arrOption),
-				$this->getAttributes(),
+				(new HtmlAttributes($this->getAttributes()))->add('data-action', 'focus->contao--scroll-offset#store'),
 				$this->strId . '_' . $i,
-				$arrOption['label'] ?? null
+				System::getContainer()->get('contao.html_sanitizer')->sanitizeFor('label', $arrOption['label'] ?? ''),
 			);
 		}
 
@@ -155,7 +156,7 @@ class RadioButton extends Widget
 			$this->strLabel,
 			$this->mandatory ? '<span class="mandatory">*</span>' : '',
 			$this->xlabel,
-			implode('<br>', $arrOptions),
+			implode(' ', $arrOptions),
 			$this->wizard
 		);
 	}

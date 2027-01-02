@@ -9,21 +9,21 @@
         <source>Please enter the layout title.</source>
         <target>Lütfen yerleşim başlığını yazın.</target>
       </trans-unit>
-      <trans-unit id="tl_layout.fallback.0">
-        <source>Default layout</source>
-        <target>Varsayılan yerleşim</target>
+      <trans-unit id="tl_layout.type.0">
+        <source>Layout type</source>
+        <target>Yerleşim türü</target>
       </trans-unit>
-      <trans-unit id="tl_layout.fallback.1">
-        <source>Make the layout the default layout.</source>
-        <target>Bu yerleşimi varsayılan yapar.</target>
+      <trans-unit id="tl_layout.type.1">
+        <source>Here you can select the layout type.</source>
+        <target>Buradan yerleşim türünü seçebilirsiniz.</target>
       </trans-unit>
       <trans-unit id="tl_layout.rows.0">
         <source>Rows</source>
-        <target>Satır sayısı</target>
+        <target>Sütun sayısı</target>
       </trans-unit>
       <trans-unit id="tl_layout.rows.1">
         <source>Please choose the number of rows.</source>
-        <target>Lütfen satır sayısını seçin.</target>
+        <target>Lütfen sütun sayısını seçin.</target>
       </trans-unit>
       <trans-unit id="tl_layout.1rw.0">
         <source>Main row only</source>
@@ -39,7 +39,7 @@
       </trans-unit>
       <trans-unit id="tl_layout.2rwh.1">
         <source>Show a header above the main row.</source>
-        <target>Etkinleştirildiğinde, ana satırın üzerinde bir üst bilgi görüntülenir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, ana satırın üzerinde bir üst bilgi görüntülenir.</target>
       </trans-unit>
       <trans-unit id="tl_layout.2rwf.0">
         <source>Main row and footer</source>
@@ -47,7 +47,7 @@
       </trans-unit>
       <trans-unit id="tl_layout.2rwf.1">
         <source>Show a footer below the main row.</source>
-        <target>Etkinleştirildiğinde, ana satırın altında bir alt bilgi görüntülenir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, ana satırın altında bir alt bilgi görüntülenir.</target>
       </trans-unit>
       <trans-unit id="tl_layout.3rw.0">
         <source>Header, main row and footer</source>
@@ -55,7 +55,7 @@
       </trans-unit>
       <trans-unit id="tl_layout.3rw.1">
         <source>Show a header above and a footer below the main row.</source>
-        <target>Etkinleştirildiğinde, ana satırın üzerinde bir üst bilgi ve altında bir alt bilgi görüntülenir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, ana satırın üzerinde bir üst bilgi ve altında bir alt bilgi görüntülenir.</target>
       </trans-unit>
       <trans-unit id="tl_layout.headerHeight.0">
         <source>Header height</source>
@@ -87,7 +87,7 @@
       </trans-unit>
       <trans-unit id="tl_layout.1cl.1">
         <source>Show only one column.</source>
-        <target>Etkinleştirildiğinde, yalnızca bir sütun görüntülenir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, yalnızca bir sütun görüntülenir.</target>
       </trans-unit>
       <trans-unit id="tl_layout.2cll.0">
         <source>Left and main column</source>
@@ -95,7 +95,7 @@
       </trans-unit>
       <trans-unit id="tl_layout.2cll.1">
         <source>Show two columns with the main column on the right side.</source>
-        <target>Etkinleştirildiğinde, ana sütun sağda olacak şekilde iki sütun görüntülenir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, ana sütun sağda olacak şekilde iki sütun görüntülenir.</target>
       </trans-unit>
       <trans-unit id="tl_layout.2clr.0">
         <source>Main and right column</source>
@@ -103,7 +103,7 @@
       </trans-unit>
       <trans-unit id="tl_layout.2clr.1">
         <source>Show two columns with the main column on the left side.</source>
-        <target>Etkinleştirildiğinde, ana sütun solda olacak şekilde iki sütun görüntülenir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, ana sütun solda olacak şekilde iki sütun görüntülenir.</target>
       </trans-unit>
       <trans-unit id="tl_layout.3cl.0">
         <source>Main, left and right column</source>
@@ -111,7 +111,7 @@
       </trans-unit>
       <trans-unit id="tl_layout.3cl.1">
         <source>Show three columns with the main column in the middle.</source>
-        <target>Etkinleştirildiğinde, ana sütun ortada olacak şekilde üç sütun görüntülenir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, ana sütun ortada olacak şekilde üç sütun görüntülenir.</target>
       </trans-unit>
       <trans-unit id="tl_layout.widthLeft.0">
         <source>Left column width</source>
@@ -175,7 +175,7 @@
       </trans-unit>
       <trans-unit id="tl_layout.reset.css.1">
         <source>Removes the inconsistent default styling of HTML elements in different browsers.</source>
-        <target>Etkinleştirildiğinde, farklı tarayıcılardaki tutarsız varsayılan HTML bileşeni biçimlendirmeleri kaldırılır.</target>
+        <target>Bu seçenek etkinleştirildiğinde, farklı tarayıcılardaki tutarsız varsayılan HTML bileşeni biçimlendirmeleri kaldırılır.</target>
       </trans-unit>
       <trans-unit id="tl_layout.form.css.0">
         <source>Basic forms</source>
@@ -183,7 +183,7 @@
       </trans-unit>
       <trans-unit id="tl_layout.form.css.1">
         <source>Adds basic form elements and buttons formatting.</source>
-        <target>Etkinleştirildiğinde, temel form bileşenleri ve düğme biçimlendirmeleri eklenir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, temel form bileşenleri ve düğme biçimlendirmeleri eklenir.</target>
       </trans-unit>
       <trans-unit id="tl_layout.icons.css.0">
         <source>Basic icons</source>
@@ -191,7 +191,7 @@
       </trans-unit>
       <trans-unit id="tl_layout.icons.css.1">
         <source>Adds basic mime icons for downloads and enclosures.</source>
-        <target>Etkinleştirildiğinde, indirmeler ve dosyalar için temel MIME simgeleri eklenir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, indirmeler ve zarflar için temel MIME simgeleri eklenir.</target>
       </trans-unit>
       <trans-unit id="tl_layout.external.0">
         <source>External style sheets</source>
@@ -207,7 +207,7 @@
       </trans-unit>
       <trans-unit id="tl_layout.combineScripts.1">
         <source>Combine the .css and .js files (recommended).</source>
-        <target>Etkinleştirildiğinde, .css ve .js dosyaları birleştirilir (önerilir).</target>
+        <target>Bu seçenek etkinleştirildiğinde, .css ve .js dosyaları birleştirilir (önerilir).</target>
       </trans-unit>
       <trans-unit id="tl_layout.lightboxSize.0">
         <source>Lightbox image size</source>
@@ -226,12 +226,12 @@
         <target>Buradan varsayılan piksel yoğunluklarını belirtebilirsiniz &lt;em&gt;1x, 1.5x, 2x&lt;/em&gt; gibi.</target>
       </trans-unit>
       <trans-unit id="tl_layout.modules.0">
-        <source>Included modules</source>
-        <target>Katılacak modüller</target>
+        <source>Included elements</source>
+        <target>Katılan bileşenler</target>
       </trans-unit>
       <trans-unit id="tl_layout.modules.1">
-        <source>If JavaScript is disabled, make sure to save your changes before modifying the order.</source>
-        <target>JavaScript etkisizleştirilmişse, sıralamayı değiştirmeden önce değişikliklerinizi kaydettiğinizden emin olun.</target>
+        <source>Here you can assign front end modules and content elements to the layout.</source>
+        <target>Buradan yerleşime ön yüz modülleri ve içerik bileşenleri ekleyebilirsiniz.</target>
       </trans-unit>
       <trans-unit id="tl_layout.template.0">
         <source>Page template</source>
@@ -247,7 +247,7 @@
       </trans-unit>
       <trans-unit id="tl_layout.minifyMarkup.1">
         <source>Minify the HTML markup before it is sent to the browser.</source>
-        <target>Etkinleştirildiğinde, HTML markup kodu tarayıcıya gönderilmeden önce küçültülür.</target>
+        <target>Bu seçenek etkinleştirildiğinde, HTML markup kodu tarayıcıya gönderilmeden önce küçültülür.</target>
       </trans-unit>
       <trans-unit id="tl_layout.cssClass.0">
         <source>Body class</source>
@@ -295,7 +295,7 @@
       </trans-unit>
       <trans-unit id="tl_layout.addJQuery.1">
         <source>Include the jQuery library in the layout.</source>
-        <target>Etkinleştirildiğinde, yerleşime jQuery kitaplığı eklenir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, yerleşime jQuery kitaplığı eklenir.</target>
       </trans-unit>
       <trans-unit id="tl_layout.jquery.0">
         <source>jQuery templates</source>
@@ -311,7 +311,7 @@
       </trans-unit>
       <trans-unit id="tl_layout.addMooTools.1">
         <source>Include the MooTools library in the layout.</source>
-        <target>Etkinleştirildiğinde, yerleşime MooTools kitaplığı eklenir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, yerleşime MooTools kitaplığı eklenir.</target>
       </trans-unit>
       <trans-unit id="tl_layout.mootools.0">
         <source>MooTools templates</source>
@@ -378,12 +378,12 @@
         <target>Lütfen sayfanın hizalamasını seçin.</target>
       </trans-unit>
       <trans-unit id="tl_layout.title_legend">
-        <source>Title</source>
-        <target>Başlık</target>
+        <source>Title and type</source>
+        <target>Başlık ve tür</target>
       </trans-unit>
       <trans-unit id="tl_layout.header_legend">
         <source>Rows</source>
-        <target>Satır sayısı</target>
+        <target>Sütun sayısı</target>
       </trans-unit>
       <trans-unit id="tl_layout.column_legend">
         <source>Columns</source>
@@ -406,8 +406,8 @@
         <target>Akışlar</target>
       </trans-unit>
       <trans-unit id="tl_layout.modules_legend">
-        <source>Front end modules</source>
-        <target>Ön yüz modülleri</target>
+        <source>Include settings</source>
+        <target>Katma ayarları</target>
       </trans-unit>
       <trans-unit id="tl_layout.expert_legend">
         <source>Expert settings</source>
@@ -429,6 +429,14 @@
         <source>MooTools</source>
         <target>MooTools</target>
       </trans-unit>
+      <trans-unit id="tl_layout.modern">
+        <source>Twig layout with slots</source>
+        <target>Yerleşim aralıklarla dallandırılsın</target>
+      </trans-unit>
+      <trans-unit id="tl_layout.default">
+        <source>Default layout</source>
+        <target>Varsayılan yerleşim</target>
+      </trans-unit>
       <trans-unit id="tl_layout.html5">
         <source>HTML</source>
         <target>HTML</target>
@@ -445,33 +453,37 @@
         <source>Matomo</source>
         <target>Matomo</target>
       </trans-unit>
-      <trans-unit id="tl_layout.new.0">
-        <source>New</source>
-        <target>Yeni</target>
-      </trans-unit>
       <trans-unit id="tl_layout.new.1">
         <source>Create a new page layout</source>
         <target>Yeni bir sayfa yerleşimi ekle</target>
       </trans-unit>
-      <trans-unit id="tl_layout.show">
+      <trans-unit id="tl_layout.show.1">
         <source>Show the details of page layout ID %s</source>
         <target>%s kimlikli sayfa yerleşiminin ayrıntılarını görüntüle</target>
       </trans-unit>
-      <trans-unit id="tl_layout.edit">
+      <trans-unit id="tl_layout.versions.1">
+        <source>Show the versions of page layout ID %s</source>
+        <target>%s kimlikli sayfa yerleşiminin sürümlerini görüntüle</target>
+      </trans-unit>
+      <trans-unit id="tl_layout.edit.1">
         <source>Edit page layout ID %s</source>
         <target>%s kimlikli sayfa yerleşimini düzenle</target>
       </trans-unit>
-      <trans-unit id="tl_layout.copy">
-        <source>Duplicate page layout ID %s</source>
+      <trans-unit id="tl_layout.copy.1">
+        <source>Copy page layout ID %s</source>
         <target>%s kimlikli sayfa yerleşimini kopyala</target>
       </trans-unit>
-      <trans-unit id="tl_layout.cut">
+      <trans-unit id="tl_layout.cut.1">
         <source>Move page layout ID %s</source>
         <target>%s kimlikli sayfa yerleşimini taşı</target>
       </trans-unit>
-      <trans-unit id="tl_layout.delete">
+      <trans-unit id="tl_layout.delete.1">
         <source>Delete page layout ID %s</source>
         <target>%s kimlikli sayfa yerleşimini sil</target>
+      </trans-unit>
+      <trans-unit id="tl_layout.tableLabel">
+        <source>Layout</source>
+        <target>Yerleşim</target>
       </trans-unit>
     </body>
   </file>

@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\Util\DeprecationHelper;
 use Contao\Model\Collection;
 
 /**
@@ -21,6 +22,9 @@ use Contao\Model\Collection;
  * @property string $typePrefix
  * @property string $hl
  * @property string $attributes
+ *
+ * @deprecated extending from Hybrid is deprecated since Contao 6.0 and will no
+ *             longer work in Contao 7; use a fragment controller instead
  */
 abstract class Hybrid extends Frontend
 {
@@ -77,9 +81,12 @@ abstract class Hybrid extends Frontend
 	 *
 	 * @param ContentModel|FormModel|ModuleModel $objElement
 	 * @param string                             $strColumn
+	 * @param string|null                        $strTypePrefix
 	 */
-	public function __construct($objElement, $strColumn='main')
+	public function __construct($objElement, $strColumn='main', $strTypePrefix=null)
 	{
+		DeprecationHelper::triggerIfObjectFromOutside('contao/core-bundle', '6.0', 'Extending from Hybrid is deprecated and will no longer work in Contao 7. Use a fragment controller instead.');
+
 		parent::__construct();
 
 		// Store the parent element (see #4556)
@@ -149,7 +156,15 @@ abstract class Hybrid extends Frontend
 		}
 
 		$this->cssID = $cssID;
-		$this->typePrefix = $objElement->typePrefix;
+
+		if ($this->typePrefix = $objElement->typePrefix)
+		{
+			trigger_deprecation('contao/core-bundle', '5.6', 'Passing the "typePrefix" via the model is deprecated and will no longer work in Contao 7. Pass the prefix via the constructor instead.');
+		}
+		else
+		{
+			$this->typePrefix = $strTypePrefix ?? ($this->objParent instanceof ModuleModel ? 'mod_' : 'ce_');
+		}
 
 		$arrHeadline = StringUtil::deserialize($objElement->headline);
 		$this->headline = \is_array($arrHeadline) ? $arrHeadline['value'] ?? '' : $arrHeadline;
@@ -231,7 +246,7 @@ abstract class Hybrid extends Frontend
 
 		$this->Template->style = !empty($this->arrStyle) ? implode(' ', $this->arrStyle) : '';
 		$this->Template->class = trim($this->typePrefix . $this->strKey . ' ' . ($this->cssID[1] ?? ''));
-		$this->Template->cssID = !empty($this->cssID[0]) ? ' id="' . $this->cssID[0] . '"' : '';
+		$this->Template->cssID = !empty($this->cssID[0]) ? ' id="' . StringUtil::specialchars($this->cssID[0]) . '"' : '';
 
 		$this->Template->inColumn = $this->strColumn;
 
@@ -253,7 +268,7 @@ abstract class Hybrid extends Frontend
 		// Tag the hybrid
 		if ($this->objModel !== null)
 		{
-			System::getContainer()->get('contao.cache.entity_tags')->tagWithModelInstance($this->objModel);
+			System::getContainer()->get('contao.cache.tag_manager')->tagWithModelInstance($this->objModel);
 		}
 
 		return $this->Template->parse();

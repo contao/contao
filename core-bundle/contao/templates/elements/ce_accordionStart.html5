@@ -1,9 +1,0 @@
-
-<section class="<?= $this->class ?> ce_accordion block"<?= $this->cssID ?><?php if ($this->style): ?> style="<?= $this->style ?>"<?php endif; ?>>
-
-  <div<?= $this->attrs()->addClass($this->toggler)->addStyle($this->headlineStyle) ?>>
-    <?= $this->headline ?>
-  </div>
-
-  <div class="<?= $this->accordion ?>">
-    <div>

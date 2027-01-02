@@ -15,7 +15,7 @@
       </trans-unit>
       <trans-unit id="tl_preview_link.showUnpublished.1">
         <source>Show unpublished pages and elements when sharing this link.</source>
-        <target>Etkinleştirildiğinde, bu bağlantı paylaşılırken yayınlanmamış sayfa ve bileşenler görüntülenir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, bu bağlantı paylaşılırken yayınlanmamış sayfa ve bileşenler görüntülenir.</target>
       </trans-unit>
       <trans-unit id="tl_preview_link.restrictToUrl.0">
         <source>Restrict access to specified URL</source>
@@ -23,7 +23,7 @@
       </trans-unit>
       <trans-unit id="tl_preview_link.restrictToUrl.1">
         <source>Allow access only to the specified URL instead of the entire website.</source>
-        <target>Etkinleştirildiğinde, tüm site yerine yalnızca belirtilen adrese erişilmesine izin verilir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, tüm site yerine yalnızca belirtilen adrese erişilmesine izin verilir.</target>
       </trans-unit>
       <trans-unit id="tl_preview_link.createdAt.0">
         <source>Created at</source>
@@ -55,15 +55,15 @@
       </trans-unit>
       <trans-unit id="tl_preview_link.published.1">
         <source>Activate the link for sharing.</source>
-        <target>Etkinleştirildiğinde, bağlantı paylaşımı etkinleştirilir.</target>
+        <target>Bu seçenek etkinleştirildiğinde, bağlantı paylaşımı etkinleştirilir.</target>
       </trans-unit>
       <trans-unit id="tl_preview_link.share.0">
         <source>Copy to clipboard</source>
         <target>Panoya kopyala</target>
       </trans-unit>
       <trans-unit id="tl_preview_link.share.1">
-        <source>Copy the preview link ID %s to your clipboard.</source>
-        <target>%s kimlikli ön izleme bağlantısını panoya kopyalar.</target>
+        <source>Copy the preview link ID %s to your clipboard</source>
+        <target>%s kimlikli ön izleme bağlantısını panoya kopyala</target>
       </trans-unit>
       <trans-unit id="tl_preview_link.url_legend">
         <source>Target URL</source>
@@ -104,6 +104,42 @@
       <trans-unit id="tl_preview_link.hintExpired">
         <source>This preview link has expired and can no longer be shared.</source>
         <target>Ön izleme bağlantısının geçerlilik süresi geçmiş olduğundan artık paylaşılamaz.</target>
+      </trans-unit>
+      <trans-unit id="tl_preview_link.show.1">
+        <source>Show the details of preview link ID %s</source>
+        <target>%s kimlikli ön izleme bağlantısının ayrıntılarını görüntüle</target>
+      </trans-unit>
+      <trans-unit id="tl_preview_link.versions.1">
+        <source>Show the versions of preview link ID %s</source>
+        <target>%s kimlikli ön izleme bağlantısının sürümlerini görüntüle</target>
+      </trans-unit>
+      <trans-unit id="tl_preview_link.edit.1">
+        <source>Edit preview link ID %s</source>
+        <target>%s kimlikli ön izleme bağlantısını düzenle</target>
+      </trans-unit>
+      <trans-unit id="tl_preview_link.delete.1">
+        <source>Delete preview link ID %s</source>
+        <target>%s kimlikli ön izleme bağlantısını sil</target>
+      </trans-unit>
+      <trans-unit id="tl_preview_link.toggle.0">
+        <source>Enable/disable preview link</source>
+        <target>Ön izleme bağlantısını etkinleştir/etkisizleştir</target>
+      </trans-unit>
+      <trans-unit id="tl_preview_link.toggle.1">
+        <source>Disable preview link ID %s</source>
+        <target>%s kimlikli ön izleme bağlantısını etkisizleştir</target>
+      </trans-unit>
+      <trans-unit id="tl_preview_link.toggle.2">
+        <source>Enable preview link ID %s</source>
+        <target>%s kimlikli ön izleme bağlantısını etkinleştir</target>
+      </trans-unit>
+      <trans-unit id="tl_preview_link.toggle.3">
+        <source>Disable</source>
+        <target>Etkisizleştir</target>
+      </trans-unit>
+      <trans-unit id="tl_preview_link.toggle.4">
+        <source>Enable</source>
+        <target>Etkinleştir</target>
       </trans-unit>
     </body>
   </file>

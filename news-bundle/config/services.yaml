@@ -7,6 +7,10 @@ services:
             calls:
                 - [setFramework, ['@contao.framework']]
 
+        Contao\CoreBundle\EventListener\Widget\AbstractTitleTagCallback:
+            calls:
+                - [setContainer, ['@Psr\Container\ContainerInterface']]
+
     contao_news.controller.page.news_feed:
         class: Contao\NewsBundle\Controller\Page\NewsFeedController
         arguments:
@@ -25,11 +29,22 @@ services:
         arguments:
             - '@contao.framework'
             - '@contao.routing.content_url_generator'
+            - '@twig'
+            - '@contao.html_sanitizer'
 
-    contao_news.listener.data_container.default_feed_base:
-        class: Contao\NewsBundle\EventListener\DataContainer\DefaultFeedBaseListener
+    contao_news.listener.add_feeds_from_layout:
+        class: Contao\NewsBundle\EventListener\AddFeedsFromLayoutListener
         arguments:
-            - '@request_stack'
+            - '@contao.framework'
+            - '@contao.routing.content_url_generator'
+            - '@contao.routing.response_context_accessor'
+
+    contao_news.listener.data_container.default_user_id:
+        class: Contao\CoreBundle\EventListener\DataContainer\DefaultUserIdListener
+        arguments:
+            - '@security.helper'
+        tags:
+            - { name: contao.callback, table: tl_news, target: fields.author.default }
 
     contao_news.listener.data_container.layout_feed_options:
         class: Contao\NewsBundle\EventListener\DataContainer\LayoutFeedOptionsListener
@@ -59,12 +74,6 @@ services:
         tags:
             - { name: contao.callback, table: tl_news, target: config.onbeforesubmit }
 
-    contao_news.listener.generate_page:
-        class: Contao\NewsBundle\EventListener\GeneratePageListener
-        arguments:
-            - '@contao.framework'
-            - '@contao.routing.content_url_generator'
-
     contao_news.listener.news_feed:
         class: Contao\NewsBundle\EventListener\NewsFeedListener
         arguments:
@@ -73,7 +82,7 @@ services:
             - '@contao.routing.content_url_generator'
             - '@contao.insert_tag.parser'
             - '%kernel.project_dir%'
-            - '@contao.cache.entity_tags'
+            - '@contao.cache.tag_manager'
             - '%kernel.charset%'
             - '@security.helper'
 
@@ -88,7 +97,7 @@ services:
         arguments:
             - '@contao.framework'
             - '@contao.data_container.dca_url_analyzer'
-            - '@database_connection'
+            - '@contao.data_container.dca_hierarchy'
 
     contao_news.listener.sitemap:
         class: Contao\NewsBundle\EventListener\SitemapListener
@@ -96,18 +105,10 @@ services:
             - '@contao.framework'
             - '@security.helper'
             - '@contao.routing.content_url_generator'
+            - '@contao.data_container.dca_hierarchy'
 
-    contao_news.migration.feed:
-        class: Contao\NewsBundle\Migration\FeedMigration
-        arguments:
-            - '@database_connection'
-            - '@filesystem'
-            - '%contao.web_dir%'
-
-    contao_news.migration.keep_canonical:
-        class: Contao\NewsBundle\Migration\KeepCanonicalMigration
-        arguments:
-            - '@database_connection'
+    contao_news.listener.title_tag:
+        class: Contao\NewsBundle\EventListener\TitleTagListener
 
     contao_news.picker.news_provider:
         class: Contao\NewsBundle\Picker\NewsPickerProvider
@@ -137,3 +138,4 @@ services:
         arguments:
             - '@security.access.decision_manager'
             - '@database_connection'
+            - '@contao.data_container.dca_hierarchy'

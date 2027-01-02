@@ -30,7 +30,7 @@ class CsrfTokenCookieSubscriberTest extends TestCase
 {
     public function testInitializesTheStorage(): void
     {
-        $token = (new UriSafeTokenGenerator())->generateToken();
+        $token = new UriSafeTokenGenerator()->generateToken();
         $request = Request::create('https://foobar.com');
 
         $request->cookies = new InputBag([
@@ -56,7 +56,7 @@ class CsrfTokenCookieSubscriberTest extends TestCase
 
     public function testDoesNotInitializeTheStorageUponSubrequests(): void
     {
-        $requestEvent = $this->createMock(RequestEvent::class);
+        $requestEvent = $this->createStub(RequestEvent::class);
         $requestEvent
             ->method('isMainRequest')
             ->willReturn(false)
@@ -131,6 +131,7 @@ class CsrfTokenCookieSubscriberTest extends TestCase
     public function testDoesNotAddTheTokenCookiesToTheResponseIfTheyAlreadyExist(): void
     {
         $request = Request::create('https://foobar.com');
+
         $request->cookies = new InputBag([
             'csrf_foo' => 'bar',
             'unrelated-cookie' => 'to-activate-csrf',
@@ -155,7 +156,7 @@ class CsrfTokenCookieSubscriberTest extends TestCase
     {
         $session = new Session(new MockArraySessionStorage());
         $session->set('foobar', 'foobaz'); // This starts the session
-        $session->remove('foobar'); // This removes the value but the session remains started
+        $session->remove('foobar'); // This removes the value, but the session remains started
 
         $request = Request::create('https://foobar.com');
         $request->setSession($session);
@@ -202,7 +203,8 @@ class CsrfTokenCookieSubscriberTest extends TestCase
         $tokenStorage = new MemoryTokenStorage();
         $tokenStorage->initialize(['tokenName' => 'tokenValue']);
 
-        $response = new Response('',
+        $response = new Response(
+            '',
             200,
             ['Content-Type' => 'text/html', 'Content-Length' => 1234],
         );
@@ -234,7 +236,7 @@ class CsrfTokenCookieSubscriberTest extends TestCase
         ;
 
         $responseEvent = new ResponseEvent(
-            $this->createMock(Kernel::class),
+            $this->createStub(Kernel::class),
             new Request(),
             HttpKernelInterface::MAIN_REQUEST,
             new Response(),
@@ -250,7 +252,7 @@ class CsrfTokenCookieSubscriberTest extends TestCase
             $request = new Request();
         }
 
-        return new RequestEvent($this->createMock(Kernel::class), $request, HttpKernelInterface::MAIN_REQUEST);
+        return new RequestEvent($this->createStub(Kernel::class), $request, HttpKernelInterface::MAIN_REQUEST);
     }
 
     public function getResponseEvent(Request|null $request = null, Response|null $response = null): ResponseEvent
@@ -263,6 +265,6 @@ class CsrfTokenCookieSubscriberTest extends TestCase
             $response = new Response();
         }
 
-        return new ResponseEvent($this->createMock(Kernel::class), $request, HttpKernelInterface::MAIN_REQUEST, $response);
+        return new ResponseEvent($this->createStub(Kernel::class), $request, HttpKernelInterface::MAIN_REQUEST, $response);
     }
 }

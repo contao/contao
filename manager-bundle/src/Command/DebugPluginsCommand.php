@@ -194,6 +194,7 @@ class DebugPluginsCommand extends Command
                     $config->loadInProduction() && $config->loadInDevelopment() => 'All',
                     $config->loadInProduction() => 'Production',
                     $config->loadInDevelopment() => 'Development',
+                    default => 'None',
                 },
             ];
 
@@ -209,6 +210,9 @@ class DebugPluginsCommand extends Command
         return Command::SUCCESS;
     }
 
+    /**
+     * @return array{string, BundlePluginInterface}|null
+     */
     private function findPlugin(string $name): array|null
     {
         $plugins = $this->kernel->getPluginLoader()->getInstances();

@@ -12,17 +12,22 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Cron;
 
-use Contao\Config;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsCronJob;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Types\Types;
+use Symfony\Component\Clock\ClockInterface;
+use Symfony\Component\Clock\NativeClock;
 
 class PurgeExpiredDataCron
 {
     public function __construct(
         private readonly ContaoFramework $framework,
         private readonly Connection $connection,
+        private readonly ClockInterface $clock = new NativeClock(),
+        private readonly int $undoPeriod = 2592000,
+        private readonly int $versionPeriod = 7776000,
+        private readonly int $logPeriod = 604800,
     ) {
     }
 
@@ -31,11 +36,9 @@ class PurgeExpiredDataCron
     {
         $this->framework->initialize();
 
-        $config = $this->framework->getAdapter(Config::class);
-
-        $this->cleanTable('tl_undo', (int) $config->get('undoPeriod'));
-        $this->cleanTable('tl_log', (int) $config->get('logPeriod'));
-        $this->cleanTable('tl_version', (int) $config->get('versionPeriod'));
+        $this->cleanTable('tl_undo', $this->undoPeriod);
+        $this->cleanTable('tl_log', $this->logPeriod);
+        $this->cleanTable('tl_version', $this->versionPeriod);
     }
 
     private function cleanTable(string $table, int $period): void
@@ -46,7 +49,7 @@ class PurgeExpiredDataCron
 
         $this->connection->executeStatement(
             "DELETE FROM $table WHERE tstamp < :tstamp",
-            ['tstamp' => time() - $period],
+            ['tstamp' => $this->clock->now()->getTimestamp() - $period],
             ['tstamp' => Types::INTEGER],
         );
     }

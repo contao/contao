@@ -72,6 +72,7 @@ class TemplateOptionsListener
             ->identifier((string) $identifier)
             ->extension('html.twig')
             ->withVariants()
+            ->excludePartials()
             ->asTemplateOptions()
         ;
 
@@ -85,7 +86,7 @@ class TemplateOptionsListener
             $guessedType = $legacyPrefix.$type;
 
             if (isset($this->filesystemLoader->getInheritanceChains()[$guessedType])) {
-                $help = \sprintf('In case you wanted to use the legacy type "%s", define it explicitly in the "template" property of your controller\'s service tag/attribute.', $guessedType);
+                $help = \sprintf('In case you wanted to use the legacy type "%s", define it explicitly in the "template" property of your controller’s service tag/attribute.', $guessedType);
             } else {
                 $help = 'Did you forget to create the default template?';
             }
@@ -134,6 +135,8 @@ class TemplateOptionsListener
 
     /**
      * Uses the reflection API to return the default template from a legacy class.
+     *
+     * @param class-string $legacyProxyClass
      */
     private function getLegacyDefaultIdentifier(string|null $type, string|null $legacyProxyClass): string|null
     {
@@ -147,7 +150,7 @@ class TemplateOptionsListener
             return null;
         }
 
-        $properties = (new \ReflectionClass($class))->getDefaultProperties();
+        $properties = new \ReflectionClass($class)->getDefaultProperties();
 
         return $properties['strTemplate'] ?? null;
     }
@@ -170,7 +173,7 @@ class TemplateOptionsListener
     private function getCommonOverrideAllType(DataContainer $dc): string|null
     {
         $affectedIds = $this->requestStack->getSession()->all()['CURRENT']['IDS'] ?? [];
-        $table = $this->connection->quoteIdentifier($dc->table);
+        $table = $this->connection->quoteSingleIdentifier($dc->table);
 
         $result = $this->connection->executeQuery(
             "SELECT type FROM $table WHERE id IN (?) GROUP BY type LIMIT 2",

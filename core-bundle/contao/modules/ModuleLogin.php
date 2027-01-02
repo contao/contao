@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\Controller\ContentElement\LoginController;
 use Nyholm\Psr7\Uri;
 use Scheb\TwoFactorBundle\Security\Authentication\Exception\InvalidTwoFactorCodeException;
 use Scheb\TwoFactorBundle\Security\TwoFactor\Event\TwoFactorAuthenticationEvent;
@@ -19,8 +20,13 @@ use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthenticationException;
 use Symfony\Component\Security\Http\SecurityRequestAttributes;
 
+trigger_deprecation('contao/core-bundle', '5.6', 'Using the "%s" class is deprecated and will no longer work in Contao 7. Use the "%s" class instead.', ModuleLogin::class, LoginController::class);
+
 /**
  * Front end module "login".
+ *
+ * @deprecated Deprecated since Contao 5.6, to be removed in Contao 7;
+ *             use Contao\CoreBundle\Controller\ContentElement\LoginController instead.
  */
 class ModuleLogin extends Module
 {
@@ -57,7 +63,7 @@ class ModuleLogin extends Module
 			$objTemplate->title = $this->headline;
 			$objTemplate->id = $this->id;
 			$objTemplate->link = $this->name;
-			$objTemplate->href = StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id)));
+			$objTemplate->href = System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id));
 
 			return $objTemplate->parse();
 		}
@@ -105,8 +111,6 @@ class ModuleLogin extends Module
 	 */
 	protected function compile()
 	{
-		global $objPage;
-
 		$container = System::getContainer();
 		$request = $container->get('request_stack')->getCurrentRequest();
 		$security = $container->get('security.helper');
@@ -115,6 +119,7 @@ class ModuleLogin extends Module
 		$lastUsername = '';
 		$isRemembered = $security->isGranted('IS_REMEMBERED');
 		$isTwoFactorInProgress = $security->isGranted('IS_AUTHENTICATED_2FA_IN_PROGRESS');
+		$objPage = System::getContainer()->get('contao.routing.page_finder')->getCurrentPage();
 
 		// The user can re-authenticate on the error_401 page or on the redirect page of the error_401 page
 		$canReauthenticate = $objPage?->type == 'error_401' || ($this->targetPath && $this->targetPath === $request?->query->get('redirect'));
@@ -138,10 +143,10 @@ class ModuleLogin extends Module
 
 			$this->Template->logout = true;
 			$this->Template->formId = 'tl_logout_' . $this->id;
-			$this->Template->slabel = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['logout']);
+			$this->Template->slabel = $GLOBALS['TL_LANG']['MSC']['logout'];
 			$this->Template->loggedInAs = \sprintf($GLOBALS['TL_LANG']['MSC']['loggedInAs'], $user->getUserIdentifier());
 			$this->Template->action = $container->get('security.logout_url_generator')->getLogoutPath();
-			$this->Template->targetPath = StringUtil::specialchars($strRedirect);
+			$this->Template->targetPath = $strRedirect;
 
 			if ($user->lastLogin > 0)
 			{
@@ -204,7 +209,7 @@ class ModuleLogin extends Module
 
 		$this->Template->formId = 'tl_login_' . $this->id;
 		$this->Template->forceTargetPath = (int) $blnRedirectBack;
-		$this->Template->targetPath = StringUtil::specialchars(base64_encode($strRedirect));
+		$this->Template->targetPath = base64_encode($strRedirect);
 
 		if ($isTwoFactorInProgress && $request)
 		{
@@ -214,8 +219,10 @@ class ModuleLogin extends Module
 			$container->get('event_dispatcher')->dispatch($event, TwoFactorAuthenticationEvents::FORM);
 
 			$this->Template->twoFactorEnabled = true;
+			$this->Template->slabel = $GLOBALS['TL_LANG']['MSC']['continue'];
+
+			// Backwards compatibility
 			$this->Template->authCode = $GLOBALS['TL_LANG']['MSC']['twoFactorVerification'];
-			$this->Template->slabel = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['continue']);
 			$this->Template->cancel = $GLOBALS['TL_LANG']['MSC']['cancelBT'];
 			$this->Template->twoFactorAuthentication = $GLOBALS['TL_LANG']['MSC']['twoFactorAuthentication'];
 
@@ -227,21 +234,23 @@ class ModuleLogin extends Module
 			$this->Template->pwResetUrl = System::getContainer()->get('contao.routing.content_url_generator')->generate($pwResetPage);
 		}
 
-		$this->Template->username = $GLOBALS['TL_LANG']['MSC']['username'];
-		$this->Template->password = $GLOBALS['TL_LANG']['MSC']['password'][0];
-		$this->Template->slabel = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['login']);
-		$this->Template->value = Input::encodeInsertTags(StringUtil::specialchars($lastUsername));
+		$this->Template->slabel = $GLOBALS['TL_LANG']['MSC']['login'];
+		$this->Template->value = Input::encodeInsertTags($lastUsername);
 		$this->Template->autologin = $this->autologin;
-		$this->Template->autoLabel = $GLOBALS['TL_LANG']['MSC']['autologin'];
 		$this->Template->remembered = false;
 
 		if ($isRemembered)
 		{
-			$this->Template->slabel = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['verify']);
+			$this->Template->slabel = $GLOBALS['TL_LANG']['MSC']['verify'];
 			$this->Template->loggedInAs = \sprintf($GLOBALS['TL_LANG']['MSC']['loggedInAs'], $user->getUserIdentifier());
-			$this->Template->reauthenticate = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['reauthenticate']);
-			$this->Template->value = Input::encodeInsertTags(StringUtil::specialchars($user->getUserIdentifier()));
+			$this->Template->reauthenticate = $GLOBALS['TL_LANG']['MSC']['reauthenticate'];
+			$this->Template->value = Input::encodeInsertTags($user->getUserIdentifier());
 			$this->Template->remembered = true;
 		}
+
+		// Backwards compatibility
+		$this->Template->username = $GLOBALS['TL_LANG']['MSC']['username'];
+		$this->Template->password = $GLOBALS['TL_LANG']['MSC']['password'][0];
+		$this->Template->autoLabel = $GLOBALS['TL_LANG']['MSC']['autologin'];
 	}
 }

@@ -17,7 +17,8 @@ use Contao\CoreBundle\Crawl\Escargot\Subscriber\SubscriberResult;
 use Contao\CoreBundle\Search\Indexer\IndexerException;
 use Contao\CoreBundle\Search\Indexer\IndexerInterface;
 use Nyholm\Psr7\Uri;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
@@ -25,7 +26,6 @@ use Symfony\Component\HttpClient\Chunk\LastChunk;
 use Symfony\Component\HttpClient\Exception\ClientException;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Contracts\HttpClient\ChunkInterface;
-use Symfony\Contracts\HttpClient\Exception\HttpExceptionInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Terminal42\Escargot\BaseUriCollection;
@@ -41,13 +41,11 @@ class SearchIndexSubscriberTest extends TestCase
 {
     public function testName(): void
     {
-        $subscriber = new SearchIndexSubscriber($this->createMock(IndexerInterface::class), $this->getTranslator());
+        $subscriber = new SearchIndexSubscriber($this->createStub(IndexerInterface::class), $this->getTranslator());
         $this->assertSame('search-index', $subscriber->getName());
     }
 
-    /**
-     * @dataProvider shouldRequestProvider
-     */
+    #[DataProvider('shouldRequestProvider')]
     public function testShouldRequest(CrawlUri $crawlUri, string $expectedDecision, string $expectedLogLevel = '', string $expectedLogMessage = '', CrawlUri|null $foundOnUri = null): void
     {
         $logger = $this->createMock(LoggerInterface::class);
@@ -77,6 +75,7 @@ class SearchIndexSubscriberTest extends TestCase
         }
 
         $queue = new InMemoryQueue();
+
         $escargot = Escargot::create(new BaseUriCollection([new Uri('https://contao.org')]), $queue);
         $escargot = $escargot->withLogger($logger);
 
@@ -84,7 +83,7 @@ class SearchIndexSubscriberTest extends TestCase
             $queue->add($escargot->getJobId(), $foundOnUri);
         }
 
-        $subscriber = new SearchIndexSubscriber($this->createMock(IndexerInterface::class), $this->getTranslator());
+        $subscriber = new SearchIndexSubscriber($this->createStub(IndexerInterface::class), $this->getTranslator());
         $subscriber->setEscargot($escargot);
         $subscriber->setLogger(new SubscriberLogger($logger, $subscriber::class));
 
@@ -100,25 +99,25 @@ class SearchIndexSubscriberTest extends TestCase
             SubscriberInterface::DECISION_NEGATIVE,
             LogLevel::DEBUG,
             'Do not request because the URI was disallowed to be followed by nofollow or robots.txt hints.',
-            (new CrawlUri(new Uri('https://original.contao.org'), 0, true))->addTag(RobotsSubscriber::TAG_NOFOLLOW),
+            new CrawlUri(new Uri('https://original.contao.org'), 0, true)->addTag(RobotsSubscriber::TAG_NOFOLLOW),
         ];
 
         yield 'Test skips URIs where the original URI was marked "noindex" in the robots.txt' => [
-            (new CrawlUri(new Uri('https://contao.org'), 0))->addTag(RobotsSubscriber::TAG_NOINDEX),
+            new CrawlUri(new Uri('https://contao.org'), 0)->addTag(RobotsSubscriber::TAG_NOINDEX),
             SubscriberInterface::DECISION_NEGATIVE,
             LogLevel::DEBUG,
             'Do not request because it was marked "noindex" in the robots.txt.',
         ];
 
         yield 'Test skips URIs that were disallowed by the robots.txt content' => [
-            (new CrawlUri(new Uri('https://contao.org'), 0))->addTag(RobotsSubscriber::TAG_DISALLOWED_ROBOTS_TXT),
+            new CrawlUri(new Uri('https://contao.org'), 0)->addTag(RobotsSubscriber::TAG_DISALLOWED_ROBOTS_TXT),
             SubscriberInterface::DECISION_NEGATIVE,
             LogLevel::DEBUG,
             'Do not request because the URI was disallowed to be followed by nofollow or robots.txt hints.',
         ];
 
         yield 'Test skips URIs that contained the no-html-type tag' => [
-            (new CrawlUri(new Uri('https://contao.org'), 0))->addTag(HtmlCrawlerSubscriber::TAG_NO_TEXT_HTML_TYPE),
+            new CrawlUri(new Uri('https://contao.org'), 0)->addTag(HtmlCrawlerSubscriber::TAG_NO_TEXT_HTML_TYPE),
             SubscriberInterface::DECISION_NEGATIVE,
             LogLevel::DEBUG,
             'Do not request because when the crawl URI was found, the "type" attribute was present and did not contain "text/html".',
@@ -132,7 +131,7 @@ class SearchIndexSubscriberTest extends TestCase
         ];
 
         yield 'Test skips URIs that were marked to be skipped by the data attribue' => [
-            (new CrawlUri(new Uri('https://contao.org/foobar'), 0))->addTag(SearchIndexSubscriber::TAG_SKIP),
+            new CrawlUri(new Uri('https://contao.org/foobar'), 0)->addTag(SearchIndexSubscriber::TAG_SKIP),
             SubscriberInterface::DECISION_NEGATIVE,
             LogLevel::DEBUG,
             'Do not request because it was marked to be skipped using the data-skip-search-index attribute.',
@@ -144,11 +143,10 @@ class SearchIndexSubscriberTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider needsContentProvider
-     */
-    public function testNeedsContent(ResponseInterface $response, string $expectedDecision, string $expectedLogLevel = '', string $expectedLogMessage = '', CrawlUri|null $crawlUri = null): void
+    #[DataProvider('needsContentProvider')]
+    public function testNeedsContent(array $responseArguments, string $expectedDecision, string $expectedLogLevel = '', string $expectedLogMessage = '', CrawlUri|null $crawlUri = null): void
     {
+        $response = $this->mockResponse(...$responseArguments);
         $logger = $this->createMock(LoggerInterface::class);
 
         if ('' !== $expectedLogLevel) {
@@ -178,60 +176,58 @@ class SearchIndexSubscriberTest extends TestCase
         $escargot = Escargot::create(new BaseUriCollection([new Uri('https://contao.org')]), new InMemoryQueue());
         $escargot = $escargot->withLogger($logger);
 
-        $subscriber = new SearchIndexSubscriber($this->createMock(IndexerInterface::class), $this->getTranslator());
+        $subscriber = new SearchIndexSubscriber($this->createStub(IndexerInterface::class), $this->getTranslator());
         $subscriber->setEscargot($escargot);
         $subscriber->setLogger(new SubscriberLogger($logger, $subscriber::class));
 
         $decision = $subscriber->needsContent(
             $crawlUri ?? new CrawlUri(new Uri('https://contao.org'), 0),
             $response,
-            $this->createMock(ChunkInterface::class),
+            $this->createStub(ChunkInterface::class),
         );
 
         $this->assertSame($expectedDecision, $decision);
     }
 
-    public function needsContentProvider(): iterable
+    public static function needsContentProvider(): iterable
     {
         yield 'Test skips responses that were not successful' => [
-            $this->mockResponse(true, 404),
+            [true, 404],
             SubscriberInterface::DECISION_NEGATIVE,
             LogLevel::DEBUG,
             'Did not index because according to the HTTP status code the response was not successful (404).',
         ];
 
         yield 'Test skips responses that were not HTML responses' => [
-            $this->mockResponse(false),
+            [false],
             SubscriberInterface::DECISION_NEGATIVE,
             LogLevel::DEBUG,
             'Did not index because the response did not contain a "text/html" Content-Type header.',
         ];
 
         yield 'Test requests successful HTML responses' => [
-            $this->mockResponse(true),
+            [true],
             SubscriberInterface::DECISION_POSITIVE,
         ];
 
         yield 'Test skips redirected responses outside the target domain' => [
-            $this->mockResponse(false, 200, 'https://example.com'),
+            [false, 200, 'https://example.com'],
             SubscriberInterface::DECISION_NEGATIVE,
             LogLevel::DEBUG,
             'Did not index because it was not part of the base URI collection.',
         ];
 
         yield 'Test skips URIs where the "X-Robots-Tag" header contains "noindex"' => [
-            $this->mockResponse(true),
+            [true],
             SubscriberInterface::DECISION_NEGATIVE,
             LogLevel::DEBUG,
             'Do not request because it was marked "noindex" in the "X-Robots-Tag" header.',
-            (new CrawlUri(new Uri('https://contao.org'), 0))->addTag(RobotsSubscriber::TAG_NOINDEX),
+            new CrawlUri(new Uri('https://contao.org'), 0)->addTag(RobotsSubscriber::TAG_NOINDEX),
         ];
     }
 
-    /**
-     * @dataProvider onLastChunkProvider
-     */
-    public function testOnLastChunk(IndexerException|null $indexerException, string $expectedLogLevel, string $expectedLogMessage, array $expectedStats, array $previousStats = [], CrawlUri|null $crawlUri = null): void
+    #[DataProvider('onLastChunkProvider')]
+    public function testOnLastChunk(IndexerException|null $indexerException, string $expectedLogLevel, string $expectedLogMessage, array $expectedStats, array $previousStats = [], CrawlUri|null $crawlUri = null, string|null $searchIndexerJson = null): void
     {
         $logger = $this->createMock(LoggerInterface::class);
         $logger
@@ -275,8 +271,8 @@ class SearchIndexSubscriberTest extends TestCase
 
         $subscriber->onLastChunk(
             $crawlUri ?? new CrawlUri(new Uri('https://contao.org'), 0),
-            $this->mockResponse(true),
-            $this->createMock(ChunkInterface::class),
+            $this->mockResponse(true, 200, 'https://contao.org', $searchIndexerJson),
+            $this->createStub(ChunkInterface::class),
         );
 
         $previousResult = null;
@@ -292,13 +288,33 @@ class SearchIndexSubscriberTest extends TestCase
 
     public static function onLastChunkProvider(): iterable
     {
-        yield 'Test skips URIs where the "X-Robots-Tag" header contains "noindex"' => [
+        yield 'Test skips URIs where the JSON "searchIndexer" contains "never_index"' => [
+            null,
+            LogLevel::DEBUG,
+            'Do not request because it was marked "never_index" in the page setting "searchIndexer".',
+            ['ok' => 0, 'warning' => 0, 'error' => 0],
+            [],
+            new CrawlUri(new Uri('https://contao.org'), 0),
+            'never_index',
+        ];
+
+        yield 'Test skips URIs where the header robots tag contains "noindex" and JSON "searchIndexer" is not set to "always_index"' => [
             null,
             LogLevel::DEBUG,
             'Do not request because it was marked "noindex" in the <meta name="robots"> HTML tag.',
             ['ok' => 0, 'warning' => 0, 'error' => 0],
             [],
-            (new CrawlUri(new Uri('https://contao.org'), 0))->addTag(RobotsSubscriber::TAG_NOINDEX),
+            new CrawlUri(new Uri('https://contao.org'), 0)->addTag(RobotsSubscriber::TAG_NOINDEX),
+        ];
+
+        yield 'Test index URIs where the header robots tag contains "noindex" and JSON "searchIndexer" is set to "always_index"' => [
+            null,
+            LogLevel::INFO,
+            'Robots:noindex is ignored because of searchIndexer:always_index. Forwarded to the search indexer. Was indexed successfully.',
+            ['ok' => 1, 'warning' => 0, 'error' => 0],
+            [],
+            new CrawlUri(new Uri('https://contao.org'), 0)->addTag(RobotsSubscriber::TAG_NOINDEX),
+            'always_index',
         ];
 
         yield 'Successful index' => [
@@ -347,11 +363,10 @@ class SearchIndexSubscriberTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider onTransportExceptionProvider
-     */
-    public function testOnTransportException(TransportException $exception, ResponseInterface $response, string $expectedLogLevel, string $expectedLogMessage, array $expectedStats, array $previousStats = []): void
+    #[DataProvider('onTransportExceptionProvider')]
+    public function testOnTransportException(TransportException $exception, string $expectedLogLevel, string $expectedLogMessage, array $expectedStats, array $previousStats = []): void
     {
+        $response = $this->mockResponse(true, 404);
         $logger = $this->createMock(LoggerInterface::class);
 
         if ('' !== $expectedLogLevel) {
@@ -425,11 +440,10 @@ class SearchIndexSubscriberTest extends TestCase
         $this->assertSame(['ok' => 0, 'warning' => 1, 'error' => 0], $subscriber->getResult()->getInfo('stats'));
     }
 
-    public function onTransportExceptionProvider(): iterable
+    public static function onTransportExceptionProvider(): iterable
     {
         yield 'Test reports transport exception responses' => [
             new TransportException('Could not resolve host or timeout'),
-            $this->mockResponse(true, 404),
             LogLevel::DEBUG,
             'Broken link! Could not request properly: Could not resolve host or timeout.',
             ['ok' => 0, 'warning' => 2, 'error' => 0],
@@ -437,11 +451,11 @@ class SearchIndexSubscriberTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider onHttpExceptionProvider
-     */
-    public function testOnHttpException(HttpExceptionInterface $exception, ResponseInterface $response, ChunkInterface $chunk, string $expectedLogLevel, string $expectedLogMessage, array $expectedStats, array $previousStats = []): void
+    #[DataProvider('onHttpExceptionProvider')]
+    public function testOnHttpException(ChunkInterface $chunk, string $expectedLogLevel, string $expectedLogMessage, array $expectedStats, array $previousStats = []): void
     {
+        $response = $this->mockResponse(true, 404);
+        $exception = new ClientException($response);
         $logger = $this->createMock(LoggerInterface::class);
 
         if ('' !== $expectedLogLevel) {
@@ -493,11 +507,9 @@ class SearchIndexSubscriberTest extends TestCase
         $this->assertSame($expectedStats, $result->getInfo('stats'));
     }
 
-    public function onHttpExceptionProvider(): iterable
+    public static function onHttpExceptionProvider(): iterable
     {
         yield 'Test reports responses that were not successful' => [
-            new ClientException($this->mockResponse(true, 404)),
-            $this->mockResponse(true, 404),
             new LastChunk(),
             LogLevel::DEBUG,
             'Broken link! HTTP Status Code: 404.',
@@ -505,8 +517,6 @@ class SearchIndexSubscriberTest extends TestCase
         ];
 
         yield 'Test reports responses that were not successful (with previous result)' => [
-            new ClientException($this->mockResponse(true, 404)),
-            $this->mockResponse(true, 404),
             new LastChunk(),
             LogLevel::DEBUG,
             'Broken link! HTTP Status Code: 404.',
@@ -515,21 +525,19 @@ class SearchIndexSubscriberTest extends TestCase
         ];
     }
 
-    private function mockResponse(bool $asHtml, int $statusCode = 200, string $url = 'https://contao.org'): ResponseInterface
+    private function mockResponse(bool $asHtml, int $statusCode = 200, string $url = 'https://contao.org', string|null $searchIndexerJson = null): ResponseInterface&Stub
     {
         $headers = $asHtml ? ['content-type' => ['text/html']] : [];
 
-        $response = $this->createMock(ResponseInterface::class);
+        $response = $this->createStub(ResponseInterface::class);
         $response
             ->method('getHeaders')
             ->willReturn($headers)
         ;
-
         $response
             ->method('getStatusCode')
             ->willReturn($statusCode)
         ;
-
         $response
             ->method('getInfo')
             ->willReturnCallback(
@@ -542,12 +550,19 @@ class SearchIndexSubscriberTest extends TestCase
             )
         ;
 
+        if ($searchIndexerJson) {
+            $response
+                ->method('getContent')
+                ->willReturn('<script type="application/ld+json">{"@context":"https:\/\/schema.contao.org\/","@graph":[{"@type":"Page","pageId":2,"searchIndexer":"'.$searchIndexerJson.'","protected":false,"groups":[],"fePreview":false}]}</script>')
+            ;
+        }
+
         return $response;
     }
 
-    private function getTranslator(): MockObject&TranslatorInterface
+    private function getTranslator(): Stub&TranslatorInterface
     {
-        $translator = $this->createMock(TranslatorInterface::class);
+        $translator = $this->createStub(TranslatorInterface::class);
         $translator
             ->method('trans')
             ->willReturn('Foobar')

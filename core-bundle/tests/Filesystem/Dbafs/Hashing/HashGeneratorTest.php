@@ -20,6 +20,7 @@ use Contao\CoreBundle\Filesystem\VirtualFilesystem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Tests\TestCase;
 use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class HashGeneratorTest extends TestCase
 {
@@ -31,9 +32,7 @@ class HashGeneratorTest extends TestCase
         new HashGenerator('foofoo');
     }
 
-    /**
-     * @dataProvider provideExpectedHashes
-     */
+    #[DataProvider('provideExpectedHashes')]
     public function testHashString(string $algorithm, string $hash): void
     {
         $generator = new HashGenerator($algorithm);
@@ -41,9 +40,7 @@ class HashGeneratorTest extends TestCase
         $this->assertSame($hash, $generator->hashString("foo\0bar"));
     }
 
-    /**
-     * @dataProvider provideExpectedHashes
-     */
+    #[DataProvider('provideExpectedHashes')]
     public function testHashFileContent(string $algorithm, string $hash): void
     {
         $filesystem = $this->getDemoFilesystem();
@@ -58,11 +55,13 @@ class HashGeneratorTest extends TestCase
     public static function provideExpectedHashes(): iterable
     {
         yield 'md5' => [
-            'md5', 'f6f5f8cd0cb63668898ba29025ae824e',
+            'md5',
+            'f6f5f8cd0cb63668898ba29025ae824e',
         ];
 
         yield 'sha1' => [
-            'sha1', 'e2c300a39311a2dfcaff799528415cb74c19317f',
+            'sha1',
+            'e2c300a39311a2dfcaff799528415cb74c19317f',
         ];
     }
 
@@ -70,6 +69,7 @@ class HashGeneratorTest extends TestCase
     {
         $filesystem = $this->getDemoFilesystem();
         $lastModified = $filesystem->getLastModified('foo.txt');
+
         $context = new Context('fallback', $lastModified);
 
         $generator = new HashGenerator('md5', true);
@@ -93,6 +93,7 @@ class HashGeneratorTest extends TestCase
     {
         $filesystem = $this->getDemoFilesystem();
         $lastModified = $filesystem->getLastModified('foo.txt');
+
         $context = new Context('fallback', 12345);
 
         $generator = new HashGenerator('md5', true);
@@ -106,6 +107,7 @@ class HashGeneratorTest extends TestCase
     {
         $filesystem = $this->getDemoFilesystem();
         $lastModified = $filesystem->getLastModified('foo.txt');
+
         $context = new Context('fallback', 12345);
 
         $generator = new HashGenerator('md5', false);
@@ -118,8 +120,8 @@ class HashGeneratorTest extends TestCase
     private function getDemoFilesystem(): VirtualFilesystemInterface
     {
         $filesystem = new VirtualFilesystem(
-            (new MountManager())->mount(new InMemoryFilesystemAdapter()),
-            $this->createMock(DbafsManager::class),
+            new MountManager()->mount(new InMemoryFilesystemAdapter()),
+            $this->createStub(DbafsManager::class),
         );
 
         $filesystem->write('foo.txt', "foo\0bar");

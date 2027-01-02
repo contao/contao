@@ -10,9 +10,13 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\DataContainer\DataContainerGlobalOperationsBuilder;
 use Contao\CoreBundle\DataContainer\DataContainerOperation;
+use Contao\CoreBundle\DataContainer\DataContainerOperationsBuilder;
+use Contao\CoreBundle\DataContainer\RecordLabel;
 use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Exception\ResponseException;
+use Contao\CoreBundle\Filesystem\InvalidMetadataException;
 use Contao\CoreBundle\Picker\DcaPickerProviderInterface;
 use Contao\CoreBundle\Picker\PickerInterface;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
@@ -32,7 +36,7 @@ use Doctrine\DBAL\ArrayParameterType;
  * @property string         $inputName
  * @property string         $palette
  * @property array          $rootIds
- * @property int            $currentPid
+ * @property int|null       $currentPid
  */
 abstract class DataContainer extends Backend
 {
@@ -167,9 +171,14 @@ abstract class DataContainer extends Backend
 	public const PASTE_AFTER = 1;
 
 	/**
-	 * Paste into the parent
+	 * Paste into the parent at the top
 	 */
 	public const PASTE_INTO = 2;
+
+	/**
+	 * Paste into the parent at the end
+	 */
+	public const PASTE_INTO_APPEND = 3;
 
 	/**
 	 * Current ID
@@ -258,7 +267,7 @@ abstract class DataContainer extends Backend
 	/**
 	 * Active record
 	 * @var Model|object|null
-	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 6;
+	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 7;
 	 *             use DataContainer::getCurrentRecord() or DC_Table::getActiveRecord() instead.
 	 */
 	protected $objActiveRecord;
@@ -306,9 +315,30 @@ abstract class DataContainer extends Backend
 
 	/**
 	 * Current record cache
-	 * @var array<int|string, array<string, mixed>|AccessDeniedException>
+	 * @var array<int|string, array<string, mixed>|AccessDeniedException|null>
 	 */
 	private static $arrCurrentRecordCache = array();
+
+	/**
+	 * Current panel state
+	 * @var bool
+	 */
+	protected $panelActive = false;
+
+	/**
+	 * Number of records rendered in the current tree view request.
+	 */
+	protected int $treeRecordCount = 0;
+
+	/**
+	 * Whether the tree record limit has been reached while trying to render another record.
+	 */
+	protected bool $treeRecordLimitReached = false;
+
+	/**
+	 * Toggle API mode
+	 */
+	private bool $apiMode = false;
 
 	/**
 	 * Set an object property
@@ -321,7 +351,7 @@ abstract class DataContainer extends Backend
 		switch ($strKey)
 		{
 			case 'activeRecord':
-				trigger_deprecation('contao/core-bundle', '5.0', 'Setting the active record has been deprecated and will be removed in Contao 6.');
+				trigger_deprecation('contao/core-bundle', '5.0', 'Setting the active record is deprecated and will be removed in Contao 7.');
 				$this->objActiveRecord = $varValue;
 				break;
 
@@ -342,7 +372,7 @@ abstract class DataContainer extends Backend
 				break;
 
 			default:
-				trigger_deprecation('contao/core-bundle', '5.0', 'Accessing protected properties or adding dynamic ones has been deprecated and will no longer work in Contao 6.');
+				trigger_deprecation('contao/core-bundle', '5.0', 'Accessing protected properties or adding dynamic ones is deprecated and will no longer work in Contao 7.');
 				$this->$strKey = $varValue;
 				break;
 		}
@@ -378,7 +408,7 @@ abstract class DataContainer extends Backend
 				return $this->strPalette;
 
 			case 'activeRecord':
-				trigger_deprecation('contao/core-bundle', '5.0', 'The active record has been deprecated and will be removed in Contao 6. Use DataContainer::getCurrentRecord() or DC_Table::getActiveRecord() instead.');
+				trigger_deprecation('contao/core-bundle', '5.0', 'The active record is deprecated and will be removed in Contao 7. Use DataContainer::getCurrentRecord() or DC_Table::getActiveRecord() instead.');
 
 				return $this->objActiveRecord;
 
@@ -415,7 +445,7 @@ abstract class DataContainer extends Backend
 		// Add the help wizard
 		if ($arrData['eval']['helpwizard'] ?? null)
 		{
-			$xlabel .= ' <a href="' . StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend_help', array('table' => $this->strTable, 'field' => $this->strField))) . '" title="' . StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['helpWizard']) . '" onclick="Backend.openModalIframe({\'title\':\'' . StringUtil::specialchars(str_replace(array('\\', "'"), array('\\\\', "\\'"), $arrData['label'][0] ?? ''), false, true) . '\',\'url\':this.href});return false">' . Image::getHtml('help.svg', $GLOBALS['TL_LANG']['MSC']['helpWizard']) . '</a>';
+			$xlabel .= ' <a href="' . StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend_help', array('table' => $this->strTable, 'field' => $this->strField))) . '" onclick="Backend.openModalIframe({\'title\':\'' . StringUtil::specialchars(str_replace(array('\\', "'"), array('\\\\', "\\'"), $arrData['label'][0] ?? '')) . '\',\'url\':this.href});return false">' . Image::getHtml('help.svg', $GLOBALS['TL_LANG']['MSC']['helpWizard']) . '</a>';
 		}
 
 		// Add a custom xlabel
@@ -471,23 +501,20 @@ abstract class DataContainer extends Backend
 			}
 		}
 
-		// Convert insert tags in src attributes (see #5965)
+		// Convert root and file insert tags in href and src attributes (see #5965)
 		if (isset($arrData['eval']['rte']) && str_starts_with($arrData['eval']['rte'], 'tiny') && \is_string($this->varValue))
 		{
-			$this->varValue = StringUtil::removeBasePath($this->varValue);
-			$this->varValue = StringUtil::insertTagToSrc($this->varValue);
-		}
-
-		// Use raw request if set globally but allow opting out setting useRawRequestData to false explicitly
-		$useRawGlobally = isset($GLOBALS['TL_DCA'][$this->strTable]['config']['useRawRequestData']) && $GLOBALS['TL_DCA'][$this->strTable]['config']['useRawRequestData'] === true;
-		$notRawForField = isset($arrData['eval']['useRawRequestData']) && $arrData['eval']['useRawRequestData'] === false;
-
-		if ($useRawGlobally && !$notRawForField)
-		{
-			$arrData['eval']['useRawRequestData'] = true;
+			$strOriginalHtml = $this->varValue;
+			$this->varValue = System::getContainer()->get('contao.insert_tag.rich_text_url_converter')->toEditor($this->varValue);
 		}
 
 		$arrAttributes = $strClass::getAttributesFromDca($arrData, $this->strInputName, $this->varValue, $this->strField, $this->strTable, $this);
+		$blnColorPicker = isset($arrAttributes['colorpicker']);
+
+		if ($blnColorPicker)
+		{
+			$arrAttributes['data-contao--color-picker-target'] = 'input';
+		}
 
 		$objWidget = new $strClass($arrAttributes);
 		$objWidget->xlabel = $xlabel;
@@ -518,11 +545,10 @@ abstract class DataContainer extends Backend
 					$varValue = serialize($varValue);
 				}
 
-				// Convert file paths in src attributes (see #5965)
-				if ($varValue && isset($arrAttributes['rte']) && str_starts_with($arrAttributes['rte'], 'tiny'))
+				// Convert URLs and file paths in href and src attributes (see #5965)
+				if ($varValue && \is_string($varValue) && isset($arrAttributes['rte']) && str_starts_with($arrAttributes['rte'], 'tiny'))
 				{
-					$varValue = StringUtil::srcToInsertTag($varValue);
-					$varValue = StringUtil::addBasePath($varValue);
+					$varValue = System::getContainer()->get('contao.insert_tag.rich_text_url_converter')->toStorage($varValue, $strOriginalHtml ?? '');
 				}
 
 				// Save the current value
@@ -543,7 +569,15 @@ abstract class DataContainer extends Backend
 				catch (\Exception $e)
 				{
 					$this->noReload = true;
-					$objWidget->addError($e->getMessage());
+
+					if ($e instanceof InvalidMetadataException && $objWidget instanceof MetaWizard)
+					{
+						$objWidget->addMetadataErrors($e->getViolations());
+					}
+					else
+					{
+						$objWidget->addError($e->getMessage());
+					}
 				}
 			}
 		}
@@ -555,68 +589,20 @@ abstract class DataContainer extends Backend
 		if ($arrAttributes['datepicker'] ?? null)
 		{
 			$rgxp = $arrAttributes['rgxp'] ?? 'date';
-			$format = Date::formatToJs(Config::get($rgxp . 'Format'));
 
-			switch ($rgxp)
-			{
-				case 'datim':
-					$time = ",\n        timePicker: true";
-					break;
-
-				case 'time':
-					$time = ",\n        pickOnly: \"time\"";
-					break;
-
-				default:
-					$time = '';
-					break;
-			}
-
-			$strOnSelect = '';
-
-			// Trigger the auto-submit function (see #8603)
-			if ($arrAttributes['submitOnChange'] ?? null)
-			{
-				$strOnSelect = ",\n        onSelect: function() { Backend.autoSubmit(\"" . $this->strTable . "\"); }";
-			}
-
-			$wizard .= ' ' . Image::getHtml('assets/datepicker/images/icon.svg', '', 'title="' . StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['datepicker']) . '" id="toggle_' . $objWidget->id . '" style="cursor:pointer"') . '
-  <script>
-    window.addEvent("domready", function() {
-      new Picker.Date($("ctrl_' . $objWidget->id . '"), {
-        draggable: false,
-        toggle: $("toggle_' . $objWidget->id . '"),
-        format: "' . $format . '",
-        positionOffset: {x:-211,y:-209}' . $time . ',
-        pickerClass: "datepicker_bootstrap",
-        useFadeInOut: !Browser.ie' . $strOnSelect . ',
-        startDay: ' . $GLOBALS['TL_LANG']['MSC']['weekOffset'] . ',
-        titleFormat: "' . $GLOBALS['TL_LANG']['MSC']['titleFormat'] . '"
-      });
-    });
-  </script>';
+			$wizard .= ' ' . System::getContainer()->get('twig')->render('@Contao/backend/widget/wizard/date_picker.html.twig', array(
+				'id' => $objWidget->id,
+				'table' => $this->strTable,
+				'field' => $this->strField,
+				'type' => $rgxp,
+				'format' => Date::getFormatFromRgxp($rgxp) ?? Config::get($rgxp . 'Format'),
+			));
 		}
 
 		// Color picker
-		if ($arrAttributes['colorpicker'] ?? null)
+		if ($blnColorPicker)
 		{
-			// Support single fields as well (see #5240)
-			$strKey = ($arrAttributes['multiple'] ?? null) ? $this->strField . '_0' : $this->strField;
-
-			$wizard .= ' ' . Image::getHtml('pickcolor.svg', $GLOBALS['TL_LANG']['MSC']['colorpicker'], 'title="' . StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['colorpicker']) . '" id="moo_' . $this->strField . '" style="cursor:pointer"') . '
-  <script>
-    window.addEvent("domready", function() {
-      var cl = $("ctrl_' . $strKey . '").value.hexToRgb(true) || [255, 0, 0];
-      new MooRainbow("moo_' . $this->strField . '", {
-        id: "ctrl_' . $strKey . '",
-        startColor: cl,
-        imgPath: "assets/colorpicker/images/",
-        onComplete: function(color) {
-          $("ctrl_' . $strKey . '").value = color.hex.replace("#", "");
-        }
-      });
-    });
-  </script>';
+			$wizard .= '<div data-contao--color-picker-target="button"></div>';
 		}
 
 		$arrClasses = StringUtil::trimsplit(' ', $arrAttributes['tl_class'] ?? '');
@@ -626,11 +612,6 @@ abstract class DataContainer extends Backend
 		{
 			$arrClasses[] = 'dcapicker';
 			$wizard .= Backend::getDcaPickerWizard($arrAttributes['dcaPicker'], $this->strTable, $this->strField, $this->strInputName);
-		}
-
-		if (($arrData['inputType'] ?? null) == 'password')
-		{
-			$wizard .= Backend::getTogglePasswordWizard($this->strInputName);
 		}
 
 		// Add a custom wizard
@@ -712,6 +693,11 @@ abstract class DataContainer extends Backend
 			$objTemplate->fileBrowserTypes = implode(' ', $fileBrowserTypes);
 			$objTemplate->source = $this->strTable . '.' . $this->intId;
 			$objTemplate->readonly = (bool) ($arrAttributes['readonly'] ?? false);
+			$objTemplate->enableAce = $GLOBALS['TL_CONFIG']['useCE'] ?? false;
+			$objTemplate->aceType = Backend::getAceType($type);
+			$objTemplate->enableHugeRte = $GLOBALS['TL_CONFIG']['useRTE'] ?? false;
+			$objTemplate->hugeRteLanguage = Backend::getHugeRteLanguage();
+			$objTemplate->insertTagSuggestions = System::getContainer()->get('contao.insert_tag.suggestions')->getAll();
 
 			$updateMode = $objTemplate->parse();
 
@@ -719,7 +705,7 @@ abstract class DataContainer extends Backend
 		}
 
 		// Handle multi-select fields in "override all" mode
-		elseif ((($arrData['inputType'] ?? null) == 'checkbox' || ($arrData['inputType'] ?? null) == 'checkboxWizard') && ($arrAttributes['multiple'] ?? null) && Input::get('act') == 'overrideAll')
+		elseif (($arrAttributes['multiple'] ?? null) && (($arrData['inputType'] ?? null) == 'checkbox' || ($arrData['inputType'] ?? null) == 'checkboxWizard' || ($arrData['inputType'] ?? null) == 'pageTree' || ($arrData['inputType'] ?? null) == 'fileTree') && Input::get('act') == 'overrideAll')
 		{
 			$updateMode = '
 </div>
@@ -733,7 +719,7 @@ abstract class DataContainer extends Backend
 		}
 
 		return '
-<div' . (!empty($arrAttributes['tl_class']) ? ' class="' . trim($arrAttributes['tl_class']) . '"' : '') . '>' . $objWidget->parse() . $updateMode . (!$objWidget->hasErrors() ? $this->help($strHelpClass, $objWidget->description) : '') . '
+<div' . (!empty($arrAttributes['tl_class']) ? ' class="' . trim($arrAttributes['tl_class']) . '"' : '') . ($objWidget->hasErrors() ? ' data-contao--scroll-offset-target="widgetError"' : '') . ($blnColorPicker ? ' data-controller="contao--color-picker" data-contao--color-picker-theme-value="monolith"' : '') . '>' . $objWidget->parse() . $updateMode . (!$objWidget->hasErrors() ? $this->help($strHelpClass, $objWidget->description) : '') . '
 </div>';
 	}
 
@@ -748,13 +734,13 @@ abstract class DataContainer extends Backend
 	{
 		$return = $strDescription ?? $GLOBALS['TL_DCA'][$this->strTable]['fields'][$this->strField]['label'][1] ?? null;
 
-		if (!$return || ($GLOBALS['TL_DCA'][$this->strTable]['fields'][$this->strField]['inputType'] ?? null) == 'password' || !Config::get('showHelp'))
+		if (!$return || !Config::get('showHelp'))
 		{
 			return '';
 		}
 
 		return '
-  <p class="tl_help tl_tip' . $strClass . '">' . $return . '</p>';
+  <p class="tl_help tl_tip' . StringUtil::specialchars($strClass) . '" data-contao--tooltips-target="content">' . System::getContainer()->get('contao.html_sanitizer')->sanitizeFor('p', $return) . '</p>';
 	}
 
 	/**
@@ -763,26 +749,18 @@ abstract class DataContainer extends Backend
 	 * @param array $names
 	 *
 	 * @return array
+	 *
+	 * @deprecated Deprecated since Contao 5.6, to be removed in Contao 7;
+	 *             use the "contao.data_container.palette_builder" service instead.
 	 */
 	protected function combiner($names)
 	{
-		$return = array('');
-		$names = array_values($names);
+		trigger_deprecation('contao/core-bundle', '5.6', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use the "contao.data_container.palette_builder" service instead.', __METHOD__);
 
-		for ($i=0, $c=\count($names); $i<$c; $i++)
-		{
-			$buffer = array();
-
-			foreach ($return as $k=>$v)
-			{
-				$buffer[] = ($k%2 == 0) ? $v : $v . $names[$i];
-				$buffer[] = ($k%2 == 0) ? $v . $names[$i] : $v;
-			}
-
-			$return = $buffer;
-		}
-
-		return array_filter($return);
+		return System::getContainer()
+			->get('contao.data_container.palette_builder')
+			->combiner($names)
+		;
 	}
 
 	/**
@@ -794,7 +772,7 @@ abstract class DataContainer extends Backend
 	 */
 	protected function switchToEdit($id)
 	{
-		$strRequest = (Input::get('table') ? 'table=' . Input::get('table') . '&amp;' : '') . 'act=edit&amp;id=' . rawurlencode($id);
+		$strRequest = (Input::get('table') ? 'table=' . Input::get('table') . '&' : '') . 'act=edit&id=' . rawurlencode($id);
 		$arrUnset = array('act', 'key', 'id', 'table', 'mode', 'pid', 'data');
 
 		return Backend::addToUrl($strRequest, true, $arrUnset);
@@ -839,226 +817,84 @@ abstract class DataContainer extends Backend
 	 * @param string  $strPrevious
 	 * @param string  $strNext
 	 *
-	 * @return string
+	 * @return DataContainerOperationsBuilder
 	 */
 	protected function generateButtons($arrRow, $strTable, $arrRootIds=array(), $blnCircularReference=false, $arrChildRecordIds=null, $strPrevious=null, $strNext=null)
 	{
-		if (!\is_array($GLOBALS['TL_DCA'][$strTable]['list']['operations'] ?? null))
-		{
-			return '';
-		}
+		return System::getContainer()->get('contao.data_container.operations_builder')->initializeWithButtons(
+			$strTable,
+			$arrRow,
+			$this,
+			function (DataContainerOperation $config) use ($arrRow, $strTable, $arrRootIds, $arrChildRecordIds, $blnCircularReference, $strPrevious, $strNext) {
+				trigger_deprecation('contao/core-bundle', '5.5', 'Using a button_callback without DataContainerOperation object is deprecated and will no longer work in Contao 7.');
 
-		$return = '';
-
-		foreach ($GLOBALS['TL_DCA'][$strTable]['list']['operations'] as $k=>$v)
-		{
-			$v = \is_array($v) ? $v : array($v);
-
-			$config = new DataContainerOperation($k, $v, $arrRow, $this);
-
-			// Call a custom function instead of using the default button
-			if (\is_array($v['button_callback'] ?? null))
-			{
-				$callback = System::importStatic($v['button_callback'][0]);
-				$ref = new \ReflectionMethod($callback, $v['button_callback'][1]);
-
-				if ($ref->getNumberOfParameters() === 1 && ($type = $ref->getParameters()[0]->getType()) && $type->getName() === DataContainerOperation::class)
+				if (\is_array($config['button_callback'] ?? null))
 				{
-					$callback->{$v['button_callback'][1]}($config);
+					$callback = System::importStatic($config['button_callback'][0]);
+					$config->setHtml($callback->{$config['button_callback'][1]}($arrRow, $config['href'] ?? null, $config['label'], $config['title'], $config['icon'] ?? null, $config['attributes'], $strTable, $arrRootIds, $arrChildRecordIds, $blnCircularReference, $strPrevious, $strNext, $this));
 				}
-				else
+				elseif (\is_callable($config['button_callback'] ?? null))
 				{
-					$return .= $callback->{$v['button_callback'][1]}($arrRow, $config['href'] ?? null, $config['label'], $config['title'], $config['icon'] ?? null, $config['attributes'], $strTable, $arrRootIds, $arrChildRecordIds, $blnCircularReference, $strPrevious, $strNext, $this);
-					continue;
+					$config->setHtml($config['button_callback']($arrRow, $config['href'] ?? null, $config['label'], $config['title'], $config['icon'] ?? null, $config['attributes'], $strTable, $arrRootIds, $arrChildRecordIds, $blnCircularReference, $strPrevious, $strNext, $this));
 				}
-			}
-			elseif (\is_callable($v['button_callback'] ?? null))
-			{
-				$ref = new \ReflectionFunction($v['button_callback']);
+			},
+			$this->shouldRenderPrimaryOperationsOnly()
+		);
+	}
 
-				if ($ref->getNumberOfParameters() === 1 && ($type = $ref->getParameters()[0]->getType()) && $type->getName() === DataContainerOperation::class)
-				{
-					$v['button_callback']($config);
-				}
-				else
-				{
-					$return .= $v['button_callback']($arrRow, $config['href'] ?? null, $config['label'], $config['title'], $config['icon'] ?? null, $config['attributes'], $strTable, $arrRootIds, $arrChildRecordIds, $blnCircularReference, $strPrevious, $strNext, $this);
-					continue;
-				}
-			}
-
-			if (($html = $config->getHtml()) !== null)
-			{
-				$return .= $html;
-				continue;
-			}
-
-			$isPopup = $k == 'show';
-			$href = null;
-
-			if ($config->getUrl() !== null)
-			{
-				$href = $config->getUrl();
-			}
-			elseif (!empty($config['route']))
-			{
-				$params = array('id' => $arrRow['id']);
-
-				if ($isPopup)
-				{
-					$params['popup'] = '1';
-				}
-
-				$href = System::getContainer()->get('router')->generate($config['route'], $params);
-			}
-			elseif (isset($config['href']))
-			{
-				$href = $this->addToUrl($config['href'] . '&amp;id=' . $arrRow['id'] . (Input::get('nb') ? '&amp;nc=1' : '') . ($isPopup ? '&amp;popup=1' : ''));
-			}
-
-			parse_str(StringUtil::decodeEntities($config['href'] ?? $v['href'] ?? ''), $params);
-
-			if (($params['act'] ?? null) == 'toggle' && isset($params['field']))
-			{
-				// Hide the toggle icon if the user does not have access to the field
-				if ((($GLOBALS['TL_DCA'][$strTable]['fields'][$params['field']]['toggle'] ?? false) !== true && ($GLOBALS['TL_DCA'][$strTable]['fields'][$params['field']]['reverseToggle'] ?? false) !== true) || (self::isFieldExcluded($strTable, $params['field']) && !System::getContainer()->get('security.helper')->isGranted(ContaoCorePermissions::USER_CAN_EDIT_FIELD_OF_TABLE, $strTable . '::' . $params['field'])))
-				{
-					continue;
-				}
-
-				$icon = $config['icon'];
-				$_icon = pathinfo($config['icon'], PATHINFO_FILENAME) . '_.' . pathinfo($config['icon'], PATHINFO_EXTENSION);
-
-				if (str_contains($config['icon'], '/'))
-				{
-					$_icon = \dirname($config['icon']) . '/' . $_icon;
-				}
-
-				if ($icon == 'visible.svg')
-				{
-					$_icon = 'invisible.svg';
-				}
-
-				$state = $arrRow[$params['field']] ? 1 : 0;
-
-				if (($config['reverse'] ?? false) || ($GLOBALS['TL_DCA'][$strTable]['fields'][$params['field']]['reverseToggle'] ?? false))
-				{
-					$state = $arrRow[$params['field']] ? 0 : 1;
-				}
-
-				if ($href === null)
-				{
-					$return .= Image::getHtml($config['icon'], $config['label']) . ' ';
-				}
-				else
-				{
-					if (isset($config['titleDisabled']))
-					{
-						$titleDisabled = $config['titleDisabled'];
-					}
-					else
-					{
-						$titleDisabled = (\is_array($v['label']) && isset($v['label'][2])) ? \sprintf($v['label'][2], $arrRow['id']) : $config['title'];
-					}
-
-					$return .= '<a href="' . $href . '" title="' . StringUtil::specialchars($state ? $config['title'] : $titleDisabled) . '" data-title="' . StringUtil::specialchars($config['title']) . '" data-title-disabled="' . StringUtil::specialchars($titleDisabled) . '" data-action="contao--scroll-offset#store" onclick="return AjaxRequest.toggleField(this,' . ($icon == 'visible.svg' ? 'true' : 'false') . ')">' . Image::getHtml($state ? $icon : $_icon, $config['label'], 'data-icon="' . $icon . '" data-icon-disabled="' . $_icon . '" data-state="' . $state . '"') . '</a> ';
-				}
-			}
-			elseif ($href === null)
-			{
-				$return .= Image::getHtml($config['icon'], $config['label']) . ' ';
-			}
-			else
-			{
-				$return .= '<a href="' . $href . '" title="' . StringUtil::specialchars($config['title']) . '"' . ($isPopup ? ' onclick="Backend.openModalIframe({\'title\':\'' . StringUtil::specialchars(str_replace(array('\\', "'"), array('\\\\', "\\'"), $config['label']), false, true) . '\',\'url\':this.href});return false"' : '') . $config['attributes'] . '>' . Image::getHtml($config['icon'], $config['label']) . '</a> ';
-			}
-		}
-
-		return trim($return);
+	protected function shouldRenderPrimaryOperationsOnly(): bool
+	{
+		return false;
 	}
 
 	/**
 	 * Compile global buttons from the table configuration array and return them as HTML
 	 *
-	 * @return string
+	 * @return string|null
 	 */
-	protected function generateGlobalButtons()
+	protected function generateGlobalButtons(/* DataContainerGlobalOperationsBuilder $operations */)
 	{
-		if (!\is_array($GLOBALS['TL_DCA'][$this->strTable]['list']['global_operations'] ?? null))
+		$legacyCallback = function (DataContainerOperation $config) {
+			trigger_deprecation('contao/core-bundle', '5.6', 'Using a button_callback without DataContainerOperation object is deprecated and will no longer work in Contao 7.');
+
+			if (!\is_array($config['button_callback'] ?? null) && !\is_callable($config['button_callback'] ?? null))
+			{
+				return;
+			}
+
+			if ($config['icon'] ?? null)
+			{
+				$icon = Controller::addAssetsUrlTo(Image::getPath($config['icon']));
+				$config['attributes']->addStyle("background-image: url('$icon')");
+				$config['class'] = trim(($config['class'] ?? '') . ' header_icon');
+			}
+
+			if (\is_array($config['button_callback'] ?? null))
+			{
+				$callback = System::importStatic($config['button_callback'][0]);
+				$config->setHtml($callback->{$config['button_callback'][1]}($config['href'] ?? null, $config['label'], $config['title'], $config['class'] ?? null, (string) $config['attributes'], $this->strTable, $this->root));
+			}
+			elseif (\is_callable($config['button_callback'] ?? null))
+			{
+				$config->setHtml($config['button_callback']($config['href'] ?? null, $config['label'], $config['title'], $config['class'] ?? null, $config['attributes'], $this->strTable, $this->root));
+			}
+		};
+
+		$operations = \func_num_args() ? func_get_arg(0) : null;
+
+		if ($operations instanceof DataContainerGlobalOperationsBuilder)
 		{
-			return '';
+			$operations->addGlobalButtons($this, $legacyCallback);
+
+			return null;
 		}
 
-		$return = '';
+		trigger_deprecation('contao/core-bundle', '5.6', 'Calling DataContainer::generateGlobalButtons without a DataContainerGlobalOperationsBuilder object is deprecated and will no longer work in Contao 7.');
 
-		foreach ($GLOBALS['TL_DCA'][$this->strTable]['list']['global_operations'] as $k=>$v)
-		{
-			if (!($v['showOnSelect'] ?? null) && Input::get('act') == 'select')
-			{
-				continue;
-			}
+		$operations = System::getContainer()->get('contao.data_container.global_operations_builder')->initialize($this->strTable);
+		$operations->addGlobalButtons($this, $legacyCallback);
 
-			$v = \is_array($v) ? $v : array($v);
-			$title = $label = $k;
-
-			if (isset($v['label']))
-			{
-				$label = \is_array($v['label']) ? $v['label'][0] : $v['label'];
-				$title = \is_array($v['label']) ? ($v['label'][1] ?? null) : $v['label'];
-			}
-
-			$attributes = !empty($v['attributes']) ? ' ' . ltrim($v['attributes']) : '';
-
-			// Custom icon (see #5541)
-			if ($v['icon'] ?? null)
-			{
-				$v['class'] = trim(($v['class'] ?? '') . ' header_icon');
-
-				// Add the theme path if only the file name is given
-				if (!str_contains($v['icon'], '/'))
-				{
-					$v['icon'] = Image::getPath($v['icon']);
-				}
-
-				$attributes = \sprintf(' style="background-image:url(\'%s\')"', Controller::addAssetsUrlTo($v['icon'])) . $attributes;
-			}
-
-			if (!$label)
-			{
-				$label = $k;
-			}
-
-			if (!$title)
-			{
-				$title = $label;
-			}
-
-			// Call a custom function instead of using the default button
-			if (\is_array($v['button_callback'] ?? null))
-			{
-				$return .= System::importStatic($v['button_callback'][0])->{$v['button_callback'][1]}($v['href'] ?? null, $label, $title, $v['class'] ?? null, $attributes, $this->strTable, $this->root);
-				continue;
-			}
-
-			if (\is_callable($v['button_callback'] ?? null))
-			{
-				$return .= $v['button_callback']($v['href'] ?? null, $label, $title, $v['class'] ?? null, $attributes, $this->strTable, $this->root);
-				continue;
-			}
-
-			if (!empty($v['route']))
-			{
-				$href = System::getContainer()->get('router')->generate($v['route']);
-			}
-			else
-			{
-				$href = $this->addToUrl($v['href'] ?? '');
-			}
-
-			$return .= '<a href="' . $href . '"' . (isset($v['class']) ? ' class="' . $v['class'] . '"' : '') . ' title="' . StringUtil::specialchars($title) . '"' . $attributes . '>' . $label . '</a> ';
-		}
-
-		return $return;
+		return (string) $operations;
 	}
 
 	/**
@@ -1067,157 +903,32 @@ abstract class DataContainer extends Backend
 	 * @param array  $arrRow
 	 * @param string $strPtable
 	 *
-	 * @return string
+	 * @return DataContainerOperationsBuilder
 	 */
 	protected function generateHeaderButtons($arrRow, $strPtable)
 	{
-		if (!\is_array($GLOBALS['TL_DCA'][$strPtable]['list']['operations'] ?? null))
-		{
-			return '';
-		}
+		$dc = (new \ReflectionClass(static::class))->newInstanceWithoutConstructor();
+		$dc->strTable = $strPtable;
+		$dc->intId = $arrRow['id'] ?? $this->intCurrentPid;
 
-		$return = '';
+		return System::getContainer()->get('contao.data_container.operations_builder')->initializeWithHeaderButtons(
+			$strPtable,
+			$arrRow,
+			$dc,
+			static function (DataContainerOperation $config) use ($arrRow, $strPtable, $dc) {
+				trigger_deprecation('contao/core-bundle', '5.5', 'Using a button_callback without DataContainerOperation object is deprecated and will no longer work in Contao 7.');
 
-		foreach ($GLOBALS['TL_DCA'][$strPtable]['list']['operations'] as $k=> $v)
-		{
-			if (empty($v['showInHeader']) || (Input::get('act') == 'select' && !($v['showOnSelect'] ?? null)))
-			{
-				continue;
-			}
-
-			$v = \is_array($v) ? $v : array($v);
-
-			// Add the parent table to the href
-			if (isset($v['href']))
-			{
-				$v['href'] .= '&amp;table=' . $strPtable;
-			}
-			else
-			{
-				$v['href'] = 'table=' . $strPtable;
-			}
-
-			$config = new DataContainerOperation($k, $v, $arrRow, $this);
-
-			// Call a custom function instead of using the default button
-			if (\is_array($v['button_callback'] ?? null))
-			{
-				$callback = System::importStatic($v['button_callback'][0]);
-				$ref = new \ReflectionMethod($callback, $v['button_callback'][1]);
-
-				if ($ref->getNumberOfParameters() === 1 && ($type = $ref->getParameters()[0]->getType()) && $type->getName() === DataContainerOperation::class)
+				if (\is_array($config['button_callback'] ?? null))
 				{
-					$callback->{$v['button_callback'][1]}($config);
+					$callback = System::importStatic($config['button_callback'][0]);
+					$config->setHtml($callback->{$config['button_callback'][1]}($arrRow, $config['href'] ?? null, $config['label'], $config['title'], $config['icon'] ?? null, $config['attributes'], $strPtable, array(), null, false, null, null, $dc));
 				}
-				else
+				elseif (\is_callable($config['button_callback'] ?? null))
 				{
-					$return .= $callback->{$v['button_callback'][1]}($arrRow, $config['href'] ?? null, $config['label'], $config['title'], $config['icon'] ?? null, $config['attributes'], $strPtable, array(), null, false, null, null, $this);
-					continue;
+					$config->setHtml($config['button_callback']($arrRow, $config['href'] ?? null, $config['label'], $config['title'], $config['icon'] ?? null, $config['attributes'], $strPtable, array(), null, false, null, null, $dc));
 				}
 			}
-			elseif (\is_callable($v['button_callback'] ?? null))
-			{
-				$ref = new \ReflectionFunction($v['button_callback']);
-
-				if ($ref->getNumberOfParameters() === 1 && ($type = $ref->getParameters()[0]->getType()) && $type->getName() === DataContainerOperation::class)
-				{
-					$v['button_callback']($config);
-				}
-				else
-				{
-					$return .= $v['button_callback']($arrRow, $config['href'] ?? null, $config['label'], $config['title'], $config['icon'] ?? null, $config['attributes'], $strPtable, array(), null, false, null, null, $this);
-					continue;
-				}
-			}
-
-			if (($html = $config->getHtml()) !== null)
-			{
-				$return .= $html;
-				continue;
-			}
-
-			$isPopup = $k == 'show';
-			$href = null;
-
-			if ($config->getUrl() !== null)
-			{
-				$href = $config->getUrl();
-			}
-			elseif (!empty($config['route']))
-			{
-				$params = array('id' => $arrRow['id']);
-
-				if ($isPopup)
-				{
-					$params['popup'] = '1';
-				}
-
-				$href = System::getContainer()->get('router')->generate($config['route'], $params);
-			}
-			elseif (isset($config['href']))
-			{
-				$href = $this->addToUrl($config['href'] . '&amp;id=' . $arrRow['id'] . (Input::get('nb') ? '&amp;nc=1' : '') . ($isPopup ? '&amp;popup=1' : ''));
-			}
-
-			parse_str(StringUtil::decodeEntities($config['href'] ?? $v['href'] ?? ''), $params);
-
-			if (($params['act'] ?? null) == 'toggle' && isset($params['field']))
-			{
-				// Hide the toggle icon if the user does not have access to the field
-				if ((($GLOBALS['TL_DCA'][$strPtable]['fields'][$params['field']]['toggle'] ?? false) !== true && ($GLOBALS['TL_DCA'][$strPtable]['fields'][$params['field']]['reverseToggle'] ?? false) !== true) || (self::isFieldExcluded($strPtable, $params['field']) && !System::getContainer()->get('security.helper')->isGranted(ContaoCorePermissions::USER_CAN_EDIT_FIELD_OF_TABLE, $strPtable . '::' . $params['field'])))
-				{
-					continue;
-				}
-
-				$icon = $config['icon'];
-				$_icon = pathinfo($config['icon'], PATHINFO_FILENAME) . '_.' . pathinfo($config['icon'], PATHINFO_EXTENSION);
-
-				if (str_contains($config['icon'], '/'))
-				{
-					$_icon = \dirname($config['icon']) . '/' . $_icon;
-				}
-
-				if ($icon == 'visible.svg')
-				{
-					$_icon = 'invisible.svg';
-				}
-
-				$state = $arrRow[$params['field']] ? 1 : 0;
-
-				if (($config['reverse'] ?? false) || ($GLOBALS['TL_DCA'][$strPtable]['fields'][$params['field']]['reverseToggle'] ?? false))
-				{
-					$state = $arrRow[$params['field']] ? 0 : 1;
-				}
-
-				if ($href === null)
-				{
-					$return .= Image::getHtml($config['icon'], $config['label']) . ' ';
-				}
-				else
-				{
-					if (isset($config['titleDisabled']))
-					{
-						$titleDisabled = $config['titleDisabled'];
-					}
-					else
-					{
-						$titleDisabled = (\is_array($v['label']) && isset($v['label'][2])) ? \sprintf($v['label'][2], $arrRow['id']) : $config['title'];
-					}
-
-					$return .= '<a href="' . $href . '" title="' . StringUtil::specialchars($state ? $config['title'] : $titleDisabled) . '" data-title="' . StringUtil::specialchars($config['title']) . '" data-title-disabled="' . StringUtil::specialchars($titleDisabled) . '" data-action="contao--scroll-offset#store" onclick="return AjaxRequest.toggleField(this,' . ($icon == 'visible.svg' ? 'true' : 'false') . ')">' . Image::getHtml($state ? $icon : $_icon, $config['label'], 'data-icon="' . $icon . '" data-icon-disabled="' . $_icon . '" data-state="' . $state . '"') . '</a> ';
-				}
-			}
-			elseif ($href === null)
-			{
-				$return .= Image::getHtml($config['icon'], $config['label']) . ' ';
-			}
-			else
-			{
-				$return .= '<a href="' . $href . '" title="' . StringUtil::specialchars($config['title']) . '"' . ($isPopup ? ' onclick="Backend.openModalIframe({\'title\':\'' . StringUtil::specialchars(str_replace(array('\\', "'"), array('\\\\', "\\'"), $config['label']), false, true) . '\',\'url\':this.href});return false"' : '') . $config['attributes'] . '>' . Image::getHtml($config['icon'], $config['label']) . '</a> ';
-			}
-		}
-
-		return trim($return);
+		);
 	}
 
 	/**
@@ -1238,17 +949,26 @@ abstract class DataContainer extends Backend
 
 		$attributes = $provider->getDcaAttributes($picker->getConfig());
 
+		if (isset($attributes['value']))
+		{
+			$this->arrPickerValue = (array) $attributes['value'];
+		}
+
+		$objSession = System::getContainer()->get('request_stack')->getSession();
+		$arrClipboard = $objSession->get('CLIPBOARD');
+
+		// Hide picker if the clipboard is not empty
+		if (!empty($arrClipboard[$this->strTable]) || Input::get('act') == 'select')
+		{
+			return null;
+		}
+
 		$this->objPicker = $picker;
 		$this->strPickerFieldType = $attributes['fieldType'];
 
 		$this->objPickerCallback = static function ($value) use ($provider, $picker) {
 			return $provider->convertDcaValue($picker->getConfig(), $value);
 		};
-
-		if (isset($attributes['value']))
-		{
-			$this->arrPickerValue = (array) $attributes['value'];
-		}
 
 		return $attributes;
 	}
@@ -1278,13 +998,12 @@ abstract class DataContainer extends Backend
 		}
 
 		return \sprintf(
-			' <input type="%s" name="picker%s" id="picker_%s" class="tl_tree_%s" value="%s" %s%s%s>',
+			' <input type="%s" name="picker%s" id="picker_%s" class="tl_tree_%s" value="%s" data-contao--check-all-target="input" data-action="focus->contao--scroll-offset#store contao--check-all#toggleInput" %s%s>',
 			$this->strPickerFieldType,
 			$this->strPickerFieldType === 'checkbox' ? '[]' : '',
 			$id,
 			$this->strPickerFieldType,
 			StringUtil::specialchars(($this->objPickerCallback)($value)),
-			'data-action="focus->contao--scroll-offset#store"',
 			$checked,
 			$attributes
 		);
@@ -1318,9 +1037,24 @@ abstract class DataContainer extends Backend
 	 */
 	protected function panel()
 	{
-		if (!($GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['panelLayout'] ?? null))
+		$panelLayout = $GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['panelLayout'] ?? '';
+
+		if (!$panelLayout)
 		{
 			return '';
+		}
+
+		$intFilterPanel = 0;
+		$panels = StringUtil::trimsplit('[;,]', $panelLayout);
+
+		// Force consistent order in Contao 5.7+ because the filter panel has moved from the top to the right.
+		// Separating into rows using ";" has no meaning anymore and for UX purposes, we want consistency so
+		// the order should always be search,filter,sort,limit.
+		// But if any custom panels have been used, we do not interfere with the settings.
+		if (empty(array_diff($panels, array('search', 'filter', 'sort', 'limit'))))
+		{
+			$panelLayout = implode(',', array_values(array_intersect(array('search', 'filter', 'sort', 'limit'), $panels)));
+			$intFilterPanel = -1;
 		}
 
 		// Reset all filters
@@ -1341,9 +1075,8 @@ abstract class DataContainer extends Backend
 			$this->reload();
 		}
 
-		$intFilterPanel = 0;
 		$arrPanels = array();
-		$arrPanes = StringUtil::trimsplit(';', $GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['panelLayout'] ?? '');
+		$arrPanes = StringUtil::trimsplit(';', $panelLayout);
 
 		foreach ($arrPanes as $strPanel)
 		{
@@ -1364,16 +1097,16 @@ abstract class DataContainer extends Backend
 						break;
 
 					case 'search':
-						$panel = $this->searchMenu();
+						$panel = $this->isApiMode() ? '' : $this->searchMenu();
 						break;
 
 					case 'sort':
-						$panel = $this->sortMenu();
+						$panel = $this->isApiMode() ? '' : $this->sortMenu();
 						break;
 
 					case 'filter':
 						// Multiple filter sub-panels can be defined to split the fields across panels
-						$panel = $this->filterMenu(++$intFilterPanel);
+						$panel = $this->isApiMode() ? '' : $this->filterMenu(++$intFilterPanel);
 						break;
 
 					default:
@@ -1393,7 +1126,7 @@ abstract class DataContainer extends Backend
 				// Add the panel if it is not empty
 				if ($panel)
 				{
-					$panels = $panel . $panels;
+					$panels .= $panel;
 				}
 			}
 
@@ -1425,39 +1158,10 @@ abstract class DataContainer extends Backend
 			$this->reload();
 		}
 
-		$return = '';
-		$intTotal = \count($arrPanels);
-		$intLast = $intTotal - 1;
-
-		for ($i=0; $i<$intTotal; $i++)
-		{
-			$submit = '';
-
-			if ($i == $intLast)
-			{
-				$submit = '
-<div class="tl_submit_panel tl_subpanel">
-  <button name="filter" id="filter" class="tl_img_submit filter_apply" title="' . StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['applyTitle']) . '">' . $GLOBALS['TL_LANG']['MSC']['apply'] . '</button>
-  <button name="filter_reset" id="filter_reset" value="1" class="tl_img_submit filter_reset" title="' . StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['resetTitle']) . '">' . $GLOBALS['TL_LANG']['MSC']['reset'] . '</button>
-</div>';
-			}
-
-			$return .= '
-<div class="tl_panel cf">
-  ' . $submit . $arrPanels[$i] . '
-</div>';
-		}
-
-		$return = '
-<form class="tl_form" method="post" aria-label="' . StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['searchAndFilter']) . '">
-<div class="tl_formbody">
-  <input type="hidden" name="FORM_SUBMIT" value="tl_filters">
-  <input type="hidden" name="REQUEST_TOKEN" value="' . htmlspecialchars(System::getContainer()->get('contao.csrf.token_manager')->getDefaultTokenValue(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5) . '">
-  ' . $return . '
-</div>
-</form>';
-
-		return $return;
+		return System::getContainer()->get('twig')->render('@Contao/backend/data_container/panel.html.twig', array(
+			'panels' => $arrPanels,
+			'active' => $this->panelActive,
+		));
 	}
 
 	/**
@@ -1467,11 +1171,6 @@ abstract class DataContainer extends Backend
 	 */
 	public function invalidateCacheTags()
 	{
-		if (!System::getContainer()->has('fos_http_cache.cache_manager'))
-		{
-			return;
-		}
-
 		$tags = array('contao.db.' . $this->table . '.' . $this->id);
 
 		$this->addPtableTags($this->table, $this->id, $tags);
@@ -1495,7 +1194,43 @@ abstract class DataContainer extends Backend
 		// Make sure tags are unique and empty ones are removed
 		$tags = array_filter(array_unique($tags));
 
-		System::getContainer()->get('fos_http_cache.cache_manager')->invalidateTags($tags);
+		$cacheTagManager = System::getContainer()->get('contao.cache.tag_manager');
+		$cacheTagManager->invalidateTags($tags);
+
+		// Schedule future cache tag invalidations
+		if (\array_key_exists('cacheTagsInvalidation', $GLOBALS['TL_DCA'][$this->table]['config'] ?? array()))
+		{
+			$fields = $GLOBALS['TL_DCA'][$this->table]['config']['cacheTagsInvalidation'];
+			$record = $this->getCurrentRecord();
+			$identifier = \sprintf('contao.dca.%s.%s', $this->table, $this->id);
+
+			// Always remove the previous hints before calculating the current ones.
+			$cacheTagManager->cancelInvalidation($identifier);
+
+			$invalidations = array();
+
+			foreach ($fields as $field)
+			{
+				$rgxp = $GLOBALS['TL_DCA'][$this->table]['fields'][$field]['eval']['rgxp'] ?? null;
+
+				if ($record && \in_array($rgxp, array('date', 'time', 'datim'), true) && ($value = $record[$field] ?? null))
+				{
+					$timestamp = (int) $value;
+
+					if ($timestamp > time())
+					{
+						$invalidations[] = $timestamp;
+					}
+				}
+			}
+
+			$invalidations = array_values(array_unique($invalidations));
+
+			foreach ($invalidations as $timestamp)
+			{
+				$cacheTagManager->invalidateTagsAt($tags, new \DateTimeImmutable('@' . $timestamp), $identifier);
+			}
+		}
 	}
 
 	public function addPtableTags($strTable, $intId, &$tags)
@@ -1603,82 +1338,12 @@ abstract class DataContainer extends Backend
 		$labelConfig = &$GLOBALS['TL_DCA'][$table]['list']['label'];
 		$args = array();
 
+		$valueFormatter = System::getContainer()->get('contao.data_container.value_formatter');
+
 		foreach ($labelConfig['fields'] as $k=>$v)
 		{
-			if (str_contains($v, ':'))
-			{
-				list($strKey, $strTable) = explode(':', $v, 2);
-				list($strTable, $strField) = explode('.', $strTable, 2);
-
-				$objRef = Database::getInstance()
-					->prepare("SELECT " . Database::quoteIdentifier($strField) . " FROM " . $strTable . " WHERE id=?")
-					->limit(1)
-					->execute($row[$strKey]);
-
-				$args[$k] = $objRef->numRows ? $objRef->$strField : '';
-			}
-			elseif (isset($row[$v], $GLOBALS['TL_DCA'][$table]['fields'][$v]['foreignKey']))
-			{
-				$key = explode('.', $GLOBALS['TL_DCA'][$table]['fields'][$v]['foreignKey'], 2);
-
-				$objRef = Database::getInstance()
-					->prepare("SELECT " . Database::quoteIdentifier($key[1]) . " AS value FROM " . $key[0] . " WHERE id=?")
-					->limit(1)
-					->execute($row[$v]);
-
-				$args[$k] = $objRef->numRows ? $objRef->value : '';
-			}
-			elseif (\in_array($GLOBALS['TL_DCA'][$table]['fields'][$v]['flag'] ?? null, array(self::SORT_DAY_ASC, self::SORT_DAY_DESC, self::SORT_DAY_BOTH, self::SORT_MONTH_ASC, self::SORT_MONTH_DESC, self::SORT_MONTH_BOTH, self::SORT_YEAR_ASC, self::SORT_YEAR_DESC, self::SORT_YEAR_BOTH)))
-			{
-				if (($GLOBALS['TL_DCA'][$table]['fields'][$v]['eval']['rgxp'] ?? null) == 'date')
-				{
-					$args[$k] = $row[$v] ? Date::parse(Config::get('dateFormat'), $row[$v]) : '-';
-				}
-				elseif (($GLOBALS['TL_DCA'][$table]['fields'][$v]['eval']['rgxp'] ?? null) == 'time')
-				{
-					$args[$k] = $row[$v] ? Date::parse(Config::get('timeFormat'), $row[$v]) : '-';
-				}
-				else
-				{
-					$args[$k] = $row[$v] ? Date::parse(Config::get('datimFormat'), $row[$v]) : '-';
-				}
-			}
-			elseif (($GLOBALS['TL_DCA'][$table]['fields'][$v]['eval']['isBoolean'] ?? null) || (($GLOBALS['TL_DCA'][$table]['fields'][$v]['inputType'] ?? null) == 'checkbox' && !($GLOBALS['TL_DCA'][$table]['fields'][$v]['eval']['multiple'] ?? null)))
-			{
-				$args[$k] = ($row[$v] ?? null) ? $GLOBALS['TL_LANG']['MSC']['yes'] : $GLOBALS['TL_LANG']['MSC']['no'];
-			}
-			elseif (isset($row[$v]))
-			{
-				$row_v = StringUtil::deserialize($row[$v]);
-
-				if (\is_array($row_v))
-				{
-					$args_k = array();
-
-					foreach ($row_v as $option)
-					{
-						$args_k[] = $GLOBALS['TL_DCA'][$table]['fields'][$v]['reference'][$option] ?? $option;
-					}
-
-					$args[$k] = implode(', ', iterator_to_array(new \RecursiveIteratorIterator(new \RecursiveArrayIterator($args_k)), false));
-				}
-				elseif (isset($GLOBALS['TL_DCA'][$table]['fields'][$v]['reference'][$row[$v]]))
-				{
-					$args[$k] = \is_array($GLOBALS['TL_DCA'][$table]['fields'][$v]['reference'][$row[$v]]) ? $GLOBALS['TL_DCA'][$table]['fields'][$v]['reference'][$row[$v]][0] : $GLOBALS['TL_DCA'][$table]['fields'][$v]['reference'][$row[$v]];
-				}
-				elseif ((($GLOBALS['TL_DCA'][$table]['fields'][$v]['eval']['isAssociative'] ?? null) || ArrayUtil::isAssoc($GLOBALS['TL_DCA'][$table]['fields'][$v]['options'] ?? null)) && isset($GLOBALS['TL_DCA'][$table]['fields'][$v]['options'][$row[$v]]))
-				{
-					$args[$k] = $GLOBALS['TL_DCA'][$table]['fields'][$v]['options'][$row[$v]];
-				}
-				else
-				{
-					$args[$k] = $row[$v];
-				}
-			}
-			else
-			{
-				$args[$k] = null;
-			}
+			$this->strField = $k;
+			$args[$k] = StringUtil::specialchars($valueFormatter->formatListing($table ?? $this->strTable, $v, $row, $this));
 		}
 
 		// Render the label
@@ -1695,6 +1360,7 @@ abstract class DataContainer extends Backend
 		$label = preg_replace('/<([a-z][a-z0-9]*)\b[^>]*>\s*<\/\1>/i', '', $label);
 
 		$mode = $GLOBALS['TL_DCA'][$table]['list']['sorting']['mode'] ?? self::MODE_SORTED;
+		$showColumns = ($labelConfig['showColumns'] ?? null) && !\in_array($mode, array(self::MODE_PARENT, self::MODE_TREE, self::MODE_TREE_EXTENDED));
 
 		// Execute label_callback
 		if (\is_array($labelConfig['label_callback'] ?? null) || \is_callable($labelConfig['label_callback'] ?? null))
@@ -1710,17 +1376,6 @@ abstract class DataContainer extends Backend
 					$label = $labelConfig['label_callback']($row, $label, $this, '', false, $protected, $isVisibleRootTrailPage);
 				}
 			}
-			elseif ($mode === self::MODE_PARENT)
-			{
-				if (\is_array($labelConfig['label_callback']))
-				{
-					$label = System::importStatic($labelConfig['label_callback'][0])->{$labelConfig['label_callback'][1]}($row, $label, $this);
-				}
-				elseif (\is_callable($labelConfig['label_callback']))
-				{
-					$label = $labelConfig['label_callback']($row, $label, $this);
-				}
-			}
 			else
 			{
 				if (\is_array($labelConfig['label_callback']))
@@ -1732,24 +1387,49 @@ abstract class DataContainer extends Backend
 					$label = $labelConfig['label_callback']($row, $label, $this, $args);
 				}
 			}
+
+			$label = RecordLabel::fromCallback($label, $showColumns);
 		}
 		elseif (\in_array($mode, array(self::MODE_TREE, self::MODE_TREE_EXTENDED)))
 		{
-			$label = Image::getHtml('iconPLAIN.svg') . ' ' . $label;
+			$label = RecordLabel::fromHtml(Image::getHtml('plain.svg') . ' ' . $label);
 		}
-
-		if (($labelConfig['showColumns'] ?? null) && !\in_array($mode, array(self::MODE_PARENT, self::MODE_TREE, self::MODE_TREE_EXTENDED)))
+		else
 		{
-			return \is_array($label) ? $label : $args;
+			$label = RecordLabel::fromHtml($label);
 		}
 
-		return $label;
+		if ($showColumns)
+		{
+			if ($label->htmlColumns)
+			{
+				return $label->htmlColumns;
+			}
+
+			if ($label->columns)
+			{
+				return array_map(static fn ($column) => StringUtil::specialchars($column), $label->columns);
+			}
+
+			return $args;
+		}
+
+		if ($label->htmlPreview || $label->state)
+		{
+			return array(
+				$label->htmlLabel ?? StringUtil::specialchars($label->label),
+				$label->htmlPreview,
+				$label->state
+			);
+		}
+
+		return $label->htmlLabel ?? StringUtil::specialchars($label->label);
 	}
 
 	protected function markAsCopy(string $label, string $value): string
 	{
 		// Do not mark as copy more than once (see #6058)
-		if (preg_match('/' . preg_quote(\sprintf($label, ''), '/') . '/', StringUtil::decodeEntities($value)))
+		if (preg_match('/' . preg_quote(\sprintf($label, ''), '/') . '/', $value))
 		{
 			return $value;
 		}
@@ -1798,9 +1478,9 @@ abstract class DataContainer extends Backend
 	}
 
 	/**
-	 * @param array<string, mixed>|null $row Pass null to remove a given cache entry
+	 * @param array<string, mixed>|null $row Pass null if the record does not exist
 	 */
-	protected static function setCurrentRecordCache(int|string $id, string $table, array $row): void
+	protected static function setCurrentRecordCache(int|string $id, string $table, array|null $row): void
 	{
 		self::$arrCurrentRecordCache[$table . '.' . $id] = $row;
 	}
@@ -1817,7 +1497,7 @@ abstract class DataContainer extends Backend
 		$table = $table ?: $this->strTable;
 		$key = $table . '.' . $id;
 
-		if (!isset(self::$arrCurrentRecordCache[$key]))
+		if (!\array_key_exists($key, self::$arrCurrentRecordCache))
 		{
 			static::preloadCurrentRecords(array($id), $table);
 		}
@@ -1878,5 +1558,75 @@ abstract class DataContainer extends Backend
 				unset(self::$arrCurrentRecordCache[$key]);
 			}
 		}
+	}
+
+	public function setApiMode(bool $apiMode = true): void
+	{
+		$this->apiMode = $apiMode;
+	}
+
+	public function isApiMode(): bool
+	{
+		return $this->apiMode;
+	}
+
+	public function isTreeRecordLimitReached(): bool
+	{
+		return $this->treeRecordLimitReached;
+	}
+
+	protected function canRenderTreeRecord(): bool
+	{
+		if ($this->treeRecordLimitReached)
+		{
+			return false;
+		}
+
+		$limit = $this->getTreeRecordLimit();
+
+		if ($limit < 1 || $this->treeRecordCount < $limit)
+		{
+			return true;
+		}
+
+		$this->treeRecordLimitReached = true;
+
+		return false;
+	}
+
+	protected function countTreeRecord(): void
+	{
+		if ($this->getTreeRecordLimit() > 0)
+		{
+			++$this->treeRecordCount;
+		}
+	}
+
+	protected function getTreeRecordLimit(): int
+	{
+		// Backend bulk selection is unlimited, but API listings must retain the configured tree limit
+		if (Input::get('act') == 'select' && !$this->isApiMode())
+		{
+			return 0;
+		}
+
+		return (int) ($GLOBALS['TL_DCA'][$this->strTable]['list']['sorting']['treeRecordLimit'] ?? Config::get('maxResultsPerPage'));
+	}
+
+	protected function generateTreeRecordLimitNotice(): string
+	{
+		return System::getContainer()
+			->get('twig')
+			->render('@Contao/backend/data_container/table/view/tree_record_limit.html.twig');
+	}
+
+	public function setPanelState(bool $state): void
+	{
+		if ($this->panelActive)
+		{
+			return;
+		}
+
+		$this->panelActive = $state;
 	}
 }

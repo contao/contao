@@ -18,15 +18,12 @@ use Contao\TestCase\ContaoTestCase;
 use Knp\Menu\FactoryInterface;
 use Knp\Menu\ItemInterface;
 use Knp\Menu\MenuItem;
-use Symfony\Bridge\PhpUnit\ExpectDeprecationTrait;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class ArticlePickerProviderTest extends ContaoTestCase
 {
-    use ExpectDeprecationTrait;
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -67,6 +64,7 @@ class ArticlePickerProviderTest extends ContaoTestCase
 
         $picker = $this->getPicker(null, $translator);
         $item = $picker->createMenuItem(new PickerConfig('link', [], '', 'articlePicker'));
+
         $uri = 'contao_backend?do=article&popup=1&picker='.rtrim(strtr(base64_encode($config), '+/', '-_'), '=');
 
         $this->assertSame('Article picker', $item->getLabel());
@@ -135,9 +133,7 @@ class ArticlePickerProviderTest extends ContaoTestCase
         );
 
         $this->assertSame(
-            [
-                'fieldType' => 'radio',
-            ],
+            ['fieldType' => 'radio'],
             $picker->getDcaAttributes(new PickerConfig('link', $extra, '{{link_url::5}}')),
         );
     }
@@ -168,7 +164,7 @@ class ArticlePickerProviderTest extends ContaoTestCase
             ->willReturn($accessGranted ?? false)
         ;
 
-        $menuFactory = $this->createMock(FactoryInterface::class);
+        $menuFactory = $this->createStub(FactoryInterface::class);
         $menuFactory
             ->method('createItem')
             ->willReturnCallback(
@@ -184,13 +180,13 @@ class ArticlePickerProviderTest extends ContaoTestCase
             )
         ;
 
-        $router = $this->createMock(RouterInterface::class);
+        $router = $this->createStub(RouterInterface::class);
         $router
             ->method('generate')
             ->willReturnCallback(static fn (string $name, array $params): string => $name.'?'.http_build_query($params))
         ;
 
-        $translator ??= $this->createMock(TranslatorInterface::class);
+        $translator ??= $this->createStub(TranslatorInterface::class);
 
         return new ArticlePickerProvider($menuFactory, $router, $translator, $security);
     }

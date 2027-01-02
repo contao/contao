@@ -61,27 +61,31 @@
         <source>Group settings</source>
         <target>تنظیمات گروه</target>
       </trans-unit>
-      <trans-unit id="tl_member_group.new.0">
-        <source>New</source>
-        <target>جدید</target>
-      </trans-unit>
       <trans-unit id="tl_member_group.new.1">
         <source>Create a new member group</source>
         <target>ایجاد یک گروه اعضای جدید</target>
       </trans-unit>
-      <trans-unit id="tl_member_group.show">
+      <trans-unit id="tl_member_group.show.1">
         <source>Show the details of member group ID %s</source>
         <target>نمایش جزئیات گروه اعضاء شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_member_group.edit">
+      <trans-unit id="tl_member_group.versions.1">
+        <source>Show the versions of member group ID %s</source>
+        <target>نمایش نسخه‌های گروه اعضاء شناسه‌ی %s</target>
+      </trans-unit>
+      <trans-unit id="tl_member_group.edit.1">
         <source>Edit member group ID %s</source>
         <target>ویرایش گروه اعضاء شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_member_group.copy">
+      <trans-unit id="tl_member_group.copy.0">
+        <source>Duplicate</source>
+        <target>رونوشت</target>
+      </trans-unit>
+      <trans-unit id="tl_member_group.copy.1">
         <source>Duplicate member group ID %s</source>
         <target>تکثیر گروه اعضاء شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_member_group.delete">
+      <trans-unit id="tl_member_group.delete.1">
         <source>Delete member group ID %s</source>
         <target>حذف گروه اعضاء شناسه %s</target>
       </trans-unit>
@@ -96,6 +100,18 @@
       <trans-unit id="tl_member_group.toggle.2">
         <source>Activate member group ID %s</source>
         <target>فعال کردن گروه اعضاء شناسه‌ی %s</target>
+      </trans-unit>
+      <trans-unit id="tl_member_group.toggle.3">
+        <source>Deactivate</source>
+        <target>غیرفعال</target>
+      </trans-unit>
+      <trans-unit id="tl_member_group.toggle.4">
+        <source>Activate</source>
+        <target>فعال‌سازی</target>
+      </trans-unit>
+      <trans-unit id="tl_member_group.tableLabel">
+        <source>Member group</source>
+        <target>گروه اعضاء</target>
       </trans-unit>
     </body>
   </file>

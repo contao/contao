@@ -95,6 +95,13 @@ final class ContaoCorePermissions
     public const USER_CAN_EDIT_FIELD_OF_TABLE = 'contao_user.alexf';
 
     /**
+     * Access is granted if the current user can create/update/delete records of
+     * a table. Subject must be a table and operation separated by two colons
+     * (e.g. "tl_page::create").
+     */
+    public const USER_CAN_OPERATE_ON_TABLE = 'contao_user.cud';
+
+    /**
      * Access is granted if the current user can access the back end module. Subject
      * must be a module name (e.g. "article").
      */
@@ -136,12 +143,17 @@ final class ContaoCorePermissions
     public const USER_CAN_ACCESS_IMAGE_SIZES = 'contao_user.themes.image_sizes';
 
     /**
+     * Access is granted if the current user can access content elements in themes.
+     */
+    public const USER_CAN_ACCESS_THEME_ELEMENTS = 'contao_user.themes.elements';
+
+    /**
      * Access is granted if the current user can access front end modules in themes.
      */
     public const USER_CAN_ACCESS_FRONTEND_MODULES = 'contao_user.themes.modules';
 
     /**
-     * Access is granted if the current user can access the css editor in themes.
+     * Access is granted if the current user can access the CSS editor in themes.
      */
     public const USER_CAN_ACCESS_STYLE_SHEETS = 'contao_user.themes.css';
 
@@ -168,10 +180,37 @@ final class ContaoCorePermissions
     public const USER_CAN_ACCESS_PAGE = 'contao_user.pagemounts';
 
     /**
+     * Checks path access and general metadata editing permissions for a PathReference.
+     */
+    public const USER_CAN_EDIT_FILE_METADATA = 'contao_filesystem.edit_metadata';
+
+    /**
+     * Checks whether a logical field identified by a MetadataFieldReference can be
+     * edited. Voters must also check USER_CAN_EDIT_FILE_METADATA.
+     */
+    public const USER_CAN_EDIT_FILE_METADATA_FIELD = 'contao_filesystem.edit_metadata_field';
+
+    /**
+     * The subject is a PathReference relative to the named filesystem.
+     */
+    public const USER_CAN_ACCESS_FILESYSTEM_PATH = 'contao_filesystem.access_path';
+
+    /**
+     * Like USER_CAN_ACCESS_FILESYSTEM_PATH, but excludes the mount root itself.
+     */
+    public const USER_CAN_ACCESS_FILESYSTEM_SUBPATH = 'contao_filesystem.access_subpath';
+
+    /**
      * Access is granted if the given path is mounted for the current user. Subject
      * must be a path as string (e.g. "files/content/foo").
      */
     public const USER_CAN_ACCESS_PATH = 'contao_user.filemounts';
+
+    /**
+     * Access is granted if the given path is a subpath of the mounted folders of the
+     * current user. Subject must be a path as string (e.g. "files/content/foo").
+     */
+    public const USER_CAN_ACCESS_SUBPATH = 'contao_user.subfilemounts';
 
     /**
      * Access is granted if the current user can access the image size. Subject must
@@ -180,7 +219,7 @@ final class ContaoCorePermissions
     public const USER_CAN_ACCESS_IMAGE_SIZE = 'contao_user.imageSizes';
 
     /**
-     * @deprecated Deprecated since Contao 5.3, to be removed in Contao 6;
+     * @deprecated Deprecated since Contao 5.3, to be removed in Contao 7;
      *             use USER_CAN_EDIT_FORM instead
      */
     public const USER_CAN_ACCESS_FORM = 'contao_user.forms';
@@ -194,12 +233,25 @@ final class ContaoCorePermissions
     /**
      * Access is granted if the current user can create forms.
      */
-    public const USER_CAN_CREATE_FORMS = 'contao_user.formp.create';
+    public const USER_CAN_CREATE_FORMS = 'contao_user.cud.tl_form::create';
 
     /**
      * Access is granted if the current user can delete forms.
      */
-    public const USER_CAN_DELETE_FORMS = 'contao_user.formp.delete';
+    public const USER_CAN_DELETE_FORMS = 'contao_user.cud.tl_form::delete';
+
+    /**
+     * Access is granted if the current user is allowed to use users of a given member
+     * group in the front end preview. Subject must be an array of member group IDs.
+     */
+    public const USER_CAN_USE_MEMBER_GROUP_IN_PREVIEW = 'contao_user.amg';
+
+    /**
+     * Access is granted if the current user is allowed to see a given search document.
+     *
+     * @experimental
+     */
+    public const USER_CAN_ACCESS_BACKEND_SEARCH_DOCUMENT = 'contao_backend_search.can_access_document';
 
     /**
      * Access is granted if the front end member is in at least one of the groups, or
@@ -213,4 +265,14 @@ final class ContaoCorePermissions
      * the table (e.g. "contao_dc.tl_content").
      */
     public const DC_PREFIX = 'contao_dc.';
+
+    /**
+     * Access is granted if the given WebauthnCredential belongs to the current user.
+     */
+    public const WEBAUTHN_CREDENTIAL_OWNERSHIP = 'contao_webauthn_credential_ownership';
+
+    /**
+     * Access is granted if the given PersonalAccessToken belongs to the current user.
+     */
+    public const PERSONAL_ACCESS_TOKEN_OWNERSHIP = 'contao_personal_access_token_ownership';
 }

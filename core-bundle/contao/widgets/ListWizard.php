@@ -23,11 +23,21 @@ class ListWizard extends Widget
 	 */
 	protected $blnSubmitInput = true;
 
+	private bool $allowNesting = false;
+
 	/**
 	 * Template
 	 * @var string
 	 */
 	protected $strTemplate = 'be_widget';
+
+	public function __construct($arrAttributes=null)
+	{
+		parent::__construct($arrAttributes);
+
+		// Backwards compatibility: disable nesting if the legacy content element is used (see #10104)
+		$this->allowNesting = $this->allowNesting && ($GLOBALS['TL_CTE']['texts']['list'] ?? null) !== ContentList::class;
+	}
 
 	/**
 	 * Add specific attributes
@@ -37,17 +47,35 @@ class ListWizard extends Widget
 	 */
 	public function __set($strKey, $varValue)
 	{
-		if ($strKey == 'maxlength')
+		switch ($strKey)
 		{
-			if ($varValue > 0)
-			{
-				$this->arrAttributes['maxlength'] = $varValue;
-			}
+			case 'maxlength':
+				if ($varValue > 0)
+				{
+					$this->arrAttributes['maxlength'] = $varValue;
+				}
+				break;
+
+			case 'nesting':
+				$this->allowNesting = $varValue ?: false;
+				break;
+
+			default:
+				parent::__set($strKey, $varValue);
+				break;
 		}
-		else
+	}
+
+	public function validate(): void
+	{
+		parent::validate();
+
+		if (!$this->allowNesting)
 		{
-			parent::__set($strKey, $varValue);
+			return;
 		}
+
+		$this->varValue = $this->normalize($this->varValue);
 	}
 
 	/**
@@ -57,40 +85,52 @@ class ListWizard extends Widget
 	 */
 	public function generate()
 	{
-		$arrButtons = array('copy', 'delete', 'drag');
-
 		// Make sure there is at least an empty array
 		if (empty($this->varValue) || !\is_array($this->varValue))
 		{
 			$this->varValue = array('');
 		}
 
-		$return = '<ul id="ctrl_' . $this->strId . '" class="tl_listwizard">';
+		return System::getContainer()->get('twig')->render('@Contao/backend/widget/list_wizard.html.twig', array(
+			'id' => $this->strId,
+			'rows' => $this->allowNesting ? $this->normalize($this->varValue) : $this->varValue,
+			'allow_nesting' => $this->allowNesting,
+			'rte' => $this->hasInlineRte(),
+		));
+	}
 
-		// Add input fields
-		for ($i=0, $c=\count($this->varValue); $i<$c; $i++)
+	private function hasInlineRte(): bool
+	{
+		if (!$this->rte || isset($this->arrAttributes['readonly']) || !($GLOBALS['TL_CONFIG']['useRTE'] ?? false))
 		{
-			$return .= '
-    <li><input type="text" name="' . $this->strId . '[]" class="tl_text" value="' . self::specialcharsValue($this->varValue[$i]) . '"' . $this->getAttributes() . '> ';
-
-			// Add buttons
-			foreach ($arrButtons as $button)
-			{
-				if ($button == 'drag')
-				{
-					$return .= ' <button type="button" class="drag-handle" title="' . StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['move']) . '" aria-hidden="true">' . Image::getHtml('drag.svg') . '</button>';
-				}
-				else
-				{
-					$return .= ' <button type="button" data-command="' . $button . '" title="' . StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['lw_' . $button]) . '">' . Image::getHtml($button . '.svg') . '</button>';
-				}
-			}
-
-			$return .= '</li>';
+			return false;
 		}
 
-		return $return . '
-  </ul>
-  <script>Backend.listWizard("ctrl_' . $this->strId . '")</script>';
+		if (!$this->allowHtml)
+		{
+			throw new \LogicException('The inline RTE of the list wizard requires the "allowHtml" eval option');
+		}
+
+		return true;
+	}
+
+	private function normalize($varValue): array
+	{
+		$arrRows = array();
+
+		foreach ((array) $varValue as $varRow)
+		{
+			if (!\is_array($varRow))
+			{
+				$varRow = array('item' => $varRow);
+			}
+
+			$arrRows[] = array(
+				'item' => (string) ($varRow['item'] ?? ''),
+				'list' => $this->normalize($varRow['list'] ?? array()),
+			);
+		}
+
+		return $arrRows;
 	}
 }

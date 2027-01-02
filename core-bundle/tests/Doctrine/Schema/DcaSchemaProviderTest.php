@@ -15,45 +15,47 @@ namespace Contao\CoreBundle\Tests\Doctrine\Schema;
 use Contao\CoreBundle\Tests\Doctrine\DoctrineTestCase;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
-use Doctrine\DBAL\Platforms\AbstractPlatform;
-use Doctrine\DBAL\Schema\Table;
+use Doctrine\DBAL\Schema\Index\IndexType;
+use Doctrine\DBAL\Types\Type;
 use Doctrine\ORM\Mapping\Builder\ClassMetadataBuilder;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class DcaSchemaProviderTest extends DoctrineTestCase
 {
-    /**
-     * @dataProvider provideDefinitions
-     */
+    #[DataProvider('provideDefinitions')]
     public function testAppendToSchema(array $dca = []): void
     {
         $schema = $this->getSchema();
+        $typeRegistry = Type::getTypeRegistry();
+
         $this->getDcaSchemaProvider($dca)->appendToSchema($schema);
+
         $table = $schema->getTable('tl_member');
 
         $this->assertTrue($table->hasColumn('id'));
-        $this->assertSame('integer', $table->getColumn('id')->getType()->getName());
+        $this->assertSame('integer', $typeRegistry->lookupName($table->getColumn('id')->getType()));
         $this->assertTrue($table->getColumn('id')->getNotnull());
         $this->assertFalse($table->getColumn('id')->getFixed());
 
         $idDefault = $table->getColumn('id')->getDefault();
 
         if (null !== $idDefault) {
-            $this->assertSame(0, $idDefault);
+            $this->assertSame('0', (string) $idDefault);
         }
 
         $this->assertTrue($table->hasColumn('pid'));
-        $this->assertSame('integer', $table->getColumn('pid')->getType()->getName());
+        $this->assertSame('integer', $typeRegistry->lookupName($table->getColumn('pid')->getType()));
         $this->assertFalse($table->getColumn('pid')->getNotnull());
         $this->assertFalse($table->getColumn('pid')->getFixed());
 
         $this->assertTrue($table->hasColumn('title'));
-        $this->assertSame('string', $table->getColumn('title')->getType()->getName());
+        $this->assertSame('string', $typeRegistry->lookupName($table->getColumn('title')->getType()));
         $this->assertTrue($table->getColumn('title')->getNotnull());
         $this->assertFalse($table->getColumn('title')->getFixed());
         $this->assertSame(128, $table->getColumn('title')->getLength());
-        $this->assertSame('utf8mb4_bin', $table->getColumn('title')->getPlatformOption('collation'));
+        $this->assertSame('utf8mb4_bin', $table->getColumn('title')->getCollation());
 
         $titleDefault = $table->getColumn('title')->getDefault();
 
@@ -62,32 +64,32 @@ class DcaSchemaProviderTest extends DoctrineTestCase
         }
 
         $this->assertTrue($table->hasColumn('uppercase'));
-        $this->assertSame('string', $table->getColumn('uppercase')->getType()->getName());
+        $this->assertSame('string', $typeRegistry->lookupName($table->getColumn('uppercase')->getType()));
         $this->assertTrue($table->getColumn('uppercase')->getNotnull());
         $this->assertFalse($table->getColumn('uppercase')->getFixed());
         $this->assertSame(64, $table->getColumn('uppercase')->getLength());
         $this->assertSame('1.00', $table->getColumn('uppercase')->getDefault());
 
         $this->assertTrue($table->hasColumn('teaser'));
-        $this->assertSame('text', $table->getColumn('teaser')->getType()->getName());
+        $this->assertSame('text', $typeRegistry->lookupName($table->getColumn('teaser')->getType()));
         $this->assertFalse($table->getColumn('teaser')->getNotnull());
         $this->assertFalse($table->getColumn('teaser')->getFixed());
         $this->assertSame(AbstractMySQLPlatform::LENGTH_LIMIT_TINYTEXT, $table->getColumn('teaser')->getLength());
 
         $this->assertTrue($table->hasColumn('description'));
-        $this->assertSame('text', $table->getColumn('description')->getType()->getName());
+        $this->assertSame('text', $typeRegistry->lookupName($table->getColumn('description')->getType()));
         $this->assertFalse($table->getColumn('description')->getNotnull());
         $this->assertFalse($table->getColumn('description')->getFixed());
         $this->assertSame(AbstractMySQLPlatform::LENGTH_LIMIT_TEXT, $table->getColumn('description')->getLength());
 
         $this->assertTrue($table->hasColumn('content'));
-        $this->assertSame('text', $table->getColumn('content')->getType()->getName());
+        $this->assertSame('text', $typeRegistry->lookupName($table->getColumn('content')->getType()));
         $this->assertFalse($table->getColumn('content')->getNotnull());
         $this->assertFalse($table->getColumn('content')->getFixed());
         $this->assertSame(AbstractMySQLPlatform::LENGTH_LIMIT_MEDIUMTEXT, $table->getColumn('content')->getLength());
 
         $this->assertTrue($table->hasColumn('price'));
-        $this->assertSame('decimal', $table->getColumn('price')->getType()->getName());
+        $this->assertSame('decimal', $typeRegistry->lookupName($table->getColumn('price')->getType()));
         $this->assertTrue($table->getColumn('price')->getNotnull());
         $this->assertFalse($table->getColumn('price')->getFixed());
         $this->assertSame(6, $table->getColumn('price')->getPrecision());
@@ -96,29 +98,29 @@ class DcaSchemaProviderTest extends DoctrineTestCase
         $priceDefault = $table->getColumn('price')->getDefault();
 
         if (null !== $priceDefault) {
-            $this->assertSame(1.99, $priceDefault);
+            $this->assertSame('1.99', (string) $priceDefault);
         }
 
         $this->assertTrue($table->hasColumn('thumb'));
-        $this->assertSame('blob', $table->getColumn('thumb')->getType()->getName());
+        $this->assertSame('blob', $typeRegistry->lookupName($table->getColumn('thumb')->getType()));
         $this->assertFalse($table->getColumn('thumb')->getNotnull());
         $this->assertFalse($table->getColumn('thumb')->getFixed());
         $this->assertSame(AbstractMySQLPlatform::LENGTH_LIMIT_TINYBLOB, $table->getColumn('thumb')->getLength());
 
         $this->assertTrue($table->hasColumn('image'));
-        $this->assertSame('blob', $table->getColumn('image')->getType()->getName());
+        $this->assertSame('blob', $typeRegistry->lookupName($table->getColumn('image')->getType()));
         $this->assertFalse($table->getColumn('image')->getNotnull());
         $this->assertFalse($table->getColumn('image')->getFixed());
         $this->assertSame(AbstractMySQLPlatform::LENGTH_LIMIT_BLOB, $table->getColumn('image')->getLength());
 
         $this->assertTrue($table->hasColumn('attachment'));
-        $this->assertSame('blob', $table->getColumn('attachment')->getType()->getName());
+        $this->assertSame('blob', $typeRegistry->lookupName($table->getColumn('attachment')->getType()));
         $this->assertFalse($table->getColumn('attachment')->getNotnull());
         $this->assertFalse($table->getColumn('attachment')->getFixed());
         $this->assertSame(AbstractMySQLPlatform::LENGTH_LIMIT_MEDIUMBLOB, $table->getColumn('attachment')->getLength());
 
         $this->assertTrue($table->hasColumn('published'));
-        $this->assertSame('string', $table->getColumn('published')->getType()->getName());
+        $this->assertSame('string', $typeRegistry->lookupName($table->getColumn('published')->getType()));
         $this->assertTrue($table->getColumn('published')->getNotnull());
         $this->assertTrue($table->getColumn('published')->getFixed());
 
@@ -158,7 +160,7 @@ class DcaSchemaProviderTest extends DoctrineTestCase
                     'SCHEMA_FIELDS' => [
                         ['name' => 'id', 'type' => 'integer'],
                         ['name' => 'pid', 'type' => 'integer', 'notnull' => false],
-                        ['name' => 'title', 'type' => 'string', 'length' => 128, 'customSchemaOptions' => ['case_sensitive' => true]],
+                        ['name' => 'title', 'type' => 'string', 'length' => 128, 'platformOptions' => ['case_sensitive' => true]],
                         ['name' => 'uppercase', 'type' => 'string', 'length' => 64, 'default' => '1.00'],
                         ['name' => 'teaser', 'type' => 'text', 'notnull' => false, 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_TINYTEXT],
                         ['name' => 'description', 'type' => 'text', 'notnull' => false, 'length' => AbstractMySQLPlatform::LENGTH_LIMIT_TEXT],
@@ -186,18 +188,17 @@ class DcaSchemaProviderTest extends DoctrineTestCase
 
         $schema = $this->getSchema();
         $this->getDcaSchemaProvider($dca)->appendToSchema($schema);
+
         $table = $schema->getTable('tl_member');
 
         $this->assertTrue($table->hasColumn('id'));
-        $this->assertSame('integer', $table->getColumn('id')->getType()->getName());
+        $this->assertSame('integer', Type::getTypeRegistry()->lookupName($table->getColumn('id')->getType()));
         $this->assertFalse($table->getColumn('id')->getNotnull());
         $this->assertFalse($table->getColumn('id')->getFixed());
     }
 
-    /**
-     * @dataProvider provideTableOptions
-     */
-    public function testAppendToSchemaReadsTheTableOptions(string $options, \Closure $assertions): void
+    #[DataProvider('provideTableOptions')]
+    public function testAppendToSchemaReadsTheTableOptions(string $options, string $expectedEngine, string $expectedCharset, string $expectedCollate): void
     {
         $dca = [
             'tl_member' => [
@@ -207,39 +208,36 @@ class DcaSchemaProviderTest extends DoctrineTestCase
 
         $schema = $this->getSchema();
         $this->getDcaSchemaProvider($dca)->appendToSchema($schema);
+
         $table = $schema->getTable('tl_member');
 
-        $assertions($table);
+        $this->assertSame($expectedEngine, $table->getOption('engine'));
+        $this->assertSame($expectedCharset, $table->getOption('charset'));
+        $this->assertSame($expectedCollate, $table->getOption('collate'));
+        $this->assertFalse($table->hasOption('row_format'));
     }
 
-    public function provideTableOptions(): iterable
+    public static function provideTableOptions(): iterable
     {
         yield [
             'ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8 COLLATE utf8_unicode_ci',
-            function (Table $table): void {
-                $this->assertSame('InnoDB', $table->getOption('engine'));
-                $this->assertSame('utf8', $table->getOption('charset'));
-                $this->assertSame('utf8_unicode_ci', $table->getOption('collate'));
-            },
+            'InnoDB',
+            'utf8',
+            'utf8_unicode_ci',
         ];
 
         yield [
             'ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci',
-            function (Table $table): void {
-                $this->assertSame('InnoDB', $table->getOption('engine'));
-                $this->assertSame('utf8mb4', $table->getOption('charset'));
-                $this->assertSame('utf8mb4_unicode_ci', $table->getOption('collate'));
-            },
+            'InnoDB',
+            'utf8mb4',
+            'utf8mb4_unicode_ci',
         ];
 
         yield [
             'ENGINE=MyISAM DEFAULT CHARSET=latin1 COLLATE latin1_general_ci',
-            function (Table $table): void {
-                $this->assertSame('MyISAM', $table->getOption('engine'));
-                $this->assertSame('latin1', $table->getOption('charset'));
-                $this->assertSame('latin1_general_ci', $table->getOption('collate'));
-                $this->assertFalse($table->hasOption('row_format'));
-            },
+            'MyISAM',
+            'latin1',
+            'latin1_general_ci',
         ];
     }
 
@@ -265,28 +263,37 @@ class DcaSchemaProviderTest extends DoctrineTestCase
 
         $schema = $this->getSchema();
         $this->getDcaSchemaProvider($dca)->appendToSchema($schema);
-        $table = $schema->getTable('tl_member');
 
-        $this->assertTrue($table->hasIndex('PRIMARY'));
-        $this->assertTrue($table->getIndex('PRIMARY')->isPrimary());
-        $this->assertSame(['id'], $table->getIndex('PRIMARY')->getColumns());
+        $table = $schema->getTable('tl_member');
+        $primaryKeys = $table->getPrimaryKeyConstraint()->getColumnNames();
+
+        $this->assertCount(1, $primaryKeys);
+        $this->assertSame('id', $primaryKeys[0]->getIdentifier()->getValue());
 
         $this->assertTrue($table->hasIndex('pid'));
-        $this->assertFalse($table->getIndex('pid')->isUnique());
-        $this->assertSame(['pid'], $table->getIndex('pid')->getColumns());
+        $this->assertSame(IndexType::REGULAR, $table->getIndex('pid')->getType());
+
+        $columns = $table->getIndex('pid')->getIndexedColumns();
+        $this->assertCount(1, $columns);
+        $this->assertSame('pid', $columns[0]->getColumnName()->getIdentifier()->getValue());
 
         $this->assertTrue($table->hasIndex('username'));
-        $this->assertTrue($table->getIndex('username')->isUnique());
-        $this->assertSame(['username'], $table->getIndex('username')->getColumns());
+        $this->assertSame(IndexType::UNIQUE, $table->getIndex('username')->getType());
+
+        $columns = $table->getIndex('username')->getIndexedColumns();
+        $this->assertCount(1, $columns);
+        $this->assertSame('username', $columns[0]->getColumnName()->getIdentifier()->getValue());
 
         $this->assertTrue($table->hasIndex('name'));
-        $this->assertFalse($table->getIndex('name')->isUnique());
-        $this->assertSame(['firstname', 'lastname'], $table->getIndex('name')->getColumns());
+        $this->assertSame(IndexType::REGULAR, $table->getIndex('name')->getType());
+
+        $columns = $table->getIndex('name')->getIndexedColumns();
+        $this->assertCount(2, $columns);
+        $this->assertSame('firstname', $columns[0]->getColumnName()->getIdentifier()->getValue());
+        $this->assertSame('lastname', $columns[1]->getColumnName()->getIdentifier()->getValue());
     }
 
-    /**
-     * @dataProvider provideIndexes
-     */
+    #[DataProvider('provideIndexes')]
     public function testAppendToSchemaAddsTheIndexLength(int|null $expected, string $tableOptions, bool|string|null $largePrefixes = null, string|null $version = null, string|null $filePerTable = null, string|null $fileFormat = null): void
     {
         $dca = [
@@ -301,7 +308,7 @@ class DcaSchemaProviderTest extends DoctrineTestCase
             ],
         ];
 
-        $connection = $this->createMock(Connection::class);
+        $connection = $this->createStub(Connection::class);
         $connection
             ->method('fetchAssociative')
             ->willReturnCallback(
@@ -320,36 +327,27 @@ class DcaSchemaProviderTest extends DoctrineTestCase
                 },
             )
         ;
-
         $connection
             ->method('fetchOne')
-            ->with('SELECT @@version')
-            ->willReturn($version)
+            ->willReturnMap([['SELECT @@version', $version]])
         ;
 
         $schema = $this->getSchema();
         $this->getDcaSchemaProvider($dca, $connection)->appendToSchema($schema);
+
         $table = $schema->getTable('tl_files');
 
         $this->assertTrue($table->hasColumn('name'));
-        $this->assertSame('string', $table->getColumn('name')->getType()->getName());
+        $this->assertSame('string', Type::getTypeRegistry()->lookupName($table->getColumn('name')->getType()));
         $this->assertSame(255, $table->getColumn('name')->getLength());
 
         $this->assertTrue($table->hasIndex('name'));
-        $this->assertFalse($table->getIndex('name')->isUnique());
-        $this->assertSame([$expected], $table->getIndex('name')->getOption('lengths'));
+        $this->assertSame(IndexType::REGULAR, $table->getIndex('name')->getType());
 
-        if (method_exists(AbstractPlatform::class, 'supportsColumnLengthIndexes')) {
-            $this->assertSame(['name'], $table->getIndex('name')->getColumns());
-        } else {
-            $column = 'name';
-
-            if ($expected) {
-                $column .= '('.$expected.')';
-            }
-
-            $this->assertSame([$column], $table->getIndex('name')->getColumns());
-        }
+        $columns = $table->getIndex('name')->getIndexedColumns();
+        $this->assertCount(1, $columns);
+        $this->assertSame('name', $columns[0]->getColumnName()->getIdentifier()->getValue());
+        $this->assertSame($expected, $columns[0]->getLength());
     }
 
     public static function provideIndexes(): iterable
@@ -516,23 +514,26 @@ class DcaSchemaProviderTest extends DoctrineTestCase
 
         $schema = $this->getSchema();
         $this->getDcaSchemaProvider($dca)->appendToSchema($schema);
+
         $table = $schema->getTable('tl_foo');
 
         for ($i = 1; $i <= 3; ++$i) {
             $this->assertTrue($table->hasColumn('col'.$i));
-            $this->assertSame('string', $table->getColumn('col'.$i)->getType()->getName());
+            $this->assertSame('string', Type::getTypeRegistry()->lookupName($table->getColumn('col'.$i)->getType()));
             $this->assertSame(255, $table->getColumn('col'.$i)->getLength());
         }
 
         $this->assertTrue($table->hasIndex('col123'));
-        $this->assertFalse($table->getIndex('col123')->isUnique());
-        $this->assertSame([100, null, 99], $table->getIndex('col123')->getOption('lengths'));
+        $this->assertSame(IndexType::REGULAR, $table->getIndex('col123')->getType());
 
-        if (method_exists(AbstractPlatform::class, 'supportsColumnLengthIndexes')) {
-            $this->assertSame(['col1', 'col2', 'col3'], $table->getIndex('col123')->getColumns());
-        } else {
-            $this->assertSame(['col1(100)', 'col2', 'col3(99)'], $table->getIndex('col123')->getColumns());
-        }
+        $columns = $table->getIndex('col123')->getIndexedColumns();
+        $this->assertCount(3, $columns);
+        $this->assertSame('col1', $columns[0]->getColumnName()->getIdentifier()->getValue());
+        $this->assertSame(100, $columns[0]->getLength());
+        $this->assertSame('col2', $columns[1]->getColumnName()->getIdentifier()->getValue());
+        $this->assertNull($columns[1]->getLength());
+        $this->assertSame('col3', $columns[2]->getColumnName()->getIdentifier()->getValue());
+        $this->assertSame(99, $columns[2]->getLength());
     }
 
     public function testAppendToSchemaHandlesFulltextIndexes(): void
@@ -549,36 +550,32 @@ class DcaSchemaProviderTest extends DoctrineTestCase
             ],
         ];
 
-        $connection = $this->createMock(Connection::class);
+        $connection = $this->createStub(Connection::class);
         $connection
             ->method('fetchAssociative')
             ->willReturn(['Value' => null])
         ;
-
         $connection
             ->method('fetchOne')
-            ->with('SELECT @@version')
-            ->willReturn('foo')
+            ->willReturnMap([['SELECT @@version', 'foo']])
         ;
 
         $schema = $this->getSchema();
         $this->getDcaSchemaProvider($dca, $connection)->appendToSchema($schema);
+
         $table = $schema->getTable('tl_search');
 
         $this->assertTrue($table->hasColumn('text'));
-        $this->assertSame('text', $table->getColumn('text')->getType()->getName());
+        $this->assertSame('text', Type::getTypeRegistry()->lookupName($table->getColumn('text')->getType()));
         $this->assertFalse($table->getColumn('text')->getNotnull());
         $this->assertFalse($table->getColumn('text')->getFixed());
         $this->assertSame(AbstractMySQLPlatform::LENGTH_LIMIT_MEDIUMTEXT, $table->getColumn('text')->getLength());
 
         $this->assertTrue($table->hasIndex('text'));
-        $this->assertFalse($table->getIndex('text')->isUnique());
-        $this->assertSame(['fulltext'], $table->getIndex('text')->getFlags());
+        $this->assertSame(IndexType::FULLTEXT, $table->getIndex('text')->getType());
     }
 
-    /**
-     * @dataProvider provideInvalidIndexDefinitions
-     */
+    #[DataProvider('provideInvalidIndexDefinitions')]
     public function testAppendToSchemaFailsIfIndexesAreInvalid(array $dca, string $expectedExceptionMessage): void
     {
         $dcaSchemaProvider = $this->getDcaSchemaProvider($dca);
@@ -638,8 +635,9 @@ class DcaSchemaProviderTest extends DoctrineTestCase
         ];
 
         $entityMetadata = new ClassMetadata(\stdClass::class);
+        $entityMetadata->setIdentifier(['id']);
 
-        (new ClassMetadataBuilder($entityMetadata))
+        new ClassMetadataBuilder($entityMetadata)
             ->setTable('tl_page')
             ->addField('id', 'integer')
             ->addField('published', 'boolean')
@@ -648,17 +646,18 @@ class DcaSchemaProviderTest extends DoctrineTestCase
         ;
 
         $manager = $this->getTestEntityManager();
-        $schema = (new SchemaTool($manager))->getSchemaFromMetadata([$entityMetadata]);
+        $schema = new SchemaTool($manager)->getSchemaFromMetadata([$entityMetadata]);
 
         $provider = $this->getDcaSchemaProvider($dcaMetadata);
         $provider->appendToSchema($schema);
 
-        $columns = $schema->getTable('tl_page')->getColumns();
+        $table = $schema->getTable('tl_page');
+        $typeRegistry = Type::getTypeRegistry();
 
-        $this->assertCount(4, $columns);
-        $this->assertSame('integer', $columns['id']->getType()->getName());
-        $this->assertSame('boolean', $columns['published']->getType()->getName());
-        $this->assertSame('string', $columns['bar']->getType()->getName());
-        $this->assertSame('string', $columns['title']->getType()->getName());
+        $this->assertCount(4, $table->getColumns());
+        $this->assertSame('integer', $typeRegistry->lookupName($table->getColumn('id')->getType()));
+        $this->assertSame('boolean', $typeRegistry->lookupName($table->getColumn('published')->getType()));
+        $this->assertSame('string', $typeRegistry->lookupName($table->getColumn('bar')->getType()));
+        $this->assertSame('string', $typeRegistry->lookupName($table->getColumn('title')->getType()));
     }
 }

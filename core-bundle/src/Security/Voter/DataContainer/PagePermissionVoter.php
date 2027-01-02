@@ -13,18 +13,18 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Security\Voter\DataContainer;
 
 use Contao\BackendUser;
-use Contao\CoreBundle\Framework\ContaoFramework;
+use Contao\CoreBundle\DataContainer\DcaHierarchy;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\DataContainer\CreateAction;
 use Contao\CoreBundle\Security\DataContainer\DeleteAction;
 use Contao\CoreBundle\Security\DataContainer\ReadAction;
 use Contao\CoreBundle\Security\DataContainer\UpdateAction;
-use Contao\Database;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\AccessDecisionManagerInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\CacheableVoterInterface;
+use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
 use Symfony\Contracts\Service\ResetInterface;
 
@@ -33,7 +33,15 @@ use Symfony\Contracts\Service\ResetInterface;
  */
 class PagePermissionVoter implements VoterInterface, CacheableVoterInterface, ResetInterface
 {
+    /**
+     * @var array<int, array<int>>
+     */
     private array $pagemountsCache = [];
+
+    /**
+     * @var array<int, array<int>>
+     */
+    private array $pagemountTrailCache = [];
 
     /**
      * @var array<int, string|false>
@@ -41,7 +49,7 @@ class PagePermissionVoter implements VoterInterface, CacheableVoterInterface, Re
     private array $pageTypeCache = [];
 
     public function __construct(
-        private readonly ContaoFramework $framework,
+        private readonly DcaHierarchy $hierarchy,
         private readonly AccessDecisionManagerInterface $accessDecisionManager,
         private readonly Connection $connection,
     ) {
@@ -63,7 +71,7 @@ class PagePermissionVoter implements VoterInterface, CacheableVoterInterface, Re
         $this->pageTypeCache = [];
     }
 
-    public function vote(TokenInterface $token, $subject, array $attributes): int
+    public function vote(TokenInterface $token, $subject, array $attributes, Vote|null $vote = null): int
     {
         if ($this->accessDecisionManager->decide($token, ['ROLE_ADMIN'])) {
             return self::ACCESS_ABSTAIN;
@@ -114,22 +122,20 @@ class PagePermissionVoter implements VoterInterface, CacheableVoterInterface, Re
         }
 
         // To create a record, both hierarchy and edit permissions must be available.
-        foreach ($pageIds as $pageId) {
-            if (
-                $this->canEdit($action, $token, $pageId)
+        return array_any(
+            $pageIds,
+            fn ($pageId) => $this->canEdit($action, $token, $pageId)
                 && $this->canChangeHierarchy($action, $token, $pageId)
-                && $this->canAccessPage($token, $pageId, 'tl_article' === $action->getDataSource())
-            ) {
-                return true;
-            }
-        }
-
-        return false;
+                && $this->canAccessPage($token, $pageId, 'tl_article' === $action->getDataSource()),
+        );
     }
 
     private function canRead(ReadAction $action, TokenInterface $token): bool
     {
-        return $this->canAccessPage($token, $this->getCurrentPageId($action), false);
+        $pageId = $this->getCurrentPageId($action);
+
+        return $this->canAccessPage($token, $pageId, false)
+            || ('tl_page' === $action->getDataSource() && \in_array($pageId, $this->getPagemountTrail($token), true));
     }
 
     private function canUpdate(UpdateAction $action, TokenInterface $token): bool
@@ -187,6 +193,9 @@ class PagePermissionVoter implements VoterInterface, CacheableVoterInterface, Re
             && $this->accessDecisionManager->decide($token, [$permission], $pageId);
     }
 
+    /**
+     * @return array<int>
+     */
     private function getPagemounts(TokenInterface $token): array
     {
         $user = $token->getUser();
@@ -199,9 +208,27 @@ class PagePermissionVoter implements VoterInterface, CacheableVoterInterface, Re
             return $this->pagemountsCache[$user->id];
         }
 
-        $database = $this->framework->createInstance(Database::class);
+        $children = $this->hierarchy->getChildIds($user->pagemounts, 'tl_page');
 
-        return $this->pagemountsCache[$user->id] = $database->getChildRecords($user->pagemounts, 'tl_page', false, $user->pagemounts);
+        return $this->pagemountsCache[$user->id] = array_map(\intval(...), [...$children, ...$user->pagemounts]);
+    }
+
+    /**
+     * @return array<int>
+     */
+    private function getPagemountTrail(TokenInterface $token): array
+    {
+        $user = $token->getUser();
+
+        if (!$user instanceof BackendUser) {
+            return [];
+        }
+
+        if (isset($this->pagemountTrailCache[$user->id])) {
+            return $this->pagemountTrailCache[$user->id];
+        }
+
+        return $this->pagemountTrailCache[$user->id] = $this->hierarchy->getParentIds($user->pagemounts, 'tl_page');
     }
 
     private function getCurrentPageId(DeleteAction|ReadAction|UpdateAction $action): int
@@ -250,7 +277,7 @@ class PagePermissionVoter implements VoterInterface, CacheableVoterInterface, Re
 
     private function getPageType(int $id): string
     {
-        $this->pageTypeCache[$id] ??= $this->connection->fetchOne('SELECT type FROM tl_page WHERE id=?', [$id]);
+        $this->pageTypeCache[$id] ??= $this->connection->fetchOne('SELECT type FROM tl_page WHERE id = ?', [$id]);
 
         if (false === $this->pageTypeCache[$id]) {
             throw new \UnexpectedValueException('Page ID "'.$id.'" not found');

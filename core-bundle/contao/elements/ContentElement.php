@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\Util\DeprecationHelper;
 use Contao\Model\Collection;
 
 /**
@@ -99,10 +100,12 @@ use Contao\Model\Collection;
  * @property string|integer    $start
  * @property string|integer    $stop
  *
- * @property string  $typePrefix
  * @property string  $classes
  * @property integer $origId
  * @property string  $hl
+ *
+ * @deprecated extending from ContentElement is deprecated since Contao 6.0 and will
+ *             no longer work in Contao 7; use a fragment controller instead
  */
 abstract class ContentElement extends Frontend
 {
@@ -144,6 +147,8 @@ abstract class ContentElement extends Frontend
 	 */
 	public function __construct($objElement, $strColumn='main')
 	{
+		DeprecationHelper::triggerIfObjectFromOutside('contao/core-bundle', '6.0', 'Extending from ContentElement is deprecated and will no longer work in Contao 7. Use a fragment controller instead.');
+
 		if ($objElement instanceof Model || $objElement instanceof Collection)
 		{
 			$objModel = $objElement;
@@ -243,7 +248,7 @@ abstract class ContentElement extends Frontend
 		// Do not change this order (see #6191)
 		$this->Template->style = !empty($this->arrStyle) ? implode(' ', $this->arrStyle) : '';
 		$this->Template->class = trim('ce_' . $this->type . ' ' . ($this->cssID[1] ?? ''));
-		$this->Template->cssID = !empty($this->cssID[0]) ? ' id="' . $this->cssID[0] . '"' : '';
+		$this->Template->cssID = !empty($this->cssID[0]) ? ' id="' . StringUtil::specialchars($this->cssID[0]) . '"' : '';
 
 		$this->Template->inColumn = $this->strColumn;
 
@@ -265,7 +270,7 @@ abstract class ContentElement extends Frontend
 		// Tag the content element (see #2137)
 		if ($this->objModel !== null)
 		{
-			System::getContainer()->get('contao.cache.entity_tags')->tagWithModelInstance($this->objModel);
+			System::getContainer()->get('contao.cache.tag_manager')->tagWithModelInstance($this->objModel);
 		}
 
 		return $this->Template->parse();
@@ -279,7 +284,9 @@ abstract class ContentElement extends Frontend
 			return true;
 		}
 
-		$isInvisible = $this->invisible || ($this->start && $this->start > time()) || ($this->stop && $this->stop <= time());
+		// Same time as in the Model (see #10108)
+		$time = Date::floorToMinute();
+		$isInvisible = $this->invisible || ($this->start && $this->start > $time) || ($this->stop && $this->stop <= $time);
 
 		// The element is visible, so show it
 		if (!$isInvisible)

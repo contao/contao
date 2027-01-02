@@ -18,6 +18,7 @@ use Contao\CoreBundle\Routing\ResponseContext\Csp\CspHandlerFactory;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\PageModel;
 use Nelmio\SecurityBundle\ContentSecurityPolicy\PolicyManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -27,7 +28,7 @@ class CspHandlerFactoryTest extends TestCase
 {
     public function testCreatesHandlerFromHeader(): void
     {
-        $factory = new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createMock(UrlGeneratorInterface::class));
+        $factory = new CspHandlerFactory(new CspParser(new PolicyManager()), $this->createStub(UrlGeneratorInterface::class));
         $handler = $factory->create("script-src 'self'; report-uri https://example.com/report");
 
         $this->assertSame("'self'", $handler->getDirective('script-src'));
@@ -49,15 +50,13 @@ class CspHandlerFactoryTest extends TestCase
             ->method('generate')
         ;
 
-        $page = $this->mockClassWithProperties(PageModel::class, ['enableCsp' => false]);
+        $page = $this->createClassWithPropertiesStub(PageModel::class, ['enableCsp' => false]);
         $factory = new CspHandlerFactory($parser, $urlGenerator);
 
         $this->assertNull($factory->createFromPage($page));
     }
 
-    /**
-     * @dataProvider getReportOnlySettings
-     */
+    #[DataProvider('getReportOnlySettings')]
     public function testCreatesHandlerFromPage(bool $reportOnly): void
     {
         $urlGenerator = $this->createMock(UrlGeneratorInterface::class);
@@ -66,7 +65,7 @@ class CspHandlerFactoryTest extends TestCase
             ->method('generate')
         ;
 
-        $page = $this->mockClassWithProperties(PageModel::class, [
+        $page = $this->createClassWithPropertiesStub(PageModel::class, [
             'enableCsp' => true,
             'csp' => "script-src 'self'; report-uri https://example.com/report",
             'cspReportOnly' => $reportOnly,
@@ -76,6 +75,7 @@ class CspHandlerFactoryTest extends TestCase
         $factory = new CspHandlerFactory(new CspParser(new PolicyManager()), $urlGenerator);
         $handler = $factory->createFromPage($page);
         $nonce = $handler->getNonce('script-src');
+
         $response = new Response();
         $handler->applyHeaders($response);
 
@@ -92,12 +92,11 @@ class CspHandlerFactoryTest extends TestCase
         yield [true];
     }
 
-    /**
-     * @dataProvider getReportRouteAvailability
-     */
+    #[DataProvider('getReportRouteAvailability')]
     public function testConfiguresReportUriAndRestoresPreviewBaseUrl(bool $routeExists): void
     {
         $context = new RequestContext('/preview.php');
+
         $urlGenerator = $this->createMock(UrlGeneratorInterface::class);
         $urlGenerator
             ->method('getContext')
@@ -120,7 +119,7 @@ class CspHandlerFactoryTest extends TestCase
             )
         ;
 
-        $page = $this->mockClassWithProperties(PageModel::class, [
+        $page = $this->createClassWithPropertiesStub(PageModel::class, [
             'id' => 42,
             'enableCsp' => true,
             'csp' => "script-src 'self'; report-uri https://example.com/original",

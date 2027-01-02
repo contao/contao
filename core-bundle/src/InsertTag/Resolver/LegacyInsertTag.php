@@ -37,38 +37,36 @@ use Contao\StringUtil;
 use Contao\System;
 use Contao\Validator;
 use Symfony\Component\DependencyInjection\ContainerInterface;
-use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\Routing\Exception\ExceptionInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
-#[AsInsertTag('lang')]
-#[AsInsertTag('br')]
-#[AsInsertTag('email')]
-#[AsInsertTag('email_open')]
+#[AsInsertTag('lang', suggestions: ['{{lang::*}}{{lang}}'], group: 'language')]
+#[AsInsertTag('br', suggestions: ['{{br}}'])]
+#[AsInsertTag('email', suggestions: ['{{email::*}}'], group: 'email')]
+#[AsInsertTag('email_open', suggestions: ['{{email_open::*}}{{email_close}}'], group: 'email')]
 #[AsInsertTag('email_url')]
-#[AsInsertTag('label')]
-#[AsInsertTag('user')]
+#[AsInsertTag('label', suggestions: ['{{label::*}}'], group: 'language')]
+#[AsInsertTag('user', suggestions: ['{{user::firstname}}', '{{user::lastname}}', '{{user::company}}', '{{user::email}}', '{{user::username}}'], group: 'user')]
 #[AsInsertTag('email_close')]
 #[AsInsertTag('insert_article')]
 #[AsInsertTag('insert_content')]
 #[AsInsertTag('insert_module')]
 #[AsInsertTag('insert_form')]
-#[AsInsertTag('article')]
-#[AsInsertTag('article_open')]
-#[AsInsertTag('article_url')]
-#[AsInsertTag('article_title')]
+#[AsInsertTag('article', suggestions: ['{{article::*}}'], group: 'article')]
+#[AsInsertTag('article_open', suggestions: ['{{article_open::*}}{{link_close}}'], group: 'article')]
+#[AsInsertTag('article_url', suggestions: ['{{article_url::*}}'], group: 'article')]
+#[AsInsertTag('article_title', suggestions: ['{{article_title::*}}'], group: 'article')]
 #[AsInsertTag('article_teaser')]
-#[AsInsertTag('last_update')]
+#[AsInsertTag('last_update', suggestions: ['{{last_update}}'], group: 'date')]
 #[AsInsertTag('version')]
-#[AsInsertTag('env')]
-#[AsInsertTag('page')]
-#[AsInsertTag('abbr')]
+#[AsInsertTag('env', suggestions: ['{{env::base}}', '{{env::host}}', '{{env::request}}', '{{env::url}}'], group: 'env')]
+#[AsInsertTag('page', suggestions: ['{{page::alias}}', '{{page::description}}', '{{page::id}}', '{{page::language}}', '{{page::mainTitle}}', '{{page::pageTitle}}', '{{page::parentTitle}}', '{{page::rootTitle}}', '{{page::title}}'], group: 'page')]
+#[AsInsertTag('abbr', suggestions: ['{{abbr::*}}{{abbr}}'])]
 #[AsInsertTag('acronym')]
 #[AsInsertTag('figure')]
 #[AsInsertTag('image')]
 #[AsInsertTag('picture')]
-#[AsInsertTag('file')]
 /**
  * @internal
  *
@@ -109,7 +107,7 @@ class LegacyInsertTag implements InsertTagResolverNestedResolvedInterface
                     break;
                 }
 
-                $strEmail = StringUtil::specialcharsUrl(StringUtil::encodeEmail($insertTag->getParameters()->get(0)));
+                $strEmail = StringUtil::specialcharsUrl(StringUtil::encodeEmail($insertTag->getParameters()->get(0)), false, false);
 
                 // Replace the tag
                 switch ($insertTag->getName()) {
@@ -118,10 +116,12 @@ class LegacyInsertTag implements InsertTagResolverNestedResolvedInterface
                         break;
 
                     case 'email_open':
-                        $result = '<a href="&#109;&#97;&#105;&#108;&#116;&#111;&#58;'.$strEmail.'" title="'.$strEmail.'" class="email">';
+                        $result = '<a href="&#109;&#97;&#105;&#108;&#116;&#111;&#58;'.$strEmail.'" class="email">';
                         break;
 
                     case 'email_url':
+                        trigger_deprecation('contao/core-bundle', '6.0', 'Using the email_url insert tag to encode the email address is deprecated and will no longer work in Contao 7.');
+
                         $result = $strEmail;
                         break;
                 }
@@ -147,7 +147,13 @@ class LegacyInsertTag implements InsertTagResolverNestedResolvedInterface
 
                 if ('CNT' === $keys[0] && 2 === \count($keys)) {
                     try {
-                        $result = $this->container->get('contao.intl.countries')->getCountries()[strtoupper($keys[1])] ?? '';
+                        $countryCode = strtoupper($keys[1]);
+
+                        if (\strlen($countryCode) > 2) {
+                            $countryCode = substr($countryCode, 0, 2).'-'.substr($countryCode, 2);
+                        }
+
+                        $result = $this->container->get('contao.intl.countries')->getCountries()[$countryCode] ?? '';
                         break;
                     } catch (\Throwable) {
                         // Fall back to loading the label via $GLOBALS['TL_LANG']
@@ -221,9 +227,11 @@ class LegacyInsertTag implements InsertTagResolverNestedResolvedInterface
 
             // Front end user
             case 'user':
-                if ($this->container->get('contao.security.token_checker')->hasFrontendUser()) {
+                $user = System::getContainer()->get('security.helper')->getUser();
+
+                if ($user instanceof FrontendUser) {
                     $outputType = OutputType::text;
-                    $value = FrontendUser::getInstance()->{$insertTag->getParameters()->get(0)};
+                    $value = $user->{$insertTag->getParameters()->get(0)};
 
                     if (!$value) {
                         $result = $value;
@@ -242,15 +250,17 @@ class LegacyInsertTag implements InsertTagResolverNestedResolvedInterface
                     $opts = $GLOBALS['TL_DCA']['tl_member']['fields'][$insertTag->getParameters()->get(0)]['options'] ?? null;
                     $rfrc = $GLOBALS['TL_DCA']['tl_member']['fields'][$insertTag->getParameters()->get(0)]['reference'] ?? null;
 
+                    $pageModel = $this->container->get('contao.routing.page_finder')->getCurrentPage();
+
                     if ('date' === $rgxp) {
-                        $result = Date::parse($GLOBALS['objPage']->dateFormat ?? $GLOBALS['TL_CONFIG']['dateFormat'] ?? '', $value);
+                        $result = Date::parse($pageModel->dateFormat ?? $GLOBALS['TL_CONFIG']['dateFormat'] ?? '', $value);
                     } elseif ('time' === $rgxp) {
-                        $result = Date::parse($GLOBALS['objPage']->timeFormat ?? $GLOBALS['TL_CONFIG']['timeFormat'] ?? '', $value);
+                        $result = Date::parse($pageModel->timeFormat ?? $GLOBALS['TL_CONFIG']['timeFormat'] ?? '', $value);
                     } elseif ('datim' === $rgxp) {
-                        $result = Date::parse($GLOBALS['objPage']->datimFormat ?? $GLOBALS['TL_CONFIG']['datimFormat'] ?? '', $value);
+                        $result = Date::parse($pageModel->datimFormat ?? $GLOBALS['TL_CONFIG']['datimFormat'] ?? '', $value);
                     } elseif (\is_array($value)) {
                         $result = implode(', ', $value);
-                    } elseif (\is_array($opts) && ArrayUtil::isAssoc($opts)) {
+                    } elseif (ArrayUtil::isAssoc($opts)) {
                         $result = $opts[$value] ?? $value;
                     } elseif (\is_array($rfrc)) {
                         $result = isset($rfrc[$value]) ? (\is_array($rfrc[$value]) ? $rfrc[$value][0] : $rfrc[$value]) : $value;
@@ -275,7 +285,7 @@ class LegacyInsertTag implements InsertTagResolverNestedResolvedInterface
                 if (false !== ($strOutput = Controller::getArticle($insertTag->getParameters()->get(0), false, true))) {
                     $result = ltrim($strOutput);
                 } else {
-                    $result = '<p class="error">'.\sprintf($GLOBALS['TL_LANG']['MSC']['invalidPage'], $insertTag->getParameters()->get(0)).'</p>';
+                    $result = '<p class="error">'.\sprintf($GLOBALS['TL_LANG']['MSC']['invalidPage'], StringUtil::specialchars($insertTag->getParameters()->get(0))).'</p>';
                 }
                 break;
 
@@ -315,11 +325,11 @@ class LegacyInsertTag implements InsertTagResolverNestedResolvedInterface
                 // Replace the tag
                 switch ($insertTag->getName()) {
                     case 'article':
-                        $result = \sprintf('<a href="%s" title="%s"%s>%s</a>', $strUrl, StringUtil::specialcharsAttribute($objArticle->title), $strTarget, $objArticle->title);
+                        $result = \sprintf('<a href="%s"%s>%s</a>', StringUtil::specialchars($strUrl), $strTarget, StringUtil::specialchars($objArticle->title));
                         break;
 
                     case 'article_open':
-                        $result = \sprintf('<a href="%s" title="%s"%s>', $strUrl, StringUtil::specialcharsAttribute($objArticle->title), $strTarget);
+                        $result = \sprintf('<a href="%s"%s>', StringUtil::specialchars($strUrl), $strTarget);
                         break;
 
                     case 'article_url':
@@ -338,7 +348,7 @@ class LegacyInsertTag implements InsertTagResolverNestedResolvedInterface
             // Article teaser
             case 'article_teaser':
                 if ($objTeaser = ArticleModel::findByIdOrAlias($insertTag->getParameters()->get(0))) {
-                    $result = $objTeaser->teaser;
+                    $result = System::getContainer()->get('contao.html_sanitizer')->sanitize($objTeaser->teaser);
                 }
                 break;
 
@@ -361,7 +371,8 @@ class LegacyInsertTag implements InsertTagResolverNestedResolvedInterface
                 $objUpdate = Database::getInstance()->query($strQuery);
 
                 if ($objUpdate->numRows) {
-                    $result = Date::parse($insertTag->getParameters()->get(0) ?? ($GLOBALS['objPage']->datimFormat ?? $GLOBALS['TL_CONFIG']['datimFormat'] ?? ''), max($objUpdate->tc, $objUpdate->tn, $objUpdate->te));
+                    $pageModel = $this->container->get('contao.routing.page_finder')->getCurrentPage();
+                    $result = Date::parse($insertTag->getParameters()->get(0) ?? $pageModel->datimFormat ?? $GLOBALS['TL_CONFIG']['datimFormat'] ?? '', max($objUpdate->tc, $objUpdate->tn, $objUpdate->te));
                 }
                 break;
 
@@ -402,7 +413,7 @@ class LegacyInsertTag implements InsertTagResolverNestedResolvedInterface
                         break;
 
                     case 'referer':
-                        $result = Controller::getReferer(true);
+                        $result = Controller::getReferer();
                         break;
 
                     case 'files_url':
@@ -429,12 +440,14 @@ class LegacyInsertTag implements InsertTagResolverNestedResolvedInterface
 
             // Page
             case 'page':
+                $outputType = OutputType::text;
                 $property = $insertTag->getParameters()->get(0);
+                $pageModel = $this->container->get('contao.routing.page_finder')->getCurrentPage();
 
-                if ($GLOBALS['objPage'] ?? null) {
-                    if (!$GLOBALS['objPage']->parentPageTitle && 'parentPageTitle' === $property) {
+                if ($pageModel) {
+                    if (!$pageModel->parentPageTitle && 'parentPageTitle' === $property) {
                         $property = 'parentTitle';
-                    } elseif (!$GLOBALS['objPage']->mainPageTitle && 'mainPageTitle' === $property) {
+                    } elseif (!$pageModel->mainPageTitle && 'mainPageTitle' === $property) {
                         $property = 'mainTitle';
                     }
                 }
@@ -445,16 +458,11 @@ class LegacyInsertTag implements InsertTagResolverNestedResolvedInterface
                     $htmlHeadBag = $responseContext->get(HtmlHeadBag::class);
 
                     $result = match ($property) {
-                        'pageTitle' => htmlspecialchars($htmlHeadBag->getTitle(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5),
-                        'description' => htmlspecialchars($htmlHeadBag->getMetaDescription(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5),
+                        'pageTitle' => $htmlHeadBag->getTitle(),
+                        'description' => $htmlHeadBag->getMetaDescription(),
                     };
-                } elseif ($GLOBALS['objPage'] ?? null) {
-                    // Do not use StringUtil::specialchars() here (see #4687)
-                    if (!\in_array($property, ['title', 'parentTitle', 'mainTitle', 'rootTitle', 'pageTitle', 'parentPageTitle', 'mainPageTitle', 'rootPageTitle'], true)) {
-                        $outputType = OutputType::text;
-                    }
-
-                    $result = $GLOBALS['objPage']->{$property};
+                } elseif ($pageModel) {
+                    $result = $pageModel->{$property};
                 }
                 break;
 
@@ -478,7 +486,7 @@ class LegacyInsertTag implements InsertTagResolverNestedResolvedInterface
                 }
 
                 $size = $query['size'] ?? null;
-                $template = $query['template'] ?? '@ContaoCore/Image/Studio/figure.html.twig';
+                $template = $query['template'] ?? '@Contao/insert_tag/figure.html.twig';
                 $configuration = [];
 
                 if (\is_array($query['metadata'] ?? null)) {
@@ -600,7 +608,8 @@ class LegacyInsertTag implements InsertTagResolverNestedResolvedInterface
 
                 // Use the alternative text from the image metadata if none is given
                 if (!$alt && ($objFile = FilesModel::findByPath($strFile))) {
-                    $arrMeta = Frontend::getMetaData($objFile->meta, $GLOBALS['objPage']->language ?? $GLOBALS['TL_LANGUAGE']);
+                    $pageModel = $this->container->get('contao.routing.page_finder')->getCurrentPage();
+                    $arrMeta = Frontend::getMetaData($objFile->meta, $pageModel->language ?? $GLOBALS['TL_LANGUAGE']);
 
                     if (isset($arrMeta['alt'])) {
                         $alt = $arrMeta['alt'];
@@ -645,66 +654,6 @@ class LegacyInsertTag implements InsertTagResolverNestedResolvedInterface
                     $result = '';
                 }
                 break;
-
-            // Files (UUID or template path)
-            case 'file':
-                $uuid = $insertTag->getParameters()->get(0);
-
-                if (Validator::isUuid($uuid) && ($objFile = FilesModel::findByUuid($uuid))) {
-                    $result = System::getContainer()->get('contao.assets.files_context')->getStaticUrl().System::urlEncode($objFile->path);
-                    break;
-                }
-
-                trigger_deprecation('contao/core-bundle', '5.0', 'Using the file insert tag to include templates has been deprecated and will no longer work in Contao 6. Use the "Template" content element instead.');
-
-                $requestStack = $this->container->get('request_stack');
-                $subRequest = null;
-                $arrGet = $_GET;
-                $strFile = $insertTag->getParameters()->get(0);
-
-                // Take arguments and add them to the $_GET array
-                if (str_contains($strFile, '?')) {
-                    $subRequest = $requestStack->getCurrentRequest()->duplicate();
-                    $arrChunks = explode('?', urldecode($strFile));
-                    $strSource = StringUtil::decodeEntities($arrChunks[1]);
-                    $arrParams = explode('&', $strSource);
-
-                    foreach ($arrParams as $strParam) {
-                        $arrParam = explode('=', $strParam);
-                        $subRequest->query->set($arrParam[0], $arrParam[1]);
-                        $_GET[$arrParam[0]] = $arrParam[1];
-                    }
-
-                    $strFile = $arrChunks[0];
-                }
-
-                // Check the path
-                if (Validator::isInsecurePath($strFile)) {
-                    throw new \RuntimeException('Invalid path '.$strFile);
-                }
-
-                // Include .php, .tpl, .xhtml and .html5 files
-                if (preg_match('/\.(php|tpl|xhtml|html5)$/', $strFile) && (new Filesystem())->exists($this->container->getParameter('kernel.project_dir').'/templates/'.$strFile)) {
-                    if ($subRequest) {
-                        $requestStack->push($subRequest);
-                    }
-
-                    ob_start();
-
-                    try {
-                        include $this->container->getParameter('kernel.project_dir').'/templates/'.$strFile;
-                        $result = ob_get_contents();
-                    } finally {
-                        ob_end_clean();
-
-                        if ($subRequest) {
-                            $requestStack->pop();
-                        }
-                    }
-                }
-
-                $_GET = $arrGet;
-                break;
         }
 
         if (\is_array($result)) {
@@ -733,11 +682,9 @@ class LegacyInsertTag implements InsertTagResolverNestedResolvedInterface
             static function (&$value): void {
                 if (is_numeric($value)) {
                     $value = (int) $value;
-
-                    return;
+                } else {
+                    $value = StringUtil::specialcharsAttribute($value);
                 }
-
-                $value = StringUtil::specialcharsAttribute($value);
             },
         );
 

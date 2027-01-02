@@ -74,6 +74,9 @@ abstract class InsertTagParameters
         );
     }
 
+    /**
+     * @return list<ParsedSequence|string>
+     */
     private function getNamed(string $key): array
     {
         $values = [];
@@ -89,6 +92,7 @@ abstract class InsertTagParameters
             ) {
                 $value = iterator_to_array($parameter);
                 $value[0] = substr($value[0], \strlen($key) + 1);
+
                 $values[] = new ParsedSequence($value);
             }
         }

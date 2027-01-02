@@ -1,0 +1,5 @@
+test_signed_download:
+    path: /_test/download/{_scope}
+    controller: App\Controller\SignedDownloadController
+    requirements:
+        _scope: frontend|backend

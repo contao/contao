@@ -9,6 +9,14 @@
         <source>Please choose the type of content element.</source>
         <target>لطفا نوع المان را انتخاب نمایید.</target>
       </trans-unit>
+      <trans-unit id="tl_content.title.0">
+        <source>Internal title</source>
+        <target>عنوان داخلی</target>
+      </trans-unit>
+      <trans-unit id="tl_content.title.1">
+        <source>An optional title used, for example, in the back end preview and the breadcrumb menu.</source>
+        <target>یک عنوان دلخواه که به‌عنوان مثال در پیش‌نمایش بخش مدیریت و منوی مسیر ناوبری استفاده می‌شود.</target>
+      </trans-unit>
       <trans-unit id="tl_content.headline.0">
         <source>Headline</source>
         <target>سربرگ</target>
@@ -47,7 +55,7 @@
       </trans-unit>
       <trans-unit id="tl_content.showPreview.1">
         <source>Show preview images of the selected files.</source>
-        <target>نمایش تصاویر پیش‌نمایش فایل‌های انتخاب شده.</target>
+        <target>نمایش تصاویر پیش نمایش فایل های انتخاب شده.</target>
       </trans-unit>
       <trans-unit id="tl_content.inline.0">
         <source>Show in browser</source>
@@ -409,6 +417,14 @@
         <source>The number of items per page. Set to 0 to disable pagination.</source>
         <target>تعداد موارد در هر برگه. 0 را برای از کار انداختن برگه‌بندی انتخاب کنید.</target>
       </trans-unit>
+      <trans-unit id="tl_content.serverPagination.0">
+        <source>Server-side pagination</source>
+        <target>صفحه‌بندی سمت سرور</target>
+      </trans-unit>
+      <trans-unit id="tl_content.serverPagination.1">
+        <source>Split the images across multiple pages and render only a subset at a time.</source>
+        <target>تصاویر را در چند صفحه تقسیم کرده و در هر بار فقط بخشی از آن‌ها را نمایش دهید.</target>
+      </trans-unit>
       <trans-unit id="tl_content.sortBy.0">
         <source>Order by</source>
         <target>مرتب‌سازی</target>
@@ -448,6 +464,14 @@
       <trans-unit id="tl_content.playerSRC.1">
         <source>Here you can add the video/audio file or multiple files if you are using different codecs.</source>
         <target>اینجا می‌توانید پرونده صوتی/تصویری یا چندیدن پرونده اکر از کدک‌های متفاوت استفاده می‌کنید را اضافه نمایید.</target>
+      </trans-unit>
+      <trans-unit id="tl_content.textTrackSRC.0">
+        <source>Text track files</source>
+        <target>فایل‌های آهنگ متن</target>
+      </trans-unit>
+      <trans-unit id="tl_content.textTrackSRC.1">
+        <source>The topmost .vtt file is loaded as the default track. Additional settings can be made within the .vtt file.</source>
+        <target>نخستین فایل .vtt به‌عنوان ترک پیش‌فرض بارگذاری می‌شود. امکان اعمال تنظیمات بیشتر در خود فایل .vtt وجود دارد.</target>
       </trans-unit>
       <trans-unit id="tl_content.youtube.0">
         <source>YouTube ID</source>
@@ -512,6 +536,14 @@
       <trans-unit id="tl_content.playerStop.1">
         <source>Stop playing the video at the given number of seconds. Set to 0 to disable.</source>
         <target>پخش ویدیو را در ثانیه‌ی داده شده متوقف کنید. برای غیرفعال شدن 0 وارد کنید.</target>
+      </trans-unit>
+      <trans-unit id="tl_content.playerTitle.0">
+        <source>Title</source>
+        <target>عنوان</target>
+      </trans-unit>
+      <trans-unit id="tl_content.playerTitle.1">
+        <source>Here you can enter a title.</source>
+        <target>در اینجا می‌توانید یک عنوان وارد کنید.</target>
       </trans-unit>
       <trans-unit id="tl_content.playerCaption.0">
         <source>Caption</source>
@@ -765,6 +797,10 @@
         <source>Preview image</source>
         <target>تصویر پیش‌نمایش</target>
       </trans-unit>
+      <trans-unit id="tl_content.texttrack_legend">
+        <source>Text tracks</source>
+        <target>آهنگ‌های متن</target>
+      </trans-unit>
       <trans-unit id="tl_content.invisible_legend">
         <source>Visibility</source>
         <target>پدیداری</target>
@@ -881,6 +917,10 @@
         <source>Loop video</source>
         <target>ویدیو حلقه</target>
       </trans-unit>
+      <trans-unit id="tl_content.youtube_mute">
+        <source>Mute the audio output</source>
+        <target>بی‌صدا کردن خروجی صدا</target>
+      </trans-unit>
       <trans-unit id="tl_content.vimeo_autoplay">
         <source>Autoplay</source>
         <target>اجرای خودکار</target>
@@ -905,31 +945,31 @@
         <source>Prevent session data tracking</source>
         <target>جلوگیری از رهگیری داده‌ی نشست</target>
       </trans-unit>
-      <trans-unit id="tl_content.new.0">
-        <source>New</source>
-        <target>جدید</target>
-      </trans-unit>
       <trans-unit id="tl_content.new.1">
         <source>Add a new content element</source>
         <target>ساخت المان محتوای جدید</target>
       </trans-unit>
-      <trans-unit id="tl_content.show">
+      <trans-unit id="tl_content.show.1">
         <source>Show the details of content element ID %s</source>
         <target>نمایش جزئیات المان شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_content.cut">
+      <trans-unit id="tl_content.versions.1">
+        <source>Show the versions of content element ID %s</source>
+        <target>نمایش نسخه‌های عنصر محتوا با شناسه‌ی %s</target>
+      </trans-unit>
+      <trans-unit id="tl_content.cut.1">
         <source>Move content element ID %s</source>
         <target>جابجایی المان شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_content.copy">
-        <source>Duplicate content element ID %s</source>
-        <target>تکثیر المان شناسه %s</target>
+      <trans-unit id="tl_content.copy.1">
+        <source>Copy content element ID %s</source>
+        <target>کپی عنصر محتوا با شناسه‌ی %s</target>
       </trans-unit>
-      <trans-unit id="tl_content.delete">
+      <trans-unit id="tl_content.delete.1">
         <source>Delete content element ID %s</source>
         <target>حذف المان شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_content.edit">
+      <trans-unit id="tl_content.edit.1">
         <source>Edit content element ID %s</source>
         <target>ویرایش المان شناسه %s</target>
       </trans-unit>
@@ -945,19 +985,23 @@
         <source>Unhide content element ID %s</source>
         <target>نمایان کردن المان محتوایی شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_content.pasteafter.0">
-        <source>Paste at the top</source>
-        <target>جاگذاری در بالا</target>
+      <trans-unit id="tl_content.toggle.3">
+        <source>Hide</source>
+        <target>پنهان کردن</target>
+      </trans-unit>
+      <trans-unit id="tl_content.toggle.4">
+        <source>Unhide</source>
+        <target>آشکار کردن</target>
       </trans-unit>
       <trans-unit id="tl_content.pasteafter.1">
         <source>Paste after content element ID %s</source>
         <target>افزودن بعد از المان شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_content.pastenew.0">
+      <trans-unit id="tl_content.pastenewtop.1">
         <source>Create a new content element at the top</source>
         <target>ایجاد یک المان محتوای در بالا</target>
       </trans-unit>
-      <trans-unit id="tl_content.pastenew.1">
+      <trans-unit id="tl_content.pastenewafter.1">
         <source>Create a new content element after content element ID %s</source>
         <target>ایجاد یک المان محتوایی بعد از المان محتوایی شناسه %s</target>
       </trans-unit>
@@ -988,6 +1032,74 @@
       <trans-unit id="tl_content.dl_value">
         <source>Details</source>
         <target>جزئیات</target>
+      </trans-unit>
+      <trans-unit id="tl_content.redirect_legend">
+        <source>Redirect settings</source>
+        <target>تنظیمات تغییر مسیر</target>
+      </trans-unit>
+      <trans-unit id="tl_content.jumpTo.0">
+        <source>Redirect page</source>
+        <target>برگه‌ی تغییر مسیر</target>
+      </trans-unit>
+      <trans-unit id="tl_content.jumpTo.1">
+        <source>Please choose the page to which visitors will be redirected when clicking a link or submitting a form.</source>
+        <target>لطفا برگه‌ای که بازدیدکنندگان بعد از کلیک پیوند یا ارسال یک فرم باید تغییر مسیر شوند را انتخاب نمایید.</target>
+      </trans-unit>
+      <trans-unit id="tl_content.redirectBack.0">
+        <source>Redirect to last page visited</source>
+        <target>تغییر مسیر به آخرین برگه دیده شده</target>
+      </trans-unit>
+      <trans-unit id="tl_content.redirectBack.1">
+        <source>Redirect the member back to the last page visited instead of the redirect page.</source>
+        <target>عضو را به جای اینجا به برگه‌ی بازگردانی به آخرین برگه‌ی بازدید شده برمی‌گرداند.</target>
+      </trans-unit>
+      <trans-unit id="tl_content.config_legend">
+        <source>Element configuration</source>
+        <target>پیکربندی عنصر</target>
+      </trans-unit>
+      <trans-unit id="tl_content.autologin.0">
+        <source>Allow auto login</source>
+        <target>اجازه ورود خودکار</target>
+      </trans-unit>
+      <trans-unit id="tl_content.autologin.1">
+        <source>Allow members to log into the front end automatically.</source>
+        <target>اجازه دادن به اعضاء برای ورود خودکار به بخش کاربری.</target>
+      </trans-unit>
+      <trans-unit id="tl_content.pwResetPage.0">
+        <source>Reset password page</source>
+        <target>برگه‌ی بازنشانی گذرواژه</target>
+      </trans-unit>
+      <trans-unit id="tl_content.pwResetPage.1">
+        <source>Here you can choose a page to which visitors will be redirected when clicking the &lt;em&gt;Forgot your password?&lt;/em&gt; link.</source>
+        <target>در اینجا می توانید fv&apos;i hd را انتخاب کنید که با کلیک بر روی پیوند &lt;em&gt;رمز عبور خود را فراموش کرده اید؟&lt;/em&gt; بازدیدکنندگان به آن هدایت شوند.</target>
+      </trans-unit>
+      <trans-unit id="tl_content.reg_close.0">
+        <source>Mode</source>
+        <target>حالت</target>
+      </trans-unit>
+      <trans-unit id="tl_content.reg_close.1">
+        <source>Here you can define how to handle the deletion.</source>
+        <target>اینجا می‌توانید نحوه به کار بردن حذف را تعریف نمایید.</target>
+      </trans-unit>
+      <trans-unit id="tl_content.reg_deleteDir.0">
+        <source>Delete home directory</source>
+        <target>پاک کردن پوشه خانه</target>
+      </trans-unit>
+      <trans-unit id="tl_content.reg_deleteDir.1">
+        <source>Delete the home directory when the account is deleted.</source>
+        <target>وقتی حساب کاربری پاک می‌شود پوشه خانه را حذف می‌کند.</target>
+      </trans-unit>
+      <trans-unit id="tl_content.close_deactivate">
+        <source>Deactivate account</source>
+        <target>غیرفعال نمودن حساب کاربری</target>
+      </trans-unit>
+      <trans-unit id="tl_content.close_delete">
+        <source>Irrevocably delete account</source>
+        <target>حذف غیرقابل برگشت حساب کاربری</target>
+      </trans-unit>
+      <trans-unit id="tl_content.tableLabel">
+        <source>Content element</source>
+        <target>نام المان</target>
       </trans-unit>
     </body>
   </file>

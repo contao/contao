@@ -10,7 +10,6 @@
 
 namespace Contao;
 
-use Contao\CoreBundle\Monolog\ContaoContext;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email as EmailMessage;
@@ -39,18 +38,21 @@ use Symfony\Component\Mime\Email as EmailMessage;
  * @property boolean $embedImages Whether to embed images inline
  * @property string  $logFile     The log file path
  * @property array   $failures    An array of rejected e-mail addresses
+ *
+ * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7;
+ *             use the Symfony Mailer instead.
  */
 class Email
 {
 	/**
 	 * Mailer object
-	 * @var \Swift_Mailer|MailerInterface
+	 * @var MailerInterface
 	 */
 	protected $objMailer;
 
 	/**
 	 * Message object
-	 * @var \Swift_Message|EmailMessage
+	 * @var EmailMessage
 	 */
 	protected $objMessage;
 
@@ -122,28 +124,14 @@ class Email
 
 	/**
 	 * Instantiate the object and load the mailer framework
-	 *
-	 * @param \Swift_Mailer|MailerInterface|null $objMailer
 	 */
-	public function __construct($objMailer = null)
+	public function __construct()
 	{
-		$this->objMailer = $objMailer ?: System::getContainer()->get('mailer');
+		trigger_deprecation('contao/core-bundle', '6.1', 'Using the "%s" class is deprecated and will no longer work in Contao 7. Use the Symfony Mailer instead.', __CLASS__);
+
+		$this->objMailer = System::getContainer()->get('mailer');
 		$this->strCharset = System::getContainer()->getParameter('kernel.charset');
-
-		if ($this->objMailer instanceof MailerInterface)
-		{
-			$this->objMessage = new EmailMessage();
-		}
-		elseif ($this->objMailer instanceof \Swift_Mailer)
-		{
-			trigger_deprecation('contao/core-bundle', '5.3', 'Passing a Swift_Mailer instance has been deprecated and will no longer work in Contao 6.');
-
-			$this->objMessage = new \Swift_Message();
-		}
-		else
-		{
-			throw new \InvalidArgumentException('Invalid mailer instance given. Only Swift_Mailer and instances of ' . MailerInterface::class . ' are supported.');
-		}
+		$this->objMessage = new EmailMessage();
 	}
 
 	/**
@@ -163,7 +151,7 @@ class Email
 				break;
 
 			case 'text':
-				$this->strText = StringUtil::decodeEntities($varValue);
+				$this->strText = $varValue;
 				break;
 
 			case 'html':
@@ -306,14 +294,7 @@ class Email
 	 */
 	public function sendCc()
 	{
-		if ($this->objMessage instanceof EmailMessage)
-		{
-			$this->objMessage->cc(...$this->compileRecipients(\func_get_args()));
-		}
-		else
-		{
-			$this->objMessage->setCc($this->compileRecipients(\func_get_args()));
-		}
+		$this->objMessage->cc(...$this->compileRecipients(\func_get_args()));
 	}
 
 	/**
@@ -324,14 +305,7 @@ class Email
 	 */
 	public function sendBcc()
 	{
-		if ($this->objMessage instanceof EmailMessage)
-		{
-			$this->objMessage->bcc(...$this->compileRecipients(\func_get_args()));
-		}
-		else
-		{
-			$this->objMessage->setBcc($this->compileRecipients(\func_get_args()));
-		}
+		$this->objMessage->bcc(...$this->compileRecipients(\func_get_args()));
 	}
 
 	/**
@@ -342,14 +316,7 @@ class Email
 	 */
 	public function replyTo()
 	{
-		if ($this->objMessage instanceof EmailMessage)
-		{
-			$this->objMessage->replyTo(...$this->compileRecipients(\func_get_args()));
-		}
-		else
-		{
-			$this->objMessage->setReplyTo($this->compileRecipients(\func_get_args()));
-		}
+		$this->objMessage->replyTo(...$this->compileRecipients(\func_get_args()));
 	}
 
 	/**
@@ -360,14 +327,7 @@ class Email
 	 */
 	public function attachFile($strFile, $strMime='application/octet-stream')
 	{
-		if ($this->objMessage instanceof EmailMessage)
-		{
-			$this->objMessage->attachFromPath($strFile, basename($strFile), $strMime);
-		}
-		else
-		{
-			$this->objMessage->attach(\Swift_Attachment::fromPath($strFile, $strMime)->setFilename(basename($strFile)));
-		}
+		$this->objMessage->attachFromPath($strFile, basename($strFile), $strMime);
 	}
 
 	/**
@@ -379,14 +339,7 @@ class Email
 	 */
 	public function attachFileFromString($strContent, $strFilename, $strMime='application/octet-stream')
 	{
-		if ($this->objMessage instanceof EmailMessage)
-		{
-			$this->objMessage->attach($strContent, $strFilename, $strMime);
-		}
-		else
-		{
-			$this->objMessage->attach(new \Swift_Attachment($strContent, $strFilename, $strMime));
-		}
+		$this->objMessage->attach($strContent, $strFilename, $strMime);
 	}
 
 	/**
@@ -406,27 +359,12 @@ class Email
 			return false;
 		}
 
-		if ($this->objMessage instanceof EmailMessage)
-		{
-			$this->objMessage->to(...$arrRecipients);
-		}
-		else
-		{
-			$this->objMessage->setTo($arrRecipients);
-			$this->objMessage->setCharset($this->strCharset);
-		}
+		$this->objMessage->to(...$arrRecipients);
 
 		// Add the priority if it has been set (see #608)
 		if ($this->intPriority !== null)
 		{
-			if ($this->objMessage instanceof EmailMessage)
-			{
-				$this->objMessage->priority($this->intPriority);
-			}
-			else
-			{
-				$this->objMessage->setPriority($this->intPriority);
-			}
+			$this->objMessage->priority($this->intPriority);
 		}
 
 		// Default subject
@@ -435,92 +373,24 @@ class Email
 			$this->strSubject = 'No subject';
 		}
 
-		if ($this->objMessage instanceof EmailMessage)
-		{
-			$this->objMessage->subject($this->strSubject);
-		}
-		else
-		{
-			$this->objMessage->setSubject($this->strSubject);
-		}
+		$this->objMessage->subject($this->strSubject);
 
 		// HTML e-mail
 		if ($this->strHtml)
 		{
+			$this->objMessage->html($this->strHtml, $this->strCharset);
+
 			// Embed images
 			if ($this->blnEmbedImages)
 			{
-				if (!$this->strImageDir)
-				{
-					$this->strImageDir = System::getContainer()->getParameter('kernel.project_dir') . '/';
-				}
-
-				$arrCid = array();
-				$arrMatches = array();
-				$strBase = Environment::get('base');
-
-				// Thanks to @ofriedrich and @aschempp (see #4562)
-				preg_match_all('/<[a-z][a-z0-9]*\b[^>]*((src=|background=|url\()["\']??)(.+\.(jpe?g|png|gif|bmp|tiff?|swf|svg))(["\' ]??(\)??))[^>]*>/Ui', $this->strHtml, $arrMatches);
-
-				// Check for internal images
-				if (!empty($arrMatches) && isset($arrMatches[0]))
-				{
-					for ($i=0, $c=\count($arrMatches[0]); $i<$c; $i++)
-					{
-						$url = $arrMatches[3][$i];
-
-						// Try to remove the base URL
-						$src = str_replace($strBase, '', $url);
-						$src = rawurldecode($src); // see #3713
-
-						// Embed the image if the URL is now relative
-						if (!preg_match('@^https?://@', $src) && ($objFile = new File(StringUtil::stripRootDir($this->strImageDir . $src))) && ($objFile->exists() || $objFile->createIfDeferred()))
-						{
-							if (!isset($arrCid[$src]))
-							{
-								if ($this->objMessage instanceof EmailMessage)
-								{
-									// See https://symfony.com/doc/current/mailer.html#embedding-images
-									$this->objMessage->embedFromPath($this->strImageDir . $src, $src);
-									$arrCid[$src] = 'cid:' . $src;
-								}
-								else
-								{
-									$arrCid[$src] = $this->objMessage->embed(\Swift_EmbeddedFile::fromPath($this->strImageDir . $src));
-								}
-							}
-
-							$this->strHtml = str_replace($arrMatches[1][$i] . $arrMatches[3][$i] . $arrMatches[5][$i], $arrMatches[1][$i] . $arrCid[$src] . $arrMatches[5][$i], $this->strHtml);
-						}
-					}
-				}
-			}
-
-			if ($this->objMessage instanceof EmailMessage)
-			{
-				$this->objMessage->html($this->strHtml, $this->strCharset);
-			}
-			else
-			{
-				$this->objMessage->setBody($this->strHtml, 'text/html');
+				System::getContainer()->get('contao.mailer.inline_image_embedder')->embedImages($this->objMessage, Environment::get('base'), $this->strImageDir ?: null);
 			}
 		}
 
 		// Text content
 		if ($this->strText)
 		{
-			if ($this->objMessage instanceof EmailMessage)
-			{
-				$this->objMessage->text($this->strText, $this->strCharset);
-			}
-			elseif ($this->strHtml)
-			{
-				$this->objMessage->addPart($this->strText, 'text/plain');
-			}
-			else
-			{
-				$this->objMessage->setBody($this->strText, 'text/plain');
-			}
+			$this->objMessage->text($this->strText, $this->strCharset);
 		}
 
 		// Add the administrator e-mail as default sender
@@ -542,59 +412,13 @@ class Email
 		}
 
 		// Sender
-		if ($this->objMessage instanceof EmailMessage)
-		{
-			$this->objMessage->from(new Address($this->strSender, $this->strSenderName ?? ''));
-		}
-		elseif ($this->strSenderName)
-		{
-			$this->objMessage->setFrom(array($this->strSender=>$this->strSenderName));
-		}
-		else
-		{
-			$this->objMessage->setFrom($this->strSender);
-		}
+		$this->objMessage->from(new Address($this->strSender, $this->strSenderName ?? ''));
 
 		// Set the return path (see #5004)
-		if ($this->objMessage instanceof EmailMessage)
-		{
-			$this->objMessage->returnPath($this->strSender);
-		}
-		else
-		{
-			$this->objMessage->setReturnPath($this->strSender);
-		}
+		$this->objMessage->returnPath($this->strSender);
 
 		// Send the e-mail
 		$this->objMailer->send($this->objMessage);
-
-		if ($this->objMessage instanceof \Swift_Message)
-		{
-			// Add a log entry
-			$strMessage = 'An e-mail has been sent to ' . implode(', ', array_keys($this->objMessage->getTo()));
-
-			$arrCc = $this->objMessage->getCc();
-			$arrBcc = $this->objMessage->getBcc();
-
-			if (!empty($arrCc))
-			{
-				$strMessage .= ', CC to ' . implode(', ', array_keys($arrCc));
-			}
-
-			if (!empty($arrBcc))
-			{
-				$strMessage .= ', BCC to ' . implode(', ', array_keys($arrBcc));
-			}
-
-			$context = array();
-
-			if ($this->strLogFile !== ContaoContext::EMAIL)
-			{
-				$context = array('contao' => new ContaoContext(__METHOD__, $this->strLogFile));
-			}
-
-			System::getContainer()->get('monolog.logger.contao.email')->info($strMessage, $context);
-		}
 
 		return true;
 	}

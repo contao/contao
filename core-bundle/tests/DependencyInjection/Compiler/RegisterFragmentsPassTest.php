@@ -22,6 +22,7 @@ use Contao\CoreBundle\Fragment\FragmentRegistry;
 use Contao\CoreBundle\Fragment\Reference\ContentElementReference;
 use Contao\CoreBundle\Fragment\Reference\FrontendModuleReference;
 use Contao\CoreBundle\Tests\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ChildDefinition;
@@ -45,7 +46,7 @@ class RegisterFragmentsPassTest extends TestCase
         $container->setDefinition('app.fragments.content_controller', $elementController);
         $container->setDefinition('app.fragments.module_controller', $moduleController);
 
-        (new ResolveClassPass())->process($container);
+        new ResolveClassPass()->process($container);
 
         $pass = new RegisterFragmentsPass(ContentElementReference::TAG_NAME);
         $pass->process($container);
@@ -87,7 +88,7 @@ class RegisterFragmentsPassTest extends TestCase
         $container->setDefinition('app.fragments.content_controller', $elementController);
         $container->setDefinition('app.fragments.module_controller', $moduleController);
 
-        (new ResolveClassPass())->process($container);
+        new ResolveClassPass()->process($container);
 
         $pass = new RegisterFragmentsPass(ContentElementReference::TAG_NAME);
         $pass->process($container);
@@ -159,7 +160,7 @@ class RegisterFragmentsPassTest extends TestCase
         $container = $this->getContainerWithFragmentServices();
         $container->setDefinition('app.fragments.content_controller', $contentController);
 
-        (new ResolveClassPass())->process($container);
+        new ResolveClassPass()->process($container);
         $pass = new RegisterFragmentsPass(ContentElementReference::TAG_NAME);
         $pass->process($container);
 
@@ -187,7 +188,7 @@ class RegisterFragmentsPassTest extends TestCase
         $container->setDefinition('app.fragments.content_controller.enhanced_text', $duplicateContentController);
         $container->setDefinition('app.fragments.content_controller.text', $contentController);
 
-        (new ResolveClassPass())->process($container);
+        new ResolveClassPass()->process($container);
         $pass = new RegisterFragmentsPass(ContentElementReference::TAG_NAME);
         $pass->process($container);
 
@@ -204,7 +205,7 @@ class RegisterFragmentsPassTest extends TestCase
         $container = $this->getContainerWithFragmentServices();
         $container->setDefinition('app.fragments.content_controller', $contentController);
 
-        (new ResolveClassPass())->process($container);
+        new ResolveClassPass()->process($container);
 
         $this->assertFalse($container->findDefinition('app.fragments.content_controller')->isPublic());
 
@@ -222,7 +223,7 @@ class RegisterFragmentsPassTest extends TestCase
         $container = $this->getContainerWithFragmentServices();
         $container->setDefinition('app.fragments.two_factor', $definition);
 
-        (new ResolveClassPass())->process($container);
+        new ResolveClassPass()->process($container);
 
         $pass = new RegisterFragmentsPass(FrontendModuleReference::TAG_NAME);
         $pass->process($container);
@@ -247,7 +248,7 @@ class RegisterFragmentsPassTest extends TestCase
         $container = $this->getContainerWithFragmentServices();
         $container->setDefinition('app.fragments.content_controller', $contentController);
 
-        (new ResolveClassPass())->process($container);
+        new ResolveClassPass()->process($container);
 
         $pass = new RegisterFragmentsPass(ContentElementReference::TAG_NAME);
         $pass->process($container);
@@ -273,7 +274,7 @@ class RegisterFragmentsPassTest extends TestCase
         $container = $this->getContainerWithFragmentServices();
         $container->setDefinition('app.fragments.content_controller', $contentController);
 
-        (new ResolveClassPass())->process($container);
+        new ResolveClassPass()->process($container);
 
         $pass = new RegisterFragmentsPass(ContentElementReference::TAG_NAME);
         $pass->process($container);
@@ -299,7 +300,7 @@ class RegisterFragmentsPassTest extends TestCase
         $container->setDefinition('contao.fragment.compositor', new Definition());
         $container->setDefinition('app.fragments.content_controller', $contentController);
 
-        (new ResolveClassPass())->process($container);
+        new ResolveClassPass()->process($container);
 
         $pass = new RegisterFragmentsPass(ContentElementReference::TAG_NAME);
 
@@ -317,20 +318,12 @@ class RegisterFragmentsPassTest extends TestCase
         $container = $this->getContainerWithFragmentServices();
         $container->setDefinition('app.fragments.content_controller', $contentController);
 
-        (new ResolveClassPass())->process($container);
+        new ResolveClassPass()->process($container);
 
         $pass = new RegisterFragmentsPass(ContentElementReference::TAG_NAME, 'TL_CTE', ContentProxy::class);
         $pass->process($container);
 
-        $definition = null;
-
-        foreach ($container->getDefinitions() as $def) {
-            if (GlobalsMapListener::class === $def->getClass()) {
-                $definition = $def;
-                break;
-            }
-        }
-
+        $definition = array_find($container->getDefinitions(), static fn ($def) => GlobalsMapListener::class === $def->getClass());
         $this->assertNotNull($definition);
 
         $this->assertSame(
@@ -367,7 +360,7 @@ class RegisterFragmentsPassTest extends TestCase
         $container = $this->getContainerWithFragmentServices();
         $container->setDefinition('app.fragments.content_controller', $contentController);
 
-        (new ResolveClassPass())->process($container);
+        new ResolveClassPass()->process($container);
 
         $pass = new RegisterFragmentsPass(ContentElementReference::TAG_NAME, 'TL_CTE', ContentProxy::class);
 
@@ -376,9 +369,7 @@ class RegisterFragmentsPassTest extends TestCase
         $pass->process($container);
     }
 
-    /**
-     * @dataProvider provideTemplateNames
-     */
+    #[DataProvider('provideTemplateNames')]
     public function testSetsTemplatesInTemplatesOptionsListener(string|null $template, array $expectedCustomTemplates): void
     {
         $contentController = new Definition('App\Controller\TextController');
@@ -388,7 +379,7 @@ class RegisterFragmentsPassTest extends TestCase
         $container->setDefinition('app.fragments.content_controller', $contentController);
         $container->setDefinition('contao.listener.data_container.template_options', $templateOptionsListener = new Definition());
 
-        (new ResolveClassPass())->process($container);
+        new ResolveClassPass()->process($container);
 
         $pass = new RegisterFragmentsPass(
             ContentElementReference::TAG_NAME,

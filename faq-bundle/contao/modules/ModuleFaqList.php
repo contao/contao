@@ -42,7 +42,7 @@ class ModuleFaqList extends Module
 			$objTemplate->title = $this->headline;
 			$objTemplate->id = $this->id;
 			$objTemplate->link = $this->name;
-			$objTemplate->href = StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id)));
+			$objTemplate->href = System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id));
 
 			return $objTemplate->parse();
 		}
@@ -94,7 +94,7 @@ class ModuleFaqList extends Module
 			$objFaq = $objFaqs->current();
 
 			$arrTemp = $objFaq->row();
-			$arrTemp['title'] = StringUtil::specialchars($objFaq->question, true);
+			$arrTemp['title'] = StringUtil::stripInsertTags($objFaq->question);
 			$arrTemp['href'] = $this->generateFaqLink($objFaq);
 
 			if (($objPid = FaqCategoryModel::findById($objFaq->pid)) && empty($arrFaq[$objFaq->pid]))
@@ -143,6 +143,6 @@ class ModuleFaqList extends Module
 			$url = Environment::get('requestUri');
 		}
 
-		return StringUtil::ampersand($url);
+		return $url;
 	}
 }

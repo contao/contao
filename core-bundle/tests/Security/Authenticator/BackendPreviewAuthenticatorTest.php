@@ -16,6 +16,7 @@ use Contao\BackendUser;
 use Contao\CoreBundle\Security\Authenticator\BackendPreviewAuthenticator;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\FrontendUser;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Scheb\TwoFactorBundle\Security\Http\Authenticator\TwoFactorAuthenticator;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -31,12 +32,11 @@ use Symfony\Component\Security\Http\Authentication\AuthenticationSuccessHandlerI
 
 class BackendPreviewAuthenticatorTest extends TestCase
 {
-    /**
-     * @dataProvider providePreviewLogins
-     */
+    #[DataProvider('providePreviewLogins')]
     public function testAuthenticatesPreviewLogin(string $change, bool $valid): void
     {
-        $user = $this->mockClassWithProperties(BackendUser::class, ['lastLogin' => 123]);
+        $user = $this->createClassWithPropertiesStub(BackendUser::class, ['lastLogin' => 123]);
+
         $parameters = [
             'user' => 'admin',
             'lastLogin' => '123',
@@ -56,10 +56,11 @@ class BackendPreviewAuthenticatorTest extends TestCase
         } elseif ('array user' === $change) {
             $parameters['user'] = ['admin'];
         } elseif ('frontend user' === $change) {
-            $user = $this->mockClassWithProperties(FrontendUser::class, ['lastLogin' => 123]);
+            $user = $this->createClassWithPropertiesStub(FrontendUser::class, ['lastLogin' => 123]);
         }
 
         $signer = new UriSigner('secret');
+
         $url = $signer->sign('https://example.org/contao/preview-login?'.http_build_query($parameters));
         $url = match ($change) {
             'host' => str_replace('https://example.org/', 'https://other.example/', $url),
@@ -71,6 +72,7 @@ class BackendPreviewAuthenticatorTest extends TestCase
             'expiry' => str_replace('expires='.$parameters['expires'], 'expires='.($parameters['expires'] + 100), $url),
             default => $url,
         };
+
         $request = Request::create($url);
         $request->attributes->set('_route', 'contao_backend_preview_login');
 
@@ -88,6 +90,7 @@ class BackendPreviewAuthenticatorTest extends TestCase
             ->with('admin')
             ->willReturn($user)
         ;
+
         $authenticator = $this->getBackendPreviewAuthenticator(userProvider: $provider, uriSigner: $signer);
 
         $this->assertTrue($authenticator->supports($request));
@@ -115,6 +118,7 @@ class BackendPreviewAuthenticatorTest extends TestCase
         $request->attributes->set('_route', 'contao_backend_preview_login');
 
         $exception = new BadCredentialsException();
+
         $failureHandler = $this->createMock(AuthenticationFailureHandlerInterface::class);
         $failureHandler
             ->expects($this->once())
@@ -122,6 +126,7 @@ class BackendPreviewAuthenticatorTest extends TestCase
             ->with($request, $exception)
             ->willReturn(new RedirectResponse($request->getUri()))
         ;
+
         $router = $this->createMock(RouterInterface::class);
         $router
             ->expects($this->once())
@@ -156,8 +161,9 @@ class BackendPreviewAuthenticatorTest extends TestCase
     public function testDelegatesAuthenticationSuccess(): void
     {
         $request = new Request();
-        $token = $this->createMock(TokenInterface::class);
+        $token = $this->createStub(TokenInterface::class);
         $response = new Response();
+
         $handler = $this->createMock(AuthenticationSuccessHandlerInterface::class);
         $handler
             ->expects($this->once())
@@ -178,10 +184,10 @@ class BackendPreviewAuthenticatorTest extends TestCase
     private function getBackendPreviewAuthenticator(UserProviderInterface|null $userProvider = null, AuthenticationSuccessHandlerInterface|null $successHandler = null, AuthenticationFailureHandlerInterface|null $failureHandler = null, RouterInterface|null $router = null, UriSigner|null $uriSigner = null): BackendPreviewAuthenticator
     {
         return new BackendPreviewAuthenticator(
-            $userProvider ?? $this->createMock(UserProviderInterface::class),
-            $successHandler ?? $this->createMock(AuthenticationSuccessHandlerInterface::class),
-            $failureHandler ?? $this->createMock(AuthenticationFailureHandlerInterface::class),
-            $router ?? $this->createMock(RouterInterface::class),
+            $userProvider ?? $this->createStub(UserProviderInterface::class),
+            $successHandler ?? $this->createStub(AuthenticationSuccessHandlerInterface::class),
+            $failureHandler ?? $this->createStub(AuthenticationFailureHandlerInterface::class),
+            $router ?? $this->createStub(RouterInterface::class),
             $uriSigner ?? new UriSigner('secret'),
         );
     }

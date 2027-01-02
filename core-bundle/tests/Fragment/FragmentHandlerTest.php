@@ -21,10 +21,12 @@ use Contao\CoreBundle\Fragment\FragmentRegistry;
 use Contao\CoreBundle\Fragment\Reference\ContentElementReference;
 use Contao\CoreBundle\Fragment\Reference\FragmentReference;
 use Contao\CoreBundle\Fragment\UnknownFragmentException;
+use Contao\CoreBundle\Routing\PageFinder;
 use Contao\CoreBundle\Routing\ScopeMatcher;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\PageModel;
 use Contao\System;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\HttpFoundation\Request;
@@ -58,9 +60,7 @@ class FragmentHandlerTest extends TestCase
         $fragmentHandler->render(new FragmentReference('foo.bar'));
     }
 
-    /**
-     * @dataProvider getRenderingStrategies
-     */
+    #[DataProvider('getRenderingStrategies')]
     public function testPassesTheRenderingStrategyToTheRenderer(string $renderingStrategy): void
     {
         $uri = new FragmentReference('foo.bar');
@@ -85,9 +85,7 @@ class FragmentHandlerTest extends TestCase
         yield ['esi'];
     }
 
-    /**
-     * @dataProvider getOptions
-     */
+    #[DataProvider('getOptions')]
     public function testPassesTheOptionsToTheRenderer(array $options): void
     {
         $uri = new FragmentReference('foo.bar');
@@ -112,9 +110,7 @@ class FragmentHandlerTest extends TestCase
         yield [['bar' => 'baz']];
     }
 
-    /**
-     * @dataProvider getNonScalarAttributes
-     */
+    #[DataProvider('getNonScalarAttributes')]
     public function testOverridesRenderingOnNonScalarAttributes(string $renderingStrategy, string $expectedRenderer): void
     {
         $uri = new FragmentReference('foo.bar');
@@ -182,12 +178,15 @@ class FragmentHandlerTest extends TestCase
 
         $renderers = $this->mockServiceLocatorWithRenderer('inline', [$callback]);
 
-        $GLOBALS['objPage'] = $this->mockClassWithProperties(PageModel::class, ['id' => 42]);
+        $pageFinder = $this->createMock(PageFinder::class);
+        $pageFinder
+            ->expects($this->once())
+            ->method('getCurrentPage')
+            ->willReturn($this->createClassWithPropertiesStub(PageModel::class, ['id' => 42]))
+        ;
 
-        $fragmentHandler = $this->getFragmentHandler($fragmentRegistry, $renderers);
+        $fragmentHandler = $this->getFragmentHandler($fragmentRegistry, $renderers, pageFinder: $pageFinder);
         $fragmentHandler->render($uri);
-
-        unset($GLOBALS['objPage']);
     }
 
     public function testDoesNotOverrideAGivenPageId(): void
@@ -203,12 +202,14 @@ class FragmentHandlerTest extends TestCase
 
         $renderers = $this->mockServiceLocatorWithRenderer('inline', [$callback]);
 
-        $GLOBALS['objPage'] = $this->mockClassWithProperties(PageModel::class, ['id' => 42]);
+        $pageFinder = $this->createMock(PageFinder::class);
+        $pageFinder
+            ->expects($this->never())
+            ->method('getCurrentPage')
+        ;
 
-        $fragmentHandler = $this->getFragmentHandler($fragmentRegistry, $renderers);
+        $fragmentHandler = $this->getFragmentHandler($fragmentRegistry, $renderers, pageFinder: $pageFinder);
         $fragmentHandler->render($uri);
-
-        unset($GLOBALS['objPage']);
     }
 
     public function testExecutesThePreHandlers(): void
@@ -275,25 +276,25 @@ class FragmentHandlerTest extends TestCase
      * @param ServiceLocator<mixed>|null $renderers
      * @param ServiceLocator<mixed>|null $preHandlers
      */
-    private function getFragmentHandler(FragmentRegistry|null $registry = null, ServiceLocator|null $renderers = null, ServiceLocator|null $preHandlers = null, Request|null $request = null, BaseFragmentHandler|null $fragmentHandler = null, ScopeMatcher|null $scopeMatcher = null): FragmentHandler
+    private function getFragmentHandler(FragmentRegistry|null $registry = null, ServiceLocator|null $renderers = null, ServiceLocator|null $preHandlers = null, Request|null $request = null, BaseFragmentHandler|null $fragmentHandler = null, PageFinder|null $pageFinder = null, ScopeMatcher|null $scopeMatcher = null): FragmentHandler
     {
         $registry ??= new FragmentRegistry();
         $renderers ??= new ServiceLocator([]);
         $preHandlers ??= new ServiceLocator([]);
         $request ??= new Request();
         $fragmentHandler ??= $this->createStub(BaseFragmentHandler::class);
+        $pageFinder ??= $this->createStub(PageFinder::class);
         $scopeMatcher ??= $this->createStub(ScopeMatcher::class);
 
-        $requestStack = new RequestStack();
-        $requestStack->push($request);
+        $requestStack = new RequestStack([$request]);
 
-        return new FragmentHandler($renderers, $fragmentHandler, $requestStack, $registry, $preHandlers, $scopeMatcher, true);
+        return new FragmentHandler($renderers, $fragmentHandler, $requestStack, $registry, $preHandlers, $pageFinder, $scopeMatcher, true);
     }
 
     /**
      * @return ServiceLocator<mixed>&MockObject
      */
-    private function mockServiceLocatorWithRenderer(string $name, array|null $with = null, Response|null $response = null): ServiceLocator&MockObject
+    private function mockServiceLocatorWithRenderer(string $name, array|null $with = null, Response|null $response = null): MockObject&ServiceLocator
     {
         $renderer = $this->createMock(FragmentRendererInterface::class);
         $renderer
@@ -318,7 +319,7 @@ class FragmentHandlerTest extends TestCase
     /**
      * @return ServiceLocator<mixed>&MockObject
      */
-    private function mockServiceLocator(string $name, object $service): ServiceLocator&MockObject
+    private function mockServiceLocator(string $name, object $service): MockObject&ServiceLocator
     {
         $serviceLocator = $this->createMock(ServiceLocator::class);
         $serviceLocator
@@ -327,7 +328,6 @@ class FragmentHandlerTest extends TestCase
             ->with($name)
             ->willReturn(true)
         ;
-
         $serviceLocator
             ->expects($this->once())
             ->method('get')

@@ -13,6 +13,8 @@ namespace Contao;
 use Contao\CoreBundle\Exception\InternalServerErrorException;
 use Contao\CoreBundle\Exception\PageNotFoundException;
 use Contao\CoreBundle\Routing\ResponseContext\HtmlHeadBag\HtmlHeadBag;
+use Contao\CoreBundle\Routing\ResponseContext\JsonLd\ContaoPageSchema;
+use Contao\CoreBundle\Routing\ResponseContext\JsonLd\JsonLdManager;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -46,7 +48,7 @@ class ModuleFaqReader extends Module
 			$objTemplate->title = $this->headline;
 			$objTemplate->id = $this->id;
 			$objTemplate->link = $this->name;
-			$objTemplate->href = StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id)));
+			$objTemplate->href = System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id));
 
 			return $objTemplate->parse();
 		}
@@ -72,8 +74,6 @@ class ModuleFaqReader extends Module
 	 */
 	protected function compile()
 	{
-		global $objPage;
-
 		if ($this->overviewPage && ($overviewPage = PageModel::findById($this->overviewPage)))
 		{
 			$this->Template->referer = System::getContainer()->get('contao.routing.content_url_generator')->generate($overviewPage);
@@ -96,7 +96,11 @@ class ModuleFaqReader extends Module
 		if ($responseContext?->has(HtmlHeadBag::class))
 		{
 			$htmlHeadBag = $responseContext->get(HtmlHeadBag::class);
-			$htmlDecoder = System::getContainer()->get('contao.string.html_decoder');
+
+			if ($objFaq->question)
+			{
+				$htmlHeadBag->setName($objFaq->question);
+			}
 
 			if ($objFaq->pageTitle)
 			{
@@ -104,22 +108,30 @@ class ModuleFaqReader extends Module
 			}
 			elseif ($objFaq->question)
 			{
-				$htmlHeadBag->setTitle($htmlDecoder->inputEncodedToPlainText($objFaq->question));
+				$htmlHeadBag->setTitle($objFaq->question);
 			}
 
 			if ($objFaq->description)
 			{
-				$htmlHeadBag->setMetaDescription($htmlDecoder->inputEncodedToPlainText($objFaq->description));
+				$htmlHeadBag->setMetaDescription($objFaq->description);
 			}
 			elseif ($objFaq->question)
 			{
-				$htmlHeadBag->setMetaDescription($htmlDecoder->inputEncodedToPlainText($objFaq->question));
+				$htmlHeadBag->setMetaDescription($objFaq->question);
 			}
 
 			if ($objFaq->robots)
 			{
 				$htmlHeadBag->setMetaRobots($objFaq->robots);
 			}
+		}
+
+		// Update the JSON+LD "searchIndexer" setting
+		$pageSchema = $responseContext->get(JsonLdManager::class)->getGraphForSchema(JsonLdManager::SCHEMA_CONTAO)->get(ContaoPageSchema::class);
+
+		if ($objFaq->searchIndexer)
+		{
+			$pageSchema['searchIndexer'] = $objFaq->searchIndexer;
 		}
 
 		$this->Template->question = $objFaq->question;
@@ -157,6 +169,7 @@ class ModuleFaqReader extends Module
 			$strAuthor = $objAuthor->name;
 		}
 
+		$objPage = System::getContainer()->get('contao.routing.page_finder')->getCurrentPage();
 		$this->Template->info = \sprintf($GLOBALS['TL_LANG']['MSC']['faqCreatedBy'], Date::parse($objPage->dateFormat, $objFaq->tstamp), $strAuthor);
 
 		// Tag the FAQ (see #2137)
@@ -217,7 +230,6 @@ class ModuleFaqReader extends Module
 		$objConfig->template = $this->com_template;
 		$objConfig->requireLogin = $objCategory->requireLogin;
 		$objConfig->disableCaptcha = $objCategory->disableCaptcha;
-		$objConfig->bbcode = $objCategory->bbcode;
 		$objConfig->moderate = $objCategory->moderate;
 
 		(new Comments())->addCommentsToTemplate($this->Template, $objConfig, 'tl_faq', $objFaq->id, $arrNotifies);

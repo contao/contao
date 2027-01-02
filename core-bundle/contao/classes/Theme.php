@@ -129,24 +129,24 @@ class Theme extends Backend
 		// Return the form
 		return Message::generate() . '
 <div id="tl_buttons">
-<a href="' . StringUtil::ampersand(str_replace('&key=importTheme', '', Environment::get('requestUri'))) . '" class="header_back" title="' . StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['backBTTitle']) . '" accesskey="b">' . $GLOBALS['TL_LANG']['MSC']['backBT'] . '</a>
+<a href="' . StringUtil::ampersand(str_replace('&key=importTheme', '', Environment::get('requestUri'))) . '" class="header_back" title="' . StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['backBTTitle']) . '" data-contao--tooltips-target="tooltip" accesskey="b">' . $GLOBALS['TL_LANG']['MSC']['backBT'] . '</a>
 </div>
-<form id="tl_theme_import" class="tl_form tl_edit_form" method="post" enctype="multipart/form-data">
+<form id="tl_theme_import" class="tl_form tl_edit_form" method="post" enctype="multipart/form-data" data-turbo="false">
 <div class="tl_formbody_edit">
 <input type="hidden" name="FORM_SUBMIT" value="tl_theme_import">
 <input type="hidden" name="REQUEST_TOKEN" value="' . htmlspecialchars(System::getContainer()->get('contao.csrf.token_manager')->getDefaultTokenValue(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5) . '">
-<input type="hidden" name="MAX_FILE_SIZE" value="' . Config::get('maxFileSize') . '">
+<input type="hidden" name="MAX_FILE_SIZE" value="' . System::getContainer()->get('contao.file.upload_size_provider')->getMaximumUploadSize() . '">
 
 <div class="tl_tbox">
   <div class="widget">
     <h3>' . $GLOBALS['TL_LANG']['tl_theme']['source'][0] . '</h3>' . $objUploader->generateMarkup() . (isset($GLOBALS['TL_LANG']['tl_theme']['source'][1]) ? '
-    <p class="tl_help tl_tip">' . $GLOBALS['TL_LANG']['tl_theme']['source'][1] . '</p>' : '') . '
+    <p class="tl_help tl_tip" data-contao--tooltips-target="content">' . $GLOBALS['TL_LANG']['tl_theme']['source'][1] . '</p>' : '') . '
   </div>
 </div>
 
 </div>
 
-<div class="tl_formbody_submit">
+<div class="tl_formbody_submit" data-controller="contao--sticky-observer">
 
 <div class="tl_submit_container">
   <button type="submit" name="save" id="save" class="tl_submit" accesskey="s">' . $GLOBALS['TL_LANG']['tl_theme']['importTheme'][0] . '</button>
@@ -168,7 +168,7 @@ class Theme extends Backend
 	{
 		$return = Message::generate() . '
 <div id="tl_buttons">
-<a href="' . StringUtil::ampersand(str_replace('&key=importTheme', '', Environment::get('requestUri'))) . '" class="header_back" title="' . StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['backBTTitle']) . '" accesskey="b">' . $GLOBALS['TL_LANG']['MSC']['backBT'] . '</a>
+<a href="' . StringUtil::ampersand(str_replace('&key=importTheme', '', Environment::get('requestUri'))) . '" class="header_back" title="' . StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['backBTTitle']) . '" data-contao--tooltips-target="tooltip" accesskey="b">' . $GLOBALS['TL_LANG']['MSC']['backBT'] . '</a>
 </div>
 <form id="tl_theme_import" class="tl_form tl_edit_form" method="post">
 <div class="tl_formbody_edit">
@@ -324,7 +324,7 @@ class Theme extends Backend
 			}
 
 			$return .= '</select>
-  <p class="tl_help tl_tip" title="">' . ($GLOBALS['TL_LANG']['tl_theme']['selectExampleWebsite'][1] ?? '') . '</p>
+  <p class="tl_help tl_tip" title="" data-contao--tooltips-target="content">' . ($GLOBALS['TL_LANG']['tl_theme']['selectExampleWebsite'][1] ?? '') . '</p>
 </div><div class="w50 widget"' . ($count ? ' style="display: none"' : '') . ' id="ctrl_example_website_import">
   <h3><label>' . ($GLOBALS['TL_LANG']['tl_theme']['exampleWebsiteImportType'][0] ?? '') . '</label></h3>
   <select name="example_website_import" class="tl_select">
@@ -332,7 +332,7 @@ class Theme extends Backend
     <option value="data">' . ($GLOBALS['TL_LANG']['tl_theme']['exampleWebsiteImport']['data'] ?? '') . '</option>
     <option value="data_no_truncate">' . ($GLOBALS['TL_LANG']['tl_theme']['exampleWebsiteImport']['data_no_truncate'] ?? '') . '</option>
   </select>
-  <p class="tl_help tl_tip" title="">' . ($GLOBALS['TL_LANG']['tl_theme']['exampleWebsiteImportType'][1] ?? '') . '</p>
+  <p class="tl_help tl_tip" title="" data-contao--tooltips-target="content">' . ($GLOBALS['TL_LANG']['tl_theme']['exampleWebsiteImportType'][1] ?? '') . '</p>
 </div><br class="clr">';
 		}
 
@@ -341,7 +341,7 @@ class Theme extends Backend
 
 </div>
 
-<div class="tl_formbody_submit">
+<div class="tl_formbody_submit" data-controller="contao--sticky-observer">
 
 <div class="tl_submit_container">
   <button type="submit" name="save" id="save" class="tl_submit" accesskey="s">' . $GLOBALS['TL_LANG']['MSC']['continue'] . '</button>
@@ -740,8 +740,15 @@ class Theme extends Backend
 
 	private function importExampleWebsite(string $exampleWebsite, bool $preserveData, bool $insertOnly): void
 	{
+		$user = System::getContainer()->get('security.helper')->getUser();
+
+		if (!$user instanceof BackendUser)
+		{
+			throw new AccessDeniedException('Cannot import themes without a backend user.');
+		}
+
 		$connection = System::getContainer()->get('database_connection');
-		$userRow = $connection->fetchAssociative('SELECT * FROM tl_user WHERE id = ?', array(BackendUser::getInstance()->id));
+		$userRow = $connection->fetchAssociative('SELECT * FROM tl_user WHERE id = ?', array($user->id));
 
 		if (!$preserveData && $insertOnly)
 		{
@@ -751,7 +758,7 @@ class Theme extends Backend
 			{
 				if (str_starts_with($table, 'tl_'))
 				{
-					$connection->executeStatement('TRUNCATE TABLE ' . $connection->quoteIdentifier($table));
+					$connection->executeStatement('TRUNCATE TABLE ' . $connection->quoteSingleIdentifier($table));
 				}
 			}
 		}
@@ -772,7 +779,7 @@ class Theme extends Backend
 			{
 				$connection->insert(
 					'tl_user',
-					array_combine(array_map($connection->quoteIdentifier(...), array_keys($userRow)), $userRow),
+					array_combine(array_map($connection->quoteSingleIdentifier(...), array_keys($userRow)), $userRow),
 				);
 			}
 		}
@@ -822,7 +829,7 @@ class Theme extends Backend
 		$this->addTableTlLayout($xml, $tables, $objTheme);
 
 		// Generate the archive
-		$strTmp = md5(uniqid(mt_rand(), true));
+		$strTmp = bin2hex(random_bytes(16));
 		$objArchive = new ZipWriter('system/tmp/' . $strTmp);
 
 		// Add the files
@@ -1215,7 +1222,7 @@ class Theme extends Backend
 			{
 				$this->addTemplateFiles($objArchive, $strFolder . '/' . $item);
 			}
-			elseif (preg_match('/\.(html5|sql|twig)$/', $item) && !str_starts_with($item, 'be_') && !str_starts_with($item, 'nl_'))
+			elseif (preg_match('/\.(sql|twig)$/', $item) && !str_starts_with($item, 'be_') && !str_starts_with($item, 'nl_'))
 			{
 				$objArchive->addFile($strFolder . '/' . $item);
 			}

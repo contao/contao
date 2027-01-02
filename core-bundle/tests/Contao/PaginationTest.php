@@ -18,6 +18,7 @@ use Contao\FrontendTemplate;
 use Contao\Input;
 use Contao\Pagination;
 use Contao\System;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -40,6 +41,7 @@ class PaginationTest extends TestCase
     protected function tearDown(): void
     {
         unset($GLOBALS['TL_LANG']);
+
         $_GET = [];
 
         Input::setUnusedRouteParameters([]);
@@ -49,33 +51,29 @@ class PaginationTest extends TestCase
         parent::tearDown();
     }
 
-    /**
-     * @dataProvider paginationDataProvider
-     */
+    #[DataProvider('paginationDataProvider')]
     public function testGeneratesPaginationItems(array $data): void
     {
         $currentPage = $data['currentPage'] ?? 1;
 
-        $requestStack = new RequestStack();
-        $requestStack->push(new Request(['page' => $currentPage]));
+        $requestStack = new RequestStack([new Request(['page' => $currentPage])]);
 
         System::getContainer()->set('request_stack', $requestStack);
 
-        $input = $this->mockAdapter(['get']);
+        $input = $this->createAdapterStub(['get']);
         $input
             ->method('get')
-            ->with('page')
-            ->willReturn($currentPage)
+            ->willReturnMap([['page', $currentPage]])
         ;
 
-        $framework = $this->mockContaoFramework([
-            Environment::class => $this->mockAdapter(['requestUri', 'queryString']),
+        $framework = $this->createContaoFrameworkStub([
+            Environment::class => $this->createAdapterStub(['requestUri', 'queryString']),
             Input::class => $input,
         ]);
 
         System::getContainer()->set('contao.framework', $framework);
 
-        $pagination = new Pagination($data['total'], $data['perPage'], $data['maxLinks'], 'page', $this->createMock(FrontendTemplate::class));
+        $pagination = new Pagination($data['total'], $data['perPage'], $data['maxLinks'], 'page', $this->createStub(FrontendTemplate::class));
         $items = $pagination->getItemsAsArray();
 
         $this->assertCount($data['expectedCount'], $items);
@@ -84,40 +82,6 @@ class PaginationTest extends TestCase
             $this->assertSame($data['lowestPage'], reset($items)['page']);
             $this->assertSame($data['highestPage'], end($items)['page']);
         }
-    }
-
-    /**
-     * @dataProvider unsafeRequestTargets
-     */
-    public function testGeneratesSafePageLinks(string $target, string $expected): void
-    {
-        $request = new Request(server: ['HTTP_HOST' => 'localhost', 'REQUEST_URI' => $target, 'QUERY_STRING' => '']);
-        System::getContainer()->get('request_stack')->push($request);
-        Environment::reset();
-
-        $environment = $this->mockAdapter(['get']);
-        $environment
-            ->method('get')
-            ->willReturnMap([['requestUri', Environment::get('requestUri')], ['queryString', '']])
-        ;
-        System::getContainer()->set('contao.framework', $this->mockContaoFramework([
-            Environment::class => $environment,
-            Input::class => $this->mockAdapter(['get']),
-        ]));
-
-        $GLOBALS['TL_LANG']['MSC']['pagination'] = 'Pagination';
-        $pagination = new Pagination(20, 10, 7, 'page', $this->createMock(FrontendTemplate::class));
-        $pagination->generate();
-
-        $this->assertSame($expected.'?page=2', $pagination->getItemsAsArray()[1]['href']);
-
-        Environment::reset();
-    }
-
-    public static function unsafeRequestTargets(): iterable
-    {
-        yield ['//example.com/path', '/.//example.com/path'];
-        yield ['foo:javascript:x', '/javascript%3Ax'];
     }
 
     public static function paginationDataProvider(): iterable

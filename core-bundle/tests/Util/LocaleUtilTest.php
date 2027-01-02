@@ -14,21 +14,18 @@ namespace Contao\CoreBundle\Tests\Util;
 
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\CoreBundle\Util\LocaleUtil;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class LocaleUtilTest extends TestCase
 {
-    /**
-     * @dataProvider getLocales
-     */
+    #[DataProvider('getLocales')]
     public function testCanonicalize(string $locale, string $canonicalized, string $primary): void
     {
         $this->assertSame($canonicalized, LocaleUtil::canonicalize($locale));
         $this->assertSame($canonicalized, LocaleUtil::canonicalize($canonicalized));
     }
 
-    /**
-     * @dataProvider getLocales
-     */
+    #[DataProvider('getLocales')]
     public function testGetPrimaryLanguage(string $locale, string $canonicalized, string $primary): void
     {
         $this->assertSame($primary, LocaleUtil::getPrimaryLanguage($locale));
@@ -58,9 +55,7 @@ class LocaleUtilTest extends TestCase
         yield ['_000', '_000', ''];
     }
 
-    /**
-     * @dataProvider getFallbacks
-     */
+    #[DataProvider('getFallbacks')]
     public function testGetFallbacks(string $locale, array $expected): void
     {
         $this->assertSame($expected, LocaleUtil::getFallbacks($locale));

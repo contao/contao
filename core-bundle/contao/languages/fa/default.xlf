@@ -145,6 +145,10 @@
         <source>Cannot move %s to %s because the target exists!</source>
         <target>نمی‌توان %s را به %s جابجا کرد زیرا مقصد موجود است!</target>
       </trans-unit>
+      <trans-unit id="ERR.multipleFilesNotAllowed">
+        <source>Uploading multiple files is not allowed for this field!</source>
+        <target>بارگذاری چند فایل برای این فیلد مجاز نیست!</target>
+      </trans-unit>
       <trans-unit id="ERR.invalidReferer">
         <source>Access denied! The current host address (%s) does not match the referer host address (%s)!</source>
         <target>دسترسی مجاز نمی‌باشد! نشانی جاری (%s) با نشانی ارجاعی (%s) مطابقت ندارد!</target>
@@ -224,9 +228,6 @@
       <trans-unit id="ERR.invalidFile">
         <source>The file or folder &quot;%s&quot; is invalid!</source>
         <target>پرونده یا پوشه &quot;%s&quot; نامعتبر است!</target>
-      </trans-unit>
-      <trans-unit id="ERR.fileNotMounted">
-        <source>You can only select files or folders within your filemounts!</source>
       </trans-unit>
       <trans-unit id="ERR.fileExists">
         <source>The file &quot;%s&quot; already exists!</source>
@@ -364,9 +365,6 @@
         <source>Version %d could not be restored because it is no longer compatible with the current database structure. Please restore the data manually.</source>
         <target>نسخه %d قابل بازیابی نیست زیرا دیگر با ساختار پایگاه‌داده فعلی سازگار نیست. لطفا داده‌ها را به صورت دستی بازیابی کنید.</target>
       </trans-unit>
-      <trans-unit id="ERR.undoNotRestored">
-        <source>The deleted records could not be restored. No changes have been made.</source>
-      </trans-unit>
       <trans-unit id="ERR.startStop">
         <source>The end time must be later than the start time.</source>
         <target>زمان پایان باید بعد از زمان شروع باشد.</target>
@@ -377,27 +375,48 @@
       </trans-unit>
       <trans-unit id="ERR.noAdminEmail">
         <source>There is no administrator e-mail address set, please contact the site administrator.</source>
-        <target>آدرس ایمیل مدیر تنظیم نشده است، لطفا با مدیر سایت تماس بگیرید.</target>
+        <target>آدرس ایمیل مدیر تنظیم نشده است، لطفا با مدیر وب‌سایت تماس بگیرید.</target>
       </trans-unit>
-      <trans-unit id="ERR.personalDataPassword">
-        <source>There is at least one &quot;personal data&quot; module that allows the password to be changed. This is a security weakness and will no longer work in Contao 6. Use the &quot;change password&quot; module instead.</source>
-        <target>حداقل یک ماژول &quot;داده‌های شخصی&quot; وجود دارد که اجازه می‌دهد گذرواژه را تغییر دهید. این یک ضعف امنیتی است و دیگر در Contao 6 کار نخواهد کرد. به جای آن از ماژول &quot;تغییر گذرواژه&quot; استفاده کنید.</target>
+      <trans-unit id="ERR.altchaJavaScriptRequired">
+        <source>JavaScript is currently disabled or blocked. Without JavaScript, the anti-spam verification will fail. Please enable JavaScript temporarily for form submission.</source>
+        <target>جاوااسکریپت در حال حاضر غیرفعال یا مسدود شده است. بدون جاوااسکریپت، تأیید ضد هرزنامه انجام نخواهد شد. لطفاً برای ارسال فرم، جاوااسکریپت را به‌صورت موقت فعال کنید.</target>
+      </trans-unit>
+      <trans-unit id="ERR.altchaVerificationFailed">
+        <source>Anti-spam verification failed. Are you a human or a robot?</source>
+        <target>اعتبارسنجی ضداسپم شکست خورد. شما انسان هستید یا ربات؟</target>
+      </trans-unit>
+      <trans-unit id="ERR.altchaWidgetError">
+        <source>Verification failed. Try again later.</source>
+        <target>تأیید ناموفق بود. بعداً دوباره امتحان کنید.</target>
+      </trans-unit>
+      <trans-unit id="ERR.altchaInsecureConnection">
+        <source>ALTCHA is not available without a secure HTTPS connection. If your production website does not use HTTPS (not recommended), please use the security question instead.</source>
+        <target>ALTCHA بدون اتصال ایمن HTTPS در دسترس نیست. اگر وب‌سایت شما از HTTPS استفاده نمی‌کند (توصیه نمی‌شود)، لطفاً به جای این از سؤال امنیتی استفاده کنید.</target>
+      </trans-unit>
+      <trans-unit id="ERR.passkeysUnsupported">
+        <source>Passkeys are not supported on this device.</source>
+        <target>کلیدهای عبور در این دستگاه پشتیبانی نمی‌شوند.</target>
+      </trans-unit>
+      <trans-unit id="ERR.passkeyAssertionFailure">
+        <source>Login with passkey failed.</source>
+        <target>ورود با کلیدعبور ناموفق بود.</target>
+      </trans-unit>
+      <trans-unit id="ERR.passkeyAttestationFailure">
+        <source>Passkey could not be created.</source>
+        <target>امکان ایجاد کلیدعبور وجود ندارد.</target>
       </trans-unit>
       <trans-unit id="ERR.copyUnique">
         <source>Element ID %d cannot be inserted here because it conflicts with an existing element.</source>
-        <target>عنصر با شناسهٔ %d نمی‌تواند در اینجا درج شود زیرا با یک عنصر موجود تداخل دارد.</target>
+        <target>عنصر با شناسه‌ی %d نمی‌تواند در اینجا درج شود زیرا با یک عنصر موجود تداخل دارد.</target>
       </trans-unit>
-      <trans-unit id="ERR.grantAdminOnly">
-        <source>You can only grant access to &quot;%s&quot; if you are an admin.</source>
+      <trans-unit id="ERR.grantTemplateEditor">
+        <source>You can only grant access to the template editor if you are an admin.</source>
       </trans-unit>
       <trans-unit id="ERR.sizesStartWithAuto">
         <source>The &quot;auto&quot; keyword is only allowed at the beginning of the sizes attribute and must be followed by a comma if there are additional values.</source>
       </trans-unit>
       <trans-unit id="ERR.lazyLoadingSizesAuto">
         <source>Lazy loading must be enabled if the sizes attribute is set to &quot;auto&quot;.</source>
-      </trans-unit>
-      <trans-unit id="ERR.fragmentResponseException">
-        <source>This element cannot be previewed.</source>
       </trans-unit>
       <trans-unit id="SEC.question1">
         <source>Please add %d and %d.</source>
@@ -414,6 +433,22 @@
       <trans-unit id="CTE.texts">
         <source>Text elements</source>
         <target>المان‌های متنی</target>
+      </trans-unit>
+      <trans-unit id="CTE.change_password.0">
+        <source>Change password</source>
+        <target>تغییر گذرواژه</target>
+      </trans-unit>
+      <trans-unit id="CTE.change_password.1">
+        <source>Generates a form to change the password.</source>
+        <target>فرمی برای تغییر گذرواژه ایجاد می‌کند.</target>
+      </trans-unit>
+      <trans-unit id="CTE.close_account.0">
+        <source>Close account</source>
+        <target>بستن حساب کاربری</target>
+      </trans-unit>
+      <trans-unit id="CTE.close_account.1">
+        <source>Generates a form to delete a member account.</source>
+        <target>فرمی برای حذف حساب کاربری عضو ایجاد می‌کند.</target>
       </trans-unit>
       <trans-unit id="CTE.headline.0">
         <source>Headline</source>
@@ -545,7 +580,7 @@
       </trans-unit>
       <trans-unit id="CTE.swiper.1">
         <source>Generates a content slider element.</source>
-        <target>یک المان اسلایدر محتوا ایجاد می کند.</target>
+        <target>یک المان محتوای اسلایدر ایجاد می کند.</target>
       </trans-unit>
       <trans-unit id="CTE.slider">
         <source>Content slider</source>
@@ -695,9 +730,37 @@
         <source>Displays the teaser text of an article.</source>
         <target>متن تیزر متن یک مقاله را نمایش می‌دهد.</target>
       </trans-unit>
+      <trans-unit id="CTE.two_factor.0">
+        <source>Two-factor authentication</source>
+        <target>احراز هویت دو عاملی</target>
+      </trans-unit>
+      <trans-unit id="CTE.two_factor.1">
+        <source>Generates a form to set up or change two-factor authentication.</source>
+        <target>فرمی برای راه‌اندازی یا تغییر احراز هویت دو مرحله‌ای ایجاد می‌کند.</target>
+      </trans-unit>
       <trans-unit id="CTE.legacy">
         <source>Legacy elements</source>
         <target>المان‌های میراثی</target>
+      </trans-unit>
+      <trans-unit id="CTE.user">
+        <source>User</source>
+        <target>کاربر</target>
+      </trans-unit>
+      <trans-unit id="CTE.manage_passkeys.0">
+        <source>Manage passkeys</source>
+        <target>مدیریت کلیدهای عبور</target>
+      </trans-unit>
+      <trans-unit id="CTE.manage_passkeys.1">
+        <source>Allows to manage the passkeys of a member.</source>
+        <target>امکان مدیریت کلیدهای عبور یک عضو کاربری را فراهم می‌کند.</target>
+      </trans-unit>
+      <trans-unit id="CTE.login.0">
+        <source>Login form</source>
+        <target>فرم ورود</target>
+      </trans-unit>
+      <trans-unit id="CTE.login.1">
+        <source>Generates a login form.</source>
+        <target>یک فرم ورود ایجاد می‌کند.</target>
       </trans-unit>
       <trans-unit id="FFL.explanation.0">
         <source>Explanation</source>
@@ -802,6 +865,14 @@
       <trans-unit id="FFL.hidden.1">
         <source>A single-line input field that is not visible in the form.</source>
         <target>فیلد ورودی یک خطی که در فرم قابل مشاهده نیست.</target>
+      </trans-unit>
+      <trans-unit id="FFL.altcha.0">
+        <source>ALTCHA antispam</source>
+        <target>آنتی‌اسپم ALTCHA</target>
+      </trans-unit>
+      <trans-unit id="FFL.altcha.1">
+        <source>Provides an ALTCHA antispam form field to verify that the form is submitted by a human (CAPTCHA).</source>
+        <target>یک فیلد فرم ضدهرزنامه ALTCHA برای تأیید اینکه فرم توسط یک انسان ارسال شده است (CAPTCHA) ارائه می‌دهد.</target>
       </trans-unit>
       <trans-unit id="FFL.captcha.0">
         <source>Security question</source>
@@ -1199,6 +1270,10 @@
         <source>Open the link in a new browser window.</source>
         <target>پیوند در پنجره جدید مرورگر باز می‌گردد.</target>
       </trans-unit>
+      <trans-unit id="MSC.openTab">
+        <source>Open in a new tab</source>
+        <target>باز کردن در یک برگه جدید</target>
+      </trans-unit>
       <trans-unit id="MSC.decimalSeparator">
         <source>.</source>
         <target>.</target>
@@ -1380,16 +1455,24 @@
         <target>حذف ردیف</target>
       </trans-unit>
       <trans-unit id="MSC.mw_module">
-        <source>Module</source>
-        <target>ماژول</target>
+        <source>Module or content element</source>
+        <target>ماژول یا عنصر محتوا</target>
       </trans-unit>
       <trans-unit id="MSC.mw_column">
         <source>Layout section</source>
         <target>بخش چیدمان</target>
       </trans-unit>
       <trans-unit id="MSC.mw_enable">
-        <source>Enable/disable the module</source>
-        <target>فعال/غیرفعال کردن ماژول</target>
+        <source>Enable/disable the module or content element</source>
+        <target>فعال/غیرفعال کردن ماژول یا عنصر محتوا</target>
+      </trans-unit>
+      <trans-unit id="MSC.mw_modules">
+        <source>Front end modules</source>
+        <target>ماژول‌های بخش کاربری</target>
+      </trans-unit>
+      <trans-unit id="MSC.mw_elements">
+        <source>Content elements</source>
+        <target>المان‌های محتوایی</target>
       </trans-unit>
       <trans-unit id="MSC.aw_title">
         <source>Title</source>
@@ -1661,7 +1744,7 @@
       </trans-unit>
       <trans-unit id="MSC.shortcuts.1">
         <source>Learn more about speeding up your workflow by using &lt;a href=&quot;%s&quot; target=&quot;_blank&quot; rel=&quot;noreferrer noopener&quot;&gt;keyboard shortcuts&lt;/a&gt;.</source>
-        <target>با استفاده از &lt;a href=&quot;%s&quot; target=&quot;_blank&quot; rel=&quot;noreferrer noopener&quot;&gt;میانبرهای صفحه‌کلید&lt;/a&gt;، درباره سرعت بخشیدن به گردش کار خود بیشتر بیاموزید.</target>
+        <target>با استفاده از میانبرهای صفحه‌کلید، درباره سرعت بخشیدن به گردش کار خود بیشتر بیاموزید.</target>
       </trans-unit>
       <trans-unit id="MSC.toggleAll.0">
         <source>Toggle all</source>
@@ -1756,12 +1839,16 @@
         <target>بازگشت</target>
       </trans-unit>
       <trans-unit id="MSC.backBTTitle">
-        <source>Back to the previous page</source>
-        <target>بازگشت به برگه قبلی</target>
+        <source>Go up one level</source>
+        <target>بالا رفتن یک سطح</target>
       </trans-unit>
       <trans-unit id="MSC.cancelBT">
         <source>Cancel</source>
         <target>لغو</target>
+      </trans-unit>
+      <trans-unit id="MSC.confirmTitle">
+        <source>Are you sure?</source>
+        <target>آیا مطمئن هستید؟</target>
       </trans-unit>
       <trans-unit id="MSC.deleteConfirm">
         <source>Do you really want to delete element ID %s?</source>
@@ -1786,6 +1873,9 @@
       <trans-unit id="MSC.filterAll">
         <source>All</source>
         <target>همه</target>
+      </trans-unit>
+      <trans-unit id="MSC.treeRecordLimitReached">
+        <source>More records are available but hidden for performance reasons. Collapse the tree or apply filters to restrict the view.</source>
       </trans-unit>
       <trans-unit id="MSC.showRecord">
         <source>Show the details of record %s</source>
@@ -1815,9 +1905,17 @@
         <source>Search</source>
         <target>جستجو</target>
       </trans-unit>
+      <trans-unit id="MSC.file">
+        <source>File</source>
+        <target>پرونده</target>
+      </trans-unit>
       <trans-unit id="MSC.noResult">
         <source>No records found.</source>
         <target>رکوردی پیدا نشد.</target>
+      </trans-unit>
+      <trans-unit id="MSC.noResultWithFilter">
+        <source>No records match the current filter settings.</source>
+        <target>هیچ رکوردی با تنظیمات فیلتر فعلی مطابقت ندارد.</target>
       </trans-unit>
       <trans-unit id="MSC.searchExclude">
         <source>Unsynchronized directories are not included in the search results.</source>
@@ -1834,10 +1932,6 @@
       <trans-unit id="MSC.saveNedit">
         <source>Save and edit child elements</source>
         <target>ذخیره و ویرایش المان‌های فرزند</target>
-      </trans-unit>
-      <trans-unit id="MSC.saveNback">
-        <source>Save and go back</source>
-        <target>ذخیره و بازگشت</target>
       </trans-unit>
       <trans-unit id="MSC.saveNcreate">
         <source>Save and new</source>
@@ -2031,6 +2125,12 @@
         <source>Version</source>
         <target>نسخه</target>
       </trans-unit>
+      <trans-unit id="MSC.versionA">
+        <source>Version A</source>
+      </trans-unit>
+      <trans-unit id="MSC.versionB">
+        <source>Version B</source>
+      </trans-unit>
       <trans-unit id="MSC.restore">
         <source>Restore</source>
         <target>بازگردانی</target>
@@ -2166,6 +2266,10 @@
       <trans-unit id="MSC.resetTitle">
         <source>Reset the filters</source>
         <target>بازنشانی پالایه‌ها</target>
+      </trans-unit>
+      <trans-unit id="MSC.filterTitle">
+        <source>Filter</source>
+        <target>پالایه</target>
       </trans-unit>
       <trans-unit id="MSC.searchAndFilter">
         <source>Search and filter functions</source>
@@ -2471,10 +2575,6 @@
         <source>Page %s of %s</source>
         <target>برگه %s از %s</target>
       </trans-unit>
-      <trans-unit id="MSC.global">
-        <source>global</source>
-        <target>سراسری</target>
-      </trans-unit>
       <trans-unit id="MSC.fileUploaded">
         <source>File %s uploaded successfully.</source>
         <target>پرونده %s با موفقیت بارگذاری شد.</target>
@@ -2559,6 +2659,10 @@
         <source>Results per page</source>
         <target>تعداد نتایج در هر برگه</target>
       </trans-unit>
+      <trans-unit id="MSC.or">
+        <source>or</source>
+        <target>یا</target>
+      </trans-unit>
       <trans-unit id="MSC.published">
         <source>Published</source>
         <target>منتشر شده</target>
@@ -2611,9 +2715,6 @@
         <source>You have tried to reset your password too many times. Please try again in 15 minutes.</source>
         <target>شما بیش از حد مجاز تلاش کرده‌اید تا گذرواژه خود را بازنشانی کنید. لطفاً ۱۵ دقیقه دیگر دوباره امتحان کنید.</target>
       </trans-unit>
-      <trans-unit id="MSC.tooManyResendActivationAttempts">
-        <source>You have tried to resend the activation email too many times. Please try again in 15 minutes.</source>
-      </trans-unit>
       <trans-unit id="MSC.versionConflict">
         <source>Version conflict</source>
         <target>تصاد نسخه</target>
@@ -2644,23 +2745,39 @@
       </trans-unit>
       <trans-unit id="MSC.metaNoLanguages">
         <source>You have to add a website root page to enter file metadata.</source>
-        <target>برای وارد کردن ابرداده فایل باید یک برگه ریشه وب‌سایت اضافه کنید.</target>
+        <target>شما بایستی یک برگه ریشه وب‌سایت برای وارد کردن پرونده فراداده اضافه کنید.</target>
       </trans-unit>
       <trans-unit id="MSC.breadcrumbMenu">
-        <source>Breadcrumb menu</source>
-        <target>منو مسیرراهنما</target>
+        <source>Breadcrumb</source>
+        <target>مسیر راهنما</target>
       </trans-unit>
       <trans-unit id="MSC.mainNavigation">
-        <source>Main navigation</source>
-        <target>ناوربری اصلی</target>
+        <source>Main</source>
+        <target>اصلی</target>
       </trans-unit>
       <trans-unit id="MSC.headerNavigation">
-        <source>Header navigation</source>
-        <target>ناوبری سربرگ</target>
+        <source>Header</source>
+        <target>سربرگ</target>
+      </trans-unit>
+      <trans-unit id="MSC.showProfile">
+        <source>Show user profile</source>
+        <target>نمایش پروفایل کاربر</target>
+      </trans-unit>
+      <trans-unit id="MSC.hideProfile">
+        <source>Hide user profile</source>
+        <target>پنهان کردن پروفایل کاربر</target>
+      </trans-unit>
+      <trans-unit id="MSC.showMainNavigation">
+        <source>Show main navigation</source>
+        <target>نمایش ناوبری اصلی</target>
+      </trans-unit>
+      <trans-unit id="MSC.hideMainNavigation">
+        <source>Hide main navigation</source>
+        <target>پنهان کردن ناوبری اصلی</target>
       </trans-unit>
       <trans-unit id="MSC.pagination">
-        <source>Pagination menu</source>
-        <target>منو صفحه‌بندی</target>
+        <source>Pagination</source>
+        <target>صفحه‌بندی</target>
       </trans-unit>
       <trans-unit id="MSC.validCharacters.unicodeLowercase">
         <source>Unicode numbers and lowercase letters</source>
@@ -2750,49 +2867,57 @@
         <source>Favorites</source>
         <target>علاقمندی‌ها</target>
       </trans-unit>
+      <trans-unit id="MSC.trail">
+        <source>Show trail</source>
+        <target>نمایش مسیر</target>
+      </trans-unit>
+      <trans-unit id="MSC.siblings">
+        <source>Show siblings</source>
+        <target>نمایش هم‌سطح‌ها</target>
+      </trans-unit>
       <trans-unit id="MSC.favorite">
         <source>Save URL as favorite</source>
         <target>ذخیره نشانی‌وب به عنوان علاقمندی</target>
+      </trans-unit>
+      <trans-unit id="MSC.unfavorite">
+        <source>Remove URL from favorites</source>
+        <target>حذف URL از علاقه‌مندی‌ها</target>
+      </trans-unit>
+      <trans-unit id="MSC.confirmUnfavorite">
+        <source>Do you really want to remove the current URL from your favorites?</source>
+        <target>آیا واقعا می‌خواهید URL فعلی را از علاقه‌مندی‌ها حذف کنید؟</target>
       </trans-unit>
       <trans-unit id="MSC.editFavorites">
         <source>Edit favorites</source>
         <target>ویرایش علاقمندی‌ها</target>
       </trans-unit>
       <trans-unit id="MSC.userTemplateEditor">
-        <source>There is at least one regular user with access to the template editor. Since templates are PHP files, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <source>There is at least one regular user with access to the template editor. Since templates are PHP files, these users implicitly have full control over the system!</source>
+        <target>حداقل یک کاربر معمولی با دسترسی به ویرایشگر قالب وجود دارد. از آنجایی که قالب‌ها فایل PHP هستند، این کاربران به طور ضمن کنترل کامل ی روی سیستم دارند!</target>
       </trans-unit>
       <trans-unit id="MSC.groupTemplateEditor">
-        <source>There is at least one user group granting access to the template editor. Since templates are PHP files, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
-      </trans-unit>
-      <trans-unit id="MSC.userSettingsModule">
-        <source>There is at least one regular user with access to the settings module. Since settings include security-related settings, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
-      </trans-unit>
-      <trans-unit id="MSC.groupSettingsModule">
-        <source>There is at least one user group granting access to the settings module. Since settings include security-related settings, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <source>There is at least one user group granting access to the template editor. Since templates are PHP files, users of these groups implicitly have full control over the system!</source>
+        <target>حداقل یک گروه کاربری به ویرایشگر قالب دسترسی دارد. از آنجایی که قالب‌ها فایل PHP هستند، کاربران این گروه‌ها به طور ضمن کنترل کامل ی روی سیستم دارند!</target>
       </trans-unit>
       <trans-unit id="MSC.userThemeImport">
-        <source>There is at least one regular user with permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <source>There is at least one regular user with permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, these users implicitly have full control over the system!</source>
+        <target>حداقل یک کاربر با مجوزی وارد کردن پوسته‌ها وجود دارد. از آنجا که پوسته‌ها دارای قالب‌های اختیاری هستند و قالب‌ها پرونده‌های PHP هستند، این کاربران به طور ضمنی دسترسی کامل به سیستم را دارند!</target>
       </trans-unit>
       <trans-unit id="MSC.groupThemeImport">
-        <source>There is at least one user group granting permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
-      </trans-unit>
-      <trans-unit id="MSC.userThemeLayout">
-        <source>There is at least one regular user with permission to edit page layouts. Since layouts can contain arbitrary scripts, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
-      </trans-unit>
-      <trans-unit id="MSC.groupThemeLayout">
-        <source>There is at least one user group granting permission to edit page layouts. Since layouts can contain arbitrary scripts, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
-      </trans-unit>
-      <trans-unit id="MSC.userListingModule">
-        <source>There is at least one regular user with access to the listing module. Since the module can contain arbitrary SQL queries, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <source>There is at least one user group granting permission to import themes. Since themes can contain arbitrary templates and templates are PHP files, users of these groups implicitly have full control over the system!</source>
+        <target>حداقل یک گروه کاربری مجوزی دسترسی به وارد کردن پوسته‌ها را دارد. از آنجا که پوسته‌ها دارای قالب‌های اختیاری هستند و قالب‌ها پرونده‌های PHP هستند، کاربران این گروه‌ها به طور ضمنی دسترسی کامل به سیستم را دارند!</target>
       </trans-unit>
       <trans-unit id="MSC.groupListingModule">
-        <source>There is at least one user group granting access to the listing module. Since the module can contain arbitrary SQL queries, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <source>There is at least one user group granting permission to the front end module &quot;Listing&quot; and its &quot;list_*&quot; fields. Since they can contain arbitrary SQL queries, users of these groups implicitly have full control over the system!</source>
+        <target>حداقل یک گروه کاربری مجوز دسترسی به ماژول «فهرست» و فیلدهای «list_» را دارد. از آنجا که آنها می‌توانند شامل کوئری‌های SQL اختیاری هستند، کاربران این گروه‌ها کنترل کاملی روی سیستم دارند!</target>
       </trans-unit>
       <trans-unit id="MSC.groupUnfilteredHtml">
-        <source>There is at least one user group that grants access to the unfiltered HTML element. Since the HTML code of this element is not filtered, members of this group effectively have full control over the system. The same applies to anyone who can edit the group or add themselves to it.</source>
+        <source>There is at least one user group that grants access to the unfiltered HTML element. Since the HTML code of this element is not filtered, the users of these groups implicitly have full control over the system!</source>
+        <target>حداقل یک گروه کاربری وجود دارد که اجازه دسترسی به عنصر HTML فیلتر نشده را می‌دهد. از آنجایی که کد HTML این المان فیلتر نشده است، کاربران این گروه‌ها به طور ضمنی کنترل کاملی بر سیستم دارند!</target>
       </trans-unit>
       <trans-unit id="MSC.userUnfilteredHtml">
-        <source>There is at least one regular user with access to the unfiltered HTML element. Since the HTML code of that element is not filtered, this user effectively has full control over the system. The same applies to anyone who can edit or impersonate the user.</source>
+        <source>There is at least one regular user with access to the unfiltered HTML element. Since the HTML code of that element is not filtered, these users implicitly have full control over the system!</source>
+        <target>حداقل یک کاربر معمولی وجود دارد که به عنصر HTML فیلترنشده دسترسی دارد. از آنجایی که کد HTML آن المان فیلتر نشده است، این کاربران به طور ضمنی کنترل کامل بر سیستم دارند!</target>
       </trans-unit>
       <trans-unit id="MSC.enable">
         <source>Enable</source>
@@ -2801,6 +2926,10 @@
       <trans-unit id="MSC.disable">
         <source>Disable</source>
         <target>غیرفعال</target>
+      </trans-unit>
+      <trans-unit id="MSC.edit">
+        <source>Edit</source>
+        <target>ویرایش</target>
       </trans-unit>
       <trans-unit id="MSC.serpPreview.0">
         <source>Google search results preview</source>
@@ -2858,6 +2987,10 @@
         <source>The preview URL cannot be generated, because the form has errors.</source>
         <target>امکان ایجاد URL پیش‌نمایش وجود ندارد، زیرا فرم دارای خطا است.</target>
       </trans-unit>
+      <trans-unit id="MSC.noSerpIndexSetting">
+        <source>The URL will not be indexed due to the robots tag settings.</source>
+        <target>این URL به‌خاطر تنظیمات برچسب robots نمایه‌گذاری نخواهد شد.</target>
+      </trans-unit>
       <trans-unit id="MSC.unknownOption">
         <source>Unknown option: %s</source>
         <target>گزینه نامعلوم: %s</target>
@@ -2877,6 +3010,22 @@
       <trans-unit id="MSC.manual">
         <source>Manual</source>
         <target>دستی</target>
+      </trans-unit>
+      <trans-unit id="MSC.confirmJobAdded">
+        <source>The task has been queued. Check the jobs overview for status updates.</source>
+        <target>وظیفه در صف قرار گرفت. برای دریافت به‌روزرسانی‌ها وضعیت، نمای کلی وظایف را بررسی کنید.</target>
+      </trans-unit>
+      <trans-unit id="MSC.jobs">
+        <source>Job overview</source>
+        <target>نمای کلی وظیفه</target>
+      </trans-unit>
+      <trans-unit id="MSC.viewAttachments">
+        <source>View attachments</source>
+        <target>نمایش پیوست‌ها</target>
+      </trans-unit>
+      <trans-unit id="MSC.downloadAttachment">
+        <source>Download attachment %s</source>
+        <target>دانلود پیوست %s</target>
       </trans-unit>
       <trans-unit id="MSC.splashScreen">
         <source>Please click to load the video.</source>
@@ -2913,6 +3062,169 @@
       <trans-unit id="MSC.lightMode">
         <source>Light mode</source>
         <target>حالت روشن</target>
+      </trans-unit>
+      <trans-unit id="MSC.altchaFooter">
+        <source>Protected by &lt;a href=&quot;https://altcha.org/&quot; target=&quot;_blank&quot;&gt;ALTCHA&lt;/a&gt;</source>
+        <target>حفاظت شده توسط &lt;a href=&quot;https://altcha.org/&quot; target=&quot;_blank&quot;&gt;ALTCHA&lt;/a&gt;</target>
+      </trans-unit>
+      <trans-unit id="MSC.altchaLabel">
+        <source>I&apos;m not a robot</source>
+        <target>من ربات نیستم</target>
+      </trans-unit>
+      <trans-unit id="MSC.altchaVerified">
+        <source>I&apos;m human</source>
+        <target>من انسان هستم</target>
+      </trans-unit>
+      <trans-unit id="MSC.altchaVerifying">
+        <source>Verifying …</source>
+        <target>در حال تایید...</target>
+      </trans-unit>
+      <trans-unit id="MSC.altchaWaitAlert">
+        <source>Verifying … please wait.</source>
+        <target>در حال تایید... لطفا صبر کنید.</target>
+      </trans-unit>
+      <trans-unit id="MSC.passkeys">
+        <source>Passkeys</source>
+        <target>کلیدهای عبور</target>
+      </trans-unit>
+      <trans-unit id="MSC.passkeysDescription">
+        <source>Passkeys allow you to log in securely and easily without the need for a password and two-factor token.</source>
+        <target>کلیدهای عبور ورود امن و راحت را بدون نیاز به گذرواژه و احراز هویت دومرحله‌ای ممکن می‌سازند.</target>
+      </trans-unit>
+      <trans-unit id="MSC.passkeyLogin">
+        <source>Sign in with a passkey</source>
+        <target>ورود با کلیدعبور</target>
+      </trans-unit>
+      <trans-unit id="MSC.passkeysName">
+        <source>Name/ID</source>
+        <target>نام/شناسه</target>
+      </trans-unit>
+      <trans-unit id="MSC.passkeyNameInput">
+        <source>Name this passkey</source>
+      </trans-unit>
+      <trans-unit id="MSC.passkeysCreatedAt">
+        <source>Created at</source>
+        <target>ایجاد شده در</target>
+      </trans-unit>
+      <trans-unit id="MSC.addPasskey">
+        <source>Add passkey</source>
+        <target>افزودن کلید عبور</target>
+      </trans-unit>
+      <trans-unit id="MSC.editPasskey">
+        <source>Edit passkey &quot;%s&quot;</source>
+        <target>ویرایش کلیدعبور «%s»</target>
+      </trans-unit>
+      <trans-unit id="MSC.savePasskey">
+        <source>Save passkey &quot;%s&quot;</source>
+        <target>ذخیره کلیدعبور «%s»</target>
+      </trans-unit>
+      <trans-unit id="MSC.deletePasskey">
+        <source>Delete passkey &quot;%s&quot;</source>
+        <target>حذف کلیدعبور «%s»</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchResultsPlaceholder">
+        <source>Type to start searching</source>
+        <target>برای شروع جستجو تایپ کنید</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchResultsMin">
+        <source>Please enter at least %s characters</source>
+        <target>لطفاً حداقل %s کاراکتر وارد کنید</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchResultsLoading">
+        <source>Loading results …</source>
+        <target>در حال بارگذاری نتایج ...</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchShortcut">
+        <source>Ctrl+K</source>
+        <target>Ctrl+K</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchShortcutMacos">
+        <source>⌘+K</source>
+        <target>⌘+K</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchHitView">
+        <source>View %s</source>
+        <target>مشاهده‌ی %s</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchHitEdit">
+        <source>Edit %s</source>
+        <target>ویرایش %s</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchFacetTitle.type">
+        <source>Type</source>
+        <target>تایپ کنید</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchFacetTitle.tags">
+        <source>Tags</source>
+        <target>برچسب‌ها</target>
+      </trans-unit>
+      <trans-unit id="MSC.noResultsOrNotEnoughPermissions">
+        <source>No results found or not enough permissions to view the corresponding results.</source>
+        <target>هیچ نتیجه‌ای یافت نشد یا دسترسی کافی برای مشاهده نتایج مربوطه وجود ندارد.</target>
+      </trans-unit>
+      <trans-unit id="MSC.noResults">
+        <source>No results found.</source>
+        <target>نتیجه‌ای یافت نشد.</target>
+      </trans-unit>
+      <trans-unit id="MSC.noOptions">
+        <source>No options to choose from.</source>
+        <target>هیچ گزینه‌ای برای انتخاب وجود ندارد.</target>
+      </trans-unit>
+      <trans-unit id="MSC.removeItem">
+        <source>Remove item</source>
+        <target>حذف آیتم</target>
+      </trans-unit>
+      <trans-unit id="MSC.ariaMenuExpand">
+        <source>Expand menu: </source>
+        <target>گسترش منو:</target>
+      </trans-unit>
+      <trans-unit id="MSC.ariaMenuCollapse">
+        <source>Collapse menu: </source>
+        <target>جمع کردن منو:</target>
+      </trans-unit>
+      <trans-unit id="MSC.skipToContent">
+        <source>Skip to content</source>
+        <target>رفتن به محتوا</target>
+      </trans-unit>
+      <trans-unit id="MSC.clipboardCopy">
+        <source>Copied to clipboard.</source>
+        <target>در کلیپ‌بورد کپی شد.</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchIndexer.0">
+        <source>Search indexer</source>
+        <target>ایندکس‌کننده جستجو</target>
+      </trans-unit>
+      <trans-unit id="MSC.searchIndexer.1">
+        <source>Here you can override the robots meta tag setting for the internal search index.</source>
+        <target>در اینجا می‌توانید تنظیم برچسب meta robots را برای ایندکس جستجوی داخلی بازنویسی کنید.</target>
+      </trans-unit>
+      <trans-unit id="MSC.always_index">
+        <source>Always index</source>
+        <target>همیشه ایندکس شود.</target>
+      </trans-unit>
+      <trans-unit id="MSC.never_index">
+        <source>Never index</source>
+        <target>هیچ‌وقت ایندکس نشود.</target>
+      </trans-unit>
+      <trans-unit id="MSC.field">
+        <source>Field</source>
+        <target>فیلد</target>
+      </trans-unit>
+      <trans-unit id="MSC.keyword">
+        <source>Keyword</source>
+        <target>کلیدواژه</target>
+      </trans-unit>
+      <trans-unit id="MSC.enter_fullscreen">
+        <source>Enter fullscreen mode</source>
+        <target>ورود به حالت تمام‌صفحه</target>
+      </trans-unit>
+      <trans-unit id="MSC.scrollLeft">
+        <source>Scroll left</source>
+        <target>اسکرول به چپ</target>
+      </trans-unit>
+      <trans-unit id="MSC.scrollRight">
+        <source>Scroll right</source>
+        <target>اسکرول به راست</target>
       </trans-unit>
       <trans-unit id="UNITS.0">
         <source>Byte</source>
@@ -3066,6 +3378,18 @@
         <source>Collapse all nodes</source>
         <target>بستن همه گره‌ها</target>
       </trans-unit>
+      <trans-unit id="DCA.toggleFilter.0">
+        <source>Filter</source>
+        <target>پالایه</target>
+      </trans-unit>
+      <trans-unit id="DCA.toggleFilter.1">
+        <source>Show the filter panel</source>
+        <target>نمایش پنل فیلتر</target>
+      </trans-unit>
+      <trans-unit id="DCA.toggleFilter.2">
+        <source>Hide the filter panel</source>
+        <target>پنهان کردن پنل فیلتر</target>
+      </trans-unit>
       <trans-unit id="DCA.new.0">
         <source>New</source>
         <target>جدید</target>
@@ -3074,31 +3398,79 @@
         <source>Create a new element</source>
         <target>ایجاد یک المان جدید</target>
       </trans-unit>
-      <trans-unit id="DCA.show">
+      <trans-unit id="DCA.show.0">
+        <source>Details</source>
+        <target>جزئیات</target>
+      </trans-unit>
+      <trans-unit id="DCA.show.1">
         <source>Show the details of element ID %s</source>
         <target>نمایش جزئیات المان شناسه %s</target>
       </trans-unit>
-      <trans-unit id="DCA.edit">
+      <trans-unit id="DCA.edit.0">
+        <source>Edit</source>
+        <target>ویرایش</target>
+      </trans-unit>
+      <trans-unit id="DCA.edit.1">
         <source>Edit element ID %s</source>
         <target>ویرایش المان شناسه %s</target>
       </trans-unit>
-      <trans-unit id="DCA.cut">
+      <trans-unit id="DCA.cut.0">
+        <source>Move</source>
+        <target>جابجایی</target>
+      </trans-unit>
+      <trans-unit id="DCA.cut.1">
         <source>Move element ID %s</source>
         <target>جابجایی المان شناسه %s</target>
       </trans-unit>
-      <trans-unit id="DCA.copy">
-        <source>Duplicate element ID %s</source>
-        <target>دو نسخه کردن المان‌ شناسه %s</target>
+      <trans-unit id="DCA.copy.0">
+        <source>Copy</source>
+        <target>رونوشت</target>
       </trans-unit>
-      <trans-unit id="DCA.delete">
+      <trans-unit id="DCA.copy.1">
+        <source>Copy element ID %s</source>
+        <target>کپی شناسه‌ی عنصر %s</target>
+      </trans-unit>
+      <trans-unit id="DCA.copyChildren.0">
+        <source>Copy recursively</source>
+        <target>کپی مکرر</target>
+      </trans-unit>
+      <trans-unit id="DCA.copyChildren.1">
+        <source>Copy element ID %s with child nodes</source>
+        <target>کپی شناسه‌ی عنصر %s همراه با گره‌های فرزند</target>
+      </trans-unit>
+      <trans-unit id="DCA.delete.0">
+        <source>Delete</source>
+        <target>حذف</target>
+      </trans-unit>
+      <trans-unit id="DCA.delete.1">
         <source>Delete element ID %s</source>
         <target>حذف المان شناسه %s</target>
+      </trans-unit>
+      <trans-unit id="DCA.versions.0">
+        <source>Versions</source>
+        <target>نسخه‌ها</target>
+      </trans-unit>
+      <trans-unit id="DCA.versions.1">
+        <source>Show the versions of element ID %s</source>
+        <target>نمایش نسخه‌های عنصر با شناسه‌ی %s</target>
       </trans-unit>
       <trans-unit id="DCA.drag">
         <source>Drag element ID %s</source>
         <target>کشیدن المان شناسه %s</target>
       </trans-unit>
-      <trans-unit id="DCA.children">
+      <trans-unit id="DCA.global_operations">
+        <source>Show all global operations</source>
+        <target>نمایش همه عملیات سراسری</target>
+      </trans-unit>
+      <trans-unit id="DCA.operations">
+        <source>Show operations for element ID %s</source>
+        <target>نمایش عملیات برای عنصر با شناسه‌ی %s</target>
+      </trans-unit>
+      <trans-unit id="DCA.children.0">
+        <source>Child elements</source>
+        <target>عنصرهای فرزند</target>
+      </trans-unit>
+      <trans-unit id="DCA.children.1">
         <source>Edit the child elements of element ID %s</source>
         <target>ویرایش المان‌های فرزند المان شناسه %s</target>
       </trans-unit>
@@ -3114,29 +3486,81 @@
         <source>Publish element ID %s</source>
         <target>انتشار المان شناسه‌ی %s</target>
       </trans-unit>
-      <trans-unit id="DCA.pasteinto.0">
+      <trans-unit id="DCA.toggle.3">
+        <source>Unpublish</source>
+        <target>لغو انتشار</target>
+      </trans-unit>
+      <trans-unit id="DCA.toggle.4">
+        <source>Publish</source>
+        <target>انتشار</target>
+      </trans-unit>
+      <trans-unit id="DCA.pastetop">
         <source>Paste at the top</source>
         <target>جاگذاری در بالا</target>
+      </trans-unit>
+      <trans-unit id="DCA.pasteroot">
+        <source>Paste at the top</source>
+        <target>جاگذاری در بالا</target>
+      </trans-unit>
+      <trans-unit id="DCA.pasteinto.0">
+        <source>Paste into</source>
+        <target>جاگذاری در</target>
       </trans-unit>
       <trans-unit id="DCA.pasteinto.1">
         <source>Paste into element ID %s</source>
         <target>جاگذاری به المان شناسه %s</target>
       </trans-unit>
       <trans-unit id="DCA.pasteafter.0">
-        <source>Paste at the top</source>
-        <target>جاگذاری در بالا</target>
+        <source>Paste after</source>
+        <target>جاگذاری بعد از</target>
       </trans-unit>
       <trans-unit id="DCA.pasteafter.1">
         <source>Paste after element ID %s</source>
         <target>جاگذاری بعد از المان شناسه %s</target>
       </trans-unit>
-      <trans-unit id="DCA.pastenew.0">
+      <trans-unit id="DCA.pastenewtop.0">
+        <source>New at the top</source>
+        <target>جدید در بالا</target>
+      </trans-unit>
+      <trans-unit id="DCA.pastenewtop.1">
         <source>Create a new element at the top</source>
         <target>ایجاد یک المان جدید در بالا</target>
       </trans-unit>
-      <trans-unit id="DCA.pastenew.1">
+      <trans-unit id="DCA.pastenewafter.0">
+        <source>New after</source>
+        <target>جدید بعد از</target>
+      </trans-unit>
+      <trans-unit id="DCA.pastenewafter.1">
         <source>Create a new element after element ID %s</source>
         <target>ایجاد یک المان جدید بعد از المان شناسه %s</target>
+      </trans-unit>
+      <trans-unit id="DCA.pastenewinto.0">
+        <source>New inside</source>
+        <target>جدید درون</target>
+      </trans-unit>
+      <trans-unit id="DCA.pastenewinto.1">
+        <source>Create a new element inside element ID %s</source>
+        <target>ایجاد یک عنصر جدید درون عنصر با شناسه‌ی %s</target>
+      </trans-unit>
+      <trans-unit id="DCA.permissions_legend">
+        <source>Permissions</source>
+        <target>مجوزها</target>
+      </trans-unit>
+      <trans-unit id="DCA.permissions.0">
+        <source>Back end permissions</source>
+        <target>مجوزهای بخش مدیریت</target>
+      </trans-unit>
+      <trans-unit id="DCA.permissions.1">
+        <source>The changes made here are saved in the user and group settings.</source>
+        <target>تغییرات انجام‌شده در اینجا در تنظیمات کاربر و گروه ذخیره می‌شوند.</target>
+      </trans-unit>
+      <trans-unit id="DCA.permissions.groups">
+        <source>Groups</source>
+        <target>گروه‌ها</target>
+      </trans-unit>
+      <trans-unit id="DCA.permissions.users">
+        <source>Users</source>
+        <target>کاربران</target>
       </trans-unit>
       <trans-unit id="CRAWL.searchIndex.summary">
         <source>Indexed %d URI(s) successfully. %d failed.</source>

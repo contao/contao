@@ -22,14 +22,27 @@ use Contao\DC_File;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\AccessDecisionManagerInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\CacheableVoterInterface;
+use Symfony\Component\Security\Core\Authorization\Voter\Vote;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * @internal
  */
-class TableAccessVoter implements CacheableVoterInterface
+class TableAccessVoter implements CacheableVoterInterface, ResetInterface
 {
+    /**
+     * @var \WeakMap<TokenInterface, array{access: array<string, bool>, read: array<string, bool>}>
+     */
+    private \WeakMap $moduleAccessCache;
+
     public function __construct(private readonly AccessDecisionManagerInterface $accessDecisionManager)
     {
+        $this->moduleAccessCache = new \WeakMap();
+    }
+
+    public function reset(): void
+    {
+        $this->moduleAccessCache = new \WeakMap();
     }
 
     public function supportsAttribute(string $attribute): bool
@@ -45,7 +58,7 @@ class TableAccessVoter implements CacheableVoterInterface
     /**
      * @param CreateAction|ReadAction|UpdateAction|DeleteAction $subject
      */
-    public function vote(TokenInterface $token, $subject, array $attributes): int
+    public function vote(TokenInterface $token, $subject, array $attributes, Vote|null $vote = null): int
     {
         if (!array_filter($attributes, $this->supportsAttribute(...))) {
             return self::ACCESS_ABSTAIN;
@@ -87,6 +100,11 @@ class TableAccessVoter implements CacheableVoterInterface
     private function hasAccessToModule(TokenInterface $token, CreateAction|DeleteAction|ReadAction|UpdateAction $subject): bool
     {
         $table = $subject->getDataSource();
+        $cache = $this->moduleAccessCache[$token] ?? ['access' => [], 'read' => []];
+
+        if (isset($cache['access'][$table]) || ($subject instanceof ReadAction && isset($cache['read'][$table]))) {
+            return $cache['access'][$table] ?? $cache['read'][$table];
+        }
 
         foreach ($GLOBALS['BE_MOD'] as $modules) {
             foreach ($modules as $name => $config) {
@@ -95,6 +113,9 @@ class TableAccessVoter implements CacheableVoterInterface
                     && \in_array($table, $config['tables'], true)
                     && $this->accessDecisionManager->decide($token, [ContaoCorePermissions::USER_CAN_ACCESS_MODULE], $name)
                 ) {
+                    $cache['access'][$table] = true;
+                    $this->moduleAccessCache[$token] = $cache;
+
                     return true;
                 }
 
@@ -104,10 +125,16 @@ class TableAccessVoter implements CacheableVoterInterface
                     && \in_array($table, $config['ptables'], true)
                     && $this->accessDecisionManager->decide($token, [ContaoCorePermissions::USER_CAN_ACCESS_MODULE], $name)
                 ) {
+                    $cache['read'][$table] = true;
+                    $this->moduleAccessCache[$token] = $cache;
+
                     return true;
                 }
             }
         }
+
+        $cache['access'][$table] = false;
+        $this->moduleAccessCache[$token] = $cache;
 
         return false;
     }

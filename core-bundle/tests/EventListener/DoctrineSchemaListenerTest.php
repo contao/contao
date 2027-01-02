@@ -21,7 +21,6 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\Event\GenerateSchemaEventArgs;
-use Psr\Container\ContainerInterface;
 use Terminal42\Escargot\Queue\DoctrineQueue;
 
 class DoctrineSchemaListenerTest extends DoctrineTestCase
@@ -49,13 +48,14 @@ class DoctrineSchemaListenerTest extends DoctrineTestCase
         );
 
         $queue = new DoctrineQueue($this->createStub(Connection::class), static fn (): string => 'job-id', 'tl_crawl_queue');
+
         $factory = $this->createStub(Factory::class);
         $factory
             ->method('createDoctrineQueue')
             ->willReturn($queue)
         ;
 
-        $listener = new DoctrineSchemaListener($dcaSchemaProvider, new EscargotSchemaProvider($factory), $this->createMock(ContainerInterface::class));
+        $listener = new DoctrineSchemaListener($dcaSchemaProvider, new EscargotSchemaProvider($factory));
         $listener->postGenerateSchema($event);
 
         $this->assertTrue($schema->hasTable('tl_files'));

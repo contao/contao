@@ -71,10 +71,24 @@ class Config
 
 	private static $arrDeprecatedMap = array
 	(
+		'undoPeriod' => 'contao.retention.undo',
+		'versionPeriod' => 'contao.retention.versions',
+		'logPeriod' => 'contao.retention.logs',
+		'maxFileSize' => 'contao.max_file_upload_size',
+		'maxPaginationLinks' => 'contao.pagination.default_range',
 	);
 
 	private static $arrDeprecated = array
 	(
+	);
+
+	private static $arrDeprecatedSince = array
+	(
+		'undoPeriod' => '6.1',
+		'versionPeriod' => '6.1',
+		'logPeriod' => '6.1',
+		'maxFileSize' => '6.1',
+		'maxPaginationLinks' => '6.0',
 	);
 
 	private static $arrToBeRemoved = array
@@ -135,7 +149,7 @@ class Config
 			static::preload();
 		}
 
-		$strCacheDir = System::getContainer()->getParameter('kernel.cache_dir');
+		$strCacheDir = System::getContainer()->getParameter('kernel.build_dir');
 
 		if (file_exists($strCacheDir . '/contao/config/config.php'))
 		{
@@ -172,7 +186,7 @@ class Config
 	 */
 	protected function markModified()
 	{
-		// Return if marked as modified already
+		// Return if already marked as modified
 		if ($this->blnIsModified === true)
 		{
 			return;
@@ -257,7 +271,7 @@ class Config
 			$strFile .= "\n" . $this->strBottom . "\n";
 		}
 
-		$strTemp = Path::join($this->strRootDir, 'system/tmp', md5(uniqid(mt_rand(), true)));
+		$strTemp = Path::join($this->strRootDir, 'system/tmp', bin2hex(random_bytes(16)));
 
 		// Write to a temp file first
 		$objFile = fopen($strTemp, 'w');
@@ -306,13 +320,13 @@ class Config
 	/**
 	 * Return true if the installation is complete
 	 *
-	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 6.
+	 * @deprecated Deprecated since Contao 5.0, to be removed in Contao 7.
 	 *
 	 * @return boolean True if the installation is complete
 	 */
 	public static function isComplete()
 	{
-		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s" has been deprecated an will no longer work in Contao 6.', __METHOD__);
+		trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s" is deprecated an will no longer work in Contao 7.', __METHOD__);
 
 		return true;
 	}
@@ -374,12 +388,12 @@ class Config
 	{
 		if ($newKey = self::getNewKey($strKey))
 		{
-			trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s(\'%s\')" has been deprecated. Use the "%s" parameter instead.', __METHOD__, $strKey, $newKey);
+			trigger_deprecation('contao/core-bundle', self::getDeprecatedSince($strKey), 'Using "%s(\'%s\')" is deprecated. Use the "%s" parameter instead.', __METHOD__, $strKey, $newKey);
 		}
 
 		if (isset(self::$arrToBeRemoved[$strKey]))
 		{
-			trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s(\'%s\')" has been deprecated.', __METHOD__, $strKey, self::$arrToBeRemoved[$strKey]);
+			trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s(\'%s\')" is deprecated.', __METHOD__, $strKey, self::$arrToBeRemoved[$strKey]);
 		}
 
 		return $GLOBALS['TL_CONFIG'][$strKey] ?? null;
@@ -395,12 +409,12 @@ class Config
 	{
 		if ($newKey = self::getNewKey($strKey))
 		{
-			trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s(\'%s\', …)" has been deprecated. Use the "%s" parameter instead.', __METHOD__, $strKey, $newKey);
+			trigger_deprecation('contao/core-bundle', self::getDeprecatedSince($strKey), 'Using "%s(\'%s\', …)" is deprecated. Use the "%s" parameter instead.', __METHOD__, $strKey, $newKey);
 		}
 
 		if (isset(self::$arrToBeRemoved[$strKey]))
 		{
-			trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s(\'%s\')" has been deprecated.', __METHOD__, $strKey, self::$arrToBeRemoved[$strKey]);
+			trigger_deprecation('contao/core-bundle', '5.0', 'Using "%s(\'%s\')" is deprecated.', __METHOD__, $strKey, self::$arrToBeRemoved[$strKey]);
 		}
 
 		$GLOBALS['TL_CONFIG'][$strKey] = $varValue;
@@ -418,6 +432,25 @@ class Config
 	public static function getNewKey($strKey)
 	{
 		return self::$arrDeprecated[$strKey] ?? self::$arrDeprecatedMap[$strKey] ?? null;
+	}
+
+	/**
+	 * Return the version in which a configuration key was deprecated
+	 *
+	 * @internal
+	 *
+	 * @param string $strKey The short key
+	 *
+	 * @return string
+	 */
+	public static function getDeprecatedSince($strKey)
+	{
+		if (!isset(self::$arrDeprecatedSince[$strKey]))
+		{
+			throw new \InvalidArgumentException(\sprintf('No deprecation version is configured for the "%s" configuration key.', $strKey));
+		}
+
+		return self::$arrDeprecatedSince[$strKey];
 	}
 
 	/**

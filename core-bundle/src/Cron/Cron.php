@@ -172,7 +172,7 @@ class Cron
             }
 
             // Check if the cron should be run
-            $expression = CronExpression::factory($interval);
+            $expression = new CronExpression($interval);
 
             if (!$force && $lastRunDate && $now < $expression->getNextRunDate($lastRunDate)) {
                 continue;
@@ -239,7 +239,7 @@ class Cron
             } catch (CronExecutionSkippedException) {
                 $onSkip($cron);
             } catch (\Throwable $e) {
-                // Catch any exceptions so that other cronjobs are still executed
+                // Catch any exceptions so that other cron jobs are still executed
                 $this->logger?->error((string) $e);
 
                 if (!$exception) {

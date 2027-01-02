@@ -7,11 +7,23 @@ services:
             calls:
                 - [setFramework, ['@contao.framework']]
 
+        Contao\CoreBundle\EventListener\Widget\AbstractTitleTagCallback:
+            calls:
+                - [setContainer, ['@Psr\Container\ContainerInterface']]
+
     contao_faq.insert_tag.faq:
         class: Contao\FaqBundle\InsertTag\FaqInsertTag
         arguments:
             - '@contao.framework'
             - '@contao.routing.content_url_generator'
+            - '@twig'
+
+    contao_faq.listener.data_container.default_user_id:
+        class: Contao\CoreBundle\EventListener\DataContainer\DefaultUserIdListener
+        arguments:
+            - '@security.helper'
+        tags:
+            - { name: contao.callback, table: tl_faq, target: fields.author.default }
 
     contao_faq.listener.data_container.faq_search:
         class: Contao\FaqBundle\EventListener\DataContainer\FaqSearchListener
@@ -28,6 +40,10 @@ services:
             - '@contao.framework'
             - '@security.helper'
             - '@contao.routing.content_url_generator'
+            - '@contao.data_container.dca_hierarchy'
+
+    contao_faq.listener.title_tag:
+        class: Contao\FaqBundle\EventListener\TitleTagListener
 
     contao_faq.picker.faq_provider:
         class: Contao\FaqBundle\Picker\FaqPickerProvider

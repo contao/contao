@@ -245,27 +245,31 @@
         <source>Verification</source>
         <target>تایید</target>
       </trans-unit>
-      <trans-unit id="tl_member.new.0">
-        <source>New</source>
-        <target>جدید</target>
-      </trans-unit>
       <trans-unit id="tl_member.new.1">
         <source>Create a new member</source>
         <target>ایجاد یک عضو جدید</target>
       </trans-unit>
-      <trans-unit id="tl_member.show">
+      <trans-unit id="tl_member.show.1">
         <source>Show the details of member ID %s</source>
         <target>نمایش جزئیات عضو شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_member.edit">
+      <trans-unit id="tl_member.versions.1">
+        <source>Show the versions of member ID %s</source>
+        <target>نمایش نسخه‌های عضو شناسه‌ی %s</target>
+      </trans-unit>
+      <trans-unit id="tl_member.edit.1">
         <source>Edit member ID %s</source>
         <target>ویرایش عضو شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_member.copy">
+      <trans-unit id="tl_member.copy.0">
+        <source>Duplicate</source>
+        <target>رونوشت</target>
+      </trans-unit>
+      <trans-unit id="tl_member.copy.1">
         <source>Duplicate member ID %s</source>
         <target>تکثیر عضو شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_member.delete">
+      <trans-unit id="tl_member.delete.1">
         <source>Delete member ID %s</source>
         <target>حذف عضو شناسه %s</target>
       </trans-unit>
@@ -275,15 +279,31 @@
       </trans-unit>
       <trans-unit id="tl_member.toggle.1">
         <source>Deactivate member ID %s</source>
-        <target>غیرفعال کردن کاربر شناسه‌ی %s</target>
+        <target>غیرفعال کردن عضو شناسه‌ی %s</target>
       </trans-unit>
       <trans-unit id="tl_member.toggle.2">
         <source>Activate member ID %s</source>
-        <target>فعال کردن کاربر شناسه‌ی %s</target>
+        <target>فعال کردن عضو شناسه‌ی %s</target>
       </trans-unit>
-      <trans-unit id="tl_member.su">
+      <trans-unit id="tl_member.toggle.3">
+        <source>Deactivate</source>
+        <target>غیرفعال</target>
+      </trans-unit>
+      <trans-unit id="tl_member.toggle.4">
+        <source>Activate</source>
+        <target>فعال‌سازی</target>
+      </trans-unit>
+      <trans-unit id="tl_member.su.0">
+        <source>Preview front end</source>
+        <target>پیش‌نمایش فرانت‌اند</target>
+      </trans-unit>
+      <trans-unit id="tl_member.su.1">
         <source>Preview the front end as member ID %s</source>
         <target>مشاهده بخش کاربری به عنوان عضو شناسه %s</target>
+      </trans-unit>
+      <trans-unit id="tl_member.tableLabel">
+        <source>Member</source>
+        <target>عضو</target>
       </trans-unit>
     </body>
   </file>

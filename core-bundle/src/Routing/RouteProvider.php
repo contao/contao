@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Routing;
 
+use Contao\CoreBundle\Controller\RedirectController;
 use Contao\CoreBundle\Exception\NoRootPageFoundException;
 use Contao\CoreBundle\Routing\Page\PageRoute;
 use Contao\Model\Collection;
@@ -196,7 +197,7 @@ class RouteProvider extends AbstractPageRouteProvider
             '/',
             [
                 ...$route->getDefaults(),
-                '_controller' => 'Symfony\Bundle\FrameworkBundle\Controller\RedirectController::urlRedirectAction',
+                '_controller' => RedirectController::class.'::urlRedirectAction',
                 'path' => '/'.$urlPrefix.'/',
                 'permanent' => false,
             ],
@@ -261,13 +262,13 @@ class RouteProvider extends AbstractPageRouteProvider
         $models = [];
 
         $pageModel = $this->framework->getAdapter(PageModel::class);
-        $pages = $pageModel->findBy(["(tl_page.type='root' AND (tl_page.dns=? OR tl_page.dns=''))"], $httpHost);
+        $pages = $pageModel->findBy(["(tl_page.type = 'root' AND (tl_page.dns = ? OR tl_page.dns = ''))"], $httpHost);
 
         if ($pages instanceof Collection) {
             $models = $pages->getModels();
         }
 
-        $pages = $pageModel->findBy(['tl_page.alias=? OR tl_page.alias=?'], ['index', '/']);
+        $pages = $pageModel->findBy(['tl_page.alias = ? OR tl_page.alias = ?'], ['index', '/']);
 
         if ($pages instanceof Collection) {
             foreach ($pages as $page) {

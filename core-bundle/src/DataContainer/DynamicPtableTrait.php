@@ -14,6 +14,10 @@ namespace Contao\CoreBundle\DataContainer;
 
 use Doctrine\DBAL\Connection;
 
+/**
+ * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7;
+ *             use DcaHierarchy::getParentTableAndId() instead.
+ */
 trait DynamicPtableTrait
 {
     /**
@@ -28,9 +32,11 @@ trait DynamicPtableTrait
      */
     private function getParentTableAndId(Connection $connection, string $table, int $id): array
     {
+        trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s" is deprecated and will no longer work in Contao 7. Use "%s::getParentTableAndId()" instead.', __TRAIT__, DcaHierarchy::class);
+
         // Limit to a nesting level of 10
         $records = $connection->fetchAllAssociative(
-            "SELECT id, @pid:=pid AS pid, ptable FROM $table WHERE id=:id".str_repeat(" UNION SELECT id, @pid:=pid AS pid, ptable FROM $table WHERE id=@pid AND ptable=:ptable", 9),
+            "SELECT id, @pid := pid AS pid, ptable FROM $table WHERE id = :id".str_repeat(" UNION SELECT id, @pid := pid AS pid, ptable FROM $table WHERE id = @pid AND ptable = :ptable", 9),
             ['id' => $id, 'ptable' => $table],
         );
 
@@ -60,7 +66,7 @@ trait DynamicPtableTrait
         // If we have more than 1 but less than 10 results, the last result in our array
         // must be the first nested element, and its parent is what we are looking for.
         $record = $connection->fetchAssociative(
-            "SELECT id, pid, ptable FROM $table WHERE id=?",
+            "SELECT id, pid, ptable FROM $table WHERE id = ?",
             [$record['pid']],
         );
 

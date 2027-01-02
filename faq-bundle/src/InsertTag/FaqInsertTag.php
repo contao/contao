@@ -20,20 +20,22 @@ use Contao\CoreBundle\InsertTag\OutputType;
 use Contao\CoreBundle\InsertTag\ResolvedInsertTag;
 use Contao\CoreBundle\InsertTag\Resolver\InsertTagResolverNestedResolvedInterface;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
+use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\FaqModel;
-use Contao\StringUtil;
 use Symfony\Component\Routing\Exception\ExceptionInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Twig\Environment;
 
-#[AsInsertTag('faq')]
-#[AsInsertTag('faq_open')]
-#[AsInsertTag('faq_url')]
-#[AsInsertTag('faq_title')]
+#[AsInsertTag('faq', suggestions: ['{{faq::*}}'], group: 'faq')]
+#[AsInsertTag('faq_open', suggestions: ['{{faq_open::*}}{{link_close}}'], group: 'faq')]
+#[AsInsertTag('faq_url', suggestions: ['{{faq_url::*}}'], group: 'faq')]
+#[AsInsertTag('faq_title', suggestions: ['{{faq_title::*}}'], group: 'faq')]
 class FaqInsertTag implements InsertTagResolverNestedResolvedInterface
 {
     public function __construct(
         private readonly ContaoFramework $framework,
         private readonly ContentUrlGenerator $urlGenerator,
+        private readonly Environment $twig,
     ) {
     }
 
@@ -65,22 +67,18 @@ class FaqInsertTag implements InsertTagResolverNestedResolvedInterface
     {
         return match ($key) {
             'faq' => new InsertTagResult(
-                \sprintf(
-                    '<a href="%s" title="%s"%s>%s</a>',
-                    StringUtil::specialcharsAttribute($url ?: './'),
-                    StringUtil::specialcharsAttribute($faq->question),
-                    $blank ? ' target="_blank" rel="noreferrer noopener"' : '',
-                    $faq->question,
-                ),
+                $this->twig->createTemplate('<a href="{{ url }}"{{ attributes }}>{{ label|insert_tag_html }}</a>')->render([
+                    'url' => $url ?: './',
+                    'attributes' => new HtmlAttributes($blank ? 'target="_blank" rel="noreferrer noopener"' : ''),
+                    'label' => $faq->question,
+                ]),
                 OutputType::html,
             ),
             'faq_open' => new InsertTagResult(
-                \sprintf(
-                    '<a href="%s" title="%s"%s>',
-                    StringUtil::specialcharsAttribute($url ?: './'),
-                    StringUtil::specialcharsAttribute($faq->question),
-                    $blank ? ' target="_blank" rel="noreferrer noopener"' : '',
-                ),
+                $this->twig->createTemplate('<a href="{{ url }}"{{ attributes }}>')->render([
+                    'url' => $url ?: './',
+                    'attributes' => new HtmlAttributes($blank ? 'target="_blank" rel="noreferrer noopener"' : ''),
+                ]),
                 OutputType::html,
             ),
             'faq_url' => new InsertTagResult($url ?: './', OutputType::url),

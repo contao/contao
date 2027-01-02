@@ -11,11 +11,11 @@
       </trans-unit>
       <trans-unit id="tl_faq.alias.0">
         <source>FAQ alias</source>
-        <target>SSS adres son eki</target>
+        <target>SSS kısaltması</target>
       </trans-unit>
       <trans-unit id="tl_faq.alias.1">
         <source>The FAQ alias is a unique reference to the FAQ which can be called instead of its numeric ID.</source>
-        <target>Sık sorulan soru adres son eki SSS sayısal kimliği olarak kullanılacak eşsiz bir belirteçtir.</target>
+        <target>Sık sorulan soru kısaltması SSS sayısal kimliği olarak kullanılacak eşsiz bir belirteçtir.</target>
       </trans-unit>
       <trans-unit id="tl_faq.author.0">
         <source>Author</source>
@@ -67,7 +67,7 @@
       </trans-unit>
       <trans-unit id="tl_faq.addEnclosure.0">
         <source>Add enclosures</source>
-        <target>Dosyalar ekle</target>
+        <target>Zarflar ekle</target>
       </trans-unit>
       <trans-unit id="tl_faq.addEnclosure.1">
         <source>Add one or more downloadable files to the FAQ.</source>
@@ -75,7 +75,7 @@
       </trans-unit>
       <trans-unit id="tl_faq.enclosure.0">
         <source>Enclosures</source>
-        <target>Dosyalar</target>
+        <target>Zarflar</target>
       </trans-unit>
       <trans-unit id="tl_faq.enclosure.1">
         <source>Please choose the files you want to attach.</source>
@@ -87,7 +87,7 @@
       </trans-unit>
       <trans-unit id="tl_faq.published.1">
         <source>Make the FAQ publicly visible on the website.</source>
-        <target>Etkinleştirildiğinde, bu SSS ögesi sitede herkese açık olarak yayınlanır.</target>
+        <target>Bu seçenek etkinleştirildiğinde, bu SSS ögesi sitede herkese açık olarak yayınlanır.</target>
       </trans-unit>
       <trans-unit id="tl_faq.title_legend">
         <source>Title and author</source>
@@ -107,37 +107,36 @@
       </trans-unit>
       <trans-unit id="tl_faq.enclosure_legend">
         <source>Enclosures</source>
-        <target>Dosyalar</target>
+        <target>Zarflar</target>
       </trans-unit>
       <trans-unit id="tl_faq.publish_legend">
         <source>Publish settings</source>
         <target>Yayınlanma ayarları</target>
       </trans-unit>
-      <trans-unit id="tl_faq.new.0">
-        <source>New</source>
-        <target>Yeni</target>
-      </trans-unit>
       <trans-unit id="tl_faq.new.1">
         <source>Create a new question</source>
         <target>Yeni bir soru ekle</target>
       </trans-unit>
-      <trans-unit id="tl_faq.show">
+      <trans-unit id="tl_faq.show.1">
         <source>Show the details of question ID %s</source>
         <target>%s kimlikli sorunun ayrıntılarını görüntüle</target>
       </trans-unit>
-      <trans-unit id="tl_faq.edit">
+      <trans-unit id="tl_faq.versions.1">
+        <source>Show the versions of question ID %s</source>
+      </trans-unit>
+      <trans-unit id="tl_faq.edit.1">
         <source>Edit question ID %s</source>
         <target>%s kimlikli soruyu düzenle</target>
       </trans-unit>
-      <trans-unit id="tl_faq.copy">
+      <trans-unit id="tl_faq.copy.1">
         <source>Duplicate question ID %s</source>
         <target>%s kimlikli soruyu kopyala</target>
       </trans-unit>
-      <trans-unit id="tl_faq.cut">
+      <trans-unit id="tl_faq.cut.1">
         <source>Move question ID %s</source>
         <target>%s kimlikli soruyu taşı</target>
       </trans-unit>
-      <trans-unit id="tl_faq.delete">
+      <trans-unit id="tl_faq.delete.1">
         <source>Delete question ID %s</source>
         <target>%s kimlikli soruyu sil</target>
       </trans-unit>
@@ -152,6 +151,14 @@
       <trans-unit id="tl_faq.toggle.2">
         <source>Publish question ID %s</source>
         <target>%s kimlikli soruyu yayınla</target>
+      </trans-unit>
+      <trans-unit id="tl_faq.toggle.3">
+        <source>Unpublish</source>
+        <target>Yayından kaldır</target>
+      </trans-unit>
+      <trans-unit id="tl_faq.toggle.4">
+        <source>Publish</source>
+        <target>Yayınla</target>
       </trans-unit>
       <trans-unit id="tl_faq.pasteafter.0">
         <source>Paste at the top</source>
@@ -168,6 +175,16 @@
       <trans-unit id="tl_faq.pastenew.1">
         <source>Create a new question after question ID %s</source>
         <target>%s kimlikli sorudan sonra yeni bir soru ekle</target>
+      </trans-unit>
+      <trans-unit id="tl_faq.pastenewtop.1">
+        <source>Add a new question at the top</source>
+      </trans-unit>
+      <trans-unit id="tl_faq.pastenewafter.1">
+        <source>Add a new question after question ID %s</source>
+      </trans-unit>
+      <trans-unit id="tl_faq.tableLabel">
+        <source>Question</source>
+        <target>Soru</target>
       </trans-unit>
     </body>
   </file>

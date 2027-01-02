@@ -11,6 +11,7 @@ and follow the conventions of the area being edited. **Do not over-engineer!**
 - Do not create Git commits, edit changelogs, or touch generated dependency files unless requested.
 - Never discard unrelated working-tree changes. Keep patches narrowly scoped.
 - Never search, list, read, or edit anything in the directories listed under "Ignored directories (Strict)".
+- When reviewing merge commits or resolving merge conflicts, follow the "Merge commits" section.
 
 ## Repository context
 
@@ -82,30 +83,51 @@ composer unit-tests -- --filter TestName
 # Functional tests (requires configured contao_test database)
 composer functional-tests
 
+# E2E tests (only run when explicitly requested)
+composer e2e-tests
+
 # Static analysis & CS for new code
 composer phpstan
 composer ecs-default
 
 # CS for legacy code
 composer ecs-legacy
-composer ecs-template
 
 # Rector dry-run
 vendor-bin/rector/vendor/bin/rector --dry-run
 
 # Additional linters
+composer twig-cs-fixer
 composer service-linter
 composer monorepo-tools
 composer depcheck
+
+# Assets linters
+npx biome ci core-bundle/assets
+npx stylelint core-bundle/assets/styles
 ```
+
+## Merge commits
+
+When reviewing merge commits or resolving merge conflicts, the following paths are out of scope. Keeping the target
+branch’s version ("ours") is always correct for them. Do not compare them, do not report differences, and do not suggest
+follow-ups:
+
+- Translations in `*-bundle/contao/languages/` (except the English source files in `languages/en/`)
+- `CHANGELOG.md` and `CONTRIBUTORS.md`
+- `package-lock.json` and `biome.json`
+- `composer.lock` in the root directory and in `vendor-bin/*/`
+- Compiled assets in `core-bundle/public/` (see "Ignored directories")
 
 ## Ignored directories (Strict)
 
 The following directories contain generated or cached files. **Never** search, list, read, or edit files in them,
 and always exclude them from grep/glob searches (also when searching from the parent Contao installation):
 
+- `.contao-e2e/` (contains several complete Contao installations set up for the E2E tests)
 - `.monorepo-split-cache/`
 - `.phpunit.cache/`
+- `.twig-cs-fixer.cache`
 - `core-bundle/public/` (compiled assets tracked in Git; edit the sources in `core-bundle/assets/` instead)
 - `core-bundle/var/`
 

@@ -13,16 +13,16 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Crawl\Monolog;
 
 use Contao\CoreBundle\Crawl\Monolog\CrawlCsvLogHandler;
-use Monolog\Logger;
+use Monolog\Level;
+use Monolog\LogRecord;
 use Nyholm\Psr7\Uri;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Terminal42\Escargot\CrawlUri;
 
 class CrawlCsvLogHandlerTest extends TestCase
 {
-    /**
-     * @dataProvider writesCsvStreamProvider
-     */
+    #[DataProvider('writesCsvStreamProvider')]
     public function testWritesCsvStream(\DateTimeImmutable $dt, array $context, string $expectedContent, string $existingCsvContent = '', string $message = 'foobar'): void
     {
         $stream = fopen('php://memory', 'r+');
@@ -31,10 +31,13 @@ class CrawlCsvLogHandlerTest extends TestCase
             fwrite($stream, $existingCsvContent);
         }
 
+        $record = $this->getRecord($dt, $message, $context);
+
         $handler = new CrawlCsvLogHandler($stream);
-        $handler->handle(['level' => Logger::DEBUG, 'level_name' => 'DEBUG', 'channel' => 'test', 'message' => $message, 'extra' => [], 'context' => $context, 'datetime' => $dt]);
+        $handler->handle($record);
 
         rewind($stream);
+
         $content = stream_get_contents($stream);
 
         $this->assertSame($expectedContent, $content);
@@ -45,25 +48,23 @@ class CrawlCsvLogHandlerTest extends TestCase
         $dt = new \DateTimeImmutable();
         $formattedDt = '"'.$dt->format(CrawlCsvLogHandler::DATETIME_FORMAT).'"';
 
-        $record = [
-            'level' => Logger::DEBUG,
-            'level_name' => 'DEBUG',
-            'message' => 'foobar',
-            'channel' => 'test',
-            'extra' => [],
-            'datetime' => $dt,
-            'context' => [
+        $record = $this->getRecord(
+            $dt,
+            'foobar',
+            [
                 'source' => 'source',
                 'crawlUri' => new CrawlUri(new Uri('https://contao.org'), 0),
             ],
-        ];
+        );
 
         $stream = fopen('php://memory', 'r+');
+
         $handler = new CrawlCsvLogHandler($stream);
         $handler->setFilterSource('foobar');
         $handler->handle($record);
 
         rewind($stream);
+
         $content = stream_get_contents($stream);
         $this->assertSame('', $content);
 
@@ -72,6 +73,7 @@ class CrawlCsvLogHandlerTest extends TestCase
         $handler->handle($record);
 
         rewind($stream);
+
         $content = stream_get_contents($stream);
 
         $this->assertSame('Time,Source,URI,"Found on URI","Found on level",Tags,Message'."\n".$formattedDt.',source,https://contao.org/,,0,,foobar'."\n", $content);
@@ -121,5 +123,10 @@ class CrawlCsvLogHandlerTest extends TestCase
             'Time,Source,URI,"Found on URI","Found on level",Tags,Message'."\n",
             "foobar\rwith\nnew\r\nlines",
         ];
+    }
+
+    private function getRecord(\DateTimeImmutable $dt, string $message, array $context): LogRecord
+    {
+        return new LogRecord($dt, 'test', Level::Debug, $message, $context, []);
     }
 }

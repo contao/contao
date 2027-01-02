@@ -13,11 +13,18 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Filesystem;
 
 use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
-use Contao\CoreBundle\Filesystem\PublicUri\OptionsInterface;
+use Contao\CoreBundle\Filesystem\PublicUri\Options;
 use Psr\Http\Message\UriInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
+ * Items returned by get() and listContents() must reference the view that
+ * returned them, including any decorators, via FilesystemItem::getReference().
+ *
+ * Decorators that change metadata must apply the same changes to direct metadata
+ * queries and to items returned by get() and listContents(). Items may already
+ * contain metadata or load it on demand.
+ *
  * @experimental
  */
 interface VirtualFilesystemInterface
@@ -50,6 +57,14 @@ interface VirtualFilesystemInterface
     public function read(Uuid|string $location): string;
 
     /**
+     * Consumers may reopen a local file directly using the absolute path in the
+     * stream metadata. Reading that file must yield the same bytes as reading the
+     * returned stream.
+     *
+     * Attaching a read filter to a local file leaves the original path visible. To
+     * transform the contents, return a stream such as php://temp containing the
+     * transformed data or use a custom stream wrapper for lazy processing.
+     *
      * @return resource
      *
      * @throws VirtualFilesystemException
@@ -108,6 +123,11 @@ interface VirtualFilesystemInterface
     public function get(Uuid|string $location, int $accessFlags = self::NONE): FilesystemItem|null;
 
     /**
+     * Listing a directory exposes the names and basic attributes of all entries
+     * visible in this view, including descendants when $deep is true. Contao checks
+     * access to the requested directory once. Views must filter entries that should
+     * remain hidden. Reading extra metadata checks access separately.
+     *
      * @throws VirtualFilesystemException
      * @throws UnableToResolveUuidException
      */
@@ -138,8 +158,15 @@ interface VirtualFilesystemInterface
     public function getExtraMetadata(Uuid|string $location, int $accessFlags = self::NONE): ExtraMetadata;
 
     /**
+     * Replaces all mapped metadata. Omitted fields are cleared. To change one field
+     * and preserve the others, start with the current metadata:
+     *
+     *     $metadata = $filesystem->getExtraMetadata($location);
+     *     $filesystem->setExtraMetadata($location, $metadata->with('importantPart', $part));
+     *
      * @throws VirtualFilesystemException
      * @throws UnableToResolveUuidException
+     * @throws InvalidMetadataException
      */
     public function setExtraMetadata(Uuid|string $location, ExtraMetadata $metadata): void;
 
@@ -151,5 +178,5 @@ interface VirtualFilesystemInterface
     /**
      * @throws UnableToResolveUuidException
      */
-    public function generatePublicUri(Uuid|string $location, OptionsInterface|null $options = null): UriInterface|null;
+    public function generatePublicUri(Uuid|string $location, Options|null $options = null): UriInterface|null;
 }

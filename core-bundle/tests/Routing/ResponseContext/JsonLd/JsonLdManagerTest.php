@@ -55,7 +55,7 @@ class JsonLdManagerTest extends TestCase
         $this->assertSame('', $schemaManager->collectFinalScriptFromGraphs());
 
         $graph = $schemaManager->getGraphForSchema(JsonLdManager::SCHEMA_ORG);
-        $graph->add((new ImageObject())->name('Name')->caption('Caption'));
+        $graph->add(new ImageObject()->name('Name')->caption('Caption'));
 
         $this->assertSame(
             <<<'JSONLD'
@@ -82,7 +82,7 @@ class JsonLdManagerTest extends TestCase
         $this->assertSame('', $schemaManager->collectFinalScriptFromGraphs());
 
         $graph = $schemaManager->getGraphForSchema(JsonLdManager::SCHEMA_ORG);
-        $graph->add((new ImageObject())->name('Name')->caption('Caption'));
+        $graph->add(new ImageObject()->name('Name')->caption('Caption'));
 
         $graph = $schemaManager->getGraphForSchema(JsonLdManager::SCHEMA_CONTAO);
         $graph->set(new ContaoPageSchema('title', 42, false, false, [], false));
@@ -109,9 +109,11 @@ class JsonLdManagerTest extends TestCase
                             "@type": "Page",
                             "fePreview": false,
                             "groups": [],
+                            "memberGroups": [],
                             "noSearch": false,
                             "pageId": 42,
                             "protected": false,
+                            "searchIndexer": "",
                             "title": "title"
                         }
                     ]

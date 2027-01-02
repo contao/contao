@@ -15,10 +15,13 @@ namespace Contao\CoreBundle\Controller\ContentElement;
 use Contao\Config;
 use Contao\ContentModel;
 use Contao\CoreBundle\Exception\ResponseException;
-use Contao\CoreBundle\Filesystem\FileDownloadHelper;
+use Contao\CoreBundle\Filesystem\Dbafs\UnableToResolveUuidException;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\FilesystemItemIterator;
+use Contao\CoreBundle\Filesystem\FilesystemUtil;
 use Contao\CoreBundle\Filesystem\PublicUri\ContentDispositionOption;
+use Contao\CoreBundle\Filesystem\PublicUri\Options;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemException;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Image\Preview\MissingPreviewProviderException;
 use Contao\CoreBundle\Image\Preview\PreviewFactory;
@@ -26,10 +29,12 @@ use Contao\CoreBundle\Image\Preview\UnableToGeneratePreviewException;
 use Contao\CoreBundle\Image\Studio\Figure;
 use Contao\CoreBundle\Image\Studio\FigureBuilder;
 use Contao\CoreBundle\Image\Studio\Studio;
+use Contao\CoreBundle\String\HtmlAttributes;
 use Contao\Image\PictureConfiguration;
 use Contao\Image\ResizeConfiguration;
 use Contao\LayoutModel;
 use Contao\StringUtil;
+use Psr\Http\Message\UriInterface;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -38,24 +43,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 abstract class AbstractDownloadContentElementController extends AbstractContentElementController
 {
-    public function __invoke(Request $request, ContentModel $model, string $section, array|null $classes = null): Response
-    {
-        // TODO: Remove method and move logic into its own action, once we have a
-        // strategy how to handle permissions for downloads via a real route. See #4862
-        // for more details.
-        $this->handleDownload($request, $model);
-
-        return parent::__invoke($request, $model, $section, $classes);
-    }
-
     /**
      * @return array<string>
      */
     public static function getSubscribedServices(): array
     {
         $services = parent::getSubscribedServices();
-
-        $services['contao.filesystem.file_download_helper'] = FileDownloadHelper::class;
         $services['contao.image.preview_factory'] = PreviewFactory::class;
         $services['contao.image.studio'] = Studio::class;
 
@@ -66,21 +59,14 @@ abstract class AbstractDownloadContentElementController extends AbstractContentE
 
     abstract protected function getFilesystemItems(Request $request, ContentModel $model): FilesystemItemIterator;
 
-    protected function compileDownloadsList(FilesystemItemIterator $filesystemItems, ContentModel $model, Request $request): array
-    {
-        return array_map(
-            fn (FilesystemItem $filesystemItem): array => [
-                'href' => $this->generateDownloadUrl($filesystemItem, $model, $request),
-                'file' => $filesystemItem,
-                'show_file_previews' => $model->showPreview,
-                'file_previews' => $this->getPreviewsForContentModel($filesystemItem, $model),
-            ],
-            iterator_to_array($filesystemItems),
-        );
-    }
-
+    /**
+     * @deprecated Deprecated since Contao 6.0, to be removed in Contao 7;
+     *             leave handling the downloads to the new FileStreamController.
+     */
     protected function handleDownload(Request $request, ContentModel $model): void
     {
+        trigger_deprecation('contao/core-bundle', '6.0', 'Using "%s()" is deprecated and will no longer work in Contao 7. Leave this to the new FileStreamController.', __METHOD__);
+
         $fileDownloadHelper = $this->container->get('contao.filesystem.file_download_helper');
 
         if (!$fileDownloadHelper->isDownloadRequest($request)) {
@@ -110,6 +96,41 @@ abstract class AbstractDownloadContentElementController extends AbstractContentE
         }
     }
 
+    /**
+     * Backwards compatibility: keep the $request argument until Contao 7.
+     *
+     * @noinspection PhpUnusedParameterInspection
+     */
+    protected function compileDownloadsList(FilesystemItemIterator $filesystemItems, ContentModel $model, Request $request): array
+    {
+        $linkAttributes = null;
+
+        // Open the file in a new window if "Show in browser" and "Full-size view/new
+        // window" are both enabled (see #6755).
+        if ($model->inline && $model->fullsize) {
+            $linkAttributes = new HtmlAttributes()
+                ->set('target', '_blank')
+                ->set('rel', 'noreferrer noopener')
+            ;
+        }
+
+        $items = array_map(
+            fn (FilesystemItem $filesystemItem): array => [
+                'href' => $this->generateDownloadUrl($filesystemItem, $model),
+                'file' => $filesystemItem,
+                'link_attributes' => $linkAttributes,
+                'show_file_previews' => $model->showPreview,
+                'file_previews' => $this->getPreviewsForContentModel($filesystemItem, $model),
+            ],
+            iterator_to_array($filesystemItems),
+        );
+
+        return array_values(array_filter(
+            $items,
+            static fn (array $item) => null !== $item['href'],
+        ));
+    }
+
     protected function applyDownloadableFileExtensionsFilter(FilesystemItemIterator $filesystemItemIterator): FilesystemItemIterator
     {
         $this->initializeContaoFramework();
@@ -129,29 +150,29 @@ abstract class AbstractDownloadContentElementController extends AbstractContentE
      * If the content should be displayed inline or if the resource does not have a
      * public URI, a URL pointing to this controller's download action will be
      * generated, otherwise the direct download URL will be returned.
+     *
+     * Note: You have to check permissions yourself **before** calling this
      */
-    protected function generateDownloadUrl(FilesystemItem $filesystemItem, ContentModel $model, Request $request): string
+    protected function generateDownloadUrl(FilesystemItem $filesystemItem, ContentModel $model): string|null
     {
-        $path = $filesystemItem->getPath();
-        $inline = $model->inline;
+        $options = Options::create()
+            ->withSetting(Options::OPTION_CONTENT_DISPOSITION_TYPE, new ContentDispositionOption($model->inline))
+        ;
 
-        if ($publicUri = $this->getVirtualFilesystem()->generatePublicUri($path, new ContentDispositionOption($inline))) {
-            return (string) $publicUri;
-        }
+        $uri = $this->generatePublicUriWithTemporaryAccess(
+            $this->getVirtualFilesystem(),
+            $filesystemItem,
+            ['id' => $model->id, 'tstamp' => $model->tstamp],
+            null,
+            $options,
+        );
 
-        // TODO: Use an exclusive route once we have a strategy how to handle permissions
-        // for it. Right now we use the current route and then throw a ResponseException
-        // to initiate the download.
-        $context = ['id' => $model->id];
-
-        return $inline
-            ? $this->container->get('contao.filesystem.file_download_helper')->generateInlineUrl($request->getUri(), $path, $context)
-            : $this->container->get('contao.filesystem.file_download_helper')->generateDownloadUrl($request->getUri(), $path, $filesystemItem->getName(), $context);
+        return $uri instanceof UriInterface ? (string) $uri : null;
     }
 
     /**
      * Generate file preview images on the fly for a content model (default Contao
-     * controller behaviour).
+     * controller behavior).
      *
      * @return \Generator<Figure>
      */
@@ -187,22 +208,20 @@ abstract class AbstractDownloadContentElementController extends AbstractContentE
      */
     protected function getPreviews(FilesystemItem $filesystemItem, FigureBuilder $figureBuilder, PictureConfiguration|ResizeConfiguration|array|int|string|null $size, int $numberOfItems = PHP_INT_MAX): \Generator
     {
-        $path = $filesystemItem->getPath();
-        $vfs = $this->getVirtualFilesystem();
-
-        // TODO: As soon as our image libraries support this case, read from the public
-        // path instead and drop this check
-        if (!method_exists($vfs, 'getPrefix')) {
-            throw new \LogicException('Your virtual file system has to implement the getPrefix() method for now!');
-        }
-
         try {
+            $stream = $this->getVirtualFilesystem()->readStream($filesystemItem->getPath());
+
+            // TODO: Pass the stream directly once the preview libraries support it.
+            $path = FilesystemUtil::getLocalPathFromStream($stream);
+
+            if (null === $path) {
+                return;
+            }
+
             $previewSize = $this->container->get('contao.image.preview_factory')->getPreviewSizeFromImageSize($size);
 
             $previews = $this->container->get('contao.image.preview_factory')->createPreviews(
-                // TODO: As soon as our image libraries support this case, read from the public
-                // path instead.
-                Path::join($this->getParameter('kernel.project_dir'), $vfs->getPrefix(), $path),
+                $path,
                 $previewSize,
                 $numberOfItems,
             );
@@ -210,8 +229,12 @@ abstract class AbstractDownloadContentElementController extends AbstractContentE
             foreach ($previews as $image) {
                 yield $figureBuilder->fromImage($image)->build();
             }
-        } catch (UnableToGeneratePreviewException|MissingPreviewProviderException) {
+        } catch (MissingPreviewProviderException|UnableToGeneratePreviewException|UnableToResolveUuidException|VirtualFilesystemException) {
             // ignore
+        } finally {
+            if (isset($stream)) {
+                fclose($stream);
+            }
         }
     }
 }

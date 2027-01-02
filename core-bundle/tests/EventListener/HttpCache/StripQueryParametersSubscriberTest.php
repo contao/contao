@@ -17,6 +17,7 @@ use FOS\HttpCache\SymfonyCache\CacheEvent;
 use FOS\HttpCache\SymfonyCache\CacheInvalidation;
 use FOS\HttpCache\SymfonyCache\EventDispatchingHttpCache;
 use FOS\HttpCache\SymfonyCache\Events;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -42,8 +43,9 @@ class StripQueryParametersSubscriberTest extends TestCase
     }
 
     /**
-     * @dataProvider queryParametersProvider
+     * @param array<string, string|int> $expectedParameters
      */
+    #[DataProvider('queryParametersProvider')]
     public function testQueryParametersAreStrippedCorrectly(array $parameters, array $expectedParameters, array $allowList = [], array $removeFromDenyList = []): void
     {
         $request = Request::create('/', 'GET', $parameters);
@@ -112,7 +114,7 @@ class StripQueryParametersSubscriberTest extends TestCase
 
     public function testCachedRedirectPreservesRemovedQueryParameters(): void
     {
-        $backend = new class() implements HttpKernelInterface {
+        $backend = new class implements HttpKernelInterface {
             public function handle(Request $request, int $type = self::MAIN_REQUEST, bool $catch = true): Response
             {
                 throw new \LogicException('The cached redirect should be used.');

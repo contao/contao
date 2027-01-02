@@ -100,6 +100,7 @@ class UserCreateCommand extends Command
 
         $config = $this->framework->getAdapter(Config::class);
         $minLength = $config->get('minPasswordLength');
+
         $username = $input->getOption('username');
 
         $passwordCallback = static function ($value) use ($minLength, $username): string {
@@ -243,14 +244,13 @@ class UserCreateCommand extends Command
             'username' => $username,
             'password' => $hash,
             'language' => $language,
-            'backendTheme' => 'flexible',
             'admin' => $isAdmin,
             'pwChange' => $pwChange,
             'dateAdded' => $time,
         ];
 
         if (!$isAdmin && $groups) {
-            $data[$this->connection->quoteIdentifier('groups')] = serialize(array_map(\strval(...), $groups));
+            $data[$this->connection->quoteSingleIdentifier('groups')] = serialize(array_map(\strval(...), $groups));
         }
 
         $this->connection->insert('tl_user', $data, ['admin' => Types::BOOLEAN, 'pwChange' => Types::BOOLEAN]);

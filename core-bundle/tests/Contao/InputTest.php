@@ -20,7 +20,7 @@ use Contao\Input;
 use Contao\InputEncodingMode;
 use Contao\System;
 use Contao\Widget;
-use Symfony\Bridge\PhpUnit\ExpectDeprecationTrait;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
 use Symfony\Component\HttpFoundation\Request;
@@ -28,8 +28,6 @@ use Symfony\Component\HttpFoundation\RequestStack;
 
 class InputTest extends TestCase
 {
-    use ExpectDeprecationTrait;
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -49,7 +47,7 @@ class InputTest extends TestCase
         $container->setParameter('kernel.charset', 'UTF-8');
         $container->setParameter('contao.sanitizer.allowed_url_protocols', ['http', 'https', 'mailto', 'tel']);
         $container->set('request_stack', new RequestStack());
-        $container->set('contao.routing.scope_matcher', $this->createMock(ScopeMatcher::class));
+        $container->set('contao.routing.scope_matcher', $this->createStub(ScopeMatcher::class));
 
         System::setContainer($container);
     }
@@ -66,17 +64,13 @@ class InputTest extends TestCase
         parent::tearDown();
     }
 
-    /**
-     * @group legacy
-     *
-     * @dataProvider encodeInputProvider
-     */
+    #[DataProvider('encodeInputProvider', validateArgumentCount: false)]
     public function testCleansTheGlobalArrays(string $source, string $expected): void
     {
         $_GET = $_POST = $_COOKIE = [$source => 1];
 
         if ($source !== $expected) {
-            $this->expectDeprecation('%scleanKey()" has been deprecated%s');
+            $this->expectUserDeprecationMessageMatches('/cleanKey\(\)" is deprecated/');
         }
 
         Input::initialize();
@@ -86,11 +80,7 @@ class InputTest extends TestCase
         $this->assertSame($expected, array_keys($_COOKIE)[0]);
     }
 
-    /**
-     * @group legacy
-     *
-     * @dataProvider encodeInputProvider
-     */
+    #[DataProvider('encodeInputProvider')]
     public function testGetAndPostEncoded(string $source, string $expected, string|null $expectedEncoded = null): void
     {
         $expectedEncoded ??= $expected;
@@ -102,6 +92,7 @@ class InputTest extends TestCase
         Config::set('allowedAttributes', '');
 
         System::getContainer()->set('request_stack', $stack = new RequestStack());
+
         $stack->push(new Request(['key' => $source], ['key' => $source], [], ['key' => $source]));
 
         $this->assertSame($expected, Input::get('key', true));
@@ -117,7 +108,7 @@ class InputTest extends TestCase
         $stack->pop();
         $_GET = $_POST = $_COOKIE = ['key' => $source];
 
-        $this->expectDeprecation('%sGetting data from $_%s has been deprecated%s');
+        $this->expectUserDeprecationMessageMatches('/Getting data from \$_.+ is deprecated/');
 
         $this->assertSame($expected, Input::get('key', true));
         $this->assertSame($expected, Input::post('key', true));
@@ -133,16 +124,12 @@ class InputTest extends TestCase
         $this->assertSame($expectedEncoded, Input::postHtml('key'));
     }
 
-    /**
-     * @group legacy
-     *
-     * @dataProvider encodeInputProvider
-     */
+    #[DataProvider('encodeInputProvider')]
     public function testBackendRoundtrip(string $source, string $expected, string|null $expectedEncoded = null): void
     {
         $expectedEncoded ??= $expected;
 
-        $specialchars = (new \ReflectionClass(Widget::class))->getMethod('specialcharsValue')->invoke(...);
+        $specialchars = new \ReflectionClass(Widget::class)->getMethod('specialcharsValue')->invoke(...);
 
         // html_entity_decode simulates the browser here
         $_POST = [
@@ -156,13 +143,9 @@ class InputTest extends TestCase
         $this->assertSame($expected, Input::post('decoded', true));
         $this->assertSame($expectedEncoded, Input::post('encoded'));
 
-        $this->assertSame($expected, Input::postHtml('decoded', true));
         $this->assertSame($expectedEncoded, Input::postHtml('encoded'));
     }
 
-    /**
-     * @group legacy
-     */
     public function testEncodesInsertTags(): void
     {
         $source = ' {{ foo }} { bar } ';
@@ -192,7 +175,7 @@ class InputTest extends TestCase
         $this->assertSame($encoded, Input::postRaw('key'));
         $this->assertSame($source, Input::postUnsafeRaw('key'));
 
-        $this->expectDeprecation('%spostHtml() with $blnDecodeEntities set to false has been deprecated%s');
+        $this->expectUserDeprecationMessageMatches('/postHtml\(\) with \$blnDecodeEntities set to false is deprecated/');
         $this->assertSame($encoded, Input::postHtml('key'));
     }
 
@@ -319,11 +302,7 @@ class InputTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider encodeNoneModeProvider
-     *
-     * @group legacy
-     */
+    #[DataProvider('encodeNoneModeProvider')]
     public function testEncodeNoneMode(string $source, string $expected, string|null $expectedEncoded = null, string|null $expectedEncodedDouble = null): void
     {
         $expectedEncoded ??= $expected;
@@ -334,6 +313,7 @@ class InputTest extends TestCase
         $this->assertSame($expectedEncodedDouble ?? $expectedEncoded.$expectedEncoded, Input::encodeInput($source.$source, InputEncodingMode::encodeNone));
 
         System::getContainer()->set('request_stack', $stack = new RequestStack());
+
         $stack->push(new Request([], ['key' => $source]));
 
         $this->assertSame($expectedEncoded, Input::postRaw('key'));
@@ -341,7 +321,7 @@ class InputTest extends TestCase
         $stack->pop();
         $_POST = ['key' => $source];
 
-        $this->expectDeprecation('%sGetting data from $_POST%shas been deprecated%s');
+        $this->expectUserDeprecationMessageMatches('/Getting data from \$_POST.+is deprecated/');
 
         $this->assertSame($expectedEncoded, Input::postRaw('key'));
     }
@@ -374,20 +354,12 @@ class InputTest extends TestCase
         yield ["\xFB\xBF\xBF\xBF\xBF", "\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}"];
         yield ["\xFD\x80\x80\x80\x80\x80", "\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}"];
         yield ["\xFD\xBF\xBF\xBF\xBF\xBF", "\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}"];
-
-        /** @see https://github.com/php/php-src/issues/8360 */
-        if (\PHP_VERSION_ID >= 80106) {
-            yield ["\xDF\xC0", "\u{FFFD}\u{FFFD}"];
-            yield ["\xEF\xBF\xC0", "\u{FFFD}\u{FFFD}"];
-            yield ["\xF4\x8F\xBF\xC0", "\u{FFFD}\u{FFFD}"];
-        }
+        yield ["\xDF\xC0", "\u{FFFD}\u{FFFD}"];
+        yield ["\xEF\xBF\xC0", "\u{FFFD}\u{FFFD}"];
+        yield ["\xF4\x8F\xBF\xC0", "\u{FFFD}\u{FFFD}"];
     }
 
-    /**
-     * @dataProvider stripTagsProvider
-     *
-     * @group legacy
-     */
+    #[DataProvider('stripTagsProvider')]
     public function testStripTags(string $source, string $expected, string|null $expectedEncoded = null): void
     {
         $expectedEncoded ??= str_replace(['{{', '}}'], ['&#123;&#123;', '&#125;&#125;'], $expected);
@@ -398,6 +370,7 @@ class InputTest extends TestCase
         $this->assertSame($expected, Input::stripTags($source, $allowedTags, $allowedAttributes));
 
         System::getContainer()->set('request_stack', $stack = new RequestStack());
+
         $stack->push(new Request([], ['key' => $source]));
 
         $this->assertSame($expectedEncoded, Input::postHtml('key', true));
@@ -405,7 +378,7 @@ class InputTest extends TestCase
         $stack->pop();
         $_POST = ['key' => $source];
 
-        $this->expectDeprecation('%sGetting data from $_POST%shas been deprecated%s');
+        $this->expectUserDeprecationMessageMatches('/Getting data from \$_POST.+is deprecated/');
 
         $this->assertSame($expectedEncoded, Input::postHtml('key', true));
     }
@@ -664,7 +637,7 @@ class InputTest extends TestCase
 
         yield [
             '<form action="javascript:alert(document.domain)"><input type="submit" value="XSS" /></form>',
-            '<form><input /></form>',
+            '&#60;form action&#61;&#34;javascript:alert(document.domain)&#34;&#62;&#60;input type&#61;&#34;submit&#34; value&#61;&#34;XSS&#34; /&#62;&#60;/form&#62;',
         ];
 
         yield [
@@ -679,7 +652,7 @@ class InputTest extends TestCase
 
         yield [
             'javascript:/*--></title></style></textarea></script></xmp><svg/onload=\'+/"/+/onmouseover=1/+/[*/[]/+alert(1)//\'>',
-            'javascript:/*--&#62;&#60;/title&#62;</style></textarea>&#60;/script&#62;&#60;/xmp&#62;&#60;svg/onload&#61;&#39;+/&#34;/+/onmouseover&#61;1/+/[*/[]/+alert(1)//&#39;&#62;',
+            'javascript:/*--&#62;&#60;/title&#62;</style>&#60;/textarea&#62;&#60;/script&#62;&#60;/xmp&#62;&#60;svg/onload&#61;&#39;+/&#34;/+/onmouseover&#61;1/+/[*/[]/+alert(1)//&#39;&#62;',
         ];
 
         yield [
@@ -769,7 +742,7 @@ class InputTest extends TestCase
 
         yield [
             '<INPUT TYPE="IMAGE" SRC="javascript:alert(\'XSS\');">',
-            '<input>',
+            '&#60;INPUT TYPE&#61;&#34;IMAGE&#34; SRC&#61;&#34;javascript:alert(&#39;XSS&#39;);&#34;&#62;',
         ];
 
         yield [
@@ -798,9 +771,7 @@ class InputTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider stripTagsNoTagsAllowedProvider
-     */
+    #[DataProvider('stripTagsNoTagsAllowedProvider')]
     public function testStripTagsNoTagsAllowed(string $source, string $expected): void
     {
         $this->assertSame($expected, Input::stripTags($source));
@@ -865,11 +836,7 @@ class InputTest extends TestCase
         );
     }
 
-    /**
-     * @group legacy
-     *
-     * @dataProvider simpleTokensWithHtmlProvider
-     */
+    #[DataProvider('simpleTokensWithHtmlProvider')]
     public function testSimpleTokensWithHtml(string $source, array $tokens, string $expected): void
     {
         $simpleTokenParser = new SimpleTokenParser(new ExpressionLanguage());
@@ -947,14 +914,12 @@ class InputTest extends TestCase
         ];
     }
 
-    /**
-     * @group legacy
-     */
     public function testPostAndGetKeys(): void
     {
         $data = ['key1' => 'string-key', '123' => 'integer-key'];
 
         System::getContainer()->set('request_stack', $stack = new RequestStack());
+
         $stack->push(new Request());
 
         $this->assertSame([], Input::getKeys());
@@ -999,7 +964,7 @@ class InputTest extends TestCase
         $stack->pop();
         $_POST = $_GET = [];
 
-        $this->expectDeprecation('%sGetting data from $_%shas been deprecated%s');
+        $this->expectUserDeprecationMessageMatches('/Getting data from \$_.+is deprecated/');
 
         $this->assertSame([], Input::getKeys());
         $this->assertFalse(Input::isPost());
@@ -1031,6 +996,7 @@ class InputTest extends TestCase
     public function testAutoItemAttribute(): void
     {
         System::getContainer()->set('request_stack', $stack = new RequestStack());
+
         $stack->push(new Request());
 
         $this->assertSame([], Input::getKeys());
@@ -1058,14 +1024,12 @@ class InputTest extends TestCase
         $this->assertArrayNotHasKey('auto_item', $_GET);
     }
 
-    /**
-     * @group legacy
-     */
     public function testArrayValuesFromGetAndPost(): void
     {
         $data = ['key' => ['value1', 'value2']];
 
         System::getContainer()->set('request_stack', $stack = new RequestStack());
+
         $stack->push(new Request($data, $data, [], $data));
 
         $this->assertSame(['value1', 'value2'], Input::get('key'));

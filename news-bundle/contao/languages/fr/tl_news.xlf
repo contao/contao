@@ -273,35 +273,38 @@
         <source>Publish settings</source>
         <target>Paramètres de publication</target>
       </trans-unit>
-      <trans-unit id="tl_news.new.0">
-        <source>New</source>
-        <target>Nouveau</target>
-      </trans-unit>
       <trans-unit id="tl_news.new.1">
         <source>Create a new news item</source>
         <target>Créer une nouvelle actualité</target>
       </trans-unit>
-      <trans-unit id="tl_news.show">
+      <trans-unit id="tl_news.show.1">
         <source>Show the details of news item ID %s</source>
         <target>Afficher les détails de l&apos;actualité ID %s</target>
       </trans-unit>
-      <trans-unit id="tl_news.edit">
+      <trans-unit id="tl_news.versions.1">
+        <source>Show the versions of news item ID %s</source>
+      </trans-unit>
+      <trans-unit id="tl_news.edit.1">
         <source>Edit news item ID %s</source>
         <target>Éditer l&apos;actualité ID %s</target>
       </trans-unit>
-      <trans-unit id="tl_news.children">
+      <trans-unit id="tl_news.children.0">
+        <source>Content elements</source>
+        <target>Éléments de contenu</target>
+      </trans-unit>
+      <trans-unit id="tl_news.children.1">
         <source>Edit the content elements of news item ID %s</source>
         <target>Éditer les éléments de contenu de l&apos;actualité ID %s</target>
       </trans-unit>
-      <trans-unit id="tl_news.copy">
+      <trans-unit id="tl_news.copy.1">
         <source>Duplicate news item ID %s</source>
         <target>Dupliquer l&apos;actualité ID %s</target>
       </trans-unit>
-      <trans-unit id="tl_news.cut">
+      <trans-unit id="tl_news.cut.1">
         <source>Move news item ID %s</source>
         <target>Déplacer l&apos;actualité ID %s</target>
       </trans-unit>
-      <trans-unit id="tl_news.delete">
+      <trans-unit id="tl_news.delete.1">
         <source>Delete news item ID %s</source>
         <target>Supprimer l&apos;actualité ID %s</target>
       </trans-unit>
@@ -317,6 +320,14 @@
         <source>Publish news item ID %s</source>
         <target>Publier l&apos;actualité ID %s</target>
       </trans-unit>
+      <trans-unit id="tl_news.toggle.3">
+        <source>Unpublish</source>
+        <target>Dé-publier</target>
+      </trans-unit>
+      <trans-unit id="tl_news.toggle.4">
+        <source>Publish</source>
+        <target>Publier</target>
+      </trans-unit>
       <trans-unit id="tl_news.feature.0">
         <source>Feature/unfeature news item ID %s</source>
         <target>Actualité ID %s vedette / standard</target>
@@ -329,9 +340,21 @@
         <source>Feature news item ID %s</source>
         <target>Mettre l&apos;actualité ID %s en vedette</target>
       </trans-unit>
+      <trans-unit id="tl_news.feature.3">
+        <source>Unfeature</source>
+        <target>Non vedette</target>
+      </trans-unit>
+      <trans-unit id="tl_news.feature.4">
+        <source>Feature</source>
+        <target>Vedette</target>
+      </trans-unit>
       <trans-unit id="tl_news.pasteafter.0">
         <source>Paste into this news archive</source>
         <target>Coller dans cette archive</target>
+      </trans-unit>
+      <trans-unit id="tl_news.tableLabel">
+        <source>News</source>
+        <target>Actualités</target>
       </trans-unit>
     </body>
   </file>

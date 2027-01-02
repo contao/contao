@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Picker;
 
+use Contao\CoreBundle\DataContainer\DcaHierarchy;
 use Contao\CoreBundle\DataContainer\DynamicPtableTrait;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\DataContainer;
@@ -36,7 +37,11 @@ abstract class AbstractTablePickerProvider implements PickerProviderInterface, D
         private readonly RouterInterface $router,
         private readonly TranslatorInterface $translator,
         private readonly Connection $connection,
+        private readonly DcaHierarchy|null $dcaHierarchy = null,
     ) {
+        if (!$dcaHierarchy) {
+            trigger_deprecation('contao/core-bundle', '6.1', 'Not passing an instance of "%s" to "%s::__construct()" is deprecated and will no longer work in Contao 7.', DcaHierarchy::class, self::class);
+        }
     }
 
     public function getUrl(PickerConfig $config): string
@@ -84,15 +89,12 @@ abstract class AbstractTablePickerProvider implements PickerProviderInterface, D
                 'picker' => $config->cloneForCurrent($this->getName().'.'.$name)->urlEncode(),
             ];
 
-            $menu->addChild($this->menuFactory->createItem(
-                $name,
-                [
-                    'label' => $this->translator->trans('MOD.'.$name.'.0', [], 'contao_default'),
-                    'linkAttributes' => ['class' => $name],
-                    'current' => $this->isCurrent($config) && $name === substr($config->getCurrent(), \strlen($this->getName().'.')),
-                    'uri' => $this->router->generate('contao_backend', $params),
-                ],
-            ));
+            $menu->addChild($this->menuFactory->createItem($name, [
+                'label' => $this->translator->trans('MOD.'.$name.'.0', [], 'contao_default'),
+                'linkAttributes' => ['class' => $name.'Picker'],
+                'current' => $this->isCurrent($config) && $name === substr($config->getCurrent(), \strlen($this->getName().'.')),
+                'uri' => $this->router->generate('contao_backend', $params),
+            ]));
         }
     }
 
@@ -222,7 +224,7 @@ abstract class AbstractTablePickerProvider implements PickerProviderInterface, D
 
         if ($id) {
             $qb = $this->connection->createQueryBuilder();
-            $qb->select(['id'])->from($table)->where($qb->expr()->eq('id', $id));
+            $qb->select('id')->from($table)->where($qb->expr()->eq('id', (string) $id));
 
             if ($ptable || $dynamicPtable) {
                 $qb->addSelect('pid');
@@ -232,7 +234,9 @@ abstract class AbstractTablePickerProvider implements PickerProviderInterface, D
                 $qb->addSelect('ptable');
 
                 try {
-                    [$ptable] = $this->getParentTableAndId($this->connection, $table, $id);
+                    [$ptable] = $this->dcaHierarchy
+                        ? $this->dcaHierarchy->getParentTableAndId($id, $table)
+                        : $this->getParentTableAndId($this->connection, $table, $id);
                 } catch (\RuntimeException) {
                 }
             }

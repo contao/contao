@@ -56,10 +56,13 @@ class ImplicitAdminUsers
      */
     public function getImplicitAdminWarnings(string $table): array
     {
-        $tableColumns = array_fill_keys(array_map(
-            static fn (Column $column): string => $column->getName(),
-            $this->connection->createSchemaManager()->listTableColumns($table),
-        ), true);
+        $tableColumns = array_fill_keys(
+            array_map(
+                static fn (Column $column): string => $column->getName(),
+                $this->connection->createSchemaManager()->listTableColumns($table),
+            ),
+            true,
+        );
 
         $messagePrefix = match ($table) {
             'tl_user' => 'user',
@@ -86,6 +89,7 @@ class ImplicitAdminUsers
                     $condition,
                     $this->connection->quoteIdentifier($column),
                 );
+
                 $parameters[] = "$messagePrefix$warningMessage";
                 $parameters[] = "%\"$value\"%";
             }

@@ -16,6 +16,7 @@ use Contao\CoreBundle\Command\Backup\BackupListCommand;
 use Contao\CoreBundle\Doctrine\Backup\Backup;
 use Contao\CoreBundle\Doctrine\Backup\BackupManager;
 use Contao\CoreBundle\Tests\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Terminal;
@@ -30,18 +31,18 @@ class BackupListCommandTest extends TestCase
         parent::tearDown();
     }
 
-    /**
-     * @dataProvider successfulCommandRunProvider
-     */
+    #[DataProvider('successfulCommandRunProvider')]
     public function testSuccessfulCommandRun(array $arguments, string $expectedOutput): void
     {
         $command = new BackupListCommand($this->mockBackupManager());
 
         $tz = date_default_timezone_get();
+
         date_default_timezone_set('UTC');
 
         $commandTester = new CommandTester($command);
         $code = $commandTester->execute($arguments);
+
         $normalizedOutput = preg_replace("/\\s+\n/", "\n", $commandTester->getDisplay(true));
 
         date_default_timezone_set($tz);

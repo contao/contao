@@ -40,7 +40,7 @@ class ModuleQuicknav extends Module
 			$objTemplate->title = $this->headline;
 			$objTemplate->id = $this->id;
 			$objTemplate->link = $this->name;
-			$objTemplate->href = StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id)));
+			$objTemplate->href = System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id));
 
 			return $objTemplate->parse();
 		}
@@ -58,9 +58,8 @@ class ModuleQuicknav extends Module
 	 */
 	protected function compile()
 	{
-		global $objPage;
-
 		$host = null;
+		$objPage = System::getContainer()->get('contao.routing.page_finder')->getCurrentPage();
 
 		// Start from the website root if there is no reference page
 		if (!$this->rootPage)
@@ -81,10 +80,13 @@ class ModuleQuicknav extends Module
 		}
 
 		$this->Template->formId = 'tl_quicknav_' . $this->id;
-		$this->Template->targetPage = $GLOBALS['TL_LANG']['MSC']['targetPage'];
-		$this->Template->button = StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['go']);
-		$this->Template->title = $this->customLabel ?: $GLOBALS['TL_LANG']['MSC']['quicknav'];
 		$this->Template->items = $this->getQuicknavPages($this->rootPage, 1, $host);
+		$this->Template->customLabel = $this->customLabel;
+
+		// Backwards compatibility
+		$this->Template->targetPage = $GLOBALS['TL_LANG']['MSC']['targetPage'];
+		$this->Template->button = $GLOBALS['TL_LANG']['MSC']['go'];
+		$this->Template->title = $this->customLabel ?: $GLOBALS['TL_LANG']['MSC']['quicknav'];
 	}
 
 	/**
@@ -98,8 +100,6 @@ class ModuleQuicknav extends Module
 	 */
 	protected function getQuicknavPages($pid, $level=1, $host=null)
 	{
-		global $objPage;
-
 		$arrPages = array();
 
 		// Get all active subpages
@@ -116,7 +116,7 @@ class ModuleQuicknav extends Module
 		$security = $container->get('security.helper');
 		$isMember = $security->isGranted('ROLE_MEMBER');
 		$urlGenerator = $container->get('contao.routing.content_url_generator');
-		$db = Database::getInstance();
+		$objPage = System::getContainer()->get('contao.routing.page_finder')->getCurrentPage();
 
 		foreach ($objSubpages as $objSubpage)
 		{
@@ -154,14 +154,14 @@ class ModuleQuicknav extends Module
 					$arrPages[] = array
 					(
 						'level' => ($level - 2),
-						'title' => StringUtil::specialchars(StringUtil::stripInsertTags($objSubpage->pageTitle ?: $objSubpage->title)),
+						'title' => StringUtil::stripInsertTags($objSubpage->pageTitle ?: $objSubpage->title),
 						'href' => $href,
 						'link' => StringUtil::stripInsertTags($objSubpage->title),
 						'active' => ($objPage->id == $objSubpage->id || ($objSubpage->type == 'forward' && $objPage->id == $objSubpage->jumpTo))
 					);
 
 					// Subpages
-					if (!$this->showLevel || $this->showLevel >= $level || (!$this->hardLimit && ($objPage->id == $objSubpage->id || \in_array($objPage->id, $db->getChildRecords($objSubpage->id, 'tl_page')))))
+					if (!$this->showLevel || $this->showLevel >= $level || (!$this->hardLimit && \in_array($objSubpage->id, $objPage->trail)))
 					{
 						$subpages = $this->getQuicknavPages($objSubpage->id, $level);
 

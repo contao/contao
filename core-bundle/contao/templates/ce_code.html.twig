@@ -1,0 +1,12 @@
+{% extends '@Contao/block_searchable.html.twig' %}
+{% use '@Contao/component/_stylesheet.html.twig' %}
+
+{% block content %}
+
+    {% add 'highlight_php' to stylesheets %}
+        {% with {file: asset('foundation.css', 'scrivo/highlight.php')} %}{{ block('stylesheet_component') }}{% endwith %}
+    {% endadd %}
+
+    <pre><code class="{{ cssClass }}">{{ code|raw }}</code></pre>
+
+{% endblock %}

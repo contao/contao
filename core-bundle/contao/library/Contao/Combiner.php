@@ -81,6 +81,8 @@ class Combiner extends System
 	 */
 	protected $strWebDir;
 
+	protected Filesystem $filesystem;
+
 	/**
 	 * Public constructor required
 	 */
@@ -88,6 +90,7 @@ class Combiner extends System
 	{
 		$container = System::getContainer();
 
+		$this->filesystem = new Filesystem();
 		$this->strRootDir = $container->getParameter('kernel.project_dir');
 		$this->strWebDir = StringUtil::stripRootDir($container->getParameter('contao.web_dir'));
 	}
@@ -215,9 +218,10 @@ class Combiner extends System
 
 				if ($blnDebug || !file_exists($this->strRootDir . '/' . $strPath))
 				{
-					$objFile = new File($strPath);
-					$objFile->write($this->handleScssLess(file_get_contents($this->strRootDir . '/' . $arrFile['name']), $arrFile));
-					$objFile->close();
+					$this->filesystem->dumpFile(
+						$this->strRootDir . '/' . $strPath,
+						$this->handleScssLess(file_get_contents($this->strRootDir . '/' . $arrFile['name']), $arrFile)
+					);
 				}
 
 				$return[] = $strUrl . $strPath . '|' . $arrFile['version'];
@@ -254,11 +258,6 @@ class Combiner extends System
 	 */
 	public function getCombinedFile($strUrl=null)
 	{
-		if (System::getContainer()->getParameter('kernel.debug'))
-		{
-			return $this->getDebugMarkup($strUrl);
-		}
-
 		return $this->getCombinedFileUrl($strUrl);
 	}
 
@@ -268,9 +267,13 @@ class Combiner extends System
 	 * @param string $strUrl An optional URL to prepend
 	 *
 	 * @return string The debug markup
+	 *
+	 * @deprecated Deprecated since Contao 5.6, to be removed in Contao 7.
 	 */
 	protected function getDebugMarkup($strUrl)
 	{
+		trigger_deprecation('contao/core-bundle', '5.6', 'Using "%s::%s()" is deprecated and will no longer work in Contao 7.', __CLASS__, __METHOD__);
+
 		$return = $this->getFileUrls($strUrl);
 
 		foreach ($return as $k=>$v)
@@ -326,17 +329,13 @@ class Combiner extends System
 		$strLink = Path::join($strDirectory, $strKey . $this->strMode);
 		$strLinkPath = Path::join($this->strRootDir, $strLink);
 
-		$fs = new Filesystem();
-
 		// Resolve the key based symlink
 		if (is_link($strLinkPath) && is_file($strLinkPath))
 		{
-			return Path::join($strUrl, $strDirectory, basename($fs->readlink($strLinkPath)));
+			return Path::join($strUrl, $strDirectory, basename($this->filesystem->readlink($strLinkPath)));
 		}
 
-		// Create the file
-		$objFile = new File($strLink);
-		$objFile->truncate();
+		$combinedContent = '';
 
 		foreach ($this->arrFiles as $arrFile)
 		{
@@ -366,22 +365,22 @@ class Combiner extends System
 				$content = $this->handleScssLess($content, $arrFile);
 			}
 
-			$objFile->append($content);
+			$combinedContent .= "$content\n";
 		}
 
 		unset($content);
-		$objFile->close();
 
 		// Update to a content based hash (#10372)
-		$strHash = substr(md5($this->strKey . '-c' . $objFile->hash), 0, 8);
+		$strHash = substr(md5($this->strKey . '-c' . hash('xxh128', $combinedContent)), 0, 8);
 		$strPath = Path::join($strDirectory, $strPrefix . '-' . $strHash . $this->strMode);
 
-		$objFile->renameTo($strPath);
+		// Create the file
+		$this->filesystem->dumpFile(Path::join($this->strRootDir, $strPath), $combinedContent);
 
 		// Create a symlink for the key based file
 		if (!is_link($strLinkPath) && file_exists($strLinkPath))
 		{
-			$fs->remove($strLinkPath);
+			$this->filesystem->remove($strLinkPath);
 		}
 
 		SymlinkUtil::symlink(Path::join($this->strRootDir, $strPath), $strLinkPath, $this->strRootDir);
@@ -526,7 +525,7 @@ class Combiner extends System
 					else
 					{
 						$strQuote = '"';
-						$strData = str_replace('"', '\"', $strData);
+						$strData = str_replace(array('\\', '"'), array('\\\\', '\"'), $strData);
 					}
 				}
 

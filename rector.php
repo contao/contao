@@ -12,15 +12,20 @@ declare(strict_types=1);
 
 use Contao\Rector\Set\SetList;
 use Rector\CodeQuality\Rector\If_\SimplifyIfReturnBoolRector;
-use Rector\CodingStyle\Rector\ArrowFunction\ArrowFunctionDelegatingCallToFirstClassCallableRector;
 use Rector\Config\RectorConfig;
 use Rector\Php55\Rector\String_\StringClassNameToClassConstantRector;
 use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
 use Rector\Php81\Rector\Array_\ArrayToFirstClassCallableRector;
+use Rector\Php82\Rector\Class_\ReadOnlyClassRector;
+use Rector\Php83\Rector\Class_\ReadOnlyAnonymousClassRector;
+use Rector\Php83\Rector\ClassConst\AddTypeToConstRector;
 
 return RectorConfig::configure()
+    ->withPhpSets(php84: true)
     ->withSets([SetList::CONTAO])
     ->withPaths([
+        __DIR__.'/api-bundle/src',
+        __DIR__.'/api-bundle/tests',
         __DIR__.'/calendar-bundle/src',
         __DIR__.'/calendar-bundle/tests',
         __DIR__.'/comments-bundle/src',
@@ -35,29 +40,40 @@ return RectorConfig::configure()
         __DIR__.'/manager-bundle/bin',
         __DIR__.'/manager-bundle/src',
         __DIR__.'/manager-bundle/tests',
+        __DIR__.'/mcp-bundle/src',
+        __DIR__.'/mcp-bundle/tests',
         __DIR__.'/news-bundle/src',
         __DIR__.'/news-bundle/tests',
         __DIR__.'/newsletter-bundle/src',
         __DIR__.'/newsletter-bundle/tests',
+        __DIR__.'/oauth-server-bundle/src',
+        __DIR__.'/oauth-server-bundle/tests',
         __DIR__.'/test-case/src',
+        __DIR__.'/tests/E2E',
         __DIR__.'/vendor-bin/ecs/config',
         __DIR__.'/vendor-bin/phpstan/src',
         __DIR__.'/vendor-bin/service-linter/src',
     ])
     ->withSkip([
-        ArrowFunctionDelegatingCallToFirstClassCallableRector::class,
-        ArrayToFirstClassCallableRector::class,
+        AddTypeToConstRector::class,
+        ArrayToFirstClassCallableRector::class => [
+            'core-bundle/tests/Contao/InsertTagsTest.php',
+            'core-bundle/tests/Twig/Interop/ContaoEscaperNodeVisitorTest.php',
+            'core-bundle/tests/Twig/Interop/ContaoEscaperTest.php',
+        ],
         ClassPropertyAssignToConstructorPromotionRector::class => [
             '*/src/Entity/*',
+        ],
+        ReadOnlyAnonymousClassRector::class,
+        ReadOnlyClassRector::class,
+        SimplifyIfReturnBoolRector::class => [
+            'core-bundle/src/EventListener/CommandSchedulerListener.php',
         ],
         StringClassNameToClassConstantRector::class => [
             'core-bundle/tests/PhpunitExtension/GlobalStateWatcher.php',
         ],
-        SimplifyIfReturnBoolRector::class => [
-            'core-bundle/src/EventListener/CommandSchedulerListener.php',
-        ],
     ])
     ->withRootFiles()
     ->withParallel()
-    ->withCache(sys_get_temp_dir().'/rector/contao53')
+    ->withCache(sys_get_temp_dir().'/rector/contao')
 ;

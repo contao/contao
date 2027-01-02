@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\DependencyInjection\Attribute\AsModel;
 use Contao\Model\Collection;
 
 /**
@@ -37,15 +38,15 @@ use Contao\Model\Collection;
  * @method static MemberGroupModel|null findOneByStart($val, array $opt=array())
  * @method static MemberGroupModel|null findOneByStop($val, array $opt=array())
  *
- * @method static Collection<MemberGroupModel>|MemberGroupModel[]|null findByTstamp($val, array $opt=array())
- * @method static Collection<MemberGroupModel>|MemberGroupModel[]|null findByRedirect($val, array $opt=array())
- * @method static Collection<MemberGroupModel>|MemberGroupModel[]|null findByJumpTo($val, array $opt=array())
- * @method static Collection<MemberGroupModel>|MemberGroupModel[]|null findByDisable($val, array $opt=array())
- * @method static Collection<MemberGroupModel>|MemberGroupModel[]|null findByStart($val, array $opt=array())
- * @method static Collection<MemberGroupModel>|MemberGroupModel[]|null findByStop($val, array $opt=array())
- * @method static Collection<MemberGroupModel>|MemberGroupModel[]|null findMultipleByIds($val, array $opt=array())
- * @method static Collection<MemberGroupModel>|MemberGroupModel[]|null findBy($col, $val, array $opt=array())
- * @method static Collection<MemberGroupModel>|MemberGroupModel[]|null findAll(array $opt=array())
+ * @method static Collection<MemberGroupModel>|null findByTstamp($val, array $opt=array())
+ * @method static Collection<MemberGroupModel>|null findByRedirect($val, array $opt=array())
+ * @method static Collection<MemberGroupModel>|null findByJumpTo($val, array $opt=array())
+ * @method static Collection<MemberGroupModel>|null findByDisable($val, array $opt=array())
+ * @method static Collection<MemberGroupModel>|null findByStart($val, array $opt=array())
+ * @method static Collection<MemberGroupModel>|null findByStop($val, array $opt=array())
+ * @method static Collection<MemberGroupModel>|null findMultipleByIds($val, array $opt=array())
+ * @method static Collection<MemberGroupModel>|null findBy($col, $val, array $opt=array())
+ * @method static Collection<MemberGroupModel>|null findAll(array $opt=array())
  *
  * @method static integer countById($id, array $opt=array())
  * @method static integer countByTstamp($val, array $opt=array())
@@ -56,6 +57,7 @@ use Contao\Model\Collection;
  * @method static integer countByStart($val, array $opt=array())
  * @method static integer countByStop($val, array $opt=array())
  */
+#[AsModel('tl_member_group')]
 class MemberGroupModel extends Model
 {
 	/**
@@ -91,7 +93,7 @@ class MemberGroupModel extends Model
 	 *
 	 * @param array $arrOptions An optional options array
 	 *
-	 * @return Collection<MemberGroupModel>|MemberGroupModel[]|null A collection of models or null if there are no member groups
+	 * @return Collection<MemberGroupModel>|null A collection of models or null if there are no member groups
 	 */
 	public static function findAllActive(array $arrOptions=array())
 	{

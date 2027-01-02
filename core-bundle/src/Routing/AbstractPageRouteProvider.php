@@ -148,7 +148,7 @@ abstract class AbstractPageRouteProvider implements RouteProviderInterface
             }
         } elseif (null === $langA && null !== $langB) {
             return 1;
-        } elseif (null !== $langA && null === $langB) {
+        } elseif (null === $langB) {
             return -1;
         } elseif ($langA < $langB) {
             return -1;
@@ -171,7 +171,7 @@ abstract class AbstractPageRouteProvider implements RouteProviderInterface
         $pathA = $a instanceof PageRoute && $a->getUrlSuffix() ? substr($a->getPath(), 0, -\strlen($a->getUrlSuffix())) : $a->getPath();
         $pathB = $b instanceof PageRoute && $b->getUrlSuffix() ? substr($b->getPath(), 0, -\strlen($b->getUrlSuffix())) : $b->getPath();
 
-        // Prioritize the default behaviour when "requireItem" is enabled
+        // Prioritize the default behavior when "requireItem" is enabled
         if ($pathA === $pathB && str_ends_with($pathA, '{!parameters}')) {
             $paramA = $a->getRequirement('parameters');
             $paramB = $b->getRequirement('parameters');

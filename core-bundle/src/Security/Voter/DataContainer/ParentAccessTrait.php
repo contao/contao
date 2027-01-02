@@ -30,10 +30,10 @@ trait ParentAccessTrait
         $pids = [];
 
         $pids[] = match (true) {
-            $action instanceof CreateAction => $action->getNewPid(),
+            $action instanceof CreateAction => (int) $action->getNewPid(),
             $action instanceof ReadAction,
             $action instanceof UpdateAction,
-            $action instanceof DeleteAction => $action->getCurrentPid(),
+            $action instanceof DeleteAction => (int) $action->getCurrentPid(),
         };
 
         if (
@@ -44,12 +44,6 @@ trait ParentAccessTrait
             $pids[] = $newPid;
         }
 
-        foreach ($pids as $pid) {
-            if (!$this->accessDecisionManager->decide($token, [$attribute], $pid)) {
-                return false;
-            }
-        }
-
-        return true;
+        return array_all($pids, fn ($pid) => $this->accessDecisionManager->decide($token, [$attribute], $pid));
     }
 }

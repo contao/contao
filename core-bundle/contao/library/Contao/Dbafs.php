@@ -66,7 +66,7 @@ class Dbafs
 
 		$objModel = FilesModel::findByPath($strResource);
 
-		// Return the model if it exists already
+		// Return the model if it already exists
 		if ($objModel !== null)
 		{
 			$strHash = ($objModel->type == 'folder') ? static::getFolderHash($objModel->path) : (new File($objModel->path))->hash;
@@ -486,6 +486,8 @@ class Dbafs
 	 */
 	public static function syncFiles()
 	{
+		trigger_deprecation('contao/core-bundle', '6.0', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use the VFS or the contao:filesync command instead.', __METHOD__);
+
 		@ini_set('max_execution_time', 0);
 
 		// Consider the suhosin.memory_limit (see #7035)
@@ -523,7 +525,7 @@ class Dbafs
 			\RecursiveIteratorIterator::SELF_FIRST
 		);
 
-		$strLog = 'system/tmp/' . md5(uniqid(mt_rand(), true));
+		$strLog = 'system/tmp/' . bin2hex(random_bytes(16));
 
 		// Open the log file
 		$objLog = new File($strLog);
@@ -626,7 +628,7 @@ class Dbafs
 			}
 			else
 			{
-				// Check whether the MD5 hash has changed
+				// Check whether the XXH128 hash has changed
 				$strHash = (new File($strRelpath))->hash;
 				$strType = ($objModel->hash != $strHash) ? 'Changed' : 'Unchanged';
 
@@ -691,7 +693,7 @@ class Dbafs
 						}
 					}
 
-					// If another file has been mapped already, delete the entry (see #6008)
+					// If another file has been already mapped, delete the entry (see #6008)
 					if (\in_array($objFound->path, $arrMapped))
 					{
 						$objLog->append("[Deleted] $objFiles->path");
@@ -794,7 +796,7 @@ class Dbafs
 			}
 		}
 
-		return md5(implode("\0", $arrHash));
+		return hash('xxh128', implode("\0", $arrHash));
 	}
 
 	/**

@@ -19,26 +19,28 @@ use Contao\CoreBundle\Doctrine\Backup\BackupManagerException;
 use Contao\CoreBundle\Doctrine\Backup\Config\CreateConfig;
 use Contao\CoreBundle\Doctrine\Schema\MysqlInnodbRowSizeCalculator;
 use Contao\CoreBundle\Migration\CommandCompiler;
+use Contao\CoreBundle\Migration\DatabaseMigrationChecks;
+use Contao\CoreBundle\Migration\DatabaseMigrationRunner;
 use Contao\CoreBundle\Migration\MigrationCollection;
 use Contao\CoreBundle\Migration\MigrationResult;
 use Contao\CoreBundle\Tests\TestCase;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Connection\StaticServerVersionProvider;
 use Doctrine\DBAL\Driver;
 use Doctrine\DBAL\Driver\AbstractMySQLDriver;
 use Doctrine\DBAL\Driver\Mysqli\Driver as MysqliDriver;
 use Doctrine\DBAL\Driver\PDO\MySQL\Driver as PdoDriver;
-use Doctrine\DBAL\Driver\ServerInfoAwareConnection;
+use Doctrine\DBAL\Platforms\MySQL80Platform;
 use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Schema\Schema;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
-use Symfony\Bridge\PhpUnit\ExpectDeprecationTrait;
+use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\Console\Terminal;
 use Symfony\Component\Console\Tester\CommandTester;
 
 class MigrateCommandTest extends TestCase
 {
-    use ExpectDeprecationTrait;
-
     protected function tearDown(): void
     {
         $this->resetStaticProperties([Terminal::class]);
@@ -46,16 +48,12 @@ class MigrateCommandTest extends TestCase
         parent::tearDown();
     }
 
-    /**
-     * @group legacy
-     */
     public function testAbortsEarlyIfThereAreNoMigrations(): void
     {
-        $this->expectDeprecation('%sgetWrappedConnection method is deprecated%s');
-
         $backupManager = $this->createBackupManager(false);
 
         $command = $this->getCommand([], [], null, $backupManager);
+
         $tester = new CommandTester($command);
         $code = $tester->execute([]);
         $display = $tester->getDisplay();
@@ -65,13 +63,8 @@ class MigrateCommandTest extends TestCase
         $this->assertMatchesRegularExpression('/All migrations completed/', $display);
     }
 
-    /**
-     * @group legacy
-     */
     public function testAbortsEarlyIfNonInteractiveAndThereAreOnlyDropMigrations(): void
     {
-        $this->expectDeprecation('%sgetWrappedConnection method is deprecated%s');
-
         $backupManager = $this->createBackupManager(false);
 
         $commandCompiler = $this->createMock(CommandCompiler::class);
@@ -84,6 +77,7 @@ class MigrateCommandTest extends TestCase
         ;
 
         $command = $this->getCommand([], [], $commandCompiler, $backupManager);
+
         $tester = new CommandTester($command);
         $code = $tester->execute([], ['interactive' => false]);
         $display = $tester->getDisplay();
@@ -93,13 +87,8 @@ class MigrateCommandTest extends TestCase
         $this->assertMatchesRegularExpression('/All migrations completed/', $display);
     }
 
-    /**
-     * @group legacy
-     */
     public function testExecutesBackupIfPendingSchemaDiff(): void
     {
-        $this->expectDeprecation('%sgetWrappedConnection method is deprecated%s');
-
         $backupManager = $this->createBackupManager(true);
 
         $commandCompiler = $this->createMock(CommandCompiler::class);
@@ -110,6 +99,7 @@ class MigrateCommandTest extends TestCase
         ;
 
         $command = $this->getCommand([], [], $commandCompiler, $backupManager);
+
         $tester = new CommandTester($command);
         $code = $tester->execute([], ['interactive' => false]);
         $display = $tester->getDisplay();
@@ -143,16 +133,11 @@ class MigrateCommandTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/All migrations completed/', $display);
     }
 
-    /**
-     * @group legacy
-     *
-     * @dataProvider getOutputFormats
-     */
+    #[DataProvider('getOutputFormats')]
     public function testExecutesWithoutPendingMigrations(string $format): void
     {
-        $this->expectDeprecation('%sgetWrappedConnection method is deprecated%s');
-
         $command = $this->getCommand();
+
         $tester = new CommandTester($command);
         $code = $tester->execute(['--format' => $format, '--no-backup' => true], ['interactive' => 'ndjson' !== $format]);
         $display = $tester->getDisplay();
@@ -173,15 +158,9 @@ class MigrateCommandTest extends TestCase
         }
     }
 
-    /**
-     * @group legacy
-     *
-     * @dataProvider getOutputFormatsAndBackup
-     */
+    #[DataProvider('getOutputFormatsAndBackup')]
     public function testExecutesPendingMigrations(string $format, bool $backupsEnabled): void
     {
-        $this->expectDeprecation('%sgetWrappedConnection method is deprecated%s');
-
         $command = $this->getCommand(
             [['Migration 1', 'Migration 2']],
             [[new MigrationResult(true, 'Result 1'), new MigrationResult(true, 'Result 2')]],
@@ -229,15 +208,9 @@ class MigrateCommandTest extends TestCase
         }
     }
 
-    /**
-     * @group legacy
-     *
-     * @dataProvider getOutputFormats
-     */
+    #[DataProvider('getOutputFormats')]
     public function testExecutesSchemaDiff(string $format): void
     {
-        $this->expectDeprecation('%sgetWrappedConnection method is deprecated%s');
-
         $returnedCommands = [
             [
                 'First call QUERY 1',
@@ -314,15 +287,9 @@ class MigrateCommandTest extends TestCase
         }
     }
 
-    /**
-     * @group legacy
-     *
-     * @dataProvider getOutputFormats
-     */
+    #[DataProvider('getOutputFormats')]
     public function testDoesNotExecuteWithDryRun(string $format): void
     {
-        $this->expectDeprecation('%sgetWrappedConnection method is deprecated%s');
-
         $commandCompiler = $this->createMock(CommandCompiler::class);
         $commandCompiler
             ->expects($this->once())
@@ -335,7 +302,21 @@ class MigrateCommandTest extends TestCase
             )
         ;
 
-        $connection = $this->createDefaultConnection();
+        $connection = $this->createMock(Connection::class);
+        $connection
+            ->method('fetchOne')
+            ->willReturnCallback(
+                static fn (string $query): false|string => match ($query) {
+                    'SELECT @@sql_mode' => 'TRADITIONAL',
+                    'SELECT @@version' => '8.0.0',
+                    default => false,
+                },
+            )
+        ;
+        $connection
+            ->method('getDriver')
+            ->willReturn(new PdoDriver())
+        ;
         $connection
             ->expects($this->never())
             ->method('executeQuery')
@@ -387,13 +368,8 @@ class MigrateCommandTest extends TestCase
         }
     }
 
-    /**
-     * @group legacy
-     */
     public function testAbortsIfAnswerIsNo(): void
     {
-        $this->expectDeprecation('%sgetWrappedConnection method is deprecated%s');
-
         $command = $this->getCommand(
             [['Migration 1', 'Migration 2']],
             [[new MigrationResult(true, 'Result 1'), new MigrationResult(true, 'Result 2')]],
@@ -413,15 +389,9 @@ class MigrateCommandTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/All migrations completed/', $display);
     }
 
-    /**
-     * @group legacy
-     *
-     * @dataProvider getOutputFormats
-     */
+    #[DataProvider('getOutputFormats')]
     public function testDoesNotAbortIfMigrationFails(string $format): void
     {
-        $this->expectDeprecation('%sgetWrappedConnection method is deprecated%s');
-
         $command = $this->getCommand(
             [['Migration 1', 'Migration 2']],
             [[new MigrationResult(false, 'Result 1'), new MigrationResult(true, 'Result 2')]],
@@ -457,15 +427,9 @@ class MigrateCommandTest extends TestCase
         }
     }
 
-    /**
-     * @group legacy
-     *
-     * @dataProvider getOutputFormats
-     */
+    #[DataProvider('getOutputFormats')]
     public function testAbortsOnFatalError(string $format): void
     {
-        $this->expectDeprecation('%sgetWrappedConnection method is deprecated%s');
-
         $commandCompiler = $this->createMock(CommandCompiler::class);
         $commandCompiler
             ->expects($this->atLeastOnce())
@@ -491,43 +455,45 @@ class MigrateCommandTest extends TestCase
         $this->assertSame('Fatal', $json['message']);
     }
 
-    /**
-     * @group legacy
-     *
-     * @dataProvider getOutputFormats
-     */
+    #[DataProvider('getOutputFormats')]
     public function testAbortsOnWrongServerVersion(string $format): void
     {
-        $this->expectDeprecation('%sgetWrappedConnection method is deprecated%s');
-
-        $driverConnection = $this->createMock(ServerInfoAwareConnection::class);
-        $driverConnection
+        $connection = $this->createDefaultConnection();
+        $connection
             ->method('getServerVersion')
             ->willReturn('8.0.29')
         ;
 
-        $connection = $this->createDefaultConnection();
-        $connection
+        $driver = $this->createStub(Driver::class);
+        $driver
             ->method('getDatabasePlatform')
             ->willReturn(new MySQLPlatform())
         ;
 
         $connection
             ->method('getDriver')
-            ->willReturn($this->createMock(Driver::class))
+            ->willReturn($driver)
         ;
-
         $connection
-            ->method('getWrappedConnection')
-            ->willReturn($driverConnection)
+            ->method('getDatabasePlatform')
+            ->willReturn(new MySQL80Platform())
         ;
-
         $connection
             ->method('getParams')
             ->willReturn(['serverVersion' => '5.7.39'])
         ;
 
-        $command = $this->getCommand([], [], null, null, $connection);
+        $checks = $this->createStub(DatabaseMigrationChecks::class);
+        $checks
+            ->method('compileConfigurationErrors')
+            ->willReturn([])
+        ;
+        $checks
+            ->method('validateDatabaseVersion')
+            ->willReturn("Wrong database version configured!\nYou have version 8.0.29 but the database connection is configured to 5.7.39.")
+        ;
+
+        $command = $this->getCommand([], [], null, null, $connection, $checks);
         $tester = new CommandTester($command);
         $errorMessage = 'Wrong database version configured! You have version 8.0.29 but the database connection is configured to 5.7.39.';
 
@@ -546,15 +512,9 @@ class MigrateCommandTest extends TestCase
         }
     }
 
-    /**
-     * @group legacy
-     *
-     * @dataProvider provideInvalidSqlModes
-     */
+    #[DataProvider('provideInvalidSqlModes')]
     public function testOutputsWarningIfNotRunningInStrictMode(string $sqlMode, AbstractMySQLDriver $driver, int $expectedOptionKey): void
     {
-        $this->expectDeprecation('%sgetWrappedConnection method is deprecated%s');
-
         $connection = $this->createDefaultConnection($sqlMode, $driver);
         $command = $this->getCommand(connection: $connection);
 
@@ -567,23 +527,18 @@ class MigrateCommandTest extends TestCase
         $this->assertStringContainsString(\sprintf('%s: "SET SESSION sql_mode=', $expectedOptionKey), $display);
     }
 
-    /**
-     * @dataProvider provideBadConfigurations
-     */
+    #[DataProvider('provideBadConfigurations')]
     public function testOutputsConfigurationErrors(array $configuration, array|string $expectedMessages): void
     {
-        $connection = $this->createMock(Connection::class);
+        $connection = $this->createStub(Connection::class);
         $connection
             ->method('fetchOne')
-            ->with('SELECT @@version')
-            ->willReturn($configuration['version'] ?? '10.10.0-MariaDB-foo-bar')
+            ->willReturnMap([['SELECT @@version', $configuration['version'] ?? '10.10.0-MariaDB-foo-bar']])
         ;
-
         $connection
             ->method('getParams')
             ->willReturn(['defaultTableOptions' => $configuration['defaultTableOptions'] ?? []])
         ;
-
         $connection
             ->method('fetchAssociative')
             ->willReturnCallback(
@@ -596,11 +551,9 @@ class MigrateCommandTest extends TestCase
                 },
             )
         ;
-
         $connection
             ->method('fetchAllAssociative')
-            ->with('SHOW ENGINES')
-            ->willReturn($configuration['engines'] ?? [])
+            ->willReturnMap([['SHOW ENGINES', $configuration['engines'] ?? []]])
         ;
 
         $command = $this->getCommand(connection: $connection);
@@ -653,7 +606,8 @@ class MigrateCommandTest extends TestCase
                     'engine' => 'MyISAM',
                 ],
                 'collation' => [
-                    'Collation' => 'utf8mb4_general_ci', 'Charset' => 'utf8mb4',
+                    'Collation' => 'utf8mb4_general_ci',
+                    'Charset' => 'utf8mb4',
                 ],
                 'engines' => [
                     ['Engine' => 'MyISAM', 'Comment' => 'Non-transactional engine with good performance and small data footprint'],
@@ -670,13 +624,15 @@ class MigrateCommandTest extends TestCase
                     'engine' => 'InnoDB',
                 ],
                 'collation' => [
-                    'Collation' => 'utf8mb4_general_ci', 'Charset' => 'utf8mb4',
+                    'Collation' => 'utf8mb4_general_ci',
+                    'Charset' => 'utf8mb4',
                 ],
                 'engines' => [
                     ['Engine' => 'InnoDB', 'Comment' => 'Supports transactions, row-level locking, foreign keys and encryption for tables'],
                 ],
                 'innodb_large_prefix' => [
-                    'Variable_name' => 'innodb_large_prefix', 'Value' => 'OFF',
+                    'Variable_name' => 'innodb_large_prefix',
+                    'Value' => 'OFF',
                 ],
             ],
             'The "innodb_large_prefix" option is not enabled!',
@@ -690,16 +646,19 @@ class MigrateCommandTest extends TestCase
                     'engine' => 'InnoDB',
                 ],
                 'collation' => [
-                    'Collation' => 'utf8mb4_general_ci', 'Charset' => 'utf8mb4',
+                    'Collation' => 'utf8mb4_general_ci',
+                    'Charset' => 'utf8mb4',
                 ],
                 'engines' => [
                     ['Engine' => 'InnoDB', 'Comment' => 'Supports transactions, row-level locking, foreign keys and encryption for tables'],
                 ],
                 'innodb_large_prefix' => [
-                    'Variable_name' => 'innodb_large_prefix', 'Value' => 'ON',
+                    'Variable_name' => 'innodb_large_prefix',
+                    'Value' => 'ON',
                 ],
                 'innodb_file_format' => [
-                    'Variable_name' => 'innodb_file_format', 'Value' => 'snapper',
+                    'Variable_name' => 'innodb_file_format',
+                    'Value' => 'snapper',
                 ],
             ],
             'InnoDB is not configured properly!',
@@ -713,19 +672,23 @@ class MigrateCommandTest extends TestCase
                     'engine' => 'InnoDB',
                 ],
                 'collation' => [
-                    'Collation' => 'utf8mb4_general_ci', 'Charset' => 'utf8mb4',
+                    'Collation' => 'utf8mb4_general_ci',
+                    'Charset' => 'utf8mb4',
                 ],
                 'engines' => [
                     ['Engine' => 'InnoDB', 'Comment' => 'Supports transactions, row-level locking, foreign keys and encryption for tables'],
                 ],
                 'innodb_large_prefix' => [
-                    'Variable_name' => 'innodb_large_prefix', 'Value' => 'ON',
+                    'Variable_name' => 'innodb_large_prefix',
+                    'Value' => 'ON',
                 ],
                 'innodb_file_format' => [
-                    'Variable_name' => 'innodb_file_format', 'Value' => 'barracuda',
+                    'Variable_name' => 'innodb_file_format',
+                    'Value' => 'barracuda',
                 ],
                 'innodb_file_per_table' => [
-                    'Variable_name' => 'innodb_file_per_table', 'Value' => '2',
+                    'Variable_name' => 'innodb_file_per_table',
+                    'Value' => '2',
                 ],
             ],
             'InnoDB is not configured properly!',
@@ -749,15 +712,9 @@ class MigrateCommandTest extends TestCase
         ];
     }
 
-    /**
-     * @group legacy
-     *
-     * @dataProvider provideInvalidSqlModes
-     */
+    #[DataProvider('provideInvalidSqlModes')]
     public function testEmitsWarningMessageIfNotRunningInStrictMode(string $sqlMode, AbstractMySQLDriver $driver, int $expectedOptionKey): void
     {
-        $this->expectDeprecation('%sgetWrappedConnection method is deprecated%s');
-
         $connection = $this->createDefaultConnection($sqlMode, $driver);
         $command = $this->getCommand(connection: $connection);
 
@@ -790,19 +747,27 @@ class MigrateCommandTest extends TestCase
     public static function provideInvalidSqlModes(): iterable
     {
         yield 'empty sql_mode, pdo driver' => [
-            '', new PdoDriver(), 1002,
+            '',
+            new PdoDriver(),
+            1002,
         ];
 
         yield 'empty sql_mode, mysqli driver' => [
-            '', new MysqliDriver(), 3,
+            '',
+            new MysqliDriver(),
+            3,
         ];
 
         yield 'unrelated values, pdo driver' => [
-            'IGNORE_SPACE,ONLY_FULL_GROUP_BY', new PdoDriver(), 1002,
+            'IGNORE_SPACE,ONLY_FULL_GROUP_BY',
+            new PdoDriver(),
+            1002,
         ];
 
         yield 'unrelated values, mysqli driver' => [
-            'NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION', new MysqliDriver(), 3,
+            'NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION',
+            new MysqliDriver(),
+            3,
         ];
     }
 
@@ -811,9 +776,9 @@ class MigrateCommandTest extends TestCase
      * @param array<array<MigrationResult>>     $migrationResults
      * @param (CommandCompiler&MockObject)|null $commandCompiler
      */
-    private function getCommand(array $pendingMigrations = [], array $migrationResults = [], CommandCompiler|null $commandCompiler = null, BackupManager|null $backupManager = null, Connection|null $connection = null): MigrateCommand
+    private function getCommand(array $pendingMigrations = [], array $migrationResults = [], CommandCompiler|null $commandCompiler = null, BackupManager|null $backupManager = null, Connection|null $connection = null, DatabaseMigrationChecks|null $checks = null): MigrateCommand
     {
-        $migrations = $this->createMock(MigrationCollection::class);
+        $migrations = $this->createStub(MigrationCollection::class);
         $migrations
             ->method('hasPending')
             ->willReturn((bool) \count($pendingMigrations))
@@ -828,7 +793,6 @@ class MigrateCommandTest extends TestCase
             ->method('getPending')
             ->willReturn(...$pendingMigrations)
         ;
-
         $migrations
             ->method('getPendingNames')
             ->willReturn(...$pendingMigrations)
@@ -838,42 +802,53 @@ class MigrateCommandTest extends TestCase
 
         $migrations
             ->method('run')
-            ->with($pendingMigrations[0])
             ->willReturn(...$migrationResults)
         ;
 
-        $commandCompiler ??= $this->createMock(CommandCompiler::class);
+        $commandCompiler ??= $this->createStub(CommandCompiler::class);
         $commandCompiler
             ->method('compileTargetSchema')
             ->willReturn(new Schema())
         ;
 
-        return new MigrateCommand(
-            $commandCompiler,
-            $connection ?? $this->createDefaultConnection(),
-            $migrations,
-            $backupManager ?? $this->createBackupManager(false),
-            $this->createMock(MysqlInnodbRowSizeCalculator::class),
-        );
+        $connection ??= $this->createDefaultConnection();
+        $backupManager ??= $this->createBackupManager(false);
+        $checks ??= new DatabaseMigrationChecks($connection, $commandCompiler, $this->createStub(MysqlInnodbRowSizeCalculator::class));
+        $runner = new DatabaseMigrationRunner($commandCompiler, $migrations, $backupManager);
+
+        return new MigrateCommand($runner, $checks);
     }
 
-    private function createDefaultConnection(string $sqlMode = 'TRADITIONAL', AbstractMySQLDriver|null $driver = null): Connection&MockObject
+    private function createDefaultConnection(string $sqlMode = 'TRADITIONAL', AbstractMySQLDriver|null $driver = null): Connection&Stub
     {
-        $connection = $this->createMock(Connection::class);
+        $driver ??= new PdoDriver();
+
+        $connection = $this->createStub(Connection::class);
         $connection
             ->method('fetchOne')
             ->willReturnCallback(
-                static fn (string $query): string|false => match ($query) {
+                static fn (string $query): false|string => match ($query) {
                     'SELECT @@sql_mode' => $sqlMode,
                     'SELECT @@version' => '8.0.0',
                     default => false,
                 },
             )
         ;
-
         $connection
             ->method('getDriver')
-            ->willReturn($driver ?? new PdoDriver())
+            ->willReturn($driver)
+        ;
+        $connection
+            ->method('getServerVersion')
+            ->willReturn('8.0.0')
+        ;
+        $connection
+            ->method('getDatabasePlatform')
+            ->willReturn($driver->getDatabasePlatform(new StaticServerVersionProvider('8.0.0')))
+        ;
+        $connection
+            ->method('getParams')
+            ->willReturn(['serverVersion' => '8.0.0'])
         ;
 
         return $connection;
@@ -887,7 +862,6 @@ class MigrateCommandTest extends TestCase
             ->method('createCreateConfig')
             ->willReturn(new CreateConfig(new Backup('valid_backup_filename__20211101141254.sql')))
         ;
-
         $backupManager
             ->expects($backupsEnabled ? $this->once() : $this->never())
             ->method('create')

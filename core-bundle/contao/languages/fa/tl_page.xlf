@@ -70,8 +70,8 @@
         <target>برچسب روبات‌ها</target>
       </trans-unit>
       <trans-unit id="tl_page.robots.1">
-        <source>Here you can define how search engines handle the page.</source>
-        <target>اینجا می‌توانید نحوه برخورد موتورهای جستجو را با برگه مشخص کنید.</target>
+        <source>Here you can define how search engines handle the page. The setting also determines whether the page appears in the &lt;code&gt;sitemap.xml&lt;/code&gt; file or not.</source>
+        <target>در اینجا می‌توانید نحوه مدیریت برگه توسط موتورهای جستجو را تعریف کنید. این تنظیم همچنین تعیین می‌کند که آیا برگه در فایل &lt;code&gt;sitemap.xml&lt;/code&gt; ظاهر شود یا خیر.</target>
       </trans-unit>
       <trans-unit id="tl_page.maintenanceMode.0">
         <source>Maintenance mode</source>
@@ -393,14 +393,6 @@
         <source>Please assign the access rights for the page and its subpages.</source>
         <target>لطفا سطوح دسترسی برای برگه و زیر برگه را اختصاص دهید.</target>
       </trans-unit>
-      <trans-unit id="tl_page.noSearch.0">
-        <source>Do not search</source>
-        <target>غیرقابل جستجو</target>
-      </trans-unit>
-      <trans-unit id="tl_page.noSearch.1">
-        <source>Exclude the page from the search index.</source>
-        <target>خارج کردن برگه از ایندکس جستجو.</target>
-      </trans-unit>
       <trans-unit id="tl_page.cssClass.0">
         <source>CSS class</source>
         <target>کلاس CSS</target>
@@ -427,7 +419,7 @@
       </trans-unit>
       <trans-unit id="tl_page.guests.0">
         <source>Hide if logged in</source>
-        <target>پنهان کردن در صورت ورود کاربران</target>
+        <target>پنهان کردن در صورت ورود</target>
       </trans-unit>
       <trans-unit id="tl_page.guests.1">
         <source>Hide the page in the navigation menu if a member is logged in.</source>
@@ -491,7 +483,7 @@
       </trans-unit>
       <trans-unit id="tl_page.csp.0">
         <source>Content Security Policy</source>
-        <target>سیاست امنیت محتوا</target>
+        <target>خط مشی امنیت محتوا</target>
       </trans-unit>
       <trans-unit id="tl_page.csp.1">
         <source>Here you can enter custom Content Security Policy directives.</source>
@@ -503,7 +495,7 @@
       </trans-unit>
       <trans-unit id="tl_page.cspReportOnly.1">
         <source>Only report policy violations without enforcing them.</source>
-        <target>فقط نقض سیاست را بدون اجراء کردن آنها گزارش کنید.</target>
+        <target>فقط تخلفات سیاست را بدون اجراء کردن آنها گزارش کنید.</target>
       </trans-unit>
       <trans-unit id="tl_page.cspReportLog.0">
         <source>Enable report logging</source>
@@ -512,6 +504,30 @@
       <trans-unit id="tl_page.cspReportLog.1">
         <source>Log CSP violations to the Contao system log.</source>
         <target>موارد نقض CSP را در گزارش سیستم Contao ثبت کنید.</target>
+      </trans-unit>
+      <trans-unit id="tl_page.feedFormat.0">
+        <source>Feed format</source>
+        <target>قالب فید</target>
+      </trans-unit>
+      <trans-unit id="tl_page.feedFormat.1">
+        <source>Please choose a feed format.</source>
+        <target>لطفا یک قالب فید را انتخاب نمایید</target>
+      </trans-unit>
+      <trans-unit id="tl_page.maxFeedItems.0">
+        <source>Maximum number of items</source>
+        <target>بیشترین تعداد آیتم‌ها</target>
+      </trans-unit>
+      <trans-unit id="tl_page.maxFeedItems.1">
+        <source>Here you can limit the number of feed items. Set to 0 to export all.</source>
+        <target>اینجا می‌توانید تعداد آیتم‌های فید را محدود نمایید. 0 را برای خارج کردن همه انتخاب نمایید.</target>
+      </trans-unit>
+      <trans-unit id="tl_page.feedDescription.0">
+        <source>Feed description</source>
+        <target>توضیحات فید</target>
+      </trans-unit>
+      <trans-unit id="tl_page.feedDescription.1">
+        <source>Here you can enter a short description of the feed.</source>
+        <target>در اینجا می‌توانید یک توضیح کوتاه برای فید وارد کنید.</target>
       </trans-unit>
       <trans-unit id="tl_page.title_legend">
         <source>Name and type</source>
@@ -597,6 +613,14 @@
         <source>Content Security Policy</source>
         <target>خط مشی امنیت محتوا</target>
       </trans-unit>
+      <trans-unit id="tl_page.feed_legend">
+        <source>Feed settings</source>
+        <target>تنظیمات فید</target>
+      </trans-unit>
+      <trans-unit id="tl_page.image_legend">
+        <source>Image settings</source>
+        <target>تنظیمات تصویر</target>
+      </trans-unit>
       <trans-unit id="tl_page.permanent">
         <source>301 Permanent redirect</source>
         <target>تغییر مسیر دائمی 301</target>
@@ -621,35 +645,35 @@
         <source>Inherit page layout</source>
         <target>ارث‌بری چیدمان برگه</target>
       </trans-unit>
-      <trans-unit id="tl_page.new.0">
-        <source>New</source>
-        <target>جدید</target>
-      </trans-unit>
       <trans-unit id="tl_page.new.1">
         <source>Create a new page</source>
         <target>ساخت یک برگه جدید</target>
       </trans-unit>
-      <trans-unit id="tl_page.show">
+      <trans-unit id="tl_page.show.1">
         <source>Show the details of page ID %s</source>
         <target>نمایش جزئیات برگه شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_page.edit">
+      <trans-unit id="tl_page.versions.1">
+        <source>Show the versions of page ID %s</source>
+        <target>نمایش نسخه‌های برگه با شناسه‌ی %s</target>
+      </trans-unit>
+      <trans-unit id="tl_page.edit.1">
         <source>Edit page ID %s</source>
         <target>ویرایش برگه شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_page.cut">
+      <trans-unit id="tl_page.cut.1">
         <source>Move page ID %s</source>
         <target>جابجایی برگه شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_page.copy">
-        <source>Duplicate page ID %s</source>
-        <target>تکثیر برگه شناسه %s</target>
+      <trans-unit id="tl_page.copy.1">
+        <source>Copy page ID %s</source>
+        <target>کپی برگه شناسه‌ی %s</target>
       </trans-unit>
-      <trans-unit id="tl_page.copyChildren">
-        <source>Duplicate page ID %s with its subpages</source>
-        <target>تکثیر برگه شناسه %s به همراه زیربرگه‌هایش</target>
+      <trans-unit id="tl_page.copyChildren.1">
+        <source>Copy page ID %s with its subpages</source>
+        <target>کپی برگه شناسه‌ی%s با زیربرگه‌هایش</target>
       </trans-unit>
-      <trans-unit id="tl_page.delete">
+      <trans-unit id="tl_page.delete.1">
         <source>Delete page ID %s</source>
         <target>حذف برگه شناسه %s</target>
       </trans-unit>
@@ -665,9 +689,13 @@
         <source>Publish page ID %s</source>
         <target>انتشار برگه شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_page.pasteinto.0">
-        <source>Paste at the top</source>
-        <target>جاگذاری در بالا</target>
+      <trans-unit id="tl_page.toggle.3">
+        <source>Unpublish</source>
+        <target>لغو انتشار</target>
+      </trans-unit>
+      <trans-unit id="tl_page.toggle.4">
+        <source>Publish</source>
+        <target>انتشار</target>
       </trans-unit>
       <trans-unit id="tl_page.pasteinto.1">
         <source>Paste into page ID %s</source>
@@ -677,7 +705,23 @@
         <source>Paste after page ID %s</source>
         <target>جاگذاری بعد از برگه شناسه %s</target>
       </trans-unit>
-      <trans-unit id="tl_page.articles">
+      <trans-unit id="tl_page.pastenewtop.1">
+        <source>Add a new page at the top</source>
+        <target>افزودن یک برگه‌ی جدید در بالا</target>
+      </trans-unit>
+      <trans-unit id="tl_page.pastenewafter.1">
+        <source>Add a new page after page ID %s</source>
+        <target>افزودن یک برگه‌ی جدید بعد از برگه شنا‌سه‌ی %s</target>
+      </trans-unit>
+      <trans-unit id="tl_page.pastenewinto.1">
+        <source>Add a new page inside page ID %s</source>
+        <target>افزودن یک برگه‌ی جدید درون برگه شنا‌سه‌ی %s</target>
+      </trans-unit>
+      <trans-unit id="tl_page.articles.0">
+        <source>Articles</source>
+        <target>مقاله‌ها</target>
+      </trans-unit>
+      <trans-unit id="tl_page.articles.1">
         <source>Edit the articles of page ID %s</source>
         <target>ویرایش مقاله‌های برگه شناسه %s</target>
       </trans-unit>
@@ -692,6 +736,12 @@
       <trans-unit id="tl_page.relCanonical">
         <source>Enable canonical URLs in the website root page to enable this configuration.</source>
         <target>برای فعال کردن این پیکربندی، URLهای کانونیکال را در برگه‌ی ریشه وب‌سایت فعال کنید.</target>
+      </trans-unit>
+      <trans-unit id="tl_page.primaryImage.0">
+        <source>Page image</source>
+      </trans-unit>
+      <trans-unit id="tl_page.primaryImage.1">
+        <source>Here you can select an image for the page.</source>
       </trans-unit>
       <trans-unit id="CACHE.0">
         <source>0 (do not cache)</source>
@@ -768,6 +818,10 @@
       <trans-unit id="CACHE.31536000">
         <source>1 year</source>
         <target>۱ سال</target>
+      </trans-unit>
+      <trans-unit id="tl_page.tableLabel">
+        <source>Page</source>
+        <target>برگه</target>
       </trans-unit>
     </body>
   </file>

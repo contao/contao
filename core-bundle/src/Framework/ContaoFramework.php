@@ -15,13 +15,13 @@ namespace Contao\CoreBundle\Framework;
 use Contao\Config;
 use Contao\Controller;
 use Contao\CoreBundle\Util\LocaleUtil;
+use Contao\DcaLoader;
 use Contao\Environment;
 use Contao\Input;
 use Contao\InsertTags;
 use Contao\Model\Registry;
 use Contao\PageModel;
 use Contao\System;
-use Contao\TemplateLoader;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Filesystem\Path;
 use Symfony\Component\HttpFoundation\Request;
@@ -41,6 +41,8 @@ class ContaoFramework implements ResetInterface
     private array $adapterCache = [];
 
     private array $hookListeners = [];
+
+    private array $models = [];
 
     /**
      * @internal Do not use this class in your code; use the "contao.framework" service instead
@@ -62,6 +64,7 @@ class ContaoFramework implements ResetInterface
         }
 
         Controller::resetControllerCache();
+        DcaLoader::reset();
         Environment::reset();
         Input::setUnusedRouteParameters([]);
         InsertTags::reset();
@@ -105,6 +108,11 @@ class ContaoFramework implements ResetInterface
         $this->hookListeners = $hookListeners;
     }
 
+    public function setModels(array $models): void
+    {
+        $this->models = $models;
+    }
+
     /**
      * @template T of object
      *
@@ -112,7 +120,7 @@ class ContaoFramework implements ResetInterface
      *
      * @return T
      */
-    public function createInstance(string $class, array $args = [])
+    public function createInstance(string $class, array $args = []): object|null
     {
         if (\in_array('getInstance', get_class_methods($class), true)) {
             return \call_user_func_array([$class, 'getInstance'], $args);
@@ -163,13 +171,16 @@ class ContaoFramework implements ResetInterface
 
         $this->setDefaultLanguage();
 
+        foreach ($this->models as $table => $class) {
+            $GLOBALS['TL_MODELS'][$table] = $class;
+        }
+
         // Fully load the configuration
         $config->getInstance();
 
         $this->registerHookListeners();
 
         Input::initialize();
-        TemplateLoader::initialize();
 
         $this->setTimezone();
         $this->triggerInitializeSystemHook();
@@ -183,7 +194,6 @@ class ContaoFramework implements ResetInterface
         static $basicClasses = [
             'System',
             'Config',
-            'TemplateLoader',
         ];
 
         foreach ($basicClasses as $class) {
@@ -201,7 +211,7 @@ class ContaoFramework implements ResetInterface
             $language = LocaleUtil::formatAsLanguageTag($this->request->getLocale());
         }
 
-        // Deprecated since Contao 4.0, to be removed in Contao 6.0
+        // Deprecated since Contao 4.0, to be removed in Contao 7.0
         $GLOBALS['TL_LANGUAGE'] = $language;
     }
 
@@ -241,6 +251,7 @@ class ContaoFramework implements ResetInterface
                     $priorities[0] = [...array_values($GLOBALS['TL_HOOKS'][$hookName]), ...$priorities[0]];
                 } else {
                     $priorities[0] = $GLOBALS['TL_HOOKS'][$hookName];
+
                     krsort($priorities);
                 }
             }

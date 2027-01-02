@@ -18,16 +18,15 @@ use Contao\CoreBundle\Filesystem\FilesystemUtil;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\StringUtil;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Uid\Uuid;
 
 class FilesystemUtilTest extends TestCase
 {
-    /**
-     * @dataProvider provideResources
-     */
+    #[DataProvider('provideResources')]
     public function testListContentsFromSerialized(array|string $sources, array $expectedPaths): void
     {
-        $storage = $this->createMock(VirtualFilesystemInterface::class);
+        $storage = $this->createStub(VirtualFilesystemInterface::class);
         $storage
             ->method('get')
             ->willReturnCallback(
@@ -41,17 +40,16 @@ class FilesystemUtilTest extends TestCase
                 },
             )
         ;
-
         $storage
             ->method('listContents')
-            ->with('directory')
-            ->willReturn(
+            ->willReturnMap([[
+                'directory',
                 new FilesystemItemIterator([
                     new FilesystemItem(true, 'directory/file3'),
                     new FilesystemItem(true, 'directory/file4'),
                     new FilesystemItem(false, 'directory/subdirectory'),
                 ]),
-            )
+            ]])
         ;
 
         $paths = array_map(
@@ -104,7 +102,7 @@ class FilesystemUtilTest extends TestCase
         ];
 
         yield 'unknown UUID amongst valid' => [
-            [$file1->toBinary(), (new Uuid('a1695de1-90a8-486c-9e2f-e0567cd9c6ab'))->toBinary()],
+            [$file1->toBinary(), new Uuid('a1695de1-90a8-486c-9e2f-e0567cd9c6ab')->toBinary()],
             ['file1'],
         ];
 
@@ -130,9 +128,7 @@ class FilesystemUtilTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider provideInvalidArguments
-     */
+    #[DataProvider('provideInvalidArguments')]
     public function testThrowIfArgumentIsNotAnOpenResource(mixed $argument, string $exception): void
     {
         $this->expectException(\LogicException::class);

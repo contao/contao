@@ -11,11 +11,11 @@
       </trans-unit>
       <trans-unit id="tl_news.alias.0">
         <source>News alias</source>
-        <target>Haber adres son eki</target>
+        <target>Haber kısaltması</target>
       </trans-unit>
       <trans-unit id="tl_news.alias.1">
         <source>The news alias is a unique reference to the news item which can be called instead of its numeric ID.</source>
-        <target>Haber adres son eki haberin sayısal kimliği olarak kullanılacak eşsiz bir belirteçtir.</target>
+        <target>Haber kısaltması haberin sayısal kimliği olarak kullanılacak eşsiz bir belirteçtir.</target>
       </trans-unit>
       <trans-unit id="tl_news.author.0">
         <source>Author</source>
@@ -87,15 +87,15 @@
       </trans-unit>
       <trans-unit id="tl_news.teaser.1">
         <source>The news teaser can be shown in a news list instead of the full story. A &quot;read more …&quot; link will be added automatically.</source>
-        <target>Haber tanıtımı, haber listesinde tam yazının yerine görüntülenir. &quot;Devamını oku…&quot; bağlantısı otomatik olarak eklenir.</target>
+        <target>Haber tanıtımı, haber listesinde tüm makalenin yerine görüntülenir. &quot;Devamını oku…&quot; bağlantısı otomatik olarak eklenir.</target>
       </trans-unit>
       <trans-unit id="tl_news.text.0">
         <source>News text</source>
-        <target>Haber içeriği</target>
+        <target>Haber yazısı</target>
       </trans-unit>
       <trans-unit id="tl_news.text.1">
         <source>Here you can enter the news text.</source>
-        <target>Buraya haber içeriğini yazabilirsiniz.</target>
+        <target>Buraya haber yazısını yazabilirsiniz.</target>
       </trans-unit>
       <trans-unit id="tl_news.addImage.0">
         <source>Add an image</source>
@@ -107,7 +107,7 @@
       </trans-unit>
       <trans-unit id="tl_news.addEnclosure.0">
         <source>Add enclosures</source>
-        <target>Dosyalar ekle</target>
+        <target>Zarflar ekle</target>
       </trans-unit>
       <trans-unit id="tl_news.addEnclosure.1">
         <source>Add one or more downloadable files to the news item.</source>
@@ -115,7 +115,7 @@
       </trans-unit>
       <trans-unit id="tl_news.enclosure.0">
         <source>Enclosures</source>
-        <target>Dosyalar</target>
+        <target>Zarflar</target>
       </trans-unit>
       <trans-unit id="tl_news.enclosure.1">
         <source>Please choose the files you want to attach.</source>
@@ -147,11 +147,11 @@
       </trans-unit>
       <trans-unit id="tl_news.article.0">
         <source>Article</source>
-        <target>Yazı</target>
+        <target>Makale</target>
       </trans-unit>
       <trans-unit id="tl_news.article.1">
         <source>By clicking the &quot;read more …&quot; button, visitors will be redirected to an article.</source>
-        <target>&quot;Devamını oku…&quot; düğmesine tıklayan ziyaretçiler bir yazıya yönlendirilir.</target>
+        <target>&quot;Devamını oku…&quot; düğmesine tıklayan ziyaretçiler bir makaleye yönlendirilir.</target>
       </trans-unit>
       <trans-unit id="tl_news.external.0">
         <source>Custom URL</source>
@@ -179,11 +179,11 @@
       </trans-unit>
       <trans-unit id="tl_news.articleId.0">
         <source>Article</source>
-        <target>Yazı</target>
+        <target>Makale</target>
       </trans-unit>
       <trans-unit id="tl_news.articleId.1">
         <source>Please choose the article to which visitors will be redirected when clicking the news item.</source>
-        <target>Lütfen ziyaretçiler habere tıkladığında yönlendirilecekleri yazıyı seçin.</target>
+        <target>Lütfen ziyaretçiler habere tıkladığında yönlendirilecekleri makaleyi seçin.</target>
       </trans-unit>
       <trans-unit id="tl_news.cssClass.0">
         <source>CSS class</source>
@@ -207,7 +207,7 @@
       </trans-unit>
       <trans-unit id="tl_news.published.1">
         <source>Make the news item publicly visible on the website.</source>
-        <target>Etkinleştirildiğinde, haber sitede herkesin görebileceği şekilde yayınlanır.</target>
+        <target>Bu seçenek etkinleştirildiğinde, haber sitede herkesin görebileceği şekilde yayınlanır.</target>
       </trans-unit>
       <trans-unit id="tl_news.start.0">
         <source>Show from</source>
@@ -255,7 +255,7 @@
       </trans-unit>
       <trans-unit id="tl_news.enclosure_legend">
         <source>Enclosures</source>
-        <target>Dosyalar</target>
+        <target>Zarflar</target>
       </trans-unit>
       <trans-unit id="tl_news.source_legend">
         <source>Redirect target</source>
@@ -273,35 +273,38 @@
         <source>Publish settings</source>
         <target>Yayınlanma ayarları</target>
       </trans-unit>
-      <trans-unit id="tl_news.new.0">
-        <source>New</source>
-        <target>Yeni</target>
-      </trans-unit>
       <trans-unit id="tl_news.new.1">
         <source>Create a new news item</source>
         <target>Yeni bir haber ekle</target>
       </trans-unit>
-      <trans-unit id="tl_news.show">
+      <trans-unit id="tl_news.show.1">
         <source>Show the details of news item ID %s</source>
         <target>%s kimlikli haberin ayrıntılarını görüntüle</target>
       </trans-unit>
-      <trans-unit id="tl_news.edit">
+      <trans-unit id="tl_news.versions.1">
+        <source>Show the versions of news item ID %s</source>
+      </trans-unit>
+      <trans-unit id="tl_news.edit.1">
         <source>Edit news item ID %s</source>
         <target>%s kimlikli haberi düzenle</target>
       </trans-unit>
-      <trans-unit id="tl_news.children">
+      <trans-unit id="tl_news.children.0">
+        <source>Content elements</source>
+        <target>İçerik bileşenleri</target>
+      </trans-unit>
+      <trans-unit id="tl_news.children.1">
         <source>Edit the content elements of news item ID %s</source>
         <target>%s kimlikli haberin içerik bileşenlerini düzenle</target>
       </trans-unit>
-      <trans-unit id="tl_news.copy">
+      <trans-unit id="tl_news.copy.1">
         <source>Duplicate news item ID %s</source>
         <target>%s kimlikli haberi kopyala</target>
       </trans-unit>
-      <trans-unit id="tl_news.cut">
+      <trans-unit id="tl_news.cut.1">
         <source>Move news item ID %s</source>
         <target>%s kimlikli haberi taşı</target>
       </trans-unit>
-      <trans-unit id="tl_news.delete">
+      <trans-unit id="tl_news.delete.1">
         <source>Delete news item ID %s</source>
         <target>%s kimlikli haberi sil</target>
       </trans-unit>
@@ -317,6 +320,14 @@
         <source>Publish news item ID %s</source>
         <target>%s kimlikli haberi yayınla</target>
       </trans-unit>
+      <trans-unit id="tl_news.toggle.3">
+        <source>Unpublish</source>
+        <target>Yayından kaldır</target>
+      </trans-unit>
+      <trans-unit id="tl_news.toggle.4">
+        <source>Publish</source>
+        <target>Yayınla</target>
+      </trans-unit>
       <trans-unit id="tl_news.feature.0">
         <source>Feature/unfeature news item ID %s</source>
         <target>%s kimlikli haberi öne çıkarılmışlara ekle/kaldır</target>
@@ -329,9 +340,21 @@
         <source>Feature news item ID %s</source>
         <target>%s kimlikli haberi öne çıkarılmışlara ekle</target>
       </trans-unit>
+      <trans-unit id="tl_news.feature.3">
+        <source>Unfeature</source>
+        <target>Öne çıkarılmışlardan kaldır</target>
+      </trans-unit>
+      <trans-unit id="tl_news.feature.4">
+        <source>Feature</source>
+        <target>Öne çıkarılmışlara ekle</target>
+      </trans-unit>
       <trans-unit id="tl_news.pasteafter.0">
         <source>Paste into this news archive</source>
         <target>Bu haber arşivine yapıştır</target>
+      </trans-unit>
+      <trans-unit id="tl_news.tableLabel">
+        <source>News</source>
+        <target>Haberler</target>
       </trans-unit>
     </body>
   </file>

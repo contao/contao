@@ -60,7 +60,7 @@ class StringUtil
 				continue;
 			}
 
-			// If the first word is longer than $intNumberOfChars already, shorten it
+			// If the first word is already longer than $intNumberOfChars, shorten it
 			// with mb_substr() so the method does not return an empty string.
 			if (empty($arrWords))
 			{
@@ -240,12 +240,19 @@ class StringUtil
 	 *
 	 * @return ($strBuffer is string ? string : array) The string with the tags in square brackets
 	 */
-	public static function convertBasicEntities($strBuffer)
+	public static function convertBasicEntities($strBuffer, $blnForHtml=true)
 	{
-		$replace = static function (&$value) {
+		$from = $blnForHtml
+			? array('&lsqb;', '&rsqb;', '&lsqb;', '&amp;', '&lt;', '&gt;', '&nbsp;', '&shy;', '&ZeroWidthSpace;')
+			: array('[', ']', '[lsqb[rsqb]', '&', '<', '>', "\u{A0}", "\u{AD}", "\u{200B}")
+		;
+
+		$to = array('[lsqb]', '[rsqb]', '[lsqb]', '[&]', '[lt]', '[gt]', '[nbsp]', '[-]', '[zwsp]');
+
+		$replace = static function (&$value) use ($from, $to) {
 			if (\is_string($value))
 			{
-				$value = str_replace(array('&amp;', '&lt;', '&gt;', '&nbsp;', '&shy;', '&ZeroWidthSpace;'), array('[&]', '[lt]', '[gt]', '[nbsp]', '[-]', '[zwsp]'), $value);
+				$value = str_replace($from, $to, $value);
 			}
 		};
 
@@ -268,12 +275,19 @@ class StringUtil
 	 *
 	 * @return ($strBuffer is string ? string : array) The string with the original entities
 	 */
-	public static function restoreBasicEntities($strBuffer)
+	public static function restoreBasicEntities($strBuffer, $blnForHtml=true)
 	{
-		$replace = static function (&$value) {
+		$from = array('[&]', '[&amp;]', '[lt]', '[gt]', '[nbsp]', '[-]', '[zwsp]', '[lsqb]', '[rsqb]');
+
+		$to = $blnForHtml
+			? array('&amp;', '&amp;', '&lt;', '&gt;', '&nbsp;', '&shy;', '&ZeroWidthSpace;', '&lsqb;', '&rsqb;')
+			: array('&', '&', '<', '>', "\u{A0}", "\u{AD}", "\u{200B}", '[', ']')
+		;
+
+		$replace = static function (&$value) use ($from, $to) {
 			if (\is_string($value))
 			{
-				$value = str_replace(array('[&]', '[&amp;]', '[lt]', '[gt]', '[nbsp]', '[-]', '[zwsp]'), array('&amp;', '&amp;', '&lt;', '&gt;', '&nbsp;', '&shy;', '&ZeroWidthSpace;'), $value);
+				$value = str_replace($from, $to, $value);
 			}
 		};
 
@@ -298,7 +312,6 @@ class StringUtil
 	 */
 	public static function generateAlias($strString)
 	{
-		$strString = static::decodeEntities($strString);
 		$strString = static::standardize(strip_tags($strString));
 
 		// Remove the prefix if the alias is not numeric (see #707)
@@ -319,10 +332,7 @@ class StringUtil
 	 */
 	public static function prepareSlug($strSlug)
 	{
-		$strSlug = static::stripInsertTags($strSlug);
-		$strSlug = static::decodeEntities($strSlug);
-
-		return $strSlug;
+		return static::stripInsertTags($strSlug);
 	}
 
 	/**
@@ -535,6 +545,30 @@ class StringUtil
 	}
 
 	/**
+	 * Converts binary UUIDs to string if detected.
+	 * Also supports serialized arrays (e.g. from the fileTree widget),
+	 * even when they are nested (e.g. from the rowWizard widget).
+	 */
+	public static function ensureStringUuids(mixed $data): mixed
+	{
+		if (!\is_string($data) && !\is_array($data))
+		{
+			return $data;
+		}
+
+		$deserialized = self::deserialize($data);
+
+		if (\is_array($deserialized))
+		{
+			$processed = array_map(self::ensureStringUuids(...), $deserialized);
+
+			return \is_string($data) ? serialize($processed) : $processed;
+		}
+
+		return Validator::isBinaryUuid($data) ? self::binToUuid($data) : $data;
+	}
+
+	/**
 	 * Encode a string with Crockford’s Base32 (0123456789ABCDEFGHJKMNPQRSTVWXYZ)
 	 *
 	 * @see StringUtil::decodeBase32()
@@ -614,9 +648,14 @@ class StringUtil
 	 * @param string $data The markup string
 	 *
 	 * @return string The markup with file paths converted to insert tags
+	 *
+	 * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7.
+	 *             Use toStorage() on the contao.insert_tag.rich_text_url_converter service instead.
 	 */
 	public static function srcToInsertTag($data)
 	{
+		trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "toStorage()" on the "contao.insert_tag.rich_text_url_converter" service instead.', __METHOD__);
+
 		$return = '';
 		$paths = preg_split('/((src|href)="([^"]+)")/i', $data, -1, PREG_SPLIT_DELIM_CAPTURE);
 
@@ -650,9 +689,14 @@ class StringUtil
 	 * @param string $data The markup string
 	 *
 	 * @return string The markup with insert tags converted to file paths
+	 *
+	 * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7.
+	 *             Use toEditor() on the contao.insert_tag.rich_text_url_converter service instead.
 	 */
 	public static function insertTagToSrc($data)
 	{
+		trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "toEditor()" on the "contao.insert_tag.rich_text_url_converter" service instead.', __METHOD__);
+
 		$paths = preg_split('/((src|href)="([^"]*){{file::([^"}|]+)[^"}]*}}")/i', $data, -1, PREG_SPLIT_DELIM_CAPTURE);
 
 		if (!$paths)
@@ -692,9 +736,14 @@ class StringUtil
 	 * @param string $data The markup string
 	 *
 	 * @return string
+	 *
+	 * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7.
+	 *             Use toStorage() on the contao.insert_tag.rich_text_url_converter service instead.
 	 */
 	public static function addBasePath($data)
 	{
+		trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "toStorage()" on the "contao.insert_tag.rich_text_url_converter" service instead.', __METHOD__);
+
 		$return = '';
 		$paths = preg_split('/((src|href)="([^"]+)")/i', $data, -1, PREG_SPLIT_DELIM_CAPTURE);
 
@@ -726,9 +775,14 @@ class StringUtil
 	 * @param string $data The markup string
 	 *
 	 * @return string
+	 *
+	 * @deprecated Deprecated since Contao 6.1, to be removed in Contao 7.
+	 *             Use toEditor() on the contao.insert_tag.rich_text_url_converter service instead.
 	 */
 	public static function removeBasePath($data)
 	{
+		trigger_deprecation('contao/core-bundle', '6.1', 'Using "%s()" is deprecated and will no longer work in Contao 7. Use "toEditor()" on the "contao.insert_tag.rich_text_url_converter" service instead.', __METHOD__);
+
 		$return = '';
 		$paths = preg_split('/((src|href)="\{\{env::base_path}}\/([^"]+)")/i', $data, -1, PREG_SPLIT_DELIM_CAPTURE);
 
@@ -865,7 +919,7 @@ class StringUtil
 	 *
 	 * @return string The converted string
 	 */
-	public static function specialchars($strString, $blnStripInsertTags=false, $blnDoubleEncode=false)
+	public static function specialchars($strString, $blnStripInsertTags=false, $blnDoubleEncode=true)
 	{
 		if ($blnStripInsertTags)
 		{
@@ -884,7 +938,7 @@ class StringUtil
 	 *
 	 * @return string The converted string
 	 */
-	public static function specialcharsAttribute($strString, $blnStripInsertTags=false, $blnDoubleEncode=false)
+	public static function specialcharsAttribute($strString, $blnStripInsertTags=false, $blnDoubleEncode=true)
 	{
 		$strString = self::specialchars($strString, $blnStripInsertTags, $blnDoubleEncode);
 
@@ -911,7 +965,7 @@ class StringUtil
 	 *
 	 * @return string The converted string
 	 */
-	public static function specialcharsUrl($strString, $blnStripInsertTags=false, $blnDoubleEncode=false)
+	public static function specialcharsUrl($strString, $blnStripInsertTags=false, $blnDoubleEncode=true)
 	{
 		$strString = self::specialchars($strString, $blnStripInsertTags, $blnDoubleEncode);
 

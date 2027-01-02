@@ -13,13 +13,14 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Filesystem;
 
 use Contao\CoreBundle\File\Metadata;
-use Contao\CoreBundle\File\MetadataBag;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemException;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Tests\TestCase;
 use League\Flysystem\DirectoryAttributes;
 use League\Flysystem\FileAttributes;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Uid\Uuid;
 
 class FilesystemItemTest extends TestCase
@@ -27,6 +28,7 @@ class FilesystemItemTest extends TestCase
     public function testSetAndGetAttributes(): void
     {
         $uuid = Uuid::fromString('2fcae369-c955-4b43-bcf9-d069f9d25542');
+        $storage = $this->createStub(VirtualFilesystemInterface::class);
 
         $fileItem = new FilesystemItem(
             true,
@@ -34,7 +36,9 @@ class FilesystemItemTest extends TestCase
             123450,
             1024,
             'image/png',
-            new ExtraMetadata(['foo' => 'bar', 'uuid' => $uuid]),
+            new ExtraMetadata(['foo' => 'bar']),
+            $uuid,
+            $storage,
         );
 
         $this->assertTrue($fileItem->isFile());
@@ -48,6 +52,28 @@ class FilesystemItemTest extends TestCase
         $this->assertSame('bar.PNG', $fileItem->getName());
         $this->assertSame('bar', $fileItem->getExtraMetadata()['foo']);
         $this->assertSame('2fcae369-c955-4b43-bcf9-d069f9d25542', $fileItem->getUuid()->toRfc4122());
+        $this->assertSame($storage, $fileItem->getReference()->filesystem);
+        $this->assertSame($storage, $fileItem->withExtraMetadata(new ExtraMetadata())->getReference()->filesystem);
+    }
+
+    public function testDeprecatesWithStorage(): void
+    {
+        $storage = $this->createStub(VirtualFilesystemInterface::class);
+        $item = new FilesystemItem(true, 'example.jpg');
+
+        $this->expectUserDeprecationMessageMatches('/FilesystemItem::withStorage\(\).*is deprecated/');
+
+        $this->assertSame($storage, $item->withStorage($storage)->getReference()->filesystem);
+    }
+
+    public function testDeprecatesGetStorage(): void
+    {
+        $storage = $this->createStub(VirtualFilesystemInterface::class);
+        $item = new FilesystemItem(true, 'example.jpg', storage: $storage);
+
+        $this->expectUserDeprecationMessageMatches('/FilesystemItem::getStorage\(\).*is deprecated.*getReference\(\)/');
+
+        $this->assertSame($storage, $item->getStorage());
     }
 
     public function testTypeHelperShortcuts(): void
@@ -95,9 +121,7 @@ class FilesystemItemTest extends TestCase
         $this->assertFalse($fileItem->isSpreadsheet());
     }
 
-    /**
-     * @dataProvider provideSchemaOrgData
-     */
+    #[DataProvider('provideSchemaOrgData')]
     public function testGettingSchemaOrgData(string $path, string|null $mimeType, array $expectedSchema): void
     {
         $fileItem = new FilesystemItem(
@@ -106,25 +130,19 @@ class FilesystemItemTest extends TestCase
             123450,
             1024,
             $mimeType,
-            new ExtraMetadata([
-                'uuid' => Uuid::fromString('2fcae369-c955-4b43-bcf9-d069f9d25542'),
-                'localized' => new MetadataBag(
-                    [
-                        'en' => new Metadata([
-                            Metadata::VALUE_TITLE => 'My title!',
-                        ]),
-                    ],
-                    ['en'],
-                ),
+            new ExtraMetadata([], ['en'])->withTranslations([
+                'en' => [
+                    Metadata::VALUE_TITLE => 'My title!',
+                    Metadata::VALUE_DESCRIPTION => 'My description!',
+                ],
             ]),
+            uuid: Uuid::fromString('2fcae369-c955-4b43-bcf9-d069f9d25542'),
         );
 
         $this->assertSame($expectedSchema, $fileItem->getSchemaOrgData());
     }
 
-    /**
-     * @dataProvider provideProperties
-     */
+    #[DataProvider('provideProperties')]
     public function testPreventAccessingFileAttributesOnDirectories(string $property, string $exception): void
     {
         $item = new FilesystemItem(false, 'foo/bar', 0);
@@ -155,6 +173,7 @@ class FilesystemItemTest extends TestCase
             'fileSize' => 0,
             'mimeType' => 0,
             'extraMetadata' => 0,
+            'uuid' => 0,
         ];
 
         $fileItem = new FilesystemItem(
@@ -180,13 +199,21 @@ class FilesystemItemTest extends TestCase
 
                 return new ExtraMetadata(['foo' => 'bar']);
             },
+            uuid: static function () use (&$invocationCounts): Uuid {
+                ++$invocationCounts['uuid'];
+
+                return Uuid::v4();
+            },
         );
 
         $this->assertTrue($fileItem->isFile());
         $this->assertSame('foo/bar.png', $fileItem->getPath());
 
+        $this->assertSame(0, $invocationCounts['uuid']);
+
         // Accessing multiple times should cache the result
         for ($i = 0; $i < 2; ++$i) {
+            $this->assertNotNull($fileItem->getUuid());
             $this->assertSame(123450, $fileItem->getLastModified());
             $this->assertSame(1024, $fileItem->getFileSize());
             $this->assertSame('image/png', $fileItem->getMimeType());
@@ -229,6 +256,23 @@ class FilesystemItemTest extends TestCase
         $this->assertFalse($directoryItem->isFile());
         $this->assertSame('foo/bar', $directoryItem->getPath());
         $this->assertSame(123450, $directoryItem->getLastModified());
+    }
+
+    public function testReplacingMetadataOnACopy(): void
+    {
+        $original = new FilesystemItem(true, 'manual', 123, 42, 'text/plain');
+        $copy = $original
+            ->withLastModified(456)
+            ->withFileSize(static fn (FilesystemItem $item) => $item->isPdf() ? 100 : 50)
+            ->withMimeType('application/pdf')
+        ;
+
+        $this->assertSame(123, $original->getLastModified());
+        $this->assertSame(42, $original->getFileSize());
+        $this->assertSame('text/plain', $original->getMimeType());
+        $this->assertSame(456, $copy->getLastModified());
+        $this->assertSame('application/pdf', $copy->getMimeType());
+        $this->assertSame(100, $copy->getFileSize());
     }
 
     public function testWithMetadataIfNotDefined(): void
@@ -318,6 +362,16 @@ class FilesystemItemTest extends TestCase
         $this->assertSame('image/png', $item->getMimeType());
     }
 
+    public function testGettingAReferenceWithoutStorageThrows(): void
+    {
+        $item = new FilesystemItem(true, 'some/path');
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('No storage was set for this filesystem item.');
+
+        $item->getReference();
+    }
+
     public static function provideSchemaOrgData(): iterable
     {
         yield 'Test an image' => [
@@ -326,6 +380,7 @@ class FilesystemItemTest extends TestCase
             [
                 '@type' => 'ImageObject',
                 'contentUrl' => 'foo/bar.png',
+                'description' => 'My description!',
                 'encodingFormat' => 'image/png',
                 'identifier' => '#/schema/file/2fcae369-c955-4b43-bcf9-d069f9d25542',
                 'name' => 'My title!',
@@ -338,6 +393,7 @@ class FilesystemItemTest extends TestCase
             [
                 '@type' => 'VideoObject',
                 'contentUrl' => 'foo/bar.mp4',
+                'description' => 'My description!',
                 'encodingFormat' => 'video/mp4',
                 'identifier' => '#/schema/file/2fcae369-c955-4b43-bcf9-d069f9d25542',
                 'name' => 'My title!',
@@ -351,6 +407,7 @@ class FilesystemItemTest extends TestCase
             [
                 '@type' => 'AudioObject',
                 'contentUrl' => 'foo/bar.m4a',
+                'description' => 'My description!',
                 'encodingFormat' => 'audio/mp4',
                 'identifier' => '#/schema/file/2fcae369-c955-4b43-bcf9-d069f9d25542',
                 'name' => 'My title!',
@@ -363,6 +420,7 @@ class FilesystemItemTest extends TestCase
             [
                 '@type' => 'DigitalDocument',
                 'contentUrl' => 'foo/bar.pdf',
+                'description' => 'My description!',
                 'encodingFormat' => 'application/pdf',
                 'identifier' => '#/schema/file/2fcae369-c955-4b43-bcf9-d069f9d25542',
                 'name' => 'My title!',
@@ -375,6 +433,7 @@ class FilesystemItemTest extends TestCase
             [
                 '@type' => 'SpreadsheetDigitalDocument',
                 'contentUrl' => 'foo/bar.xlsx',
+                'description' => 'My description!',
                 'encodingFormat' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                 'identifier' => '#/schema/file/2fcae369-c955-4b43-bcf9-d069f9d25542',
                 'name' => 'My title!',
@@ -387,6 +446,7 @@ class FilesystemItemTest extends TestCase
             [
                 '@type' => 'MediaObject',
                 'contentUrl' => 'foo/bar.sql',
+                'description' => 'My description!',
                 'encodingFormat' => 'application/sql',
                 'identifier' => '#/schema/file/2fcae369-c955-4b43-bcf9-d069f9d25542',
                 'name' => 'My title!',
@@ -399,6 +459,7 @@ class FilesystemItemTest extends TestCase
             [
                 '@type' => 'MediaObject',
                 'contentUrl' => 'foo/bar.whatisthis',
+                'description' => 'My description!',
                 'identifier' => '#/schema/file/2fcae369-c955-4b43-bcf9-d069f9d25542',
                 'name' => 'My title!',
             ],

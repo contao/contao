@@ -11,6 +11,9 @@
 namespace Contao;
 
 use Contao\CoreBundle\Exception\PageNotFoundException;
+use Contao\CoreBundle\Exception\PageOutOfRangeException;
+use Contao\CoreBundle\Pagination\LegacyTemplatePaginationProxy;
+use Contao\CoreBundle\Pagination\PaginationConfig;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -57,7 +60,7 @@ class ModuleEventlist extends Events
 			$objTemplate->title = $this->headline;
 			$objTemplate->id = $this->id;
 			$objTemplate->link = $this->name;
-			$objTemplate->href = StringUtil::specialcharsUrl(System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id)));
+			$objTemplate->href = System::getContainer()->get('router')->generate('contao_backend', array('do'=>'themes', 'table'=>'tl_module', 'act'=>'edit', 'id'=>$this->id));
 
 			return $objTemplate->parse();
 		}
@@ -91,8 +94,6 @@ class ModuleEventlist extends Events
 	 */
 	protected function compile()
 	{
-		global $objPage;
-
 		$intYear = (int) Input::get('year');
 		$intMonth = (int) Input::get('month');
 		$intDay = (int) Input::get('day');
@@ -128,6 +129,7 @@ class ModuleEventlist extends Events
 			}
 		}
 
+		$objPage = System::getContainer()->get('contao.routing.page_finder')->getCurrentPage();
 		$blnDynamicFormat = !$this->cal_ignoreDynamic && \in_array($this->cal_format, array('cal_day', 'cal_month', 'cal_year'));
 
 		// Create the date object
@@ -271,20 +273,20 @@ class ModuleEventlist extends Events
 		// Pagination
 		if ($this->perPage > 0)
 		{
-			$id = 'page_e' . $this->id;
-			$page = (int) (Input::get($id) ?? 1);
+			$param = 'page_e' . $this->id;
 
-			// Do not index or cache the page if the page number is outside the range
-			if ($page < 1 || $page > max(ceil($total/$this->perPage), 1))
+			try
 			{
-				throw new PageNotFoundException('Page not found: ' . Environment::get('uri'));
+				$pagination = System::getContainer()->get('contao.pagination.factory')->create(new PaginationConfig($param, $total, $this->perPage));
+			}
+			catch (PageOutOfRangeException $e)
+			{
+				throw new PageNotFoundException('Page not found: ' . Environment::get('uri'), previous: $e);
 			}
 
-			$offset = ($page - 1) * $this->perPage;
-			$limit = min($this->perPage + $offset, $total);
+			list($offset, $limit) = $pagination->getIndexRange();
 
-			$objPagination = new Pagination($total, $this->perPage, Config::get('maxPaginationLinks'), $id);
-			$this->Template->pagination = $objPagination->generate("\n  ");
+			$this->Template->pagination = new LegacyTemplatePaginationProxy(System::getContainer()->get('twig'), $pagination);
 		}
 
 		$strMonth = '';
@@ -347,20 +349,16 @@ class ModuleEventlist extends Events
 				return $groupCounts[$groupIndex];
 			};
 
-			// Show the teaser text of redirect events (see #6315)
-			if (\is_bool($event['details']) && $event['source'] == 'default')
-			{
-				$objTemplate->hasDetails = false;
-			}
-
 			$objTemplate->hasReader = $event['source'] == 'default';
 
 			// Add the template variables
 			$objTemplate->classList = $event['class'] . ' cal_' . $event['parent'];
 			$objTemplate->classUpcoming = $event['class'] . ' cal_' . $event['parent'];
-			$objTemplate->readMore = StringUtil::specialchars(\sprintf($GLOBALS['TL_LANG']['MSC']['readMore'], $event['title']));
 			$objTemplate->more = $event['linkText'] ?: $GLOBALS['TL_LANG']['MSC']['more'];
+
+			// Backwards compatibility
 			$objTemplate->locationLabel = $GLOBALS['TL_LANG']['MSC']['location'];
+			$objTemplate->readMore = \sprintf($GLOBALS['TL_LANG']['MSC']['readMore'], $event['title']);
 
 			// Short view
 			if ($this->cal_noSpan)
@@ -455,7 +453,7 @@ class ModuleEventlist extends Events
 
 				if ($template->calendar?->protected)
 				{
-					$strBuffer = "\n<!-- indexer::stop -->" . $strBuffer . "<!-- indexer::continue -->\n";
+					$strBuffer = "\n<!-- indexer::stop --><!-- indexer::protected -->" . $strBuffer . "<!-- indexer::continue -->\n";
 				}
 
 				return $strBuffer;

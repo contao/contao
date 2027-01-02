@@ -41,6 +41,14 @@
         <source>Set up the pages of your website(s)</source>
         <target>برگ‌های وب‌سایت(های) خود را تنظیم کنید</target>
       </trans-unit>
+      <trans-unit id="MOD.template_studio.0">
+        <source>Template Studio</source>
+        <target>استودیو قالب</target>
+      </trans-unit>
+      <trans-unit id="MOD.template_studio.1">
+        <source>Add or edit Twig templates</source>
+        <target>افزودن یا ویرایش قالب‌های Twig</target>
+      </trans-unit>
       <trans-unit id="MOD.tpl_editor.0">
         <source>Templates</source>
         <target>قالب‌ها</target>
@@ -127,7 +135,7 @@
       </trans-unit>
       <trans-unit id="MOD.preview_link.1">
         <source>Manage preview links for the front end.</source>
-        <target>پیوندهای پیش‌نمایش را برای فرانت‌اند مدیریت کنید.</target>
+        <target>پیوندهای پیش‌نمایش را برای وب‌سایت مدیریت کنید.</target>
       </trans-unit>
       <trans-unit id="MOD.maintenance.0">
         <source>Maintenance</source>
@@ -152,6 +160,14 @@
       <trans-unit id="MOD.undo.1">
         <source>Restore deleted records</source>
         <target>بازگرداندن رکوردهای حذف شده</target>
+      </trans-unit>
+      <trans-unit id="MOD.jobs.0">
+        <source>Jobs</source>
+        <target>وظیفه‌ها</target>
+      </trans-unit>
+      <trans-unit id="MOD.jobs.1">
+        <source>Overview of the system jobs</source>
+        <target>نمای کلی وظایف سیستم</target>
       </trans-unit>
       <trans-unit id="MOD.login.0">
         <source>User profile</source>
@@ -192,6 +208,10 @@
       <trans-unit id="MOD.tl_module">
         <source>Front end modules</source>
         <target>ماژول‌های بخش کاربری</target>
+      </trans-unit>
+      <trans-unit id="MOD.elements">
+        <source>Content elements</source>
+        <target>المان‌های محتوایی</target>
       </trans-unit>
       <trans-unit id="MOD.modules">
         <source>Front end modules</source>
@@ -293,6 +313,14 @@
         <source>Generates a login form</source>
         <target>فرم ورود را ایجاد می‌کند</target>
       </trans-unit>
+      <trans-unit id="FMD.logout.0">
+        <source>Automatic logout</source>
+        <target>خروج خودکار</target>
+      </trans-unit>
+      <trans-unit id="FMD.logout.1">
+        <source>Automatically logs out a member</source>
+        <target>به صورت خودکار یک عضو را خارج کن</target>
+      </trans-unit>
       <trans-unit id="FMD.personalData.0">
         <source>Personal data</source>
         <target>اطلاعات شخصی</target>
@@ -387,7 +415,7 @@
       </trans-unit>
       <trans-unit id="FMD.unfiltered_html.1">
         <source>Allows you to add custom, unfiltered HTML code</source>
-        <target>به شما امکان می‌دهد کد HTML سفارشی و بدون فیلتر اضافه کنید</target>
+        <target>به شما امکان می دهد کد HTML سفارشی و بدون فیلتر اضافه کنید</target>
       </trans-unit>
       <trans-unit id="FMD.template.0">
         <source>Custom template</source>

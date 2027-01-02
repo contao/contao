@@ -19,6 +19,7 @@ use Contao\CoreBundle\Framework\Adapter;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Session\Attribute\ArrayAttributeBag;
 use Contao\CoreBundle\Tests\TestCase;
+use Contao\DcaExtractor;
 use Contao\Environment;
 use Contao\Input;
 use Contao\Model\Registry;
@@ -27,24 +28,26 @@ use Contao\System;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\Schema;
-use PHPUnit\Framework\MockObject\MockObject;
-use Symfony\Bridge\PhpUnit\ExpectDeprecationTrait;
+use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
-use Symfony\Contracts\Service\ResetInterface;
 
 class ContaoFrameworkTest extends TestCase
 {
-    use ExpectDeprecationTrait;
-
     protected function tearDown(): void
     {
-        unset($GLOBALS['TL_HOOKS'], $GLOBALS['TL_LANGUAGE']);
+        unset($GLOBALS['TL_HOOKS'], $GLOBALS['TL_LANGUAGE'], $GLOBALS['TL_LANG'], $GLOBALS['TL_TEST'], $GLOBALS['TL_MIME']);
 
-        $this->resetStaticProperties([System::class, ContaoFramework::class, Registry::class]);
+        $this->resetStaticProperties([
+            Config::class,
+            ContaoFramework::class,
+            DcaExtractor::class,
+            Registry::class,
+            System::class,
+        ]);
 
         ini_restore('intl.default_locale');
 
@@ -71,7 +74,6 @@ class ContaoFrameworkTest extends TestCase
 
         $request->attributes->set('_route', 'dummy');
         $request->attributes->set('_scope', 'backend');
-        $request->attributes->set('_contao_referer_id', 'foobar');
 
         $framework = $this->getFramework($request);
         $framework->setContainer($this->getContainerWithContaoConfiguration());
@@ -80,40 +82,16 @@ class ContaoFrameworkTest extends TestCase
         $this->assertSame('de', $GLOBALS['TL_LANGUAGE']);
     }
 
-    public function testInitializesTheFrameworkWithoutARequest(): void
+    public function testInitializesTheFramework(): void
     {
         $framework = $this->getFramework();
         $framework->setContainer($this->getContainerWithContaoConfiguration());
+
+        $this->assertFalse($framework->isInitialized());
+
         $framework->initialize();
-    }
 
-    public function testInitializesTheFrameworkWithoutARequestInFrontendMode(): void
-    {
-        $framework = $this->getFramework();
-        $framework->setContainer($this->getContainerWithContaoConfiguration());
-        $framework->initialize();
-    }
-
-    public function testInitializesTheFrameworkWithAnInsecurePath(): void
-    {
-        $request = Request::create('/contao4/public/index.php/index.html');
-        $request->server->set('SCRIPT_FILENAME', '/var/www/contao4/public/index.php');
-        $request->server->set('SCRIPT_NAME', '/contao4/public/index.php');
-
-        $framework = $this->getFramework($request);
-        $framework->setContainer($this->getContainerWithContaoConfiguration());
-        $framework->initialize();
-    }
-
-    public function testInitializesTheFrameworkWithoutAScope(): void
-    {
-        $request = Request::create('/contao/login');
-        $request->attributes->set('_route', 'dummy');
-        $request->attributes->set('_contao_referer_id', 'foobar');
-
-        $framework = $this->getFramework($request);
-        $framework->setContainer($this->getContainerWithContaoConfiguration());
-        $framework->initialize();
+        $this->assertTrue($framework->isInitialized());
     }
 
     public function testInitializesTheFrameworkInPreviewMode(): void
@@ -158,7 +136,6 @@ class ContaoFrameworkTest extends TestCase
     {
         $request = Request::create('/contao/login');
         $request->attributes->set('_route', 'dummy');
-        $request->attributes->set('_contao_referer_id', 'foobar');
 
         $framework = $this->getFramework($request);
         $framework->setContainer($this->getContainerWithContaoConfiguration());
@@ -224,7 +201,6 @@ class ContaoFrameworkTest extends TestCase
 
         $request->attributes->set('_route', 'dummy');
         $request->attributes->set('_scope', 'backend');
-        $request->attributes->set('_contao_referer_id', 'foobar');
 
         $container = $this->getContainerWithContaoConfiguration();
         $container->set('test.listener', new \stdClass());
@@ -280,6 +256,7 @@ class ContaoFrameworkTest extends TestCase
         $framework->setHookListeners($listeners);
 
         $reflection = new \ReflectionObject($framework);
+
         $reflectionMethod = $reflection->getMethod('registerHookListeners');
         $reflectionMethod->invoke($framework);
 
@@ -334,10 +311,41 @@ class ContaoFrameworkTest extends TestCase
         );
     }
 
+    public function testRegistersTheModelsBeforeLoadingTheConfiguration(): void
+    {
+        $models = null;
+
+        $config = $this->createAdapterStub(['preload', 'getInstance', 'get']);
+        $config
+            ->method('getInstance')
+            ->willReturnCallback(
+                static function () use (&$models): void {
+                    $models = $GLOBALS['TL_MODELS'];
+                    $GLOBALS['TL_MODELS']['tl_page'] = 'App\Model\PageModel';
+                },
+            )
+        ;
+        $config
+            ->method('get')
+            ->willReturnMap([['timeZone', \ini_get('date.timezone')]])
+        ;
+
+        $framework = $this->getFramework();
+        $framework->setContainer($this->getContainerWithContaoConfiguration());
+        $framework->setModels(['tl_page' => PageModel::class]);
+
+        new \ReflectionProperty($framework, 'adapterCache')->setValue($framework, [Config::class => $config]);
+
+        $framework->initialize();
+
+        $this->assertSame(['tl_page' => PageModel::class], $models);
+        $this->assertSame(['tl_page' => 'App\Model\PageModel'], $GLOBALS['TL_MODELS']);
+
+        unset($GLOBALS['TL_MODELS']);
+    }
+
     public function testServiceIsResetable(): void
     {
-        $this->assertInstanceOf(ResetInterface::class, $this->getFramework());
-
         $framework = $this->getFramework();
         $adapter = $framework->getAdapter(Input::class);
 
@@ -350,35 +358,26 @@ class ContaoFrameworkTest extends TestCase
 
     public function testDelegatesTheResetCalls(): void
     {
-        $schemaManager = $this->createMock(AbstractSchemaManager::class);
+        $schemaManager = $this->createStub(AbstractSchemaManager::class);
         $schemaManager
             ->method('introspectSchema')
             ->willReturn(new Schema())
         ;
 
-        $connection = $this->createMock(Connection::class);
+        $connection = $this->createStub(Connection::class);
         $connection
             ->method('createSchemaManager')
             ->willReturn($schemaManager)
         ;
 
-        $container = $this->getContainerWithContaoConfiguration();
-        $container->set('database_connection', $connection);
-
         $framework = $this->getFramework();
-        $framework->setContainer($container);
+        $framework->setContainer($this->getContainerWithFixtures());
         $framework->initialize();
 
         Environment::set('scriptFilename', 'bar');
         Input::setUnusedRouteParameters(['foo']);
 
-        $model = $this
-            ->getMockBuilder(PageModel::class)
-            ->disableOriginalConstructor()
-            ->onlyMethods(['onRegister'])
-            ->getMock()
-        ;
-
+        $model = new PageModel();
         $model->id = 1;
 
         $registry = Registry::getInstance();
@@ -390,8 +389,7 @@ class ContaoFrameworkTest extends TestCase
 
         $framework->reset();
 
-        $requestStack = new RequestStack();
-        $requestStack->push(Request::create('/index.html'));
+        $requestStack = new RequestStack([Request::create('/index.html')]);
 
         $container = new ContainerBuilder();
         $container->set('request_stack', $requestStack);
@@ -422,6 +420,7 @@ class ContaoFrameworkTest extends TestCase
         ];
 
         $ref = new \ReflectionObject($framework);
+
         $adapterCache = $ref->getProperty('adapterCache');
         $adapterCache->setValue($framework, $adapters);
 
@@ -432,25 +431,22 @@ class ContaoFrameworkTest extends TestCase
     }
 
     /**
-     * @return Adapter<Config>&MockObject
+     * @return Adapter<Config>&Stub
      */
-    private function mockConfigAdapter(bool $complete = true): Adapter&MockObject
+    private function mockConfigAdapter(): Adapter&Stub
     {
-        $config = $this->mockAdapter(['preload', 'isComplete', 'getInstance', 'get']);
+        $config = $this->createAdapterStub(['preload', 'isComplete', 'getInstance', 'get']);
         $config
             ->method('isComplete')
-            ->willReturn($complete)
+            ->willReturn(true)
         ;
-
         $config
             ->method('getInstance')
             ->willReturn($config)
         ;
-
         $config
             ->method('get')
-            ->with('timeZone')
-            ->willReturn(\ini_get('date.timezone'))
+            ->willReturnMap([['timeZone', \ini_get('date.timezone')]])
         ;
 
         return $config;

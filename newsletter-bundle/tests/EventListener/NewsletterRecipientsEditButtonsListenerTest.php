@@ -14,15 +14,14 @@ namespace Contao\NewsletterBundle\Tests\EventListener;
 
 use Contao\NewsletterBundle\EventListener\NewsletterRecipientsEditButtonsListener;
 use Contao\TestCase\ContaoTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class NewsletterRecipientsEditButtonsListenerTest extends ContaoTestCase
 {
-    /**
-     * @dataProvider buttonProvider
-     */
+    #[DataProvider('buttonProvider')]
     public function testRemovesSaveNCloseButton(array $buttons, array $expected): void
     {
-        $result = (new NewsletterRecipientsEditButtonsListener())($buttons);
+        $result = new NewsletterRecipientsEditButtonsListener()($buttons);
 
         $this->assertSame($result, $expected);
     }

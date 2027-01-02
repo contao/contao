@@ -12,11 +12,11 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests;
 
-use Contao\CoreBundle\Routing\Matcher\BackendMatcher;
-use Contao\CoreBundle\Routing\Matcher\FrontendMatcher;
+use Contao\CoreBundle\Routing\Matcher\RequestMatcher;
 use Contao\CoreBundle\Routing\ScopeMatcher;
 use Contao\CoreBundle\Session\Attribute\ArrayAttributeBag;
 use Contao\TestCase\ContaoTestCase;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
@@ -33,7 +33,13 @@ abstract class TestCase extends ContaoTestCase
      */
     protected function mockScopeMatcher(): ScopeMatcher
     {
-        return new ScopeMatcher(new BackendMatcher(), new FrontendMatcher());
+        return new ScopeMatcher(
+            new RequestMatcher('backend', false),
+            new RequestMatcher('backend', true),
+            new RequestMatcher('frontend', false),
+            new RequestMatcher('frontend', true),
+            $this->createStub(RequestStack::class),
+        );
     }
 
     /**
