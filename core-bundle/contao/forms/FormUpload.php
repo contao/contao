@@ -32,6 +32,13 @@ class FormUpload extends Widget implements UploadableWidgetInterface
 	protected $strTemplate = 'form_upload';
 
 	/**
+	 * Whether the file is stored by calling storeFiles() instead of validate()
+	 *
+	 * @var boolean
+	 */
+	public $deferStorage = false;
+
+	/**
 	 * The CSS class prefix
 	 *
 	 * @var string
@@ -202,100 +209,129 @@ class FormUpload extends Widget implements UploadableWidgetInterface
 			return;
 		}
 
-		// Store the file on the server if enabled
+		// Keep the file until the whole form has been validated
 		if (!$this->hasErrors())
 		{
 			$this->varValue = $_FILES[$this->strName];
 
-			if ($this->storeFile)
+			if (!$this->deferStorage)
 			{
-				$intUploadFolder = $this->uploadFolder;
-
-				// Overwrite the upload folder with user's home directory
-				if ($this->useHomeDir && System::getContainer()->get('contao.security.token_checker')->hasFrontendUser())
-				{
-					$user = FrontendUser::getInstance();
-
-					if ($user->assignDir && $user->homeDir)
-					{
-						$intUploadFolder = $user->homeDir;
-					}
-				}
-
-				$objUploadFolder = FilesModel::findByUuid($intUploadFolder);
-
-				// The upload folder could not be found
-				if ($objUploadFolder === null)
-				{
-					throw new \Exception("Invalid upload folder ID $intUploadFolder");
-				}
-
-				$strUploadFolder = $objUploadFolder->path;
-				$projectDir = System::getContainer()->getParameter('kernel.project_dir');
-
-				// Store the file if the upload folder exists
-				if ($strUploadFolder && is_dir($projectDir . '/' . $strUploadFolder))
-				{
-					// Do not overwrite existing files
-					if ($this->doNotOverwrite && file_exists($projectDir . '/' . $strUploadFolder . '/' . $file['name']))
-					{
-						$offset = 1;
-
-						$arrAll = Folder::scan($projectDir . '/' . $strUploadFolder, true);
-						$arrFiles = preg_grep('/^' . preg_quote($objFile->filename, '/') . '.*\.' . preg_quote($objFile->extension, '/') . '/', $arrAll);
-
-						foreach ($arrFiles as $strFile)
-						{
-							if (preg_match('/__[0-9]+\.' . preg_quote($objFile->extension, '/') . '$/', $strFile))
-							{
-								$strFile = str_replace('.' . $objFile->extension, '', $strFile);
-								$intValue = (int) substr($strFile, strrpos($strFile, '_') + 1);
-
-								$offset = max($offset, $intValue);
-							}
-						}
-
-						$file['name'] = str_replace($objFile->filename, $objFile->filename . '__' . ++$offset, $file['name']);
-					}
-
-					// Move the file to its destination
-					$filesObj = Files::getInstance();
-					$filesObj->move_uploaded_file($file['tmp_name'], $strUploadFolder . '/' . $file['name']);
-					$filesObj->chmod($strUploadFolder . '/' . $file['name'], 0666 & ~umask());
-
-					$strUuid = null;
-					$strFile = $strUploadFolder . '/' . $file['name'];
-
-					// Generate the DB entries
-					if (Dbafs::shouldBeSynchronized($strFile))
-					{
-						$objModel = FilesModel::findByPath($strFile);
-
-						if ($objModel === null)
-						{
-							$objModel = Dbafs::addResource($strFile);
-						}
-
-						$strUuid = StringUtil::binToUuid($objModel->uuid);
-
-						// Update the hash of the target folder
-						Dbafs::updateFolderHashes($strUploadFolder);
-					}
-
-					$this->varValue = array
-					(
-						'name'     => $file['name'],
-						'type'     => $file['type'],
-						'tmp_name' => $projectDir . '/' . $strFile,
-						'error'    => $file['error'],
-						'size'     => $file['size'],
-						'uploaded' => true,
-						'uuid'     => $strUuid
-					);
-
-					System::getContainer()->get('monolog.logger.contao.files')->info('File "' . $strUploadFolder . '/' . $file['name'] . '" has been uploaded');
-				}
+				$this->storeFiles();
 			}
+		}
+	}
+
+	/**
+	 * Move the validated file to the upload folder
+	 *
+	 * This must not happen before the whole form has been validated, because
+	 * a rejected submission would otherwise overwrite existing files.
+	 */
+	public function storeFiles()
+	{
+		if (!$this->storeFile || !$this->varValue || !empty($this->varValue['uploaded']))
+		{
+			return;
+		}
+
+		$file = $this->varValue;
+
+		try
+		{
+			$file['name'] = StringUtil::sanitizeFileName($file['name']);
+		}
+		catch (\InvalidArgumentException $e)
+		{
+			return;
+		}
+
+		$objFile = new File($file['name']);
+
+		$intUploadFolder = $this->uploadFolder;
+
+		// Overwrite the upload folder with user's home directory
+		if ($this->useHomeDir && System::getContainer()->get('contao.security.token_checker')->hasFrontendUser())
+		{
+			$user = FrontendUser::getInstance();
+
+			if ($user->assignDir && $user->homeDir)
+			{
+				$intUploadFolder = $user->homeDir;
+			}
+		}
+
+		$objUploadFolder = FilesModel::findByUuid($intUploadFolder);
+
+		// The upload folder could not be found
+		if ($objUploadFolder === null)
+		{
+			throw new \Exception("Invalid upload folder ID $intUploadFolder");
+		}
+
+		$strUploadFolder = $objUploadFolder->path;
+		$projectDir = System::getContainer()->getParameter('kernel.project_dir');
+
+		// Store the file if the upload folder exists
+		if ($strUploadFolder && is_dir($projectDir . '/' . $strUploadFolder))
+		{
+			// Do not overwrite existing files
+			if ($this->doNotOverwrite && file_exists($projectDir . '/' . $strUploadFolder . '/' . $file['name']))
+			{
+				$offset = 1;
+
+				$arrAll = Folder::scan($projectDir . '/' . $strUploadFolder, true);
+				$arrFiles = preg_grep('/^' . preg_quote($objFile->filename, '/') . '.*\.' . preg_quote($objFile->extension, '/') . '/', $arrAll);
+
+				foreach ($arrFiles as $strFile)
+				{
+					if (preg_match('/__[0-9]+\.' . preg_quote($objFile->extension, '/') . '$/', $strFile))
+					{
+						$strFile = str_replace('.' . $objFile->extension, '', $strFile);
+						$intValue = (int) substr($strFile, strrpos($strFile, '_') + 1);
+
+						$offset = max($offset, $intValue);
+					}
+				}
+
+				$file['name'] = str_replace($objFile->filename, $objFile->filename . '__' . ++$offset, $file['name']);
+			}
+
+			// Move the file to its destination
+			$filesObj = Files::getInstance();
+			$filesObj->move_uploaded_file($file['tmp_name'], $strUploadFolder . '/' . $file['name']);
+			$filesObj->chmod($strUploadFolder . '/' . $file['name'], 0666 & ~umask());
+
+			$strUuid = null;
+			$strFile = $strUploadFolder . '/' . $file['name'];
+
+			// Generate the DB entries
+			if (Dbafs::shouldBeSynchronized($strFile))
+			{
+				$objModel = FilesModel::findByPath($strFile);
+
+				if ($objModel === null)
+				{
+					$objModel = Dbafs::addResource($strFile);
+				}
+
+				$strUuid = StringUtil::binToUuid($objModel->uuid);
+
+				// Update the hash of the target folder
+				Dbafs::updateFolderHashes($strUploadFolder);
+			}
+
+			$this->varValue = array
+			(
+				'name'     => $file['name'],
+				'type'     => $file['type'],
+				'tmp_name' => $projectDir . '/' . $strFile,
+				'error'    => $file['error'],
+				'size'     => $file['size'],
+				'uploaded' => true,
+				'uuid'     => $strUuid
+			);
+
+			System::getContainer()->get('monolog.logger.contao.files')->info('File "' . $strUploadFolder . '/' . $file['name'] . '" has been uploaded');
 		}
 	}
 
