@@ -590,6 +590,49 @@ class FigureBuilderTest extends TestCase
         $this->assertSame($sameFile ? 'Linked image' : null, $figure->getMetadata()?->get('alt'));
     }
 
+    public function testFromStorageUsesTheProjectPathForUploadsWithAPublicSymlink(): void
+    {
+        if ('Windows' === PHP_OS_FAMILY) {
+            $this->markTestSkipped('This test requires a directory symlink.');
+        }
+
+        [$fixturePath] = self::getTestFilePaths();
+        $projectDir = Path::join(self::getTempDir(), 'upload');
+        $webDir = Path::join($projectDir, 'public');
+        $filePath = Path::join($projectDir, 'uploads/folder/foo.jpg');
+
+        $filesystem = new Filesystem();
+        $filesystem->copy($fixturePath, $filePath);
+        $filesystem->symlink(\dirname($filePath), Path::join($webDir, 'uploads/folder'));
+
+        $storage = $this->createStub(VirtualFilesystemInterface::class);
+        $storage
+            ->method('readStream')
+            ->willReturn(fopen($filePath, 'r'))
+        ;
+
+        $filesModel = $this->createClassWithPropertiesStub(FilesModel::class, ['type' => 'file', 'path' => 'uploads/folder/foo.jpg']);
+
+        $adapter = $this->createAdapterStub(['findByPath']);
+        $adapter
+            ->method('findByPath')
+            ->willReturn($filesModel)
+        ;
+
+        $locator = $this->createStub(ContainerInterface::class);
+        $locator
+            ->method('get')
+            ->willReturnMap([
+                ['contao.framework', $this->createContaoFrameworkStub([FilesModel::class => $adapter])],
+                ['event_dispatcher', new EventDispatcher()],
+                ['contao.image.studio', $this->mockStudioForImage($filePath)],
+            ])
+        ;
+
+        $builder = new FigureBuilder($locator, $projectDir, 'uploads', $webDir, self::getTestFileExtensions());
+        $builder->fromStorage($storage, 'folder/foo.jpg')->build();
+    }
+
     public function testFromStorageFailsWithUnsupportedStreamType(): void
     {
         $inMemoryAdapter = new InMemoryFilesystemAdapter();
