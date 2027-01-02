@@ -45,6 +45,22 @@ class TooltipTest extends AbstractContaoMonorepoE2ETestCase
         $this->assertSame('Hide user profile', $button->getAttribute('title'));
     }
 
+    public function testDoesNotShowTheTooltipAfterAKeyboardClick(): void
+    {
+        $backend = $this->login();
+        $page = $backend->page();
+        $button = $page->locator('#profileButton');
+
+        $button->focus();
+        $page->keyboard()->press('Enter');
+
+        $this->assertSame('true', $button->getAttribute('aria-expanded'));
+
+        // The title has not been migrated, so the tooltip is not shown
+        $this->assertSame('Hide user profile', $button->getAttribute('title'));
+        $this->assertNull($button->getAttribute('data-original-title'));
+    }
+
     public function testShowsTheTooltipOfAnOperationWhenHoveringItsIcon(): void
     {
         $backend = $this->login();
