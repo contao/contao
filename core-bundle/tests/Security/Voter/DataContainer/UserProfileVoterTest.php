@@ -95,6 +95,18 @@ class UserProfileVoterTest extends TestCase
             ),
         );
 
+        $GLOBALS['TL_DCA']['tl_user']['fields'] = ['foo' => ['eval' => ['group' => 'my-group']], 'bar' => ['eval' => ['group' => 'my-group']]];
+
+        // Allow update on current user if fields are grouped with a field in the login palette
+        $this->assertSame(
+            VoterInterface::ACCESS_GRANTED,
+            $voter->vote(
+                $token,
+                new UpdateAction('tl_user', ['id' => 2], ['bar' => 'baz']),
+                [ContaoCorePermissions::DC_PREFIX.'tl_user'],
+            ),
+        );
+
         unset($GLOBALS['TL_DCA']);
     }
 }

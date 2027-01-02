@@ -15,7 +15,9 @@ namespace Contao\CoreBundle\Tests\DataContainer;
 use Contao\CoreBundle\DataContainer\PaletteBuilder;
 use Contao\CoreBundle\Exception\AccessDeniedException;
 use Contao\CoreBundle\Tests\TestCase;
+use Contao\DC_File;
 use Contao\DC_Table;
+use Contao\System;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\MySQLSchemaManager;
@@ -79,7 +81,9 @@ class PaletteBuilderTest extends TestCase
         $requestStack = new RequestStack();
         $requestStack->push(Request::create('https://example.com/?act='.($editAll ? 'editAll' : 'edit'), 'POST', $postData ?? []));
 
-        $framework = $this->createContaoFrameworkStub();
+        $systemAdapter = $this->createAdapterStub(['importStatic']);
+        $framework = $this->createContaoFrameworkStub([System::class => $systemAdapter]);
+
         $paletteBuilder = new PaletteBuilder($framework, $requestStack, $this->createStub(Security::class), $this->createStub(Connection::class));
 
         $this->assertSame($expected, $paletteBuilder->getPalette('tl_foo', 42, $dataContainer));
@@ -204,6 +208,88 @@ class PaletteBuilderTest extends TestCase
             ],
             ['type' => 'foo', 'bar' => 'baz'],
         ];
+
+        yield 'Adds the missing fields of a group' => [
+            '{title_legend},title,headline,headlineColor,headlineSize;{text_legend},text',
+            [
+                'palettes' => ['default' => '{title_legend},title,headline;{text_legend},text'],
+                'fields' => [
+                    'headline' => ['eval' => ['group' => 'headline']],
+                    'headlineColor' => ['eval' => ['group' => 'headline']],
+                    'headlineSize' => ['eval' => ['group' => 'headline']],
+                ],
+            ],
+            null,
+        ];
+
+        yield 'Does not add other groups or fields without a group' => [
+            'title,headline,headlineSize',
+            [
+                'palettes' => ['default' => 'title,headline'],
+                'fields' => [
+                    'title' => [],
+                    'text' => [],
+                    'headline' => ['eval' => ['group' => 'headline']],
+                    'headlineSize' => ['eval' => ['group' => 'headline']],
+                    'url' => ['eval' => ['group' => 'link']],
+                    'linkTitle' => ['eval' => ['group' => 'link']],
+                ],
+            ],
+            null,
+        ];
+
+        yield 'Does not move the fields of a group' => [
+            '{title_legend},headlineColor,headline;{expert_legend},headlineSize',
+            [
+                'palettes' => ['default' => '{title_legend},headlineColor,headline;{expert_legend},headlineSize'],
+                'fields' => [
+                    'headline' => ['eval' => ['group' => 'headline']],
+                    'headlineColor' => ['eval' => ['group' => 'headline']],
+                    'headlineSize' => ['eval' => ['group' => 'headline']],
+                ],
+            ],
+            null,
+        ];
+
+        yield 'Adds the subpalette of a grouped checkbox' => [
+            'headline,addIcon,[addIcon],icon,[EOF],text',
+            [
+                'palettes' => ['__selector__' => ['addIcon'], 'default' => 'headline,text'],
+                'subpalettes' => ['addIcon' => 'icon'],
+                'fields' => [
+                    'headline' => ['eval' => ['group' => 'headline']],
+                    'addIcon' => ['inputType' => 'checkbox', 'eval' => ['group' => 'headline']],
+                ],
+            ],
+            ['addIcon' => '1'],
+        ];
+
+        yield 'Adds the missing fields of a group in a subpalette' => [
+            'addHeadline,[addHeadline],headline,headlineSize,[EOF]',
+            [
+                'palettes' => ['__selector__' => ['addHeadline'], 'default' => 'addHeadline'],
+                'subpalettes' => ['addHeadline' => 'headline'],
+                'fields' => [
+                    'addHeadline' => ['inputType' => 'checkbox'],
+                    'headline' => ['eval' => ['group' => 'headline']],
+                    'headlineSize' => ['eval' => ['group' => 'headline']],
+                ],
+            ],
+            ['addHeadline' => '1'],
+        ];
+
+        yield 'Adds the missing fields of a group from an onpalette_callback' => [
+            'text,headline,headlineSize',
+            [
+                'config' => ['onpalette_callback' => [static fn (string $palette) => $palette.',headline']],
+                'palettes' => ['default' => 'text'],
+                'fields' => [
+                    'headline' => ['eval' => ['group' => 'headline']],
+                    'headlineSize' => ['eval' => ['group' => 'headline']],
+                ],
+            ],
+            null,
+        ];
     }
 
     public function testCatchesAccessDeniedOnCurrentRecord(): void
@@ -235,8 +321,29 @@ class PaletteBuilderTest extends TestCase
         unset($GLOBALS['TL_DCA']);
     }
 
+    public function testGetFieldGroup(): void
+    {
+        $GLOBALS['TL_DCA']['tl_foo']['fields'] = [
+            'headline' => ['label' => ['Headline', 'Help text'], 'eval' => ['group' => 'headline', 'tl_class' => 'w50 clr wizard']],
+            'text' => [],
+        ];
+
+        $paletteBuilder = new PaletteBuilder(
+            $this->createContaoFrameworkStub(),
+            $this->createStub(RequestStack::class),
+            $this->createStub(Security::class),
+            $this->createStub(Connection::class),
+        );
+
+        $this->assertSame(['label' => 'Headline', 'class' => 'w50 clr'], $paletteBuilder->getFieldGroup('[group_headline]', 'tl_foo'));
+        $this->assertNull($paletteBuilder->getFieldGroup('[group_text]', 'tl_foo'));
+        $this->assertNull($paletteBuilder->getFieldGroup('[headline]', 'tl_foo'));
+
+        unset($GLOBALS['TL_DCA']);
+    }
+
     #[DataProvider('getBoxesValues')]
-    public function testGetBoxes(array $expected, array $dca, string $palette, array $fieldsetStates = [], array $tableColumns = [], bool $isGranted = false): void
+    public function testGetBoxes(array $expected, array $dca, string $palette, array $fieldsetStates = [], array $tableColumns = [], bool $isGranted = false, array|null $selectedFields = null): void
     {
         $GLOBALS['TL_DCA']['tl_foo'] = $dca;
 
@@ -253,7 +360,7 @@ class PaletteBuilderTest extends TestCase
             $this->mockConnectionWithTableColumns($tableColumns),
         );
 
-        $this->assertSame($expected, $paletteBuilder->getBoxes($palette, 'tl_foo', [] !== $tableColumns));
+        $this->assertSame($expected, $paletteBuilder->getBoxes($palette, 'tl_foo', [] !== $tableColumns, $selectedFields));
 
         unset($GLOBALS['TL_DCA']);
     }
@@ -577,6 +684,87 @@ class PaletteBuilderTest extends TestCase
                 new Column('sorting', Type::getType(Types::INTEGER)),
             ],
             true,
+        ];
+
+        yield 'Wraps the visible fields of a group' => [
+            [
+                [
+                    'key' => '',
+                    'class' => '',
+                    'fields' => ['[group_headlineColor]', 'headlineColor', 'headlineSize', '[EOF]', 'text'],
+                ],
+            ],
+            [
+                'config' => ['dataContainer' => DC_Table::class],
+                'fields' => [
+                    'headline' => ['exclude' => true, 'eval' => ['group' => 'headline']],
+                    'headlineColor' => ['eval' => ['group' => 'headline']],
+                    'headlineSize' => ['eval' => ['group' => 'headline']],
+                    'text' => [],
+                ],
+            ],
+            'headline,headlineColor,headlineSize,text',
+        ];
+
+        yield 'Moves the subpalette of a grouped checkbox behind the group' => [
+            [
+                [
+                    'key' => '',
+                    'class' => '',
+                    'fields' => ['[group_headline]', 'headline', 'addIcon', 'headlineSize', '[EOF]', '[addIcon]', 'icon', '[EOF]'],
+                ],
+            ],
+            [
+                'config' => ['dataContainer' => DC_Table::class],
+                'fields' => [
+                    'headline' => ['eval' => ['group' => 'headline']],
+                    'addIcon' => ['eval' => ['group' => 'headline']],
+                    'headlineSize' => ['eval' => ['group' => 'headline']],
+                    'icon' => [],
+                ],
+            ],
+            'headline,addIcon,[addIcon],icon,headlineSize,[EOF],headlineSize',
+        ];
+
+        yield 'Does not wrap groups if the driver is not DC_Table' => [
+            [
+                [
+                    'key' => '',
+                    'class' => '',
+                    'fields' => ['headline', 'headlineSize'],
+                ],
+            ],
+            [
+                'config' => ['dataContainer' => DC_File::class],
+                'fields' => [
+                    'headline' => ['eval' => ['group' => 'headline']],
+                    'headlineSize' => ['eval' => ['group' => 'headline']],
+                ],
+            ],
+            'headline,headlineSize',
+        ];
+
+        yield 'Only returns the selected fields and does not wrap a single field' => [
+            [
+                [
+                    'key' => '',
+                    'class' => '',
+                    'fields' => ['headline', 'text'],
+                ],
+            ],
+            [
+                'config' => ['dataContainer' => DC_Table::class],
+                'fields' => [
+                    'headline' => ['eval' => ['group' => 'headline']],
+                    'headlineSize' => ['eval' => ['group' => 'headline']],
+                    'text' => [],
+                ],
+            ],
+            'headline,headlineSize,text',
+            [],
+            [],
+            false,
+            ['headline', 'text'],
         ];
     }
 

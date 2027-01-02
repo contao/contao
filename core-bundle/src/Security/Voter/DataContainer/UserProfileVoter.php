@@ -14,6 +14,7 @@ namespace Contao\CoreBundle\Security\Voter\DataContainer;
 
 use Contao\BackendUser;
 use Contao\CoreBundle\DataContainer\Palette;
+use Contao\CoreBundle\DataContainer\PaletteBuilder;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\CoreBundle\Security\DataContainer\UpdateAction;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
@@ -53,7 +54,7 @@ class UserProfileVoter implements CacheableVoterInterface
             return VoterInterface::ACCESS_GRANTED;
         }
 
-        $palette = new Palette($GLOBALS['TL_DCA']['tl_user']['palettes']['login'] ?? '');
+        $palette = new Palette(PaletteBuilder::addFieldGroups($GLOBALS['TL_DCA']['tl_user']['palettes']['login'] ?? '', 'tl_user'));
         $excluded = array_filter(array_keys($subject->getNew()), static fn (string $field) => 'tstamp' !== $field && !$palette->hasField($field));
 
         return [] === $excluded ? VoterInterface::ACCESS_GRANTED : VoterInterface::ACCESS_ABSTAIN;
