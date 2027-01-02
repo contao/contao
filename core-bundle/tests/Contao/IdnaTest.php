@@ -29,6 +29,8 @@ class IdnaTest extends TestCase
     {
         $this->assertSame('fööbar.de', Idna::decode('xn--fbar-5qaa.de'));
         $this->assertSame('fuß.de', Idna::decode('xn--fu-hia.de'));
+        $this->assertSame('fuß.de', Idna::decode('fuß.de'));
+        $this->assertSame('fuß.fööbar.de', Idna::decode('fuß.xn--fbar-5qaa.de'));
         $this->assertSame('', Idna::decode(''));
         $this->assertSame('', Idna::decode(\sprintf('xn--f%sbr-tve.de', str_repeat('o', 56))));
     }
@@ -45,6 +47,7 @@ class IdnaTest extends TestCase
     public function testDecodesEmailAddresses(): void
     {
         $this->assertSame('info@fööbar.de', Idna::decodeEmail('info@xn--fbar-5qaa.de'));
+        $this->assertSame('info@fuß.de', Idna::decodeEmail('info@fuß.de'));
         $this->assertSame('', Idna::decodeEmail(''));
         $this->assertSame('root', Idna::decodeEmail('root'));
         $this->assertSame('', Idna::decodeEmail(\sprintf('info@xn--f%sbr-tve.de', str_repeat('o', 56))));
