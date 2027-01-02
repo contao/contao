@@ -13,10 +13,18 @@ declare(strict_types=1);
 namespace Contao\CoreBundle\Tests\Controller;
 
 use Contao\CoreBundle\EventListener\SubrequestCacheSubscriber;
+use Contao\CoreBundle\Filesystem\FileDownloadHelper;
+use Contao\CoreBundle\Filesystem\FilesystemItem;
+use Contao\CoreBundle\Filesystem\PublicUri\ContentDispositionOption;
+use Contao\CoreBundle\Filesystem\PublicUri\Options;
+use Contao\CoreBundle\Filesystem\Reference\FilesystemReference;
+use Contao\CoreBundle\Filesystem\VirtualFilesystemInterface;
 use Contao\CoreBundle\Fixtures\Controller\FragmentController;
 use Contao\CoreBundle\Tests\TestCase;
 use Contao\CoreBundle\Twig\Interop\ContextFactory;
 use Contao\Model;
+use Nyholm\Psr7\Uri;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\HttpFoundation\Response;
 use Twig\Environment;
@@ -24,6 +32,43 @@ use Twig\Loader\LoaderInterface;
 
 class AbstractFragmentControllerTest extends TestCase
 {
+    #[TestWith([true, true])]
+    #[TestWith([false, true])]
+    #[TestWith([false, false])]
+    public function testTemporaryAccessUsesTheOriginalViewAsFallback(bool $public, bool $inline): void
+    {
+        $filesystem = $this->createStub(VirtualFilesystemInterface::class);
+        $filesystem
+            ->method('generatePublicUri')
+            ->willReturn($public ? new Uri('https://example.com/public') : null)
+        ;
+
+        $helper = $this->createMock(FileDownloadHelper::class);
+        $helper
+            ->expects($public ? $this->never() : $this->once())
+            ->method('generateUrl')
+            ->with(new FilesystemReference($filesystem, 'manual'), $this->anything(), null, $inline ? 'inline' : 'attachment')
+            ->willReturn('https://example.com/signed')
+        ;
+
+        $container = new Container();
+        $container->set('contao.filesystem.file_download_helper', $helper);
+
+        $controller = new FragmentController();
+        $controller->setContainer($container);
+
+        $uri = new \ReflectionMethod($controller, 'generatePublicUriWithTemporaryAccess')->invoke(
+            $controller,
+            $filesystem,
+            new FilesystemItem(true, 'manual'),
+            [],
+            60,
+            Options::create()->withSetting(Options::OPTION_CONTENT_DISPOSITION_TYPE, new ContentDispositionOption($inline)),
+        );
+
+        $this->assertSame($public ? 'https://example.com/public' : 'https://example.com/signed', (string) $uri);
+    }
+
     public function testCreateAndRenderFragmentTemplate(): void
     {
         $fragmentController = $this->getFragmentController('foo/bar');

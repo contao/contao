@@ -13,10 +13,6 @@ use Contao\ModuleNewsletterReader;
 use Contao\ModuleSubscribe;
 use Contao\ModuleUnsubscribe;
 use Contao\Newsletter;
-use Contao\NewsletterChannelModel;
-use Contao\NewsletterDenyListModel;
-use Contao\NewsletterModel;
-use Contao\NewsletterRecipientsModel;
 
 // Back end modules
 $GLOBALS['BE_MOD']['content']['newsletter'] = array
@@ -44,9 +40,3 @@ $GLOBALS['TL_HOOKS']['closeAccount'][] = array(Newsletter::class, 'removeSubscri
 
 // Add permissions
 $GLOBALS['TL_PERMISSIONS'][] = 'newsletters';
-
-// Models
-$GLOBALS['TL_MODELS']['tl_newsletter_channel'] = NewsletterChannelModel::class;
-$GLOBALS['TL_MODELS']['tl_newsletter_deny_list'] = NewsletterDenyListModel::class;
-$GLOBALS['TL_MODELS']['tl_newsletter'] = NewsletterModel::class;
-$GLOBALS['TL_MODELS']['tl_newsletter_recipients'] = NewsletterRecipientsModel::class;

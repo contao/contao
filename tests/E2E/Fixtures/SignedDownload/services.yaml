@@ -1,0 +1,6 @@
+services:
+    App\Controller\SignedDownloadController:
+        arguments:
+            - '@contao.filesystem.file_download_helper'
+            - '@contao.filesystem.virtual.files'
+        tags: [controller.service_arguments]

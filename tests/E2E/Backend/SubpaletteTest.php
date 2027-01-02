@@ -190,6 +190,10 @@ class SubpaletteTest extends AbstractContaoMonorepoE2ETestCase
                     const original = window.fetch;
 
                     window.fetch = async (...args) => {
+                        if (args[1]?.method !== 'POST') {
+                            return original(...args);
+                        }
+
                         window.fetch = original;
                         const fail = await new Promise((resolve) => { window.continueRequest = resolve; });
                         const response = fail ? new Response('', { status: 500 }) : await original(...args);

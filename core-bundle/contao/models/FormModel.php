@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\DependencyInjection\Attribute\AsModel;
 use Contao\Model\Collection;
 
 /**
@@ -104,6 +105,7 @@ use Contao\Model\Collection;
  * @method static integer countByAllowTags($val, array $opt=array())
  * @method static integer countByStoreSession($val, array $opt=array())
  */
+#[AsModel('tl_form')]
 class FormModel extends Model
 {
 	/**

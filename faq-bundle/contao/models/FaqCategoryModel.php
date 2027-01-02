@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\DependencyInjection\Attribute\AsModel;
 use Contao\Model\Collection;
 
 /**
@@ -72,6 +73,7 @@ use Contao\Model\Collection;
  * @method static integer countByRequireLogin($val, array $opt=array())
  * @method static integer countByDisableCaptcha($val, array $opt=array())
  */
+#[AsModel('tl_faq_category')]
 class FaqCategoryModel extends Model
 {
 	/**

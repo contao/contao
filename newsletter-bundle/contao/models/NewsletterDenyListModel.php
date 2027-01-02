@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\DependencyInjection\Attribute\AsModel;
 use Contao\Model\Collection;
 
 /**
@@ -35,6 +36,7 @@ use Contao\Model\Collection;
  * @method static integer countByPid($val, array $opt=array())
  * @method static integer countByHash($val, array $opt=array())
  */
+#[AsModel('tl_newsletter_deny_list')]
 class NewsletterDenyListModel extends Model
 {
 	/**

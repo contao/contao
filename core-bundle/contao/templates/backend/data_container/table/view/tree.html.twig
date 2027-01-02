@@ -25,6 +25,8 @@
         {% embed '@Contao/backend/data_container/table/view/_record_listing.html.twig' with {
             listing_attributes: attrs().addClass('tree_view'),
         } %}
+            {% trans_default_domain 'contao_default' %}
+
             {% block records %}
                 {{ breadcrumb|raw }}
                 {{ block('select_all_button') }}

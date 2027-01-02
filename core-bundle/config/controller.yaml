@@ -293,7 +293,7 @@ services:
         arguments:
             - '@contao.filesystem.file_download_helper'
         tags:
-            - controller.service_arguments
+            - { name: controller.service_arguments, action: legacy, argument: mountManager, id: contao.filesystem.mount_manager }
 
     Contao\CoreBundle\Controller\RedirectController:
         public: true
