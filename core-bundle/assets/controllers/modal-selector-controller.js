@@ -80,11 +80,14 @@ export default class extends Controller {
 
         this.element.replaceWith(widget);
 
-        if (hasFocus) {
-            button?.focus();
+        if (button) {
+            if (hasFocus) {
+                button.focus();
+            }
+
+            this.dispatch('reload', { target: button });
         }
 
-        this.dispatch('reload', { target: button });
         setTimeout(() => input?.dispatchEvent(new Event('change', { bubbles: true })));
     }
 
