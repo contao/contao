@@ -16,6 +16,7 @@ use Contao\CoreBundle\Filesystem\Dbafs\Dbafs;
 use Contao\CoreBundle\Filesystem\PublicUri\SymlinkedLocalFilesProvider;
 use Contao\CoreBundle\Tests\TestCase;
 use League\Flysystem\Local\LocalFilesystemAdapter;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -86,7 +87,7 @@ class SymlinkedLocalFilesProviderTest extends TestCase
                 ['path/to/resource.txt', true],
                 // No public marker anywhere in the checked chunks.
                 ['path/'.Dbafs::FILE_MARKER_PUBLIC, false],
-                ['to/'.Dbafs::FILE_MARKER_PUBLIC, false],
+                ['path/to/'.Dbafs::FILE_MARKER_PUBLIC, false],
             ])
         ;
 
@@ -95,7 +96,7 @@ class SymlinkedLocalFilesProviderTest extends TestCase
             ->method('directoryExists')
             ->willReturnMap([
                 ['path', true],
-                ['to', true],
+                ['path/to', true],
             ])
         ;
 
@@ -103,5 +104,46 @@ class SymlinkedLocalFilesProviderTest extends TestCase
         $uri = $provider->getUri($adapter, 'path/to/resource.txt', null);
 
         $this->assertNull($uri);
+    }
+
+    #[DataProvider('getNestedPaths')]
+    public function testChecksTheFullPathOfTheParentFolders(string $publicFolder, string $path, string|null $expected): void
+    {
+        $adapter = $this->createStub(LocalFilesystemAdapter::class);
+        $adapter
+            ->method('fileExists')
+            ->willReturnCallback(static fn (string $file): bool => \in_array($file, [$path, $publicFolder.'/'.Dbafs::FILE_MARKER_PUBLIC], true))
+        ;
+
+        $adapter
+            ->method('directoryExists')
+            ->willReturn(true)
+        ;
+
+        $provider = new SymlinkedLocalFilesProvider($adapter, 'files', new RequestStack());
+        $uri = $provider->getUri($adapter, $path, null);
+
+        $this->assertSame($expected, $uri ? (string) $uri : null);
+    }
+
+    public static function getNestedPaths(): iterable
+    {
+        yield 'public folder on the second level' => [
+            'contao/media',
+            'contao/media/video.mp4',
+            '/files/contao/media/video.mp4',
+        ];
+
+        yield 'public parent folder of a nested folder' => [
+            'contao/media',
+            'contao/media/2027/video.mp4',
+            '/files/contao/media/2027/video.mp4',
+        ];
+
+        yield 'private folder with the name of a public folder' => [
+            'downloads',
+            'internal/downloads/document.pdf',
+            null,
+        ];
     }
 }
