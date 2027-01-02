@@ -267,6 +267,7 @@ export default class extends Controller {
                 el.disabled = true;
                 el.tabindex = -1;
                 el.removeAttribute('href');
+                el.removeAttribute('data-action');
             }
 
             this.ghostTarget.insertBefore(ghostCell, last);

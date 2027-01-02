@@ -1,4 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
+import { addFilePicker } from '../modules/file-picker';
 
 export default class extends Controller {
     #editors = new WeakMap();
@@ -123,6 +124,8 @@ export default class extends Controller {
             );
             return;
         }
+
+        addFilePicker(config);
 
         // Initialize map
         this.#editors.set(el, null);

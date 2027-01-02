@@ -7,7 +7,7 @@
     box-sizing: border-box;
     cursor: pointer;
     background: var(--form-button);
-    transition: background 0.2s ease;
+    transition: background-color 0.2s ease;
 }
 
 .tl_submit:hover {
@@ -24,6 +24,12 @@
     background: var(--form-button-disabled) !important;
     border-color: var(--form-border-disabled);
     cursor: not-allowed;
+}
+
+.tl_submit[aria-busy="true"] {
+    color: transparent;
+    background: var(--form-button-disabled) var(--icon-loading) center/16px no-repeat;
+    pointer-events: none;
 }
 
 .tl_panel .tl_submit,

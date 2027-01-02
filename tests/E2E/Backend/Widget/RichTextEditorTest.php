@@ -68,6 +68,26 @@ class RichTextEditorTest extends AbstractContaoMonorepoE2ETestCase
         yield 'legacy image' => [self::DUMMY_IMAGE, '{{env::base_path}}/'.self::DUMMY_IMAGE];
     }
 
+    public function testInlineEditorInsertsAPickedLink(): void
+    {
+        $fixtures = self::managedEdition()->database()->fixtures();
+
+        $backend = $this->login(path: $fixtures->interpolate('/contao?do=article&table=tl_content&act=edit&id={content_list}'));
+
+        $page = $backend->page();
+        $page->locator('#pal_list_legend [data-contao--inline-rte-target="editor"]')->first()->click();
+        $page->locator('button[data-mce-name="link"]')->first()->click();
+        $page->locator('.tox-browse-url')->click();
+
+        $frame = $page->frameLocator('.modal iframe');
+        $frame->locator('#tl_listing input[value*="link_url::"]')->first()->click();
+
+        $page->locator('.modal-footer .primary')->click();
+        $page->locator('.modal')->waitFor(['state' => 'detached']);
+
+        $this->assertStringContainsString('{{link_url::', $page->locator('.tox-dialog input')->first()->inputValue());
+    }
+
     public function testSameOriginLinkKeepsItsDomainOnAnotherWebsite(): void
     {
         $id = $this->createTextElement('<p>Foobar</p>');

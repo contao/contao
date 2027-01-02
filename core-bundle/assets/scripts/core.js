@@ -214,6 +214,8 @@ window.AjaxRequest =
 	 * @param {string} field The field name
 	 */
 	toggleSubpalette: function(el, id, field) {
+		console.warn('AjaxRequest.toggleSubpalette() is deprecated. Please use the Stimulus controller instead.');
+
 		var item = $(id);
 
 		if (item) {
@@ -301,6 +303,8 @@ window.AjaxRequest =
 	 * @returns {boolean}
 	 */
 	toggleField: function(el, rowIcon, iconOnly = false) {
+		console.warn('AjaxRequest.toggleField() is deprecated. Please use the Stimulus controller instead.');
+
 		var img = null,
 			images = $(el).getElements('img'),
 			published = (images[0].get('data-state') == 1),
@@ -421,6 +425,8 @@ window.AjaxRequest =
 	 * @returns {boolean}
 	 */
 	toggleCheckboxGroup: function(el, id) {
+		console.warn('AjaxRequest.toggleCheckboxGroup() is deprecated. Please use the Stimulus controller instead.');
+
 		var item = $(id);
 
 		if (item) {
@@ -449,6 +455,8 @@ window.AjaxRequest =
 	 * @param {string} message The message text
 	 */
 	displayBox: function(message) {
+		console.warn('AjaxRequest.displayBox() is deprecated and will be removed in Contao 7.');
+
 		var box = $('tl_ajaxBox'),
 			overlay = $('tl_ajaxOverlay'),
 			scroll = window.getScroll();
@@ -484,6 +492,8 @@ window.AjaxRequest =
 	 * Hide the "loading data" message
 	 */
 	hideBox: function() {
+		console.warn('AjaxRequest.hideBox() is deprecated and will be removed in Contao 7.');
+
 		var box = $('tl_ajaxBox'),
 			overlay = $('tl_ajaxOverlay');
 
@@ -530,6 +540,8 @@ window.Backend =
 	 * @param {string} content The window's content
 	 */
 	openModalWindow: function(width, title, content) {
+		console.warn('Backend.openModalWindow() is deprecated. Please use the Stimulus controller instead.');
+
 		Modal.open({ title, content, width });
 	},
 
@@ -539,6 +551,8 @@ window.Backend =
 	 * @param {object} options An optional options object
 	 */
 	openModalImage: function(options) {
+		console.warn('Backend.openModalImage() is deprecated. Please use the Stimulus controller instead.');
+
 		var opt = options || {},
 			image = new Image();
 		image.src = opt.url;
@@ -552,6 +566,8 @@ window.Backend =
 	 * @param {object} options An optional options object
 	 */
 	openModalIframe: function(options) {
+		console.warn('Backend.openModalIframe() is deprecated. Please use the Stimulus controller instead.');
+
 		var opt = options || {};
 		Modal.open({ title: opt.title, url: opt.url, width: opt.width });
 	},
@@ -562,6 +578,8 @@ window.Backend =
 	 * @param {object} options An optional options object
 	 */
 	openModalSelector: function(options) {
+		console.warn('Backend.openModalSelector() is deprecated. Please use the Stimulus controller instead.');
+
 		var opt = options || {};
 		Modal.open({ title: opt.title, url: opt.url, width: opt.width, list: opt.id || 'tl_select', callback: opt.callback });
 	},
@@ -576,6 +594,8 @@ window.Backend =
 	 * @param {string} source     The source record
 	 */
 	openModalBrowser: function(field_name, url, type, win, source) {
+		console.warn('Backend.openModalBrowser() is deprecated. Please use the Stimulus controller instead.');
+
 		Modal.open({
 			'list': 'tl_listing',
 			'title': win.document.getElement('div.mce-title').get('text'),
@@ -592,6 +612,8 @@ window.Backend =
 	 * @param {object} el The DOM element
 	 */
 	autoSubmit: function(el) {
+		console.warn('Backend.autoSubmit() is deprecated. Please use the Stimulus controller instead.');
+
 		window.dispatchEvent(new Event('store-scroll-offset'));
 
 		var hidden = new Element('input', {
@@ -1790,6 +1812,26 @@ window.Backend =
 		});
 	}
 };
+
+if (window.SimpleModal) {
+	const initialize = SimpleModal.prototype.initialize;
+
+	SimpleModal.prototype.initialize = function(...args) {
+		console.warn('SimpleModal is deprecated. Please use the Stimulus controller instead.');
+
+		return initialize.apply(this, args);
+	};
+}
+
+if (window.Picker?.Date) {
+	const initialize = Picker.Date.prototype.initialize;
+
+	Picker.Date.prototype.initialize = function(...args) {
+		console.warn('Picker.Date is deprecated. Please use the Stimulus controller instead.');
+
+		return initialize.apply(this, args);
+	};
+}
 
 // Set the classes on the root element, which Turbo does not replace
 document.documentElement.classList.add('js');

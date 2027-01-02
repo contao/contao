@@ -1,4 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
+import { addFilePicker } from '../modules/file-picker';
 
 export default class extends Controller {
     #editorId = null;
@@ -60,6 +61,7 @@ export default class extends Controller {
 
         const config = this.element.hugerteConfig;
         config.target = this.element;
+        addFilePicker(config);
 
         hugerte?.init(config).then((editors) => {
             const editor = editors[0] ?? null;
