@@ -366,6 +366,10 @@ class FigureBuilder
             }
         }
 
+        if (Path::isBasePath(Path::join($this->projectDir, $this->uploadPath), $path)) {
+            return $this->fromPath($path);
+        }
+
         // Keep the public path for symlinked uploads until contao/image supports
         // virtual storage
         $publicRoot = Path::join($this->webDir, $this->uploadPath);
