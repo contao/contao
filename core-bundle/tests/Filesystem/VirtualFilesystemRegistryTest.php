@@ -54,8 +54,28 @@ class VirtualFilesystemRegistryTest extends TestCase
             ['files' => ['identity' => 'files'], 'api_files' => ['identity' => 'files']],
         );
 
+        $this->assertSame('api_files', $registry->getName($view));
+        $this->assertSame('files', $registry->getName($files));
+        $this->assertNull($registry->getName($this->createStub(VirtualFilesystemInterface::class)));
+        $this->assertNull($registry->getNameHash($this->createStub(VirtualFilesystemInterface::class)));
+        $this->assertNull($registry->getByNameHash('api_files'));
         $this->assertSame($view, $registry->get('api_files'));
         $this->assertSame($files, $registry->getCanonical($registry->getIdentity($view)));
+    }
+
+    public function testNameHashesUseUnpaddedUrlSafeBase64(): void
+    {
+        $files = $this->createStub(VirtualFilesystemInterface::class);
+        $view = $this->createStub(VirtualFilesystemInterface::class);
+
+        $registry = new VirtualFilesystemRegistry(
+            new ServiceLocator(['files' => static fn () => $files, 'files#readonly' => static fn () => $view]),
+            ['files' => [], 'files#readonly' => ['identity' => 'files']],
+        );
+
+        $this->assertSame('GmzVJ1v-3FA', $registry->getNameHash($files));
+        $this->assertSame('Q3OqE_GJbfA', $registry->getNameHash($view));
+        $this->assertSame($view, $registry->getByNameHash('Q3OqE_GJbfA'));
     }
 
     public function testRejectsViewKeysAsCanonicalIdentities(): void

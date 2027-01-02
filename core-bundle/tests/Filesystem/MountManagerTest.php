@@ -12,13 +12,10 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Tests\Filesystem;
 
-use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\MountManager;
-use Contao\CoreBundle\Filesystem\PublicUri\ContentDispositionOption;
 use Contao\CoreBundle\Filesystem\PublicUri\Options;
 use Contao\CoreBundle\Filesystem\PublicUri\PublicUriProviderInterface;
-use Contao\CoreBundle\Filesystem\PublicUri\TemporaryAccessOption;
 use Contao\CoreBundle\Filesystem\VirtualFilesystemException;
 use Contao\CoreBundle\Tests\TestCase;
 use League\Flysystem\Config;
@@ -32,7 +29,6 @@ use Nyholm\Psr7\Uri;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Http\Message\UriInterface;
-use Symfony\Component\HttpFoundation\HeaderUtils;
 
 class MountManagerTest extends TestCase
 {
@@ -50,7 +46,7 @@ class MountManagerTest extends TestCase
             ->method('mimeType')
         ;
 
-        $manager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $manager = new MountManager();
         $manager->mount($adapter, 'foo');
 
         $this->assertNull($manager->get('foo/bar/test.zip'));
@@ -84,7 +80,7 @@ class MountManagerTest extends TestCase
             ->willReturn(new FileAttributes('bar/test.zip', 1024, null, null, null))
         ;
 
-        $manager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $manager = new MountManager();
         $manager->mount($adapter, 'foo');
 
         $item = $manager->get('foo/bar/test.zip');
@@ -121,7 +117,7 @@ class MountManagerTest extends TestCase
             ->method('fileSize')
         ;
 
-        $manager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $manager = new MountManager();
         $manager->mount($adapter, 'foo');
 
         $item = $manager->get('foo/bar/test.zip');
@@ -454,7 +450,7 @@ class MountManagerTest extends TestCase
 
     public function testFileExistsToleratesNonExistingMountPoints(): void
     {
-        $this->assertFalse(new MountManager($this->createStub(FileDownloadHelper::class))->fileExists('foo'));
+        $this->assertFalse(new MountManager()->fileExists('foo'));
     }
 
     #[DataProvider('provideListings')]
@@ -619,7 +615,7 @@ class MountManagerTest extends TestCase
             ->willReturnMap([['bar/test.zip', new FileAttributes('bar/test.zip', null, null, null, 'application/zip')]])
         ;
 
-        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $mountManager = new MountManager();
         $mountManager->mount($adapter, 'foo');
 
         $item = iterator_to_array($mountManager->listContents('foo/bar'))[0];
@@ -638,7 +634,7 @@ class MountManagerTest extends TestCase
 
         $adapter2 = new InMemoryFilesystemAdapter();
 
-        $manager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $manager = new MountManager();
         $manager->mount($adapter1, 'foo');
         $manager->mount($adapter2, 'bar');
 
@@ -711,7 +707,7 @@ class MountManagerTest extends TestCase
             ->willReturn(new Uri('https://some-service.org/user42/other.jpg'))
         ;
 
-        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class), [$publicUriProvider1, $publicUriProvider2]);
+        $mountManager = new MountManager([$publicUriProvider1, $publicUriProvider2]);
         $mountManager->mount($fooAdapter, 'foo');
 
         $this->assertSame(
@@ -725,85 +721,17 @@ class MountManagerTest extends TestCase
         );
     }
 
-    public function testGeneratePublicUriReturnsNullIfNoProviderAndNoTemporaryAccessOption(): void
+    public function testGeneratePublicUriReturnsNullWithoutAProvider(): void
     {
-        $fooAdapter = $this->createStub(FilesystemAdapter::class);
+        $mountManager = new MountManager();
+        $mountManager->mount(new InMemoryFilesystemAdapter());
 
-        $fileDownloadHelper = $this->createMock(FileDownloadHelper::class);
-        $fileDownloadHelper
-            ->expects($this->never())
-            ->method('generateUrl')
-        ;
-
-        $publicUriProvider = $this->createMock(PublicUriProviderInterface::class);
-        $publicUriProvider
-            ->expects($this->once())
-            ->method('getUri')
-            ->with($fooAdapter, 'bar/baz.jpg', null)
-            ->willReturn(null)
-        ;
-
-        $mountManager = new MountManager($fileDownloadHelper, [$publicUriProvider]);
-        $mountManager->mount($fooAdapter, 'foo');
-
-        $this->assertNull($mountManager->generatePublicUri('foo/bar/baz.jpg'));
-    }
-
-    #[DataProvider('provideTemporaryPublicUriDispositions')]
-    public function testGeneratePublicUriFallsBackToTemporaryPublicUriWithDisposition(string $expectedDisposition, ContentDispositionOption|null $contentDispositionOption = null): void
-    {
-        $fooAdapter = $this->createStub(FilesystemAdapter::class);
-        $temporaryAccessOption = TemporaryAccessOption::createFromContent(60, ['foo' => 'bar']);
-
-        $options = Options::create();
-        $options = $options->withSetting(Options::OPTION_TEMPORARY_ACCESS_INFORMATION, $temporaryAccessOption);
-
-        if ($contentDispositionOption) {
-            $options = $options->withSetting(Options::OPTION_CONTENT_DISPOSITION_TYPE, $contentDispositionOption);
-        }
-
-        $fileDownloadHelper = $this->createMock(FileDownloadHelper::class);
-        $fileDownloadHelper
-            ->expects($this->once())
-            ->method('generateUrl')
-            ->with('foo/bar/baz.jpg', $temporaryAccessOption, null, $expectedDisposition)
-            ->willReturn('https://example.com/not-relevant-for-this-test')
-        ;
-
-        $publicUriProvider = $this->createMock(PublicUriProviderInterface::class);
-        $publicUriProvider
-            ->expects($this->once())
-            ->method('getUri')
-            ->with($fooAdapter, 'bar/baz.jpg', $options)
-            ->willReturn(null)
-        ;
-
-        $mountManager = new MountManager($fileDownloadHelper, [$publicUriProvider]);
-        $mountManager->mount($fooAdapter, 'foo');
-
-        $this->assertSame('https://example.com/not-relevant-for-this-test', (string) $mountManager->generatePublicUri('foo/bar/baz.jpg', $options));
-    }
-
-    public static function provideTemporaryPublicUriDispositions(): iterable
-    {
-        yield 'Default disposition inline' => [
-            HeaderUtils::DISPOSITION_INLINE,
-        ];
-
-        yield 'Explicit disposition inline' => [
-            HeaderUtils::DISPOSITION_INLINE,
-            new ContentDispositionOption(true),
-        ];
-
-        yield 'Explicit disposition attachment' => [
-            HeaderUtils::DISPOSITION_ATTACHMENT,
-            new ContentDispositionOption(false),
-        ];
+        $this->assertNull($mountManager->generatePublicUri('manual.txt'));
     }
 
     private function getMountManagerWithRootAdapter(FilesystemAdapter $adapter): MountManager
     {
-        return new MountManager($this->createStub(FileDownloadHelper::class))->mount($adapter);
+        return new MountManager()->mount($adapter);
     }
 
     private function mockFilesystemAdapterThatDoesNotReceiveACall(string $method): FilesystemAdapter&MockObject
