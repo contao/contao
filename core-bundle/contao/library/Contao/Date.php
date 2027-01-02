@@ -42,7 +42,7 @@ class Date
 {
 	/**
 	 * Date string
-	 * @var int
+	 * @var integer|string
 	 */
 	protected $strDate;
 
@@ -61,8 +61,8 @@ class Date
 	/**
 	 * Set the object properties
 	 *
-	 * @param integer $strDate   An optional date string
-	 * @param string  $strFormat An optional format string
+	 * @param integer|string|null $strDate   An optional date string or timestamp
+	 * @param string|null         $strFormat An optional format string
 	 */
 	public function __construct($strDate=null, $strFormat=null)
 	{
@@ -80,7 +80,7 @@ class Date
 	 *
 	 * @param string $strKey The property name
 	 *
-	 * @return mixed|null The property value
+	 * @return mixed The property value
 	 */
 	public function __get($strKey)
 	{
@@ -192,7 +192,7 @@ class Date
 	/**
 	 * Return a regular expression to check a date
 	 *
-	 * @param string $strFormat An optional format string
+	 * @param string|null $strFormat An optional format string
 	 *
 	 * @return string The regular expression string
 	 *
@@ -241,7 +241,7 @@ class Date
 	/**
 	 * Return an input format string for a particular date (e.g. YYYY-MM-DD)
 	 *
-	 * @param string $strFormat An optional format string
+	 * @param string|null $strFormat An optional format string
 	 *
 	 * @return string The input format string
 	 *
@@ -402,6 +402,12 @@ class Date
 			$intYear = 1970;
 		}
 
+		// Map two-digit years to 2000-2069 and 1970-1999 like mktime() does
+		if (preg_match('/^[0-9]{2}$/', $intYear))
+		{
+			$intYear += $intYear < 70 ? 2000 : 1900;
+		}
+
 		// Validate the date (see #5086 and #7955)
 		if (!is_numeric($intMonth) || !is_numeric($intDay) || !is_numeric($intYear) || checkdate($intMonth, $intDay, $intYear) === false)
 		{
@@ -416,7 +422,7 @@ class Date
 	 *
 	 * @param string $strFormat The PHP format string
 	 *
-	 * @return mixed The JavaScript format string
+	 * @return string The JavaScript format string
 	 */
 	public static function formatToJs($strFormat)
 	{
@@ -552,7 +558,7 @@ class Date
 	 *
 	 * @param string $strRgxp The regular expression name
 	 *
-	 * @return string The numeric format string
+	 * @return string|null The numeric format string or null if the regular expression name is unknown
 	 */
 	public static function getFormatFromRgxp($strRgxp)
 	{
@@ -574,8 +580,8 @@ class Date
 	/**
 	 * Parse a date format string and translate textual representations
 	 *
-	 * @param string  $strFormat The date format string
-	 * @param integer $intTstamp An optional timestamp
+	 * @param string              $strFormat The date format string
+	 * @param integer|string|null $intTstamp An optional timestamp
 	 *
 	 * @return string The textual representation of the date
 	 */
@@ -618,7 +624,7 @@ class Date
 	/**
 	 * Round a UNIX timestamp to the full minute
 	 *
-	 * @param integer $intTime The timestamp
+	 * @param integer|null $intTime An optional timestamp
 	 *
 	 * @return integer The rounded timestamp
 	 */
