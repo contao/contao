@@ -164,26 +164,6 @@ class BackendController extends AbstractController
         return new RedirectResponse($picker->getCurrentUrl());
     }
 
-    #[Route('/{parameters}', name: 'contao_backend_fallback', requirements: ['parameters' => '.*'], priority: -1000)]
-    public function backendFallback(): Response
-    {
-        // Backwards compatibility: render the legacy bundle template if it exists
-        $template = $this->container->get('twig')->getLoader()->exists('@ContaoCore/Error/backend.html.twig')
-            ? '@ContaoCore/Error/backend.html.twig'
-            : '@Contao/error/backend.html.twig';
-
-        return $this->render(
-            $template,
-            [
-                'language' => 'en',
-                'statusName' => 'Page Not Found',
-                'exception' => 'The requested page does not exist.',
-                'template' => $template,
-            ],
-            new Response('', 404),
-        );
-    }
-
     public static function getSubscribedServices(): array
     {
         $services = parent::getSubscribedServices();

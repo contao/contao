@@ -39,6 +39,24 @@ class RouteProviderTest extends TestCase
         $this->pageModelAutoIncrement = 0;
     }
 
+    public function testExcludesBackendPathsFromPageRoutes(): void
+    {
+        $framework = $this->createMock(ContaoFramework::class);
+        $framework
+            ->expects($this->never())
+            ->method('initialize')
+        ;
+
+        $provider = new RouteProvider(
+            $framework,
+            $this->createStub(CandidatesInterface::class),
+            $this->createStub(PageRegistry::class),
+            '/en/admin',
+        );
+
+        $this->assertCount(0, $provider->getRouteCollectionForRequest(Request::create('/en/admin/page')));
+    }
+
     public function testGetsARouteByName(): void
     {
         $page = $this->createClassWithPropertiesStub(PageModel::class, [

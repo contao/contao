@@ -29,7 +29,13 @@ abstract class AbstractPageRouteProvider implements RouteProviderInterface
         protected ContaoFramework $framework,
         protected CandidatesInterface $candidates,
         protected PageRegistry $pageRegistry,
+        private readonly string $backendRoutePrefix = '/contao',
     ) {
+    }
+
+    protected function isBackendPath(string $pathInfo): bool
+    {
+        return $this->backendRoutePrefix === $pathInfo || str_starts_with($pathInfo, $this->backendRoutePrefix.'/');
     }
 
     /**

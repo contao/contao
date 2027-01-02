@@ -26,6 +26,7 @@ use Contao\StringUtil;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\AcceptHeader;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
@@ -33,6 +34,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationCredentialsNotFoundException;
 use Twig\Environment;
 use Twig\Error\Error;
@@ -55,6 +57,8 @@ class PrettyErrorScreenListener
         private readonly HttpKernelInterface $httpKernel,
         private readonly PageFinder $pageFinder,
         private readonly CspHandlerFactory $cspHandlerFactory,
+        private readonly UrlGeneratorInterface $urlGenerator,
+        private readonly string $backendRoutePrefix = '/contao',
     ) {
     }
 
@@ -83,15 +87,10 @@ class PrettyErrorScreenListener
     private function handleException(ExceptionEvent $event): void
     {
         $exception = $event->getThrowable();
-
-        try {
-            $isBackendUser = $this->security->isGranted('ROLE_USER');
-        } catch (AuthenticationCredentialsNotFoundException) {
-            $isBackendUser = false;
-        }
+        $path = rawurldecode($event->getRequest()->getPathInfo());
 
         switch (true) {
-            case $isBackendUser:
+            case $this->backendRoutePrefix === $path || str_starts_with($path, $this->backendRoutePrefix.'/'):
                 $this->renderBackendException($event);
                 break;
 
@@ -114,6 +113,20 @@ class PrettyErrorScreenListener
 
     private function renderBackendException(ExceptionEvent $event): void
     {
+        try {
+            $isBackendUser = $this->security->isGranted('ROLE_USER');
+        } catch (AuthenticationCredentialsNotFoundException) {
+            $isBackendUser = false;
+        }
+
+        if (!$isBackendUser) {
+            if ('contao_backend_login' !== $event->getRequest()->attributes->get('_route')) {
+                $event->setResponse(new RedirectResponse($this->urlGenerator->generate('contao_backend_login')));
+            }
+
+            return;
+        }
+
         $exception = $event->getThrowable();
 
         if ($exception instanceof RouteParametersException) {
