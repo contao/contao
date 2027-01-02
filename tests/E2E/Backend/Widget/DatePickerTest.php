@@ -129,13 +129,13 @@ class DatePickerTest extends AbstractContaoMonorepoE2ETestCase
         $edit->evaluate('(link, href) => link.href = href', $fixtures->interpolate('/contao?do=article&table=tl_content&act=edit&id={content_list}'));
         $edit->click();
 
-        $frame = $page->frameLocator('.simple-modal iframe');
+        $frame = $page->frameLocator('.modal iframe');
         $frame->locator('#toggle_date_picker_time')->click();
         $frame->locator('.air-datepicker')->waitFor();
         $frame->locator('#ctrl_date_picker_time')->press('Escape');
         $frame->locator('.air-datepicker')->waitFor(['state' => 'detached']);
 
-        $this->assertTrue($page->locator('.simple-modal')->evaluate('modal => modal.isConnected && modal.open !== false'));
+        $this->assertTrue($page->locator('.modal')->evaluate('modal => modal.isConnected && modal.open !== false'));
     }
 
     public function testAppliesTheCurrentTimeAndSavesIt(): void

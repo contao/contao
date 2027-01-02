@@ -22,6 +22,22 @@
     }
 }
 
+.popup #main:has(.tl_edit_form) {
+    min-height: 100vh;
+
+    .content,
+    .content > div:has(> .tl_edit_form),
+    .tl_edit_form {
+        display: flex;
+        flex: 1 0 auto;
+        flex-direction: column;
+    }
+
+    .tl_formbody_submit {
+        margin-top: auto;
+    }
+}
+
 .tl_submit_container .tl_submit {
     margin: 2px 0;
 }

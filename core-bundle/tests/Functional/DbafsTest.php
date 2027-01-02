@@ -22,7 +22,6 @@ use Contao\CoreBundle\Filesystem\Dbafs\Dbafs;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\Dbafs\Hashing\HashGenerator;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
-use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemPermissionChecker;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
@@ -58,7 +57,7 @@ class DbafsTest extends FunctionalTestCase
         ;
 
         $this->filesystem = new VirtualFilesystem(
-            $this->mountManager = new MountManager($this->createStub(FileDownloadHelper::class))->mount($this->adapter = new InMemoryFilesystemAdapter()),
+            $this->mountManager = new MountManager()->mount($this->adapter = new InMemoryFilesystemAdapter()),
             $this->dbafsManager = new DbafsManager($this->createStub(EventDispatcherInterface::class), $registry, new CompositeMetadataValidator()),
         );
 

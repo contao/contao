@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\DependencyInjection\Attribute\AsModel;
 use Contao\Model\Collection;
 
 /**
@@ -168,6 +169,7 @@ use Contao\Model\Collection;
  * @method static integer countByWidth($val, array $opt=array())
  * @method static integer countByAlign($val, array $opt=array())
  */
+#[AsModel('tl_layout')]
 class LayoutModel extends Model
 {
 	/**

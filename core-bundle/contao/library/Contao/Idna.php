@@ -60,7 +60,7 @@ class Idna
 			return '';
 		}
 
-		if (($decoded = idn_to_utf8($strDomain)) === false)
+		if (($decoded = idn_to_utf8($strDomain, IDNA_NONTRANSITIONAL_TO_UNICODE)) === false)
 		{
 			return '';
 		}

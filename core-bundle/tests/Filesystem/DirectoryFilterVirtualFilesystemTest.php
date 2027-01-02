@@ -15,7 +15,6 @@ namespace Contao\CoreBundle\Tests\Filesystem;
 use Contao\CoreBundle\Filesystem\Dbafs\DbafsManager;
 use Contao\CoreBundle\Filesystem\DirectoryFilterVirtualFilesystem;
 use Contao\CoreBundle\Filesystem\ExtraMetadata;
-use Contao\CoreBundle\Filesystem\FileDownloadHelper;
 use Contao\CoreBundle\Filesystem\FilesystemItem;
 use Contao\CoreBundle\Filesystem\MountManager;
 use Contao\CoreBundle\Filesystem\VirtualFilesystem;
@@ -29,7 +28,7 @@ class DirectoryFilterVirtualFilesystemTest extends TestCase
 {
     public function testFiltersStorage(): void
     {
-        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $mountManager = new MountManager();
         $mountManager->mount(new InMemoryFilesystemAdapter());
 
         $dbafs = $this->createStub(DbafsManager::class);
@@ -150,7 +149,7 @@ class DirectoryFilterVirtualFilesystemTest extends TestCase
 
     public function testExtraMetadataIsConsistentAcrossLookupsAndListings(): void
     {
-        $mountManager = new MountManager($this->createStub(FileDownloadHelper::class));
+        $mountManager = new MountManager();
         $mountManager->mount(new InMemoryFilesystemAdapter());
 
         $dbafs = $this->createStub(DbafsManager::class);

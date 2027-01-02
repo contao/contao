@@ -10,6 +10,7 @@
 
 namespace Contao;
 
+use Contao\CoreBundle\DependencyInjection\Attribute\AsModel;
 use Contao\CoreBundle\Doctrine\DBAL\ParentTraversalOptions;
 use Contao\CoreBundle\Exception\NoRootPageFoundException;
 use Contao\CoreBundle\Util\LocaleUtil;
@@ -327,6 +328,7 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  * @method static integer countByCspReportOnly($val, array $opt=array())
  * @method static integer countByCspReportLog($val, array $opt=array())
  */
+#[AsModel('tl_page')]
 class PageModel extends Model
 {
 	/**

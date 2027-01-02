@@ -12,7 +12,10 @@ declare(strict_types=1);
 
 namespace Contao\CoreBundle\Filesystem;
 
+use Contao\CoreBundle\ContaoCoreBundle;
 use Contao\CoreBundle\Filesystem\PublicUri\TemporaryAccessOption;
+use Contao\CoreBundle\Filesystem\Reference\FilesystemReference;
+use Contao\CoreBundle\Routing\ScopeMatcher;
 use Contao\StringUtil;
 use Nyholm\Psr7\Uri;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -26,18 +29,8 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RouterInterface;
 
 /**
- * This helper class makes it easier to generate and handle streamed file
- * downloads. In order to use it there are two steps.
- *
- *  1) Generate a signed URL for a file by calling generateInlineUrl() or
- *     generateDownloadUrl() with the controller that should handle the
- *     download.
- *
- *  2) In the controller's action, call handle(), which will generate a
- *     StreamedResponse of the requested file's content. The URL signature as
- *     well as the file's existence in the storage are already verified for
- *     you - if you want to add additional checks, there is a closure you can
- *     hook into.
+ * Signs temporary download URLs and serves them through the originating view. The
+ * signature covers the scope, the view name hash and the path relative to its root.
  *
  * @internal
  */
@@ -47,6 +40,8 @@ class FileDownloadHelper
      * @deprecated can be removed as soon as the deprecated methods are removed
      */
     private const PARAM_PATH = 'p';
+
+    private const PARAM_VIEW = 'v';
 
     private const PARAM_CONTEXT = 'ctx';
 
@@ -60,7 +55,8 @@ class FileDownloadHelper
         private readonly UriSigner $signer,
         private readonly RouterInterface $router,
         private readonly Security $security,
-        private readonly MountManager $mountManager,
+        private readonly VirtualFilesystemRegistry $filesystems,
+        private readonly ScopeMatcher $scopeMatcher,
     ) {
     }
 
@@ -86,23 +82,32 @@ class FileDownloadHelper
     /**
      * Generate a signed file URL that a browser will download.
      */
-    public function generateUrl(string $path, TemporaryAccessOption $temporaryAccessOption, string|null $fileName = null, string $disposition = HeaderUtils::DISPOSITION_INLINE): string
+    public function generateUrl(FilesystemReference $reference, TemporaryAccessOption $temporaryAccessOption, string|null $fileName = null, string $disposition = HeaderUtils::DISPOSITION_INLINE): string|null
     {
         if (!\in_array($disposition, [HeaderUtils::DISPOSITION_ATTACHMENT, HeaderUtils::DISPOSITION_INLINE], true)) {
             throw new \InvalidArgumentException(\sprintf('The disposition must be either "%s" or "%s".', HeaderUtils::DISPOSITION_ATTACHMENT, HeaderUtils::DISPOSITION_INLINE));
         }
 
+        // Only registered filesystem views can be resolved again when the signed
+        // URL is requested.
+        if (null === ($viewHash = $this->filesystems->getNameHash($reference->filesystem))) {
+            return null;
+        }
+
         $parameters = [
-            'path' => $path,
+            // The download must use the same firewall to restore the issuing user's token.
+            '_scope' => $this->scopeMatcher->isBackendRequest() ? ContaoCoreBundle::SCOPE_BACKEND : ContaoCoreBundle::SCOPE_FRONTEND,
+            'path' => \is_string($reference->location) ? $reference->location : $reference->filesystem->resolveUuid($reference->location),
+            self::PARAM_VIEW => $viewHash,
             self::PARAM_DISPOSITION => $disposition,
-            self::PARAM_CONTEXT => $temporaryAccessOption->getContentHash(), // Invalidates the URLs when the content changes
+            self::PARAM_CONTEXT => $temporaryAccessOption->getContentHash(),
         ];
 
         if (null !== $fileName) {
             // Call makeDisposition() here to check if the file name is valid
             HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $fileName);
 
-            $parameters[self::TOKEN_PARAM] = $fileName;
+            $parameters[self::PARAM_FILE_NAME] = $fileName;
         }
 
         // When user is logged in, ensure the URL is private
@@ -112,7 +117,7 @@ class FileDownloadHelper
             $parameters[self::TOKEN_PARAM] = $tokenHash;
         }
 
-        $url = $this->router->generate('contao_file_stream', $parameters, UrlGeneratorInterface::ABSOLUTE_URL);
+        $url = $this->router->generate('contao_file_download', $parameters, UrlGeneratorInterface::ABSOLUTE_URL);
 
         return $this->signer->sign($url, new \DateInterval('PT'.$temporaryAccessOption->getTtl().'S'));
     }
@@ -145,22 +150,37 @@ class FileDownloadHelper
 
     public function handleRequest(Request $request, string $path): Response
     {
-        if (!$this->signer->checkRequest($request)) {
-            return new Response('The provided file URL is not valid.', Response::HTTP_FORBIDDEN);
+        if ($error = $this->validateRequest($request)) {
+            return $error;
         }
 
-        // Token does not match
-        if ($this->getSecurityTokenHash() !== $request->query->get(self::TOKEN_PARAM)) {
-            return new Response('The provided token is not valid.', Response::HTTP_FORBIDDEN);
-        }
-
-        $file = $this->mountManager->get($path);
-
-        if (!$file) {
+        if (!$storage = $this->filesystems->getByNameHash($request->query->getString(self::PARAM_VIEW))) {
             return new Response('The requested resource does not exist.', Response::HTTP_NOT_FOUND);
         }
 
-        return $this->generateResponse($this->mountManager->readStream($path), $request, $file);
+        $file = $storage->get($path, VirtualFilesystemInterface::BYPASS_DBAFS);
+
+        if (!$file || !$file->isFile()) {
+            return new Response('The requested resource does not exist.', Response::HTTP_NOT_FOUND);
+        }
+
+        return $this->generateResponse($storage->readStream($path), $request, $file);
+    }
+
+    /**
+     * @internal remove in Contao 7 together with the legacy route
+     */
+    public function handleLegacyRequest(Request $request, string $path, MountManager $mountManager): Response
+    {
+        if ($error = $this->validateRequest($request)) {
+            return $error;
+        }
+
+        if (!$file = $mountManager->get($path)) {
+            return new Response('The requested resource does not exist.', Response::HTTP_NOT_FOUND);
+        }
+
+        return $this->generateResponse($mountManager->readStream($path), $request, $file);
     }
 
     /**
@@ -208,6 +228,19 @@ class FileDownloadHelper
         return $this->generateResponse($storage->readStream($file->getPath()), $request, $file);
     }
 
+    private function validateRequest(Request $request): Response|null
+    {
+        if (!$this->signer->checkRequest($request)) {
+            return new Response('The provided file URL is not valid.', Response::HTTP_FORBIDDEN);
+        }
+
+        if ($this->getSecurityTokenHash() !== $request->query->get(self::TOKEN_PARAM)) {
+            return new Response('The provided token is not valid.', Response::HTTP_FORBIDDEN);
+        }
+
+        return null;
+    }
+
     private function getSecurityTokenHash(): string|null
     {
         if (!$token = $this->security->getToken()) {
@@ -222,7 +255,8 @@ class FileDownloadHelper
      */
     private function generateResponse($stream, Request $request, FilesystemItem $file): Response
     {
-        // Prefer sendfile for local resources
+        // Reopen local files for range requests and sendfile. PHP cannot detect attached
+        // filters, so readStream() must expose only equivalent files.
         if (null !== ($localPath = FilesystemUtil::getLocalPathFromStream($stream))) {
             $response = new BinaryFileResponse($localPath);
         } else {

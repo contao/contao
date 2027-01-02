@@ -23,6 +23,11 @@ use Psr\Container\ContainerInterface;
 class VirtualFilesystemRegistry
 {
     /**
+     * @var array<int|string, string>
+     */
+    private readonly array $namesByHash;
+
+    /**
      * @internal
      *
      * @param array<string, array<string, mixed>> $tags
@@ -32,6 +37,18 @@ class VirtualFilesystemRegistry
         private readonly array $tags,
         private readonly ContainerInterface|null $initialized = null,
     ) {
+        $namesByHash = [];
+
+        // Signed downloads must use the original view because other views of the same
+        // file may serve different content. Hashing the view name keeps the URL
+        // identifier stable even if the registration order changes.
+        foreach (array_keys($tags) as $name) {
+            $name = (string) $name;
+            $hash = rtrim(strtr(base64_encode(hash('xxh3', $name, true)), '+/', '-_'), '=');
+            $namesByHash[$hash] = $name;
+        }
+
+        $this->namesByHash = $namesByHash;
     }
 
     public function get(string $identifier): VirtualFilesystemInterface
@@ -44,18 +61,33 @@ class VirtualFilesystemRegistry
     }
 
     /**
-     * Also recognizes directly injected services without instantiating other views.
+     * Returns the registry key of this exact view, or null for anonymous views.
      */
+    public function getName(VirtualFilesystemInterface $filesystem): string|null
+    {
+        return $this->findNames($filesystem)->current();
+    }
+
+    /**
+     * Identifies the exact view in URLs without exposing its name directly. The hash
+     * alone does not grant access.
+     */
+    public function getNameHash(VirtualFilesystemInterface $filesystem): string|null
+    {
+        return $this->findNames($filesystem)->key();
+    }
+
+    public function getByNameHash(string $hash): VirtualFilesystemInterface|null
+    {
+        return isset($this->namesByHash[$hash]) ? $this->get($this->namesByHash[$hash]) : null;
+    }
+
     public function getIdentity(VirtualFilesystemInterface $filesystem): string
     {
         $identity = null;
 
-        foreach ($this->tags as $key => $tags) {
-            if (($this->initialized ?? $this->filesystems)->get((string) $key) !== $filesystem) {
-                continue;
-            }
-
-            $candidate = $tags['identity'] ?? (string) $key;
+        foreach ($this->findNames($filesystem) as $key) {
+            $candidate = $this->tags[$key]['identity'] ?? $key;
 
             if (null !== $identity && $identity !== $candidate) {
                 throw new \LogicException('The filesystem has multiple identities.');
@@ -114,5 +146,19 @@ class VirtualFilesystemRegistry
                 return true;
             },
         );
+    }
+
+    /**
+     * Recognize directly injected services without initializing other views.
+     *
+     * @return \Generator<string, string>
+     */
+    private function findNames(VirtualFilesystemInterface $filesystem): \Generator
+    {
+        foreach ($this->namesByHash as $hash => $name) {
+            if (($this->initialized ?? $this->filesystems)->get($name) === $filesystem) {
+                yield (string) $hash => $name;
+            }
+        }
     }
 }

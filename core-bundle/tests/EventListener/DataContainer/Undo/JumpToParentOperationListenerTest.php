@@ -83,7 +83,7 @@ class JumpToParentOperationListenerTest extends TestCase
         $listener($operation);
 
         $this->assertSame('Show origin of Content element ID 42', $operation['title']);
-        $this->assertSame(' onclick="Backend.openModalIframe({&apos;title&apos;:&apos;Show origin of Content element ID 42&apos;,&apos;url&apos;: this.href });return false"', (string) $operation['attributes']);
+        $this->assertSame(' data-controller="contao--modal-selector" data-action="contao--modal-selector#open:prevent" data-contao--modal-selector-title-value="Show origin of Content element ID 42"', (string) $operation['attributes']);
     }
 
     public function testRenderJumpToParentButtonForDirectParent(): void
@@ -122,7 +122,7 @@ class JumpToParentOperationListenerTest extends TestCase
         $listener($operation);
 
         $this->assertSame('Go to parent of tl_form_field ID 42', $operation['title']);
-        $this->assertSame(' onclick="Backend.openModalIframe({&apos;title&apos;:&apos;Go to parent of tl_form_field ID 42&apos;,&apos;url&apos;: this.href });return false"', (string) $operation['attributes']);
+        $this->assertSame(' data-controller="contao--modal-selector" data-action="contao--modal-selector#open:prevent" data-contao--modal-selector-title-value="Go to parent of tl_form_field ID 42"', (string) $operation['attributes']);
     }
 
     public function testRendersDisabledJumpToParentButtonWhenParentHasBeenDeleted(): void

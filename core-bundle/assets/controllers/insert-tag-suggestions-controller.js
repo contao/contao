@@ -24,11 +24,12 @@ export default class extends Controller {
             return;
         }
 
-        this.#groups ??= await fetch(this.urlValue).then((response) => response.json());
+        this.#groups ??= fetch(this.urlValue).then((response) => response.json());
+        const allGroups = await this.#groups;
 
         // The user might have moved on
         const isEditing = null !== this.#query && document.activeElement === this.#field;
-        const groups = isEditing ? findSuggestions(this.#groups, this.#query) : [];
+        const groups = isEditing ? findSuggestions(allGroups, this.#query) : [];
 
         if (!groups.length) {
             this.close();

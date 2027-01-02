@@ -8,8 +8,6 @@
  * @license LGPL-3.0-or-later
  */
 
-use Contao\CalendarEventsModel;
-use Contao\CalendarModel;
 use Contao\CoreBundle\Controller\Backend\CsvImportController;
 use Contao\ModuleCalendar;
 use Contao\ModuleEventlist;
@@ -43,7 +41,3 @@ if (System::getContainer()->get('contao.routing.scope_matcher')->isBackendReques
 
 // Add permissions
 $GLOBALS['TL_PERMISSIONS'][] = 'calendars';
-
-// Models
-$GLOBALS['TL_MODELS']['tl_calendar_events'] = CalendarEventsModel::class;
-$GLOBALS['TL_MODELS']['tl_calendar'] = CalendarModel::class;

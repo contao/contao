@@ -50,9 +50,15 @@ class RichTextEditorTest extends AbstractContaoMonorepoE2ETestCase
         );
 
         $page->locator('.tox-browse-url')->click();
-        $page->waitForFunction('() => document.querySelector("iframe[name=simple-modal-iframe]")?.contentDocument?.querySelector("input[name=picker]")');
+        $page->waitForFunction('() => document.querySelector(".modal iframe")?.contentDocument?.querySelector("input[name=picker]")');
 
-        $this->assertSame($expected, $page->evaluate('() => document.querySelector("iframe[name=simple-modal-iframe]").contentDocument.querySelector("input[name=picker]:checked")?.value'));
+        $this->assertSame($expected, $page->evaluate('() => document.querySelector(".modal iframe").contentDocument.querySelector("input[name=picker]:checked")?.value'));
+
+        $page->locator('.modal .btn.primary')->click();
+        $page->locator('.modal')->waitFor(['state' => 'detached']);
+
+        $this->assertSame($expected, $page->locator('.tox-dialog input')->first()->inputValue());
+        $this->assertTrue($page->evaluate('() => document.activeElement.matches(".tox-dialog input")'));
     }
 
     public static function provideImageSources(): iterable
