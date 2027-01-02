@@ -686,6 +686,44 @@ abstract class Model
 	}
 
 	/**
+	 * Save the current record and create a new version
+	 *
+	 * @return static The model object
+	 */
+	public function saveWithVersion(string $username, string $editUrl)
+	{
+		$exists = null !== $this->id;
+
+		// Nothing to do if an existing model has not been changed
+		if ($exists && !$this->isModified())
+		{
+			return;
+		}
+
+		// Save a new model so it has an ID
+		if (!$exists)
+		{
+			$this->save();
+		}
+
+		$versions = new Versions(static::getTable(), $this->id);
+		$versions->setUsername($username);
+		$versions->setEditUrl($editUrl);
+
+		// If the model existed, initialize the versioning and save it
+		if ($exists)
+		{
+			$versions->initialize();
+			$this->save();
+		}
+
+		// Create the new version
+		$versions->create();
+
+		return $this;
+	}
+
+	/**
 	 * Modify the current row before it is stored in the database
 	 *
 	 * @param array $arrSet The data array
